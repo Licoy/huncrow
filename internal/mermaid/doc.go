@@ -1,2 +1,2 @@
-// Package mermaid renders Mermaid diagrams to SVG for the Markdown preview.
+// Package mermaid parses and lays out Mermaid diagrams into scenes for the Markdown preview.
 package mermaid

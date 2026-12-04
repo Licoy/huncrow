@@ -476,7 +476,9 @@ const (
 	MarkdownTablePadY         float32 = 0.45
 	MarkdownTableMaxCol       float32 = 24
 	MermaidFontSize           float32 = 14
-	MermaidMinScale           float32 = 0.6
+	MermaidMinScale           float32 = 0.5
+	MermaidWidthBucket        float32 = 64
+	MermaidStrokeWidth        float64 = 1
 
 	// Overflow and status bar popup menus.
 	TabOverflowMenuWidth float32 = 300

@@ -5,12 +5,13 @@ go 1.27.4
 tool github.com/egoist/mygo/cmd/mygo
 
 require (
-	github.com/ebitengine/purego v0.11.1
+	github.com/ebitengine/purego v0.11.3
 	github.com/egoist/mygo v0.10.0
+	github.com/firede/limu v0.5.1
+	github.com/firede/limu/limumygo v0.5.1
 	github.com/go-text/typesetting v0.3.5
-	github.com/zkrebbekx/go-mermaid v0.1.6
 	golang.org/x/image v0.47.0
-	golang.org/x/net v0.59.0
+	golang.org/x/net v0.62.0
 	golang.org/x/sys v0.49.0
 	golang.org/x/text v0.43.0
 )
@@ -30,7 +31,5 @@ require (
 	github.com/tphakala/simd v1.11.0 // indirect
 	github.com/ulikunitz/xz v0.5.15 // indirect
 	go.digitalxero.dev/rpm v0.3.4 // indirect
-	golang.org/x/crypto v0.57.0 // indirect
+	golang.org/x/crypto v0.58.0 // indirect
 )
-
-replace github.com/zkrebbekx/go-mermaid => github.com/Licoy/go-mermaid-huncrow v0.0.0-20261203021940-31c82bf2a04e

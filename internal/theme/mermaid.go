@@ -1,51 +1,44 @@
 package theme
 
 import (
-	"fmt"
-
 	"github.com/egoist/mygo/ui"
-
-	"github.com/Licoy/huncrow/internal/mermaid"
+	"github.com/firede/limu/style"
 )
 
-// MermaidStyle maps palette p and the Mermaid font tokens to a mermaid.Style
-// with CSS hex color strings (#rrggbb when opaque, #rrggbbaa otherwise).
-func MermaidStyle(p *Palette) mermaid.Style {
+// MermaidLook maps palette p and design tokens to a limu style.Look for native
+// Mermaid diagram rendering in both light and dark themes.
+func MermaidLook(p *Palette) style.Look {
 	if p == nil {
 		p = For(false)
 	}
-	noteFill := p.WarnSoft
-	if noteFill.A < 255 && p.Chrome.A > 0 {
-		noteFill = noteFill.Over(p.Chrome)
-	}
-	series := make([]string, len(p.Graph))
-	for i := range p.Graph {
-		series[i] = mermaidColorHex(p.GraphColor(i))
-	}
-	return mermaid.Style{
-		Background:  mermaidColorHex(p.Chrome),
-		Text:        mermaidColorHex(p.Text),
-		TextMuted:   mermaidColorHex(p.Text2),
-		NodeFill:    mermaidColorHex(p.Elev),
-		NodeStroke:  mermaidColorHex(p.Line),
-		Edge:        mermaidColorHex(p.Text2),
-		Accent:      mermaidColorHex(p.Accent),
-		GroupFill:   mermaidColorHex(p.Base),
-		GroupStroke: mermaidColorHex(p.Line),
-		NoteFill:    mermaidColorHex(noteFill),
-		NoteStroke:  mermaidColorHex(p.Warning),
-		NoteText:    mermaidColorHex(p.Text),
-		Series:      series,
-		OnSeries:    mermaidColorHex(p.OnAccent),
-		FontFamily:  "sans-serif",
-		FontSize:    float64(MermaidFontSize),
+	return style.Look{
+		Theme: &style.Theme{
+			Bg:         mermaidColor(p.Chrome),
+			Fg:         mermaidColor(p.Text),
+			Muted:      mermaidColor(p.Text2),
+			Line:       mermaidColor(p.Text2),
+			Surface:    mermaidColor(p.Elev),
+			SurfaceAlt: mermaidColor(p.Base),
+			Border:     mermaidColor(p.Text3),
+			Accent:     mermaidColor(p.Accent),
+			Critical:   mermaidColor(p.Deleted),
+			Series: [8]style.Color{
+				mermaidColor(p.GraphColor(0)),
+				mermaidColor(p.GraphColor(1)),
+				mermaidColor(p.GraphColor(2)),
+				mermaidColor(p.GraphColor(3)),
+				mermaidColor(p.GraphColor(4)),
+				mermaidColor(p.GraphColor(5)),
+				mermaidColor(p.Added),
+				mermaidColor(p.Deleted),
+			},
+			Radius:      float64(RadiusS),
+			StrokeWidth: MermaidStrokeWidth,
+		},
 	}
 }
 
-func mermaidColorHex(c ui.Color) string {
+func mermaidColor(c ui.Color) style.Color {
 	c = c.SRGB()
-	if c.A == 255 {
-		return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
-	}
-	return fmt.Sprintf("#%02x%02x%02x%02x", c.R, c.G, c.B, c.A)
+	return style.Color{R: c.R, G: c.G, B: c.B, A: c.A}
 }

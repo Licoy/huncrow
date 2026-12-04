@@ -3,12 +3,15 @@ package app
 import (
 	"container/list"
 	"context"
-	"crypto/sha256"
 	"errors"
+	"math"
 
 	"github.com/egoist/mygo/ui"
 	mygomd "github.com/egoist/mygo/ui/markdown"
+	"github.com/firede/limu/limumygo"
+	"github.com/firede/limu/scene"
 
+	"github.com/Licoy/huncrow/internal/fonts"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/mermaid"
 	"github.com/Licoy/huncrow/internal/theme"
@@ -25,15 +28,11 @@ type mermaidBlockKey struct {
 	index int
 }
 
-type mermaidSVGCacheKey struct {
-	hash [sha256.Size]byte
-	dark bool
-}
-
 type mermaidBlockState struct {
 	showSource   bool
 	cardHandle   ui.Handle
 	layoutAsked  bool
+	lastAvailW   float32
 	lastWinW     float32
 	lastWidthVer uint64
 }
@@ -85,12 +84,12 @@ func (c *mermaidLRU[K, V]) put(key K, val V) {
 	}
 }
 
-// mermaidState caches parsed Mermaid SVGs, last successful diagrams per block,
+// mermaidState caches shared Mermaid fonts, last successful scenes per block,
 // and per-block view state on the main UI thread.
 type mermaidState struct {
 	renderer *mermaid.Renderer
-	svgs     mermaidLRU[mermaidSVGCacheKey, *ui.SVG]
-	last     mermaidLRU[mermaidBlockKey, *ui.SVG]
+	fonts    *limumygo.Fonts
+	last     mermaidLRU[mermaidBlockKey, *scene.Scene]
 	blocks   mermaidLRU[mermaidBlockKey, *mermaidBlockState]
 }
 
@@ -106,33 +105,23 @@ func (s *mermaidState) blockState(key mermaidBlockKey) *mermaidBlockState {
 	return st
 }
 
-func (s *mermaidState) lastSVG(key mermaidBlockKey) *ui.SVG {
-	svg, _ := s.last.get(key)
-	return svg
+func (s *mermaidState) lastScene(key mermaidBlockKey) *scene.Scene {
+	sc, _ := s.last.get(key)
+	return sc
 }
 
-func (s *mermaidState) putLastSVG(key mermaidBlockKey, svg *ui.SVG) {
+func (s *mermaidState) putLastScene(key mermaidBlockKey, sc *scene.Scene) {
 	if s.last.limit == 0 {
 		s.last.limit = mermaidCacheLimit
 	}
-	s.last.put(key, svg)
+	s.last.put(key, sc)
 }
 
-func (s *mermaidState) parseSVG(data []byte, dark bool) (*ui.SVG, error) {
-	if s.svgs.limit == 0 {
-		s.svgs.limit = mermaidCacheLimit
+func (w *Workbench) mermaidFonts() *limumygo.Fonts {
+	if w.mdMermaid.fonts == nil {
+		w.mdMermaid.fonts = limumygo.NewFonts("", fonts.Family)
 	}
-	key := mermaidSVGCacheKey{hash: sha256.Sum256(data), dark: dark}
-	if cached, ok := s.svgs.get(key); ok {
-		return cached, nil
-	}
-	parsed, err := ui.ParseSVG(data)
-	if err != nil {
-		return nil, err
-	}
-	styled := parsed.WithDark(dark)
-	s.svgs.put(key, styled)
-	return styled, nil
+	return w.mdMermaid.fonts
 }
 
 func (w *Workbench) mermaidRenderer() *mermaid.Renderer {
@@ -141,7 +130,7 @@ func (w *Workbench) mermaidRenderer() *mermaid.Renderer {
 		if ctx == nil {
 			ctx = context.Background()
 		}
-		w.mdMermaid.renderer = mermaid.NewRenderer(ctx)
+		w.mdMermaid.renderer = mermaid.NewRenderer(ctx, w.mermaidFonts())
 	}
 	return w.mdMermaid.renderer
 }
@@ -166,35 +155,70 @@ func (w *Workbench) mermaidCodeBlock(c *ui.Context, p *theme.Palette, scope stri
 	blockKey := mermaidBlockKey{scope: scope, index: b.Index}
 	block := w.mdMermaid.blockState(blockKey)
 	src := b.Code()
-	style := theme.MermaidStyle(p)
-
 	services := c.Services()
-	useUpdate := w.updateFn != nil || w.win != nil
-	notify := func() {
-		if useUpdate {
-			w.update(func() {})
-			return
+
+	winW, _ := c.Size()
+	if winW > 0 && winW != block.lastWinW {
+		if block.lastWinW != 0 {
+			services.Invalidate()
 		}
+		block.lastWinW = winW
+	}
+	if w.mdWidthVer != block.lastWidthVer {
+		block.lastWidthVer = w.mdWidthVer
 		services.Invalidate()
 	}
 
-	svgData, err, ready := w.mermaidRenderer().Get(src, style, notify)
-	var diagram *ui.SVG
+	cardW := block.cardHandle.Bounds(c).W
+	availW := cardW - 2*theme.Hairline - 2*theme.Space12
+
+	var (
+		layoutMaxW  float64
+		waitForSize bool
+	)
 	switch {
-	case !ready:
-		diagram = w.mdMermaid.lastSVG(blockKey)
-	case err != nil:
-		// Keep err so the card renders source + error line.
-	default:
-		var parseErr error
-		diagram, parseErr = w.mdMermaid.parseSVG(svgData, p.Dark)
-		if parseErr != nil {
-			err = &mermaid.Error{Kind: mermaid.ErrFailed, Msg: parseErr.Error()}
-		} else if nw, nh := diagram.Size(); nw <= 0 || nh <= 0 {
-			diagram = nil
-			err = &mermaid.Error{Kind: mermaid.ErrFailed, Msg: "empty Mermaid SVG size"}
-		} else {
-			w.mdMermaid.putLastSVG(blockKey, diagram)
+	case availW > 0:
+		block.layoutAsked = false
+		block.lastAvailW = availW
+		layoutMaxW = mermaidLayoutMaxWidth(availW)
+	case block.lastAvailW > 0:
+		layoutMaxW = mermaidLayoutMaxWidth(block.lastAvailW)
+	case !block.layoutAsked:
+		block.layoutAsked = true
+		waitForSize = true
+		services.Invalidate()
+	}
+
+	var (
+		diagram *scene.Scene
+		err     error
+	)
+	if waitForSize {
+		diagram = w.mdMermaid.lastScene(blockKey)
+	} else {
+		useUpdate := w.updateFn != nil || w.win != nil
+		notify := func() {
+			if useUpdate {
+				w.update(func() {})
+				return
+			}
+			services.Invalidate()
+		}
+		opts := mermaid.LayoutOptions{
+			FontSize: float64(theme.MermaidFontSize),
+			MaxWidth: layoutMaxW,
+		}
+		sc, renderErr, ready := w.mermaidRenderer().Get(src, opts, notify)
+		switch {
+		case !ready:
+			diagram = w.mdMermaid.lastScene(blockKey)
+		case renderErr != nil:
+			err = renderErr
+		case sc == nil || sc.Width <= 0 || sc.Height <= 0:
+			err = &mermaid.Error{Kind: mermaid.ErrFailed, Msg: "empty Mermaid scene size"}
+		default:
+			diagram = sc
+			w.mdMermaid.putLastScene(blockKey, diagram)
 		}
 	}
 
@@ -214,7 +238,7 @@ func (w *Workbench) mermaidCodeBlock(c *ui.Context, p *theme.Palette, scope stri
 	card.Children(func() {
 		w.mermaidCardHeader(c, p, b.Language, src, services, block, showDiagram, diagram != nil)
 		if showDiagram {
-			w.mermaidDiagramBody(c, p, services, block, diagram)
+			w.mermaidDiagramBody(c, p, services, diagram, availW)
 			return
 		}
 		b.Body(c)
@@ -276,67 +300,65 @@ func (w *Workbench) mermaidCardHeader(
 	})
 }
 
-func mermaidDiagramImage(c *ui.Context, p *theme.Palette, diagram *ui.SVG) ui.Element {
-	return ui.Image(c, diagram).
-		TextColor(p.Text).
-		Label(locales.MermaidCardLabel())
+func (w *Workbench) mermaidDiagramView(
+	c *ui.Context,
+	p *theme.Palette,
+	services ui.Services,
+	diagram *scene.Scene,
+	scale float64,
+) {
+	view := limumygo.View(c.Key("mermaid-view"), diagram, &limumygo.Options{
+		Look:  theme.MermaidLook(p),
+		Fonts: w.mermaidFonts(),
+		Scale: scale,
+	})
+	if diagram.Title == "" {
+		view.Label(locales.MermaidCardLabel())
+	}
+	view.Element().Shrink(0)
+	if it := view.Clicked(); it != nil && it.Link != "" && ui.SafeToOpen(it.Link) {
+		openServices := services
+		if openServices == (ui.Services{}) {
+			openServices = w.services
+		}
+		openServices.OpenURL(it.Link)
+	}
 }
 
 func (w *Workbench) mermaidDiagramBody(
 	c *ui.Context,
 	p *theme.Palette,
 	services ui.Services,
-	block *mermaidBlockState,
-	diagram *ui.SVG,
+	diagram *scene.Scene,
+	availW float32,
 ) {
-	winW, _ := c.Size()
-	if winW > 0 && winW != block.lastWinW {
-		if block.lastWinW != 0 {
-			services.Invalidate()
-		}
-		block.lastWinW = winW
-	}
-	if w.mdWidthVer != block.lastWidthVer {
-		block.lastWidthVer = w.mdWidthVer
-		services.Invalidate()
-	}
-
-	natW, natH := diagram.Size()
-	cardW := block.cardHandle.Bounds(c).W
-	availW := cardW - 2*theme.Hairline - 2*theme.Space12
-
-	var dispW, dispH float32
+	natW, natH := float32(diagram.Width), float32(diagram.Height)
+	scale := 1.0
+	needScroll := false
 	if availW > 0 {
-		block.layoutAsked = false
-		var needScroll bool
-		dispW, dispH, needScroll = mermaidDiagramSize(natW, natH, availW)
-		if needScroll {
-			ui.ScrollHorizontal(c.Key("mermaid-scroll")).AlignSelf(ui.Stretch).Children(func() {
-				ui.Row(c.Key("mermaid-scroll-row")).
-					Padding(theme.Space6, theme.Space12, theme.ScrollbarGutter, theme.Space12).
-					Shrink(0).Children(func() {
-					mermaidDiagramImage(c, p, diagram).Size(dispW, dispH).Shrink(0)
-				})
-			})
-			return
+		var dispW float32
+		dispW, _, needScroll = mermaidDiagramSize(natW, natH, availW)
+		if natW > 0 && dispW > 0 {
+			scale = float64(dispW / natW)
 		}
-	} else if !block.layoutAsked {
-		block.layoutAsked = true
-		services.Invalidate()
+	}
+
+	if needScroll {
+		ui.ScrollHorizontal(c.Key("mermaid-scroll")).AlignSelf(ui.Stretch).Children(func() {
+			ui.Row(c.Key("mermaid-scroll-row")).
+				Padding(theme.Space6, theme.Space12, theme.ScrollbarGutter, theme.Space12).
+				Shrink(0).Children(func() {
+				w.mermaidDiagramView(c, p, services, diagram, scale)
+			})
+		})
+		return
 	}
 
 	ui.Row(c.Key("mermaid-wrap")).
 		AlignSelf(ui.Stretch).
 		Justify(ui.Center).
 		Padding(theme.Space6, theme.Space12, theme.Space12, theme.Space12).Children(func() {
-		img := mermaidDiagramImage(c, p, diagram)
-		if availW > 0 {
-			img.Size(dispW, dispH).Shrink(0)
-			return
-		}
-		img.MaxWidthPercent(100).
-			AspectRatio(natW / natH).
-			Fit(ui.ScaleDown)
+		w.mermaidDiagramView(c, p, services, diagram, scale)
 	})
 }
 
@@ -364,6 +386,18 @@ func (w *Workbench) mermaidErrorBar(c *ui.Context, p *theme.Palette, b *mygomd.C
 		ui.Icon(c, icon).FontSize(theme.IconSmall).TextColor(fg).Shrink(0)
 		ui.Text(c, msg).FontSize(theme.FontSmall).TextColor(fg).Grow(1).MinWidth(0)
 	})
+}
+
+func mermaidLayoutMaxWidth(availW float32) float64 {
+	if availW <= 0 {
+		return 0
+	}
+	bucket := float64(theme.MermaidWidthBucket)
+	q := math.Floor(float64(availW)/bucket) * bucket
+	if q < bucket {
+		return bucket
+	}
+	return q
 }
 
 func mermaidDiagramSize(natW, natH, availW float32) (dispW, dispH float32, scroll bool) {
