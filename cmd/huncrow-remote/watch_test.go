@@ -257,7 +257,7 @@ func TestRemoteWatcherAtomicRenameAndSubsequentEdit(t *testing.T) {
 			t.Fatalf("Next waiting for atomic replace: %v", err)
 		}
 		for _, ev := range evs {
-			if ev.Path == "doc.txt" && (ev.Op == workspace.Modified || ev.Op == workspace.Created) {
+			if ev.Path == "doc.txt" && (ev.Op == workspace.Modified || ev.Op == workspace.Created || ev.Op == workspace.Renamed) {
 				sawAtomic = true
 			}
 		}

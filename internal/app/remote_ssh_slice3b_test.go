@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -37,7 +38,11 @@ func buildTestRemoteServerBinary(t *testing.T) string {
 			testRemoteBinErr = err
 			return
 		}
-		bin := filepath.Join(dir, "huncrow-remote")
+		binName := "huncrow-remote"
+		if runtime.GOOS == "windows" {
+			binName += ".exe"
+		}
+		bin := filepath.Join(dir, binName)
 		cmd := exec.Command("go", "build", "-o", bin, "../../cmd/huncrow-remote")
 		if out, err := cmd.CombinedOutput(); err != nil {
 			testRemoteBinErr = &exec.Error{Name: string(out), Err: err}
@@ -71,6 +76,9 @@ func (p *stdioPipeRWC) Close() error {
 
 func startTestRemoteSession(t *testing.T, authority string) *remotessh.Session {
 	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX huncrow-remote stdio integration test requires Unix host")
+	}
 	bin := buildTestRemoteServerBinary(t)
 	cmd := exec.Command(bin, "stdio")
 	stdin, err := cmd.StdinPipe()

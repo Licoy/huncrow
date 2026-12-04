@@ -110,6 +110,7 @@ type Conn struct {
 	inbound     *inbound
 	diagnostics agentDiagnostics
 	textOnly    bool
+	pathStyle   fsutil.PathStyle
 	ctx         context.Context
 	stop        context.CancelCauseFunc
 	done        chan struct{}
@@ -169,7 +170,7 @@ func Start(ctx context.Context, spec LaunchSpec, info ClientInfo, client Client,
 	connCtx, stop := context.WithCancelCause(context.Background())
 	c := &Conn{
 		inbound: inbound, diagnostics: diagnostics, ctx: connCtx, stop: stop, done: make(chan struct{}),
-		textOnly: options.textOnly, pending: make(map[uint64]*rpcResponse), writes: make(chan *rpcWrite),
+		textOnly: options.textOnly, pathStyle: options.pathStyle, pending: make(map[uint64]*rpcResponse), writes: make(chan *rpcWrite),
 	}
 	go c.run(p)
 	if err := c.initialize(ctx, info); err != nil {

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -211,7 +212,7 @@ func TestServerGitHandlersAndWatch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat temp file: %v", err)
 	}
-	if info.Mode().Perm() != 0o600 {
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Fatalf("temp file perm = %o, want 0600", info.Mode().Perm())
 	}
 	if err := client.rpc.Call(ctx, remoteproto.MethodGitRemove, remoteproto.GitRemoveParams{
@@ -303,6 +304,9 @@ func TestServerGitHandlersAndWatch(t *testing.T) {
 }
 
 func TestServerLSPHandlers(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("huncrow-remote Unix shell/process-group test requires Unix host")
+	}
 	wsDir := t.TempDir()
 	subDir := filepath.Join(wsDir, "backend", "pkg")
 	if err := os.MkdirAll(subDir, 0o755); err != nil {
@@ -471,6 +475,9 @@ func TestServerLSPHandlers(t *testing.T) {
 }
 
 func TestServerFormatHandlers(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("huncrow-remote Unix shell/process-group test requires Unix host")
+	}
 	wsDir := t.TempDir()
 	binDir := t.TempDir()
 
@@ -566,6 +573,9 @@ func TestServerFormatHandlers(t *testing.T) {
 }
 
 func TestServerACPHandlers(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("huncrow-remote Unix shell/process-group test requires Unix host")
+	}
 	wsDir := t.TempDir()
 	binDir := t.TempDir()
 	fakeACP := filepath.Join(binDir, "fake-acp")
@@ -846,8 +856,12 @@ func TestServerGitWriteTempBoundaryAndCleanup(t *testing.T) {
 	wsID := openRes.WorkspaceID
 
 	// Reject arbitrary directory outside allowed roots.
+	disallowedAbs := "/etc/huncrow-disallowed-test"
+	if runtime.GOOS == "windows" {
+		disallowedAbs = filepath.Join(filepath.VolumeName(openRes.Root)+string(filepath.Separator), "huncrow-disallowed-test")
+	}
 	for _, badDir := range []string{
-		"/etc/huncrow-disallowed-test",
+		disallowedAbs,
 		filepath.Join(openRes.Root, ".git"),
 		filepath.Join(openRes.Root, ".git", "hooks"),
 		filepath.Join(openRes.Root, "escape", "sub"),
@@ -882,6 +896,9 @@ func TestServerGitWriteTempBoundaryAndCleanup(t *testing.T) {
 }
 
 func TestServerShortLivedLSPAndACPNoMapLeak(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("huncrow-remote Unix shell/process-group test requires Unix host")
+	}
 	wsDir := t.TempDir()
 	binDir := t.TempDir()
 	fastBin := filepath.Join(binDir, "fast-exit")
@@ -970,6 +987,9 @@ func TestServerShortLivedLSPAndACPNoMapLeak(t *testing.T) {
 }
 
 func TestStreamProcessReapedBeforeOnExit(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("huncrow-remote Unix shell/process-group test requires Unix host")
+	}
 	binDir := t.TempDir()
 	fastBin := filepath.Join(binDir, "quick")
 	if err := os.WriteFile(fastBin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {

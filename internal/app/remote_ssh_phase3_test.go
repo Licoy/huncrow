@@ -525,6 +525,8 @@ func TestRemoteSSHPhase3CustomAPIProviderCommitMsg(t *testing.T) {
 		t.Fatal(err)
 	}
 	runTestGit(t, projDir, "init")
+	runTestGit(t, projDir, "config", "user.name", "Huncrow Test")
+	runTestGit(t, projDir, "config", "user.email", "test@huncrow.local")
 	if err := os.WriteFile(filepath.Join(projDir, "hello.go"), []byte("package hello\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

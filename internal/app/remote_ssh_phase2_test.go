@@ -119,6 +119,8 @@ func TestRemoteSSHPhase2TrustAndRestrictedMode(t *testing.T) {
 		t.Fatal(err)
 	}
 	runTestGit(t, projDir, "init")
+	runTestGit(t, projDir, "config", "user.name", "Huncrow Test")
+	runTestGit(t, projDir, "config", "user.email", "test@huncrow.local")
 	if err := os.WriteFile(filepath.Join(projDir, "main.go"), []byte("package main\nfunc main() {}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -224,6 +226,8 @@ func TestRemoteSSHPhase2GitMultiRepoWatchAndDiscard(t *testing.T) {
 			t.Fatal(err)
 		}
 		runTestGit(t, dir, "init")
+		runTestGit(t, dir, "config", "user.name", "Huncrow Test")
+		runTestGit(t, dir, "config", "user.email", "test@huncrow.local")
 		if err := os.WriteFile(filepath.Join(dir, "readme.txt"), []byte("v1\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}

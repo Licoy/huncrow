@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"path/filepath"
 )
 
 // NewSessionRequest describes the workspace and optional MCP servers for a new session.
@@ -149,7 +148,7 @@ func (c *Conn) ListSessions(ctx context.Context, req ListSessionsRequest) (ListS
 	if c.agent.AgentCapabilities.SessionCapabilities.List == nil {
 		return ListSessionsResponse{}, ErrNotSupported
 	}
-	if req.CWD != "" && !filepath.IsAbs(req.CWD) {
+	if req.CWD != "" && !c.pathStyle.IsAbs(req.CWD) {
 		return ListSessionsResponse{}, fmt.Errorf("acp: cwd must be absolute: %q", req.CWD)
 	}
 	var result ListSessionsResponse
@@ -168,14 +167,14 @@ func (c *Conn) ListSessions(ctx context.Context, req ListSessionsRequest) (ListS
 }
 
 func (c *Conn) sessionDirectories(cwd string, additional []string) ([]string, error) {
-	if !filepath.IsAbs(cwd) {
+	if !c.pathStyle.IsAbs(cwd) {
 		return nil, fmt.Errorf("acp: cwd must be absolute: %q", cwd)
 	}
 	if c.textOnly || c.agent.AgentCapabilities.SessionCapabilities.AdditionalDirectories == nil {
 		return nil, nil
 	}
 	for _, dir := range additional {
-		if !filepath.IsAbs(dir) {
+		if !c.pathStyle.IsAbs(dir) {
 			return nil, fmt.Errorf("acp: additional directory must be absolute: %q", dir)
 		}
 	}

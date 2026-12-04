@@ -96,12 +96,16 @@ func (w *linuxInotifyWatcher) registerInitial(ctx context.Context) error {
 	if !w.opts.Recursive {
 		return nil
 	}
-	return w.walkAndWatch(ctx, ".")
+	if _, err := w.walkAndWatch(ctx, ".", false); err != nil {
+		return err
+	}
+	return nil
 }
 
-func (w *linuxInotifyWatcher) walkAndWatch(ctx context.Context, baseRel string) error {
+func (w *linuxInotifyWatcher) walkAndWatch(ctx context.Context, baseRel string, emitCreated bool) ([]workspace.WatchEvent, error) {
 	baseAbs := w.absPath(baseRel)
-	return filepath.WalkDir(baseAbs, func(p string, d fs.DirEntry, walkErr error) error {
+	var created []workspace.WatchEvent
+	err := filepath.WalkDir(baseAbs, func(p string, d fs.DirEntry, walkErr error) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -114,17 +118,29 @@ func (w *linuxInotifyWatcher) walkAndWatch(ctx context.Context, baseRel string) 
 		if p == baseAbs {
 			return nil
 		}
-		// Never follow symlinks when registering recursive watches.
-		if d.Type()&fs.ModeSymlink != 0 || !d.IsDir() {
-			return nil
-		}
 		rel, err := filepath.Rel(w.root, p)
 		if err != nil {
 			return nil
 		}
 		rel = filepath.ToSlash(rel)
+		// Never follow symlinks when registering recursive watches.
+		if d.Type()&fs.ModeSymlink != 0 {
+			if emitCreated && (w.opts.Ignore == nil || !w.opts.Ignore(rel, false)) {
+				created = append(created, workspace.WatchEvent{Op: workspace.Created, Path: rel, IsDir: false})
+			}
+			return nil
+		}
+		if !d.IsDir() {
+			if emitCreated && (w.opts.Ignore == nil || !w.opts.Ignore(rel, false)) {
+				created = append(created, workspace.WatchEvent{Op: workspace.Created, Path: rel, IsDir: false})
+			}
+			return nil
+		}
 		if w.opts.Ignore != nil && w.opts.Ignore(rel, true) {
 			return filepath.SkipDir
+		}
+		if emitCreated {
+			created = append(created, workspace.WatchEvent{Op: workspace.Created, Path: rel, IsDir: true})
 		}
 		if err := w.addDir(rel); err != nil {
 			if errors.Is(err, workspace.ErrWatchLimit) {
@@ -138,6 +154,7 @@ func (w *linuxInotifyWatcher) walkAndWatch(ctx context.Context, baseRel string) 
 		}
 		return nil
 	})
+	return created, err
 }
 
 func (w *linuxInotifyWatcher) absPath(rel string) string {
@@ -332,7 +349,11 @@ func (w *linuxInotifyWatcher) syncWatches(raw []inotifyRawEvent, events []worksp
 				}
 				continue
 			}
-			if err := w.walkAndWatch(context.Background(), ev.Path); err != nil {
+			discovered, err := w.walkAndWatch(context.Background(), ev.Path, true)
+			if len(discovered) > 0 {
+				hints = append(hints, discovered...)
+			}
+			if err != nil {
 				if errors.Is(err, workspace.ErrWatchLimit) {
 					return hints, err
 				}

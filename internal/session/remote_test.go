@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"sync"
 	"testing"
@@ -232,7 +233,8 @@ func TestStateRemoteURIHashAndLoadWorkspaceStatBatch(t *testing.T) {
 			{Path: remoteRoot + "/sub", Group: 0},
 			{Path: "/etc/outside.go", Group: 0},
 			{Path: "/usr/local/go/src/fmt/print.go", External: true, Group: 1},
-			{Path: filepath.ToSlash(localShadow), External: true, Group: 1}, // Exists locally, NOT on remote -> must be pruned!
+			{Path: "/etc/remote-missing-external.go", External: true, Group: 1}, // Valid POSIX external path missing on remote -> pruned via StatExternal.
+			{Path: filepath.ToSlash(localShadow), External: true, Group: 1},     // Exists locally, NOT on remote -> must be pruned without hitting local disk!
 		},
 		Active: [2]int{1, 4},
 	}
@@ -250,8 +252,13 @@ func TestStateRemoteURIHashAndLoadWorkspaceStatBatch(t *testing.T) {
 	if !reflect.DeepEqual(loaded.Tabs, wantTabs) || loaded.Active != [2]int{0, 1} {
 		t.Fatalf("LoadWorkspace remote = (tabs=%+v, active=%v), want (tabs=%+v, active=[0 1])", loaded.Tabs, loaded.Active, wantTabs)
 	}
-	if backend.statBatchCalls != 1 || backend.statExtCalls != 2 {
-		t.Fatalf("backend calls = (statBatch=%d, statExt=%d), want (1, 2)", backend.statBatchCalls, backend.statExtCalls)
+	wantExtCalls := 3
+	if runtime.GOOS == "windows" {
+		// On Windows, filepath.ToSlash(localShadow) is "C:/..." which POSIXStyle rejects before calling StatExternal.
+		wantExtCalls = 2
+	}
+	if backend.statBatchCalls != 1 || backend.statExtCalls != wantExtCalls {
+		t.Fatalf("backend calls = (statBatch=%d, statExt=%d), want (1, %d)", backend.statBatchCalls, backend.statExtCalls, wantExtCalls)
 	}
 
 	// Local LoadWorkspace also works via StatBatch (pruning missing/dir/outside-link tabs).

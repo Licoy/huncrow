@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -456,10 +457,22 @@ func TestRemoteExternalDocumentNeverFallsBackToLocalOS(t *testing.T) {
 		t.Fatalf("remote external Save = %v, want ErrReadOnly+ErrPermission", err)
 	}
 
-	// Missing remote external file returns fs.ErrNotExist — NEVER falls back to localFile!
+	// Missing remote external file returns fs.ErrNotExist — NEVER falls back to local disk!
+	missingRemote := File{Path: "/etc/missing-remote-stdlib.go", Workspace: ws, ExternalRemote: true}
+	if _, err := missingRemote.Load(LoadOptions{}); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("ExternalRemote missing POSIX path on remote = %v, want fs.ErrNotExist", err)
+	}
+	// A path corresponding to a real local file must NEVER fall back to local os.Open
+	// (on Unix it is a valid POSIX path returning fs.ErrNotExist; on Windows it is not
+	// a POSIX absolute path and is rejected with fs.ErrInvalid before any disk access).
 	localShadow := File{Path: filepath.ToSlash(localFile), Workspace: ws, ExternalRemote: true}
-	if _, err := localShadow.Load(LoadOptions{}); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("ExternalRemote missing on remote fell back or returned unexpected err: %v", err)
+	_, shadowErr := localShadow.Load(LoadOptions{})
+	if runtime.GOOS == "windows" {
+		if !errors.Is(shadowErr, fs.ErrInvalid) {
+			t.Fatalf("ExternalRemote Windows drive path on POSIX remote = %v, want fs.ErrInvalid", shadowErr)
+		}
+	} else if !errors.Is(shadowErr, fs.ErrNotExist) {
+		t.Fatalf("ExternalRemote missing on remote fell back or returned unexpected err: %v", shadowErr)
 	}
 
 	// ExternalRemote with nil workspace or local workspace MUST NEVER read localFile.
