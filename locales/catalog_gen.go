@@ -25010,16 +25010,18 @@ func (msgs Messages) SettingAIProviders() string {
 	return Catalog.Format(msgs.locale, "settingAIProviders", nil)
 }
 
-// SettingAIProvidersHint says "Configures custom API endpoints and the models they provide."
+// SettingAIProvidersHint says "Configure OpenAI-compatible or Anthropic API services (currently used for Git commit message generation). API keys ar…"
 // in the language the app shows.
 //
-// Explains what the custom API provider setting configures.
+// Explains what the custom API provider setting configures and how API keys
+// are stored.
 func SettingAIProvidersHint() string { return In(i18n.Locale()).SettingAIProvidersHint() }
 
-// SettingAIProvidersHint says "Configures custom API endpoints and the models they provide."
+// SettingAIProvidersHint says "Configure OpenAI-compatible or Anthropic API services (currently used for Git commit message generation). API keys ar…"
 // in the language of msgs.
 //
-// Explains what the custom API provider setting configures.
+// Explains what the custom API provider setting configures and how API keys
+// are stored.
 func (msgs Messages) SettingAIProvidersHint() string {
 	return Catalog.Format(msgs.locale, "settingAIProvidersHint", nil)
 }
@@ -25812,6 +25814,1104 @@ func AiAgentInvalidCommand() string { return In(i18n.Locale()).AiAgentInvalidCom
 // executable or NUL byte.
 func (msgs Messages) AiAgentInvalidCommand() string {
 	return Catalog.Format(msgs.locale, "aiAgentInvalidCommand", nil)
+}
+
+// AiProviderAdd says "Add Provider"
+// in the language the app shows.
+//
+// Button and dialog title to add a custom AI API provider.
+func AiProviderAdd() string { return In(i18n.Locale()).AiProviderAdd() }
+
+// AiProviderAdd says "Add Provider"
+// in the language of msgs.
+//
+// Button and dialog title to add a custom AI API provider.
+func (msgs Messages) AiProviderAdd() string {
+	return Catalog.Format(msgs.locale, "aiProviderAdd", nil)
+}
+
+// AiProviderEdit says "Edit {name}"
+// in the language the app shows.
+//
+// Dialog title and accessible label for editing a custom AI API provider.
+func AiProviderEdit(name string) string { return In(i18n.Locale()).AiProviderEdit(name) }
+
+// AiProviderEdit says "Edit {name}"
+// in the language of msgs.
+//
+// Dialog title and accessible label for editing a custom AI API provider.
+func (msgs Messages) AiProviderEdit(name string) string {
+	return Catalog.Format(msgs.locale, "aiProviderEdit", map[string]any{"name": name})
+}
+
+// AiProviderEmpty says "No custom API providers configured yet."
+// in the language the app shows.
+//
+// Empty state hint inside the Custom API Providers card in AI settings.
+func AiProviderEmpty() string { return In(i18n.Locale()).AiProviderEmpty() }
+
+// AiProviderEmpty says "No custom API providers configured yet."
+// in the language of msgs.
+//
+// Empty state hint inside the Custom API Providers card in AI settings.
+func (msgs Messages) AiProviderEmpty() string {
+	return Catalog.Format(msgs.locale, "aiProviderEmpty", nil)
+}
+
+// AiProviderFormatChat says "OpenAI Chat"
+// in the language the app shows.
+//
+// Protocol label for OpenAI Chat Completions API format.
+func AiProviderFormatChat() string { return In(i18n.Locale()).AiProviderFormatChat() }
+
+// AiProviderFormatChat says "OpenAI Chat"
+// in the language of msgs.
+//
+// Protocol label for OpenAI Chat Completions API format.
+func (msgs Messages) AiProviderFormatChat() string {
+	return Catalog.Format(msgs.locale, "aiProviderFormatChat", nil)
+}
+
+// AiProviderFormatResponses says "OpenAI Responses"
+// in the language the app shows.
+//
+// Protocol label for OpenAI Responses API format.
+func AiProviderFormatResponses() string { return In(i18n.Locale()).AiProviderFormatResponses() }
+
+// AiProviderFormatResponses says "OpenAI Responses"
+// in the language of msgs.
+//
+// Protocol label for OpenAI Responses API format.
+func (msgs Messages) AiProviderFormatResponses() string {
+	return Catalog.Format(msgs.locale, "aiProviderFormatResponses", nil)
+}
+
+// AiProviderFormatAnthropic says "Anthropic"
+// in the language the app shows.
+//
+// Protocol label for Anthropic Messages API format.
+func AiProviderFormatAnthropic() string { return In(i18n.Locale()).AiProviderFormatAnthropic() }
+
+// AiProviderFormatAnthropic says "Anthropic"
+// in the language of msgs.
+//
+// Protocol label for Anthropic Messages API format.
+func (msgs Messages) AiProviderFormatAnthropic() string {
+	return Catalog.Format(msgs.locale, "aiProviderFormatAnthropic", nil)
+}
+
+// AiProviderNoModel says "No default model"
+// in the language the app shows.
+//
+// Secondary text shown on a provider row when no default model is
+// configured.
+func AiProviderNoModel() string { return In(i18n.Locale()).AiProviderNoModel() }
+
+// AiProviderNoModel says "No default model"
+// in the language of msgs.
+//
+// Secondary text shown on a provider row when no default model is
+// configured.
+func (msgs Messages) AiProviderNoModel() string {
+	return Catalog.Format(msgs.locale, "aiProviderNoModel", nil)
+}
+
+// AiProviderKeySaved says "API key saved"
+// in the language the app shows.
+//
+// Badge text indicating an API key is stored in the system keychain.
+func AiProviderKeySaved() string { return In(i18n.Locale()).AiProviderKeySaved() }
+
+// AiProviderKeySaved says "API key saved"
+// in the language of msgs.
+//
+// Badge text indicating an API key is stored in the system keychain.
+func (msgs Messages) AiProviderKeySaved() string {
+	return Catalog.Format(msgs.locale, "aiProviderKeySaved", nil)
+}
+
+// AiProviderKeyNone says "No API key"
+// in the language the app shows.
+//
+// Badge text indicating no API key is configured for the provider.
+func AiProviderKeyNone() string { return In(i18n.Locale()).AiProviderKeyNone() }
+
+// AiProviderKeyNone says "No API key"
+// in the language of msgs.
+//
+// Badge text indicating no API key is configured for the provider.
+func (msgs Messages) AiProviderKeyNone() string {
+	return Catalog.Format(msgs.locale, "aiProviderKeyNone", nil)
+}
+
+// AiProviderTestConnection says "Test Connection"
+// in the language the app shows.
+//
+// Action label to test connectivity and credentials for a custom API
+// provider.
+func AiProviderTestConnection() string { return In(i18n.Locale()).AiProviderTestConnection() }
+
+// AiProviderTestConnection says "Test Connection"
+// in the language of msgs.
+//
+// Action label to test connectivity and credentials for a custom API
+// provider.
+func (msgs Messages) AiProviderTestConnection() string {
+	return Catalog.Format(msgs.locale, "aiProviderTestConnection", nil)
+}
+
+// AiProviderCancelTest says "Cancel Test"
+// in the language the app shows.
+//
+// Button label to cancel an in-flight custom API provider connection test.
+func AiProviderCancelTest() string { return In(i18n.Locale()).AiProviderCancelTest() }
+
+// AiProviderCancelTest says "Cancel Test"
+// in the language of msgs.
+//
+// Button label to cancel an in-flight custom API provider connection test.
+func (msgs Messages) AiProviderCancelTest() string {
+	return Catalog.Format(msgs.locale, "aiProviderCancelTest", nil)
+}
+
+// AiProviderTesting says "Testing…"
+// in the language the app shows.
+//
+// Status text shown while testing a custom API provider connection.
+func AiProviderTesting() string { return In(i18n.Locale()).AiProviderTesting() }
+
+// AiProviderTesting says "Testing…"
+// in the language of msgs.
+//
+// Status text shown while testing a custom API provider connection.
+func (msgs Messages) AiProviderTesting() string {
+	return Catalog.Format(msgs.locale, "aiProviderTesting", nil)
+}
+
+// AiProviderTestSuccess says "Connected"
+// in the language the app shows.
+//
+// Status text shown when a custom API provider connection test succeeds.
+func AiProviderTestSuccess() string { return In(i18n.Locale()).AiProviderTestSuccess() }
+
+// AiProviderTestSuccess says "Connected"
+// in the language of msgs.
+//
+// Status text shown when a custom API provider connection test succeeds.
+func (msgs Messages) AiProviderTestSuccess() string {
+	return Catalog.Format(msgs.locale, "aiProviderTestSuccess", nil)
+}
+
+// AiProviderTestFailed says "Test failed"
+// in the language the app shows.
+//
+// Short status label shown on a provider row when a connection test fails.
+func AiProviderTestFailed() string { return In(i18n.Locale()).AiProviderTestFailed() }
+
+// AiProviderTestFailed says "Test failed"
+// in the language of msgs.
+//
+// Short status label shown on a provider row when a connection test fails.
+func (msgs Messages) AiProviderTestFailed() string {
+	return Catalog.Format(msgs.locale, "aiProviderTestFailed", nil)
+}
+
+// AiProviderDeleteConfirm says "Delete provider {name}?"
+// in the language the app shows.
+//
+// Confirmation dialog title before deleting a custom API provider.
+func AiProviderDeleteConfirm(name string) string {
+	return In(i18n.Locale()).AiProviderDeleteConfirm(name)
+}
+
+// AiProviderDeleteConfirm says "Delete provider {name}?"
+// in the language of msgs.
+//
+// Confirmation dialog title before deleting a custom API provider.
+func (msgs Messages) AiProviderDeleteConfirm(name string) string {
+	return Catalog.Format(msgs.locale, "aiProviderDeleteConfirm", map[string]any{"name": name})
+}
+
+// AiProviderDeleteConfirmBody says "This removes the provider configuration and deletes any saved API key from the system keychain."
+// in the language the app shows.
+//
+// Confirmation dialog body explaining that deleting a provider also removes
+// its stored API key.
+func AiProviderDeleteConfirmBody() string { return In(i18n.Locale()).AiProviderDeleteConfirmBody() }
+
+// AiProviderDeleteConfirmBody says "This removes the provider configuration and deletes any saved API key from the system keychain."
+// in the language of msgs.
+//
+// Confirmation dialog body explaining that deleting a provider also removes
+// its stored API key.
+func (msgs Messages) AiProviderDeleteConfirmBody() string {
+	return Catalog.Format(msgs.locale, "aiProviderDeleteConfirmBody", nil)
+}
+
+// AiProviderDeleteFailed says "Could not delete provider: {reason}"
+// in the language the app shows.
+//
+// Toast error shown when deleting a custom API provider fails.
+func AiProviderDeleteFailed(reason string) string {
+	return In(i18n.Locale()).AiProviderDeleteFailed(reason)
+}
+
+// AiProviderDeleteFailed says "Could not delete provider: {reason}"
+// in the language of msgs.
+//
+// Toast error shown when deleting a custom API provider fails.
+func (msgs Messages) AiProviderDeleteFailed(reason string) string {
+	return Catalog.Format(msgs.locale, "aiProviderDeleteFailed", map[string]any{"reason": reason})
+}
+
+// AiProviderDeleteKeyCleanupFailed says "Provider deleted, but its API key could not be removed from the system keychain."
+// in the language the app shows.
+//
+// Non-blocking warning toast shown when a provider is deleted from settings
+// but removing its API key from the system keychain fails.
+func AiProviderDeleteKeyCleanupFailed() string {
+	return In(i18n.Locale()).AiProviderDeleteKeyCleanupFailed()
+}
+
+// AiProviderDeleteKeyCleanupFailed says "Provider deleted, but its API key could not be removed from the system keychain."
+// in the language of msgs.
+//
+// Non-blocking warning toast shown when a provider is deleted from settings
+// but removing its API key from the system keychain fails.
+func (msgs Messages) AiProviderDeleteKeyCleanupFailed() string {
+	return Catalog.Format(msgs.locale, "aiProviderDeleteKeyCleanupFailed", nil)
+}
+
+// AiProviderClearKeyCleanupFailed says "Provider saved, but the previous API key could not be removed from the system keychain."
+// in the language the app shows.
+//
+// Non-blocking warning toast shown when clearing a provider API key
+// succeeds in settings but removing the old key from the system keychain
+// fails.
+func AiProviderClearKeyCleanupFailed() string {
+	return In(i18n.Locale()).AiProviderClearKeyCleanupFailed()
+}
+
+// AiProviderClearKeyCleanupFailed says "Provider saved, but the previous API key could not be removed from the system keychain."
+// in the language of msgs.
+//
+// Non-blocking warning toast shown when clearing a provider API key
+// succeeds in settings but removing the old key from the system keychain
+// fails.
+func (msgs Messages) AiProviderClearKeyCleanupFailed() string {
+	return Catalog.Format(msgs.locale, "aiProviderClearKeyCleanupFailed", nil)
+}
+
+// AiProviderModifiedElsewhere says "This provider was modified in another window. Reopen the dialog to edit the latest version."
+// in the language the app shows.
+//
+// Error message shown inside the provider form when saving an entry that
+// was changed or deleted in another window.
+func AiProviderModifiedElsewhere() string { return In(i18n.Locale()).AiProviderModifiedElsewhere() }
+
+// AiProviderModifiedElsewhere says "This provider was modified in another window. Reopen the dialog to edit the latest version."
+// in the language of msgs.
+//
+// Error message shown inside the provider form when saving an entry that
+// was changed or deleted in another window.
+func (msgs Messages) AiProviderModifiedElsewhere() string {
+	return Catalog.Format(msgs.locale, "aiProviderModifiedElsewhere", nil)
+}
+
+// AiProviderTipID says "ID: {id}"
+// in the language the app shows.
+//
+// Tooltip line showing the custom API provider identifier.
+func AiProviderTipID(id string) string { return In(i18n.Locale()).AiProviderTipID(id) }
+
+// AiProviderTipID says "ID: {id}"
+// in the language of msgs.
+//
+// Tooltip line showing the custom API provider identifier.
+func (msgs Messages) AiProviderTipID(id string) string {
+	return Catalog.Format(msgs.locale, "aiProviderTipID", map[string]any{"id": id})
+}
+
+// AiProviderTipURL says "Base URL: {url}"
+// in the language the app shows.
+//
+// Tooltip line showing the custom API provider Base URL.
+func AiProviderTipURL(url string) string { return In(i18n.Locale()).AiProviderTipURL(url) }
+
+// AiProviderTipURL says "Base URL: {url}"
+// in the language of msgs.
+//
+// Tooltip line showing the custom API provider Base URL.
+func (msgs Messages) AiProviderTipURL(url string) string {
+	return Catalog.Format(msgs.locale, "aiProviderTipURL", map[string]any{"url": url})
+}
+
+// AiProviderName says "Name"
+// in the language the app shows.
+//
+// Form field label for a custom API provider display name.
+func AiProviderName() string { return In(i18n.Locale()).AiProviderName() }
+
+// AiProviderName says "Name"
+// in the language of msgs.
+//
+// Form field label for a custom API provider display name.
+func (msgs Messages) AiProviderName() string {
+	return Catalog.Format(msgs.locale, "aiProviderName", nil)
+}
+
+// AiProviderNamePlaceholder says "OpenAI / DeepSeek / Ollama"
+// in the language the app shows.
+//
+// Placeholder text for the custom API provider name field.
+func AiProviderNamePlaceholder() string { return In(i18n.Locale()).AiProviderNamePlaceholder() }
+
+// AiProviderNamePlaceholder says "OpenAI / DeepSeek / Ollama"
+// in the language of msgs.
+//
+// Placeholder text for the custom API provider name field.
+func (msgs Messages) AiProviderNamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "aiProviderNamePlaceholder", nil)
+}
+
+// AiProviderNameRequired says "Enter a provider name."
+// in the language the app shows.
+//
+// Validation error when the provider name is empty.
+func AiProviderNameRequired() string { return In(i18n.Locale()).AiProviderNameRequired() }
+
+// AiProviderNameRequired says "Enter a provider name."
+// in the language of msgs.
+//
+// Validation error when the provider name is empty.
+func (msgs Messages) AiProviderNameRequired() string {
+	return Catalog.Format(msgs.locale, "aiProviderNameRequired", nil)
+}
+
+// AiProviderFormat says "Protocol"
+// in the language the app shows.
+//
+// Form field label for choosing the custom API provider protocol.
+func AiProviderFormat() string { return In(i18n.Locale()).AiProviderFormat() }
+
+// AiProviderFormat says "Protocol"
+// in the language of msgs.
+//
+// Form field label for choosing the custom API provider protocol.
+func (msgs Messages) AiProviderFormat() string {
+	return Catalog.Format(msgs.locale, "aiProviderFormat", nil)
+}
+
+// AiProviderBaseURL says "Base URL"
+// in the language the app shows.
+//
+// Form field label for the custom API provider Base URL.
+func AiProviderBaseURL() string { return In(i18n.Locale()).AiProviderBaseURL() }
+
+// AiProviderBaseURL says "Base URL"
+// in the language of msgs.
+//
+// Form field label for the custom API provider Base URL.
+func (msgs Messages) AiProviderBaseURL() string {
+	return Catalog.Format(msgs.locale, "aiProviderBaseURL", nil)
+}
+
+// AiProviderURLRequired says "Enter a Base URL."
+// in the language the app shows.
+//
+// Validation error when the Base URL is empty.
+func AiProviderURLRequired() string { return In(i18n.Locale()).AiProviderURLRequired() }
+
+// AiProviderURLRequired says "Enter a Base URL."
+// in the language of msgs.
+//
+// Validation error when the Base URL is empty.
+func (msgs Messages) AiProviderURLRequired() string {
+	return Catalog.Format(msgs.locale, "aiProviderURLRequired", nil)
+}
+
+// AiProviderURLInvalid says "Enter a valid http:// or https:// URL with a host."
+// in the language the app shows.
+//
+// Validation error when the Base URL is malformed or missing scheme/host.
+func AiProviderURLInvalid() string { return In(i18n.Locale()).AiProviderURLInvalid() }
+
+// AiProviderURLInvalid says "Enter a valid http:// or https:// URL with a host."
+// in the language of msgs.
+//
+// Validation error when the Base URL is malformed or missing scheme/host.
+func (msgs Messages) AiProviderURLInvalid() string {
+	return Catalog.Format(msgs.locale, "aiProviderURLInvalid", nil)
+}
+
+// AiProviderURLUserinfo says "Base URL must not embed credentials (user:pass@)."
+// in the language the app shows.
+//
+// Validation error when the Base URL embeds userinfo credentials.
+func AiProviderURLUserinfo() string { return In(i18n.Locale()).AiProviderURLUserinfo() }
+
+// AiProviderURLUserinfo says "Base URL must not embed credentials (user:pass@)."
+// in the language of msgs.
+//
+// Validation error when the Base URL embeds userinfo credentials.
+func (msgs Messages) AiProviderURLUserinfo() string {
+	return Catalog.Format(msgs.locale, "aiProviderURLUserinfo", nil)
+}
+
+// AiProviderURLQueryCredential says "Base URL must not include credentials in query parameters; use the API Key field instead."
+// in the language the app shows.
+//
+// Validation error when the Base URL contains credential-like query
+// parameters such as api_key or token.
+func AiProviderURLQueryCredential() string { return In(i18n.Locale()).AiProviderURLQueryCredential() }
+
+// AiProviderURLQueryCredential says "Base URL must not include credentials in query parameters; use the API Key field instead."
+// in the language of msgs.
+//
+// Validation error when the Base URL contains credential-like query
+// parameters such as api_key or token.
+func (msgs Messages) AiProviderURLQueryCredential() string {
+	return Catalog.Format(msgs.locale, "aiProviderURLQueryCredential", nil)
+}
+
+// AiProviderAPIKey says "API Key"
+// in the language the app shows.
+//
+// Form field label for the custom API provider API key.
+func AiProviderAPIKey() string { return In(i18n.Locale()).AiProviderAPIKey() }
+
+// AiProviderAPIKey says "API Key"
+// in the language of msgs.
+//
+// Form field label for the custom API provider API key.
+func (msgs Messages) AiProviderAPIKey() string {
+	return Catalog.Format(msgs.locale, "aiProviderAPIKey", nil)
+}
+
+// AiProviderKeyPlaceholder says "sk-… (optional for local services)"
+// in the language the app shows.
+//
+// Placeholder for the API Key field when no key is currently stored.
+func AiProviderKeyPlaceholder() string { return In(i18n.Locale()).AiProviderKeyPlaceholder() }
+
+// AiProviderKeyPlaceholder says "sk-… (optional for local services)"
+// in the language of msgs.
+//
+// Placeholder for the API Key field when no key is currently stored.
+func (msgs Messages) AiProviderKeyPlaceholder() string {
+	return Catalog.Format(msgs.locale, "aiProviderKeyPlaceholder", nil)
+}
+
+// AiProviderKeyStoredPlaceholder says "Saved in system keychain (leave blank to keep)"
+// in the language the app shows.
+//
+// Placeholder for the API Key field when editing a provider with a saved
+// key.
+func AiProviderKeyStoredPlaceholder() string {
+	return In(i18n.Locale()).AiProviderKeyStoredPlaceholder()
+}
+
+// AiProviderKeyStoredPlaceholder says "Saved in system keychain (leave blank to keep)"
+// in the language of msgs.
+//
+// Placeholder for the API Key field when editing a provider with a saved
+// key.
+func (msgs Messages) AiProviderKeyStoredPlaceholder() string {
+	return Catalog.Format(msgs.locale, "aiProviderKeyStoredPlaceholder", nil)
+}
+
+// AiProviderKeyHint says "Stored only in the system keychain, never written to settings.json. Leave blank for local services such as Ollama."
+// in the language the app shows.
+//
+// Hint text below the API Key field explaining secure keychain storage.
+func AiProviderKeyHint() string { return In(i18n.Locale()).AiProviderKeyHint() }
+
+// AiProviderKeyHint says "Stored only in the system keychain, never written to settings.json. Leave blank for local services such as Ollama."
+// in the language of msgs.
+//
+// Hint text below the API Key field explaining secure keychain storage.
+func (msgs Messages) AiProviderKeyHint() string {
+	return Catalog.Format(msgs.locale, "aiProviderKeyHint", nil)
+}
+
+// AiProviderKeyClearedHint says "Saved API key will be removed when you save."
+// in the language the app shows.
+//
+// Notice shown after clicking Clear Key before saving the provider form.
+func AiProviderKeyClearedHint() string { return In(i18n.Locale()).AiProviderKeyClearedHint() }
+
+// AiProviderKeyClearedHint says "Saved API key will be removed when you save."
+// in the language of msgs.
+//
+// Notice shown after clicking Clear Key before saving the provider form.
+func (msgs Messages) AiProviderKeyClearedHint() string {
+	return Catalog.Format(msgs.locale, "aiProviderKeyClearedHint", nil)
+}
+
+// AiProviderKeyInvalid says "API key is too long or contains invalid characters."
+// in the language the app shows.
+//
+// Validation error when the entered API key exceeds length limits or
+// contains control characters.
+func AiProviderKeyInvalid() string { return In(i18n.Locale()).AiProviderKeyInvalid() }
+
+// AiProviderKeyInvalid says "API key is too long or contains invalid characters."
+// in the language of msgs.
+//
+// Validation error when the entered API key exceeds length limits or
+// contains control characters.
+func (msgs Messages) AiProviderKeyInvalid() string {
+	return Catalog.Format(msgs.locale, "aiProviderKeyInvalid", nil)
+}
+
+// AiProviderShowKey says "Show API Key"
+// in the language the app shows.
+//
+// Tooltip and accessible label for revealing the masked API Key input.
+func AiProviderShowKey() string { return In(i18n.Locale()).AiProviderShowKey() }
+
+// AiProviderShowKey says "Show API Key"
+// in the language of msgs.
+//
+// Tooltip and accessible label for revealing the masked API Key input.
+func (msgs Messages) AiProviderShowKey() string {
+	return Catalog.Format(msgs.locale, "aiProviderShowKey", nil)
+}
+
+// AiProviderHideKey says "Hide API Key"
+// in the language the app shows.
+//
+// Tooltip and accessible label for masking the API Key input.
+func AiProviderHideKey() string { return In(i18n.Locale()).AiProviderHideKey() }
+
+// AiProviderHideKey says "Hide API Key"
+// in the language of msgs.
+//
+// Tooltip and accessible label for masking the API Key input.
+func (msgs Messages) AiProviderHideKey() string {
+	return Catalog.Format(msgs.locale, "aiProviderHideKey", nil)
+}
+
+// AiProviderClearKey says "Clear Key"
+// in the language the app shows.
+//
+// Compact button to remove a saved API key when editing a provider.
+func AiProviderClearKey() string { return In(i18n.Locale()).AiProviderClearKey() }
+
+// AiProviderClearKey says "Clear Key"
+// in the language of msgs.
+//
+// Compact button to remove a saved API key when editing a provider.
+func (msgs Messages) AiProviderClearKey() string {
+	return Catalog.Format(msgs.locale, "aiProviderClearKey", nil)
+}
+
+// AiProviderKeepKey says "Undo"
+// in the language the app shows.
+//
+// Compact button to undo clearing a saved API key before saving.
+func AiProviderKeepKey() string { return In(i18n.Locale()).AiProviderKeepKey() }
+
+// AiProviderKeepKey says "Undo"
+// in the language of msgs.
+//
+// Compact button to undo clearing a saved API key before saving.
+func (msgs Messages) AiProviderKeepKey() string {
+	return Catalog.Format(msgs.locale, "aiProviderKeepKey", nil)
+}
+
+// AiProviderModel says "Default Model"
+// in the language the app shows.
+//
+// Form field label for the custom API provider default model ID.
+func AiProviderModel() string { return In(i18n.Locale()).AiProviderModel() }
+
+// AiProviderModel says "Default Model"
+// in the language of msgs.
+//
+// Form field label for the custom API provider default model ID.
+func (msgs Messages) AiProviderModel() string {
+	return Catalog.Format(msgs.locale, "aiProviderModel", nil)
+}
+
+// AiProviderModelPlaceholder says "e.g. gpt-4o-mini / claude-sonnet-4-5"
+// in the language the app shows.
+//
+// Placeholder text for the default model input.
+func AiProviderModelPlaceholder() string { return In(i18n.Locale()).AiProviderModelPlaceholder() }
+
+// AiProviderModelPlaceholder says "e.g. gpt-4o-mini / claude-sonnet-4-5"
+// in the language of msgs.
+//
+// Placeholder text for the default model input.
+func (msgs Messages) AiProviderModelPlaceholder() string {
+	return Catalog.Format(msgs.locale, "aiProviderModelPlaceholder", nil)
+}
+
+// AiProviderModelHint says "Type any model ID or pick one after fetching from /models."
+// in the language the app shows.
+//
+// Hint text below the default model field.
+func AiProviderModelHint() string { return In(i18n.Locale()).AiProviderModelHint() }
+
+// AiProviderModelHint says "Type any model ID or pick one after fetching from /models."
+// in the language of msgs.
+//
+// Hint text below the default model field.
+func (msgs Messages) AiProviderModelHint() string {
+	return Catalog.Format(msgs.locale, "aiProviderModelHint", nil)
+}
+
+// AiProviderModelInvalid says "Model ID contains invalid characters."
+// in the language the app shows.
+//
+// Validation error when the model ID contains control characters.
+func AiProviderModelInvalid() string { return In(i18n.Locale()).AiProviderModelInvalid() }
+
+// AiProviderModelInvalid says "Model ID contains invalid characters."
+// in the language of msgs.
+//
+// Validation error when the model ID contains control characters.
+func (msgs Messages) AiProviderModelInvalid() string {
+	return Catalog.Format(msgs.locale, "aiProviderModelInvalid", nil)
+}
+
+// AiProviderChooseModel says "Choose Cached Model"
+// in the language the app shows.
+//
+// Tooltip and accessible label for toggling the cached model dropdown.
+func AiProviderChooseModel() string { return In(i18n.Locale()).AiProviderChooseModel() }
+
+// AiProviderChooseModel says "Choose Cached Model"
+// in the language of msgs.
+//
+// Tooltip and accessible label for toggling the cached model dropdown.
+func (msgs Messages) AiProviderChooseModel() string {
+	return Catalog.Format(msgs.locale, "aiProviderChooseModel", nil)
+}
+
+// AiProviderFetchModels says "Fetch Model List"
+// in the language the app shows.
+//
+// Tooltip and accessible label for fetching models from the provider
+// /models endpoint.
+func AiProviderFetchModels() string { return In(i18n.Locale()).AiProviderFetchModels() }
+
+// AiProviderFetchModels says "Fetch Model List"
+// in the language of msgs.
+//
+// Tooltip and accessible label for fetching models from the provider
+// /models endpoint.
+func (msgs Messages) AiProviderFetchModels() string {
+	return Catalog.Format(msgs.locale, "aiProviderFetchModels", nil)
+}
+
+// AiProviderFetchingModels says "Fetching models…"
+// in the language the app shows.
+//
+// Status text shown while fetching models from /models.
+func AiProviderFetchingModels() string { return In(i18n.Locale()).AiProviderFetchingModels() }
+
+// AiProviderFetchingModels says "Fetching models…"
+// in the language of msgs.
+//
+// Status text shown while fetching models from /models.
+func (msgs Messages) AiProviderFetchingModels() string {
+	return Catalog.Format(msgs.locale, "aiProviderFetchingModels", nil)
+}
+
+// AiProviderFetchedModels says "Fetched {count, plural, one {# model} other {# models}}"
+// in the language the app shows.
+//
+// Status text shown after successfully fetching models from /models.
+func AiProviderFetchedModels(count int) string {
+	return In(i18n.Locale()).AiProviderFetchedModels(count)
+}
+
+// AiProviderFetchedModels says "Fetched {count, plural, one {# model} other {# models}}"
+// in the language of msgs.
+//
+// Status text shown after successfully fetching models from /models.
+func (msgs Messages) AiProviderFetchedModels(count int) string {
+	return Catalog.Format(msgs.locale, "aiProviderFetchedModels", map[string]any{"count": count})
+}
+
+// AiProviderFetchedModelsEmpty says "No chat models returned by /models."
+// in the language the app shows.
+//
+// Status text shown when /models returns no usable chat models.
+func AiProviderFetchedModelsEmpty() string { return In(i18n.Locale()).AiProviderFetchedModelsEmpty() }
+
+// AiProviderFetchedModelsEmpty says "No chat models returned by /models."
+// in the language of msgs.
+//
+// Status text shown when /models returns no usable chat models.
+func (msgs Messages) AiProviderFetchedModelsEmpty() string {
+	return Catalog.Format(msgs.locale, "aiProviderFetchedModelsEmpty", nil)
+}
+
+// AiProviderAdvanced says "Advanced Options"
+// in the language the app shows.
+//
+// Collapsible disclosure label for advanced provider settings.
+func AiProviderAdvanced() string { return In(i18n.Locale()).AiProviderAdvanced() }
+
+// AiProviderAdvanced says "Advanced Options"
+// in the language of msgs.
+//
+// Collapsible disclosure label for advanced provider settings.
+func (msgs Messages) AiProviderAdvanced() string {
+	return Catalog.Format(msgs.locale, "aiProviderAdvanced", nil)
+}
+
+// AiProviderHeaders says "Custom Headers"
+// in the language the app shows.
+//
+// Form field label for custom HTTP headers sent with provider requests.
+func AiProviderHeaders() string { return In(i18n.Locale()).AiProviderHeaders() }
+
+// AiProviderHeaders says "Custom Headers"
+// in the language of msgs.
+//
+// Form field label for custom HTTP headers sent with provider requests.
+func (msgs Messages) AiProviderHeaders() string {
+	return Catalog.Format(msgs.locale, "aiProviderHeaders", nil)
+}
+
+// AiProviderHeadersPlaceholder says "X-Custom-Header: value"
+// in the language the app shows.
+//
+// Placeholder example for the custom headers textarea.
+func AiProviderHeadersPlaceholder() string { return In(i18n.Locale()).AiProviderHeadersPlaceholder() }
+
+// AiProviderHeadersPlaceholder says "X-Custom-Header: value"
+// in the language of msgs.
+//
+// Placeholder example for the custom headers textarea.
+func (msgs Messages) AiProviderHeadersPlaceholder() string {
+	return Catalog.Format(msgs.locale, "aiProviderHeadersPlaceholder", nil)
+}
+
+// AiProviderHeadersHint says "One header per line as Key: Value. Authorization and X-Api-Key are not allowed here."
+// in the language the app shows.
+//
+// Hint text below the custom headers textarea.
+func AiProviderHeadersHint() string { return In(i18n.Locale()).AiProviderHeadersHint() }
+
+// AiProviderHeadersHint says "One header per line as Key: Value. Authorization and X-Api-Key are not allowed here."
+// in the language of msgs.
+//
+// Hint text below the custom headers textarea.
+func (msgs Messages) AiProviderHeadersHint() string {
+	return Catalog.Format(msgs.locale, "aiProviderHeadersHint", nil)
+}
+
+// AiProviderHeadersSyntaxErr says "Use Key: Value format, one header per line."
+// in the language the app shows.
+//
+// Validation error when a custom header line is missing a colon.
+func AiProviderHeadersSyntaxErr() string { return In(i18n.Locale()).AiProviderHeadersSyntaxErr() }
+
+// AiProviderHeadersSyntaxErr says "Use Key: Value format, one header per line."
+// in the language of msgs.
+//
+// Validation error when a custom header line is missing a colon.
+func (msgs Messages) AiProviderHeadersSyntaxErr() string {
+	return Catalog.Format(msgs.locale, "aiProviderHeadersSyntaxErr", nil)
+}
+
+// AiProviderHeadersInvalidName says "Header name contains invalid characters."
+// in the language the app shows.
+//
+// Validation error when a custom header name is empty or not a valid HTTP
+// token.
+func AiProviderHeadersInvalidName() string { return In(i18n.Locale()).AiProviderHeadersInvalidName() }
+
+// AiProviderHeadersInvalidName says "Header name contains invalid characters."
+// in the language of msgs.
+//
+// Validation error when a custom header name is empty or not a valid HTTP
+// token.
+func (msgs Messages) AiProviderHeadersInvalidName() string {
+	return Catalog.Format(msgs.locale, "aiProviderHeadersInvalidName", nil)
+}
+
+// AiProviderHeadersForbidden says "Authorization and X-Api-Key are forbidden in custom headers; use the API Key field instead."
+// in the language the app shows.
+//
+// Validation error when custom headers attempt to set Authorization or
+// X-Api-Key.
+func AiProviderHeadersForbidden() string { return In(i18n.Locale()).AiProviderHeadersForbidden() }
+
+// AiProviderHeadersForbidden says "Authorization and X-Api-Key are forbidden in custom headers; use the API Key field instead."
+// in the language of msgs.
+//
+// Validation error when custom headers attempt to set Authorization or
+// X-Api-Key.
+func (msgs Messages) AiProviderHeadersForbidden() string {
+	return Catalog.Format(msgs.locale, "aiProviderHeadersForbidden", nil)
+}
+
+// AiProviderHeadersInvalidValue says "Header value must not contain line breaks or NUL characters."
+// in the language the app shows.
+//
+// Validation error when a custom header value contains CR, LF, or NUL.
+func AiProviderHeadersInvalidValue() string { return In(i18n.Locale()).AiProviderHeadersInvalidValue() }
+
+// AiProviderHeadersInvalidValue says "Header value must not contain line breaks or NUL characters."
+// in the language of msgs.
+//
+// Validation error when a custom header value contains CR, LF, or NUL.
+func (msgs Messages) AiProviderHeadersInvalidValue() string {
+	return Catalog.Format(msgs.locale, "aiProviderHeadersInvalidValue", nil)
+}
+
+// AiProviderHeadersDuplicate says "Duplicate header name."
+// in the language the app shows.
+//
+// Validation error when the same custom header name is defined more than
+// once.
+func AiProviderHeadersDuplicate() string { return In(i18n.Locale()).AiProviderHeadersDuplicate() }
+
+// AiProviderHeadersDuplicate says "Duplicate header name."
+// in the language of msgs.
+//
+// Validation error when the same custom header name is defined more than
+// once.
+func (msgs Messages) AiProviderHeadersDuplicate() string {
+	return Catalog.Format(msgs.locale, "aiProviderHeadersDuplicate", nil)
+}
+
+// AiProviderLegacyMaxTokens says "Use legacy max_tokens parameter"
+// in the language the app shows.
+//
+// Checkbox label for sending legacy max_tokens instead of
+// max_completion_tokens on OpenAI Chat.
+func AiProviderLegacyMaxTokens() string { return In(i18n.Locale()).AiProviderLegacyMaxTokens() }
+
+// AiProviderLegacyMaxTokens says "Use legacy max_tokens parameter"
+// in the language of msgs.
+//
+// Checkbox label for sending legacy max_tokens instead of
+// max_completion_tokens on OpenAI Chat.
+func (msgs Messages) AiProviderLegacyMaxTokens() string {
+	return Catalog.Format(msgs.locale, "aiProviderLegacyMaxTokens", nil)
+}
+
+// AiProviderLegacyMaxTokensHint says "Send max_tokens instead of max_completion_tokens for older OpenAI-compatible servers."
+// in the language the app shows.
+//
+// Hint explaining the legacy max_tokens compatibility option.
+func AiProviderLegacyMaxTokensHint() string { return In(i18n.Locale()).AiProviderLegacyMaxTokensHint() }
+
+// AiProviderLegacyMaxTokensHint says "Send max_tokens instead of max_completion_tokens for older OpenAI-compatible servers."
+// in the language of msgs.
+//
+// Hint explaining the legacy max_tokens compatibility option.
+func (msgs Messages) AiProviderLegacyMaxTokensHint() string {
+	return Catalog.Format(msgs.locale, "aiProviderLegacyMaxTokensHint", nil)
+}
+
+// AiProviderSaving says "Saving provider…"
+// in the language the app shows.
+//
+// Progress text shown while saving provider settings and keychain
+// credentials.
+func AiProviderSaving() string { return In(i18n.Locale()).AiProviderSaving() }
+
+// AiProviderSaving says "Saving provider…"
+// in the language of msgs.
+//
+// Progress text shown while saving provider settings and keychain
+// credentials.
+func (msgs Messages) AiProviderSaving() string {
+	return Catalog.Format(msgs.locale, "aiProviderSaving", nil)
+}
+
+// AiProviderSaveFailed says "Could not save provider: {reason}"
+// in the language the app shows.
+//
+// Error message shown inside the provider form when saving fails.
+func AiProviderSaveFailed(reason string) string {
+	return In(i18n.Locale()).AiProviderSaveFailed(reason)
+}
+
+// AiProviderSaveFailed says "Could not save provider: {reason}"
+// in the language of msgs.
+//
+// Error message shown inside the provider form when saving fails.
+func (msgs Messages) AiProviderSaveFailed(reason string) string {
+	return Catalog.Format(msgs.locale, "aiProviderSaveFailed", map[string]any{"reason": reason})
+}
+
+// AiProviderErrAuth says "Authentication failed (HTTP {status})"
+// in the language the app shows.
+//
+// Error summary when the API server rejects authentication with HTTP 401 or
+// 403.
+func AiProviderErrAuth(status int) string { return In(i18n.Locale()).AiProviderErrAuth(status) }
+
+// AiProviderErrAuth says "Authentication failed (HTTP {status})"
+// in the language of msgs.
+//
+// Error summary when the API server rejects authentication with HTTP 401 or
+// 403.
+func (msgs Messages) AiProviderErrAuth(status int) string {
+	return Catalog.Format(msgs.locale, "aiProviderErrAuth", map[string]any{"status": status})
+}
+
+// AiProviderErrHTTP says "Server error (HTTP {status})"
+// in the language the app shows.
+//
+// Error summary when the API server responds with a non-2xx HTTP status.
+func AiProviderErrHTTP(status int) string { return In(i18n.Locale()).AiProviderErrHTTP(status) }
+
+// AiProviderErrHTTP says "Server error (HTTP {status})"
+// in the language of msgs.
+//
+// Error summary when the API server responds with a non-2xx HTTP status.
+func (msgs Messages) AiProviderErrHTTP(status int) string {
+	return Catalog.Format(msgs.locale, "aiProviderErrHTTP", map[string]any{"status": status})
+}
+
+// AiProviderErrServer says "Server returned an error"
+// in the language the app shows.
+//
+// Error summary when the API server reports an error inside a streaming or
+// JSON response.
+func AiProviderErrServer() string { return In(i18n.Locale()).AiProviderErrServer() }
+
+// AiProviderErrServer says "Server returned an error"
+// in the language of msgs.
+//
+// Error summary when the API server reports an error inside a streaming or
+// JSON response.
+func (msgs Messages) AiProviderErrServer() string {
+	return Catalog.Format(msgs.locale, "aiProviderErrServer", nil)
+}
+
+// AiProviderErrTimeout says "Request timed out"
+// in the language the app shows.
+//
+// Error summary when a provider connection test or model list request times
+// out.
+func AiProviderErrTimeout() string { return In(i18n.Locale()).AiProviderErrTimeout() }
+
+// AiProviderErrTimeout says "Request timed out"
+// in the language of msgs.
+//
+// Error summary when a provider connection test or model list request times
+// out.
+func (msgs Messages) AiProviderErrTimeout() string {
+	return Catalog.Format(msgs.locale, "aiProviderErrTimeout", nil)
+}
+
+// AiProviderErrNetwork says "Network request failed"
+// in the language the app shows.
+//
+// Error summary when a provider request fails at the network layer.
+func AiProviderErrNetwork() string { return In(i18n.Locale()).AiProviderErrNetwork() }
+
+// AiProviderErrNetwork says "Network request failed"
+// in the language of msgs.
+//
+// Error summary when a provider request fails at the network layer.
+func (msgs Messages) AiProviderErrNetwork() string {
+	return Catalog.Format(msgs.locale, "aiProviderErrNetwork", nil)
+}
+
+// AiProviderErrProtocol says "Unexpected API response"
+// in the language the app shows.
+//
+// Error summary when the API server returns malformed, empty, or
+// unsupported protocol data.
+func AiProviderErrProtocol() string { return In(i18n.Locale()).AiProviderErrProtocol() }
+
+// AiProviderErrProtocol says "Unexpected API response"
+// in the language of msgs.
+//
+// Error summary when the API server returns malformed, empty, or
+// unsupported protocol data.
+func (msgs Messages) AiProviderErrProtocol() string {
+	return Catalog.Format(msgs.locale, "aiProviderErrProtocol", nil)
+}
+
+// AiProviderErrModelRequired says "Set a default model before testing connection."
+// in the language the app shows.
+//
+// Error message when testing connection without a default model configured.
+func AiProviderErrModelRequired() string { return In(i18n.Locale()).AiProviderErrModelRequired() }
+
+// AiProviderErrModelRequired says "Set a default model before testing connection."
+// in the language of msgs.
+//
+// Error message when testing connection without a default model configured.
+func (msgs Messages) AiProviderErrModelRequired() string {
+	return Catalog.Format(msgs.locale, "aiProviderErrModelRequired", nil)
+}
+
+// AiProviderErrSecretNotFound says "Saved API key was not found in the system keychain."
+// in the language the app shows.
+//
+// Error summary when the stored credential reference is missing from the
+// system keychain.
+func AiProviderErrSecretNotFound() string { return In(i18n.Locale()).AiProviderErrSecretNotFound() }
+
+// AiProviderErrSecretNotFound says "Saved API key was not found in the system keychain."
+// in the language of msgs.
+//
+// Error summary when the stored credential reference is missing from the
+// system keychain.
+func (msgs Messages) AiProviderErrSecretNotFound() string {
+	return Catalog.Format(msgs.locale, "aiProviderErrSecretNotFound", nil)
+}
+
+// AiProviderErrKeyStoreUnavailable says "System keychain is unavailable."
+// in the language the app shows.
+//
+// Error summary when the system credential store cannot be accessed.
+func AiProviderErrKeyStoreUnavailable() string {
+	return In(i18n.Locale()).AiProviderErrKeyStoreUnavailable()
+}
+
+// AiProviderErrKeyStoreUnavailable says "System keychain is unavailable."
+// in the language of msgs.
+//
+// Error summary when the system credential store cannot be accessed.
+func (msgs Messages) AiProviderErrKeyStoreUnavailable() string {
+	return Catalog.Format(msgs.locale, "aiProviderErrKeyStoreUnavailable", nil)
+}
+
+// AiProviderErrProxy says "Network proxy failed"
+// in the language the app shows.
+//
+// Error summary when a request fails because of the configured network
+// proxy.
+func AiProviderErrProxy() string { return In(i18n.Locale()).AiProviderErrProxy() }
+
+// AiProviderErrProxy says "Network proxy failed"
+// in the language of msgs.
+//
+// Error summary when a request fails because of the configured network
+// proxy.
+func (msgs Messages) AiProviderErrProxy() string {
+	return Catalog.Format(msgs.locale, "aiProviderErrProxy", nil)
+}
+
+// AiProviderErrUserDataUnavailable says "Settings directory is unavailable."
+// in the language the app shows.
+//
+// Error summary when the user data directory is not configured.
+func AiProviderErrUserDataUnavailable() string {
+	return In(i18n.Locale()).AiProviderErrUserDataUnavailable()
+}
+
+// AiProviderErrUserDataUnavailable says "Settings directory is unavailable."
+// in the language of msgs.
+//
+// Error summary when the user data directory is not configured.
+func (msgs Messages) AiProviderErrUserDataUnavailable() string {
+	return Catalog.Format(msgs.locale, "aiProviderErrUserDataUnavailable", nil)
 }
 
 // SettingsDefaultAppTitle says "Default Editor"

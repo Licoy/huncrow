@@ -17,6 +17,7 @@ import (
 	"github.com/Licoy/huncrow/internal/completion"
 	"github.com/Licoy/huncrow/internal/keymap"
 	"github.com/Licoy/huncrow/internal/langpack"
+	"github.com/Licoy/huncrow/internal/llm"
 	"github.com/Licoy/huncrow/internal/netproxy"
 	"github.com/Licoy/huncrow/internal/recovery"
 	"github.com/Licoy/huncrow/internal/session"
@@ -62,6 +63,8 @@ type Options struct {
 	Watcher    workspace.WatchFunc
 	// Proxy is the effective configuration shared by all workbench windows.
 	Proxy *netproxy.Service
+	// AISecrets stores custom AI provider API keys in the system credential store.
+	AISecrets llm.SecretStore
 	// Open is a folder to open as the window opens, "" for none.
 	Open string
 	// SkipOnboarding suppresses the automatic first-run walkthrough.
@@ -131,7 +134,7 @@ type Workbench struct {
 	applied        settings.Settings
 	settingsSaving bool
 	settingsResave bool
-	settingsWrites []func(string) error
+	settingsWrites []settingsWriteOp
 	// page is the state of the settings page.
 	page           settingsPage
 	proxySettings  proxySettingsState
@@ -157,10 +160,12 @@ type Workbench struct {
 	structureWidth float32
 	structure      structurePanelState
 
-	aiOpen   bool
-	aiWidth  float32
-	aiAgents aiAgentsState
-	ai       aiChatState
+	aiOpen      bool
+	aiWidth     float32
+	aiAgents    aiAgentsState
+	aiProviders aiProvidersState
+	aiKeyStore  lazyAIKeyStore
+	ai          aiChatState
 
 	bottomOpen   bool
 	bottomMax    bool
@@ -470,6 +475,27 @@ func (w *Workbench) stopWindowCallbacks() {
 		w.stopProxy = nil
 	}
 	w.resetProxySettings()
+	w.stopAIProviders()
+}
+
+type lazyAIKeyStore struct {
+	once  sync.Once
+	store *llm.KeyStore
+	err   error
+}
+
+func (l *lazyAIKeyStore) get(userData string, secrets llm.SecretStore) (*llm.KeyStore, error) {
+	l.once.Do(func() {
+		l.store, l.err = llm.NewKeyStore(userData, secrets)
+	})
+	return l.store, l.err
+}
+
+// aiProviderKeyStore returns the lazily initialized llm.KeyStore without
+// touching the system credential store during startup. Call from background
+// goroutines because NewKeyStore resolves paths on the filesystem.
+func (w *Workbench) aiProviderKeyStore() (*llm.KeyStore, error) {
+	return w.aiKeyStore.get(w.opts.UserData, w.opts.AISecrets)
 }
 
 // focusControl requests focus for a control inside rootHandle and tracks its

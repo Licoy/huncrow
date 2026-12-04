@@ -567,6 +567,8 @@ func (w *Workbench) settingMatches(key string, matches func(...string) bool) boo
 		return formatDefaultMatch(w.lspSpecs(), w.set.FormatFormatters, w.set.FormatDefault, w.formatSettings.addedKeys, matches)
 	case "ai.agents":
 		return aiAgentsMatch(w.aiAgents.agents, w.set.AIAgents, matches)
+	case "ai.providers":
+		return aiProvidersMatch(w.set.AIProviders, matches)
 	}
 	return false
 }
@@ -574,7 +576,7 @@ func (w *Workbench) settingMatches(key string, matches func(...string) bool) boo
 // settingItem is a setting: its name, key and description, and the
 // control changing it, which applies at once.
 func (w *Workbench) settingItem(c *ui.Context, p *theme.Palette, k settings.KeyInfo) {
-	wide := strings.HasPrefix(k.Default, "[") || k.Key == "workbench.colorTheme" || k.Key == "lsp.servers" || k.Key == "format.formatters" || k.Key == "format.default" || k.Key == "ai.agents"
+	wide := strings.HasPrefix(k.Default, "[") || k.Key == "workbench.colorTheme" || k.Key == "lsp.servers" || k.Key == "format.formatters" || k.Key == "format.default" || k.Key == "ai.agents" || k.Key == "ai.providers"
 	ui.Column(c).Padding(theme.Space12, 0).Gap(theme.Space8).AlignItems(ui.Stretch).
 		BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
 		ui.Row(c).Gap(theme.Space16).Children(func() {
@@ -610,6 +612,10 @@ func (w *Workbench) settingHeaderActions(c *ui.Context, p *theme.Palette, key st
 	case "ai.agents":
 		ui.Row(c.Key("actions")).Shrink(0).Gap(theme.Space4).AlignItems(ui.Center).AlignSelf(ui.Start).Children(func() {
 			w.aiAgentsHeaderActions(c)
+		})
+	case "ai.providers":
+		ui.Row(c.Key("actions")).Shrink(0).Gap(theme.Space4).AlignItems(ui.Center).AlignSelf(ui.Start).Children(func() {
+			w.aiProvidersHeaderActions(c)
 		})
 	}
 }
@@ -666,8 +672,12 @@ func sortAISettingKeys(keys []settings.KeyInfo) []settings.KeyInfo {
 			return 3
 		case "ai.agents":
 			return 4
-		default:
+		case "ai.providers":
 			return 5
+		case "ai.commitMessage":
+			return 6
+		default:
+			return 7
 		}
 	}
 	slices.SortStableFunc(keys, func(a, b settings.KeyInfo) int {
@@ -696,6 +706,9 @@ func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.K
 		return
 	case "ai.agents":
 		w.aiAgentsControl(c.Key("ctl"), p)
+		return
+	case "ai.providers":
+		w.aiProvidersControl(c.Key("ctl"), p)
 		return
 	case "git.updateMethod", "git.submoduleUpdate", "ai.panelSide":
 		enumSelect(c.Key("ctl"), p, k, stringSetting(s, k.Key), false)

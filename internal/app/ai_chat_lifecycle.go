@@ -24,17 +24,32 @@ import (
 // aiService lazily initializes the window's agents.Service.
 func (w *Workbench) aiService() *agents.Service {
 	if w.ai.service == nil {
+		var privateSessionDir string
+		if w.opts.UserData != "" {
+			privateSessionDir = filepath.Join(w.opts.UserData, "ai", "private-sessions")
+		}
 		w.ai.service = agents.NewService(agents.ServiceOptions{
 			Client: acp.ClientInfo{
 				Name:    "huncrow",
 				Title:   locales.AppName(),
 				Version: w.opts.AppVersion,
 			},
-			Host:  &aiChatHost{w: w},
-			Proxy: w.opts.Proxy,
+			Host:              &aiChatHost{w: w},
+			Proxy:             w.opts.Proxy,
+			PrivateSessionDir: privateSessionDir,
 		})
 	}
 	return w.ai.service
+}
+
+// resetAITextAgent stops and reaps any resident background text ACP process
+// off the UI thread.
+func (w *Workbench) resetAITextAgent() {
+	svc := w.ai.service
+	if svc == nil {
+		return
+	}
+	go svc.ResetTextAgent()
 }
 
 // shutdownAI releases all AI agent processes and unblocks any pending Host

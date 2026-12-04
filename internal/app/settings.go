@@ -93,6 +93,11 @@ func (w *Workbench) commitSettings() {
 	w.saveSettings()
 }
 
+type settingsWriteOp struct {
+	run  func(path string) error
+	done func(err error)
+}
+
 // saveSettings writes the settings to settings.json in the background, one
 // write at a time: a change made during a write is written after it.
 func (w *Workbench) saveSettings() {
@@ -104,30 +109,43 @@ func (w *Workbench) saveSettings() {
 		return
 	}
 	s := cloneSettings(w.set)
-	w.runSettingsWrite(func(path string) error {
-		return settings.Save(path, s)
+	w.runSettingsWriteOp(settingsWriteOp{
+		run: func(path string) error {
+			return settings.Save(path, s)
+		},
 	})
 }
 
 func (w *Workbench) enqueueSettingsWrite(fn func(path string) error) {
+	w.enqueueSettingsWriteOp(settingsWriteOp{run: fn})
+}
+
+func (w *Workbench) enqueueSettingsWriteOp(op settingsWriteOp) {
 	if w.opts.UserData == "" {
 		return
 	}
 	if w.settingsSaving {
-		w.settingsWrites = append(w.settingsWrites, fn)
+		w.settingsWrites = append(w.settingsWrites, op)
 		return
 	}
-	w.runSettingsWrite(fn)
+	w.runSettingsWriteOp(op)
 }
 
-func (w *Workbench) runSettingsWrite(fn func(path string) error) {
+func (w *Workbench) runSettingsWriteOp(op settingsWriteOp) {
 	w.settingsSaving = true
 	path := w.settingsPath()
 	go func() {
-		err := fn(path)
+		err := op.run(path)
 		w.update(func() {
 			w.settingsSaving = false
-			if err != nil && !w.shutDown {
+			if op.done != nil {
+				if !w.shutDown {
+					if err == nil {
+						w.watchSettings()
+					}
+					op.done(err)
+				}
+			} else if err != nil && !w.shutDown {
 				w.toast(locales.SettingsSaveFailed())
 			} else if !w.shutDown {
 				// The first save may have made the directory to watch.
@@ -136,7 +154,7 @@ func (w *Workbench) runSettingsWrite(fn func(path string) error) {
 			if len(w.settingsWrites) > 0 {
 				next := w.settingsWrites[0]
 				w.settingsWrites = w.settingsWrites[1:]
-				w.runSettingsWrite(next)
+				w.runSettingsWriteOp(next)
 				return
 			}
 			if w.settingsResave {
@@ -433,8 +451,14 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 		if !s.AIEnabled {
 			w.closeActiveAIChat()
 		}
+		if !s.AIEnabled || !aiAgentLaunchesEqual(s.AIAgents, old.AIAgents) {
+			w.resetAITextAgent()
+		}
 		w.aiAgents.pruneTestsForSettings(s.AIAgents)
 		w.detectAIAgents()
+	}
+	if !reflect.DeepEqual(s.AIProviders, old.AIProviders) {
+		w.aiProviders.pruneTestsForSettings(s.AIProviders)
 	}
 	if !reflect.DeepEqual(s.FormatFormatters, old.FormatFormatters) {
 		w.formattersSettingsChanged(old.FormatFormatters, s.FormatFormatters)

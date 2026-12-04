@@ -34,6 +34,7 @@ type formDialog struct {
 	edited             map[*string]bool
 	attempted          bool
 	body               func(*ui.Context, *theme.Palette, *formDialog)
+	footerLeft         func(*ui.Context, *theme.Palette, *formDialog)
 	submit, cancel     func()
 	cancelRunning      func()
 	available          func() bool
@@ -148,13 +149,19 @@ func (w *Workbench) formView(c *ui.Context, p *theme.Palette) {
 }
 
 func (w *Workbench) formButtons(c *ui.Context, p *theme.Palette, d *formDialog) {
-	ui.Row(c).Gap(theme.Space8).Margin(theme.Space6, 0, 0, 0).Children(func() {
-		ui.Spacer(c)
+	ui.Row(c).Gap(theme.Space8).AlignItems(ui.Center).Margin(theme.Space6, 0, 0, 0).Children(func() {
+		if d.footerLeft != nil {
+			ui.Row(c.Key("form-footer-left")).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(theme.Space8).Children(func() {
+				d.footerLeft(c, p, d)
+			})
+		} else {
+			ui.Spacer(c)
+		}
 		label := d.cancelLabel
 		if label == "" {
 			label = locales.ActionCancel()
 		}
-		cancel := textButton(c.Key("form-cancel"), p, label, buttonNormal)
+		cancel := textButton(c.Key("form-cancel"), p, label, buttonNormal).Shrink(0)
 		setButtonDisabled(cancel, d.running && d.cancelRunning == nil).OnClick(func() { w.dismissForm(d) })
 		if d.danger {
 			cancel.AutoFocus()
@@ -173,7 +180,7 @@ func (w *Workbench) formButtons(c *ui.Context, p *theme.Palette, d *formDialog) 
 		if key == "" {
 			key = "form-submit"
 		}
-		button := setButtonDisabled(textButton(c.Key(key), p, primary, kind), !d.canSubmit())
+		button := setButtonDisabled(textButton(c.Key(key), p, primary, kind).Shrink(0), !d.canSubmit())
 		button.OnClick(d.trySubmit)
 		if d.focusPrimary && !d.danger {
 			button.AutoFocus()

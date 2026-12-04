@@ -5,6 +5,7 @@ package aibrands
 import (
 	"embed"
 	"fmt"
+	"net/url"
 	"strings"
 	"sync"
 
@@ -123,4 +124,139 @@ func hasWordPrefix(s, prefix string) bool {
 	}
 	rest := s[len(prefix):]
 	return rest == "" || !(rest[0] >= 'a' && rest[0] <= 'z')
+}
+
+var providerHosts = []struct {
+	brand   string
+	domains []string
+}{
+	{"openai", []string{"openai.com"}},
+	{"anthropic", []string{"anthropic.com"}},
+	{"deepseek", []string{"deepseek.com"}},
+	{"openrouter", []string{"openrouter.ai"}},
+	{"azure", []string{"openai.azure.com", "services.ai.azure.com", "cognitiveservices.azure.com", "azure.com"}},
+	{"google", []string{"generativelanguage.googleapis.com", "ai.google.dev", "googleapis.com", "google.com"}},
+	{"groq", []string{"groq.com"}},
+	{"grok", []string{"x.ai"}},
+	{"mistral", []string{"mistral.ai"}},
+	{"cohere", []string{"cohere.com", "cohere.ai"}},
+	{"perplexity", []string{"perplexity.ai"}},
+	{"together", []string{"together.xyz", "together.ai"}},
+	{"siliconcloud", []string{"siliconflow.cn", "siliconflow.com"}},
+	{"moonshot", []string{"moonshot.cn", "moonshot.ai"}},
+	{"kimi", []string{"kimi.com"}},
+	{"zhipu", []string{"bigmodel.cn", "zhipuai.cn", "z.ai"}},
+	{"qwen", []string{"dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com"}},
+	{"volcengine", []string{"volces.com", "volcengine.com"}},
+	{"minimax", []string{"minimax.chat", "minimaxi.com", "minimax.io"}},
+	{"ollama", []string{"ollama.com", "ollama.ai"}},
+	{"githubcopilot", []string{"githubcopilot.com"}},
+	{"meta", []string{"llama.com", "meta.ai"}},
+	{"typesafeai", []string{"typesafeai.com"}},
+	{"codebuddy", []string{"codebuddy.cn", "codebuddy.ai"}},
+}
+
+var providerNames = []struct {
+	brand     string
+	tokens    []string
+	cjkTokens []string
+}{
+	{"openai", []string{"openai"}, nil},
+	{"anthropic", []string{"anthropic"}, nil},
+	{"claudecode", []string{"claudecode", "claude-code"}, nil},
+	{"claude", []string{"claude"}, nil},
+	{"deepseek", []string{"deepseek"}, nil},
+	{"openrouter", []string{"openrouter"}, nil},
+	{"ollama", []string{"ollama"}, nil},
+	{"azure", []string{"azure"}, nil},
+	{"groq", []string{"groq"}, nil},
+	{"grok", []string{"grok", "xai", "x.ai"}, nil},
+	{"gemini", []string{"gemini"}, nil},
+	{"gemma", []string{"gemma"}, nil},
+	{"google", []string{"google", "vertex"}, nil},
+	{"mistral", []string{"mistral"}, nil},
+	{"cohere", []string{"cohere"}, nil},
+	{"perplexity", []string{"perplexity"}, nil},
+	{"together", []string{"together"}, nil},
+	{"siliconcloud", []string{"siliconcloud", "siliconflow"}, []string{"硅基"}},
+	{"moonshot", []string{"moonshot"}, []string{"月之暗面"}},
+	{"kimi", []string{"kimi"}, nil},
+	{"zhipu", []string{"zhipu", "bigmodel"}, []string{"智谱", "智譜"}},
+	{"chatglm", []string{"chatglm", "glm"}, nil},
+	{"qwen", []string{"qwen", "dashscope"}, []string{"通义", "通義", "百炼", "百煉", "千问", "千問"}},
+	{"volcengine", []string{"volcengine", "volces"}, []string{"火山"}},
+	{"doubao", []string{"doubao"}, []string{"豆包"}},
+	{"minimax", []string{"minimax"}, nil},
+	{"meta", []string{"meta", "llama"}, nil},
+	{"githubcopilot", []string{"copilot", "githubcopilot"}, nil},
+	{"antigravity", []string{"antigravity"}, nil},
+	{"opencode", []string{"opencode"}, nil},
+	{"codex", []string{"codex"}, nil},
+	{"codebuddy", []string{"codebuddy"}, nil},
+	{"goose", []string{"goose"}, nil},
+	{"typesafeai", []string{"typesafeai"}, nil},
+}
+
+// Provider returns the embedded LobeHub brand matching baseURL's host or the
+// provider's display name, or nil when neither matches a known brand.
+func Provider(baseURL, name string) *Icon {
+	if raw := strings.TrimSpace(baseURL); raw != "" {
+		u, err := url.Parse(raw)
+		if (err != nil || u.Hostname() == "") && !strings.Contains(raw, "://") {
+			u, err = url.Parse("https://" + raw)
+		}
+		if err == nil && u != nil {
+			host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+			if (host == "localhost" || host == "127.0.0.1" || host == "::1") && u.Port() == "11434" {
+				return brands["ollama"]
+			}
+			for _, entry := range providerHosts {
+				for _, domain := range entry.domains {
+					if host == domain || strings.HasSuffix(host, "."+domain) {
+						return brands[entry.brand]
+					}
+				}
+			}
+		}
+	}
+	lower := strings.ToLower(strings.TrimSpace(name))
+	if lower == "" {
+		return nil
+	}
+	for _, entry := range providerNames {
+		for _, tok := range entry.tokens {
+			if hasWordToken(lower, tok) {
+				return brands[entry.brand]
+			}
+		}
+		for _, cjk := range entry.cjkTokens {
+			if strings.Contains(lower, cjk) {
+				return brands[entry.brand]
+			}
+		}
+	}
+	return nil
+}
+
+// hasWordToken reports whether tok appears in s bounded by non-ASCII-alphanumeric
+// characters (or string edges), preventing false matches like "meta" in "format".
+func hasWordToken(s, tok string) bool {
+	isAlnum := func(b byte) bool {
+		return (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9')
+	}
+	for start := 0; start <= len(s)-len(tok); {
+		idx := strings.Index(s[start:], tok)
+		if idx < 0 {
+			return false
+		}
+		pos := start + idx
+		end := pos + len(tok)
+		beforeOK := pos == 0 || !isAlnum(s[pos-1])
+		afterOK := end == len(s) || !isAlnum(s[end])
+		if beforeOK && afterOK {
+			return true
+		}
+		start = pos + 1
+	}
+	return false
 }

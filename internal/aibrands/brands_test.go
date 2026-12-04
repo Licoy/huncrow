@@ -54,3 +54,36 @@ func TestArtworkDecodes(t *testing.T) {
 		}
 	}
 }
+
+func TestProvider(t *testing.T) {
+	cases := []struct {
+		baseURL, name, want string
+	}{
+		{"https://api.openai.com/v1", "", "openai"},
+		{"https://api.anthropic.com/v1", "My Proxy", "anthropic"},
+		{"https://api.deepseek.com/v1", "", "deepseek"},
+		{"https://openrouter.ai/api/v1", "", "openrouter"},
+		{"https://my-resource.openai.azure.com/openai/v1", "", "azure"},
+		{"https://api.siliconflow.cn/v1", "", "siliconcloud"},
+		{"https://dashscope.aliyuncs.com/compatible-mode/v1", "", "qwen"},
+		{"https://ark.cn-beijing.volces.com/api/v3", "", "volcengine"},
+		{"http://localhost:11434/v1", "", "ollama"},
+		{"http://127.0.0.1:11434/v1", "Local Server", "ollama"},
+		{"https://relay.example.com/v1", "My DeepSeek Relay", "deepseek"},
+		{"https://relay.example.com/v1", "硅基流动", "siliconcloud"},
+		{"https://relay.example.com/v1", "智谱开放平台", "zhipu"},
+		{"https://relay.example.com/v1", "Local Ollama", "ollama"},
+		{"https://relay.example.com/v1", "Format Service", ""},
+		{"https://relay.example.com/v1", "Custom Gateway", ""},
+		{"", "", ""},
+	}
+	for _, tc := range cases {
+		got := ""
+		if icon := Provider(tc.baseURL, tc.name); icon != nil {
+			got = icon.Name
+		}
+		if got != tc.want {
+			t.Errorf("Provider(%q, %q) = %q, want %q", tc.baseURL, tc.name, got, tc.want)
+		}
+	}
+}

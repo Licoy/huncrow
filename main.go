@@ -24,6 +24,7 @@ import (
 	"github.com/Licoy/huncrow/internal/fileassoc"
 	"github.com/Licoy/huncrow/internal/fonts"
 	"github.com/Licoy/huncrow/internal/langpack"
+	"github.com/Licoy/huncrow/internal/llm"
 	"github.com/Licoy/huncrow/internal/netproxy"
 	"github.com/Licoy/huncrow/internal/recovery"
 	"github.com/Licoy/huncrow/internal/settings"
@@ -214,6 +215,7 @@ func launchOptions(version string) app.Options {
 		Quarantine:     quarantine,
 		Watcher:        watchFiles,
 		Proxy:          proxy,
+		AISecrets:      aiSecrets{mygo.Secrets},
 		AppVersion:     version,
 		Updates:        configureUpdates(dataDir, proxy, proxyErr),
 		FileAssoc:      fileAssocDefaulter(),
@@ -247,6 +249,16 @@ func (s proxySecrets) Get(key string) ([]byte, error) {
 	value, err := s.SecretsModule.Get(key)
 	if errors.Is(err, mygo.ErrSecretNotFound) {
 		return nil, netproxy.ErrSecretNotFound
+	}
+	return value, err
+}
+
+type aiSecrets struct{ mygo.SecretsModule }
+
+func (s aiSecrets) Get(key string) ([]byte, error) {
+	value, err := s.SecretsModule.Get(key)
+	if errors.Is(err, mygo.ErrSecretNotFound) {
+		return nil, llm.ErrSecretNotFound
 	}
 	return value, err
 }
