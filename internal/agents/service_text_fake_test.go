@@ -174,9 +174,12 @@ func (f *textFake) newSession(msg serviceFakeMessage) error {
 		return errors.New("invalid session/new paths or MCP servers")
 	}
 	if f.private {
+		// Resolve both sides: Windows runners report TEMP as an 8.3 short
+		// path, which EvalSymlinks expands but Getwd keeps.
 		cwd, err := filepath.EvalSymlinks(req.CWD)
+		dir, wdErr := filepath.EvalSymlinks(f.dir)
 		entries, dirErr := os.ReadDir(req.CWD)
-		if err != nil || dirErr != nil || !strings.EqualFold(cwd, f.dir) || len(entries) != 0 || len(req.AdditionalDirectories) != 0 {
+		if err != nil || wdErr != nil || dirErr != nil || !strings.EqualFold(cwd, dir) || len(entries) != 0 || len(req.AdditionalDirectories) != 0 {
 			return errors.New("background session did not use an empty private working directory")
 		}
 		if f.active != "" && f.mode != "no-close" {
