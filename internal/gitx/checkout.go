@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os/exec"
 	"strings"
 	"time"
 )
@@ -24,11 +23,11 @@ func (e *LocalChangesError) Error() string {
 func (e *LocalChangesError) Unwrap() error { return ErrLocalChanges }
 
 func localChangesError(err error) error {
-	var exit *exec.ExitError
-	if !errors.As(err, &exit) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	_, rawStderr, ok := exitInfo(err)
+	if !ok || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return err
 	}
-	lines := strings.Split(strings.TrimSuffix(string(exit.Stderr), "\n"), "\n")
+	lines := strings.Split(strings.TrimSuffix(string(rawStderr), "\n"), "\n")
 	var files []string
 	for i, line := range lines {
 		switch line {

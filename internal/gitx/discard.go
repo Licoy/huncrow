@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -39,6 +41,12 @@ func (r *Repo) Discard(ctx context.Context, paths ...string) (Undo, error) {
 	if len(paths) == 0 {
 		return Undo{}, nil
 	}
+	if r.IsRemote() {
+		err := r.write(ctx, func() error {
+			return r.discardRemote(ctx, paths)
+		})
+		return Undo{}, err
+	}
 	var undo Undo
 	err := r.write(ctx, func() (err error) {
 		r.settingsMu.RLock()
@@ -71,6 +79,125 @@ func (r *Repo) Discard(ctx context.Context, paths ...string) (Undo, error) {
 		return state.recoveryError(err)
 	})
 	return undo, err
+}
+
+type remoteDiscardTarget struct {
+	name    string
+	abs     string
+	exists  bool
+	tracked bool
+	inHead  bool
+	inIdx   bool
+}
+
+func (r *Repo) discardRemote(ctx context.Context, paths []string) error {
+	if r.trust != nil {
+		if err := r.git.ValidateIdentity(ctx, *r.trust); err != nil {
+			return err
+		}
+	}
+	ignoreCase, err := r.discardIgnoreCase(ctx)
+	if err != nil {
+		return err
+	}
+	style := r.Style()
+	modes := discardModes{wanted: make(map[string]*discardPathState), ignoreCase: ignoreCase}
+	targets := make([]remoteDiscardTarget, 0, len(paths))
+	for _, input := range paths {
+		name, err := discardPath(input)
+		if err != nil {
+			return err
+		}
+		abs, err := r.Abs(name)
+		if err != nil {
+			return err
+		}
+		if style.Equal(abs, r.gitDir) || style.Equal(abs, r.commonDir) {
+			return fmt.Errorf("gitx: discard path %q is a Git directory", name)
+		}
+		for parent := path.Dir(name); parent != "."; parent = path.Dir(parent) {
+			parentAbs := style.Join(r.root, parent)
+			if style.Equal(parentAbs, r.gitDir) || style.Equal(parentAbs, r.commonDir) {
+				return fmt.Errorf("gitx: discard path %q is inside a Git directory", name)
+			}
+		}
+		key := modes.key(name)
+		if info := modes.wanted[key]; info != nil && info.requested {
+			continue
+		}
+		st, err := r.git.remote.Stat(ctx, abs)
+		var exists bool
+		switch {
+		case errors.Is(err, fs.ErrNotExist) || (err == nil && !st.Exists):
+			exists = false
+		case err != nil:
+			return err
+		case st.IsDir:
+			return fmt.Errorf("gitx: discard path %q is a directory: %w", name, errNonLineFile)
+		default:
+			exists = true
+		}
+		targets = append(targets, remoteDiscardTarget{name: name, abs: abs, exists: exists})
+		modes.wanted[key] = &discardPathState{requested: true}
+		for parent := path.Dir(key); parent != "."; parent = path.Dir(parent) {
+			if modes.wanted[parent] == nil {
+				modes.wanted[parent] = &discardPathState{}
+			}
+		}
+	}
+	head, err := r.discardPathStates(ctx, modes)
+	if err != nil {
+		return err
+	}
+	remover, hasRemover := r.git.remote.(RemoteTempWriter)
+	for i := range targets {
+		target := &targets[i]
+		key := modes.key(target.name)
+		for parent := key; parent != "."; parent = path.Dir(parent) {
+			if modes.wanted[parent].gitlink {
+				return fmt.Errorf("gitx: discard path %q is in a submodule", target.name)
+			}
+		}
+		state := modes.wanted[key]
+		if state.directory {
+			return fmt.Errorf("gitx: discard path %q is a directory in Git", target.name)
+		}
+		target.inHead = state.inHead
+		target.inIdx = state.inIndex
+		target.tracked = target.inIdx || (target.inHead && !target.exists)
+		if target.tracked {
+			if target.inHead && !head {
+				return fmt.Errorf("gitx: discard %q from HEAD: %w", target.name, ErrNoCommits)
+			}
+			continue
+		}
+		if !target.exists {
+			return fmt.Errorf("gitx: discard path %q: %w", target.name, fs.ErrNotExist)
+		}
+		if !hasRemover {
+			return fmt.Errorf("gitx: discard untracked remote path %q: %w", target.name, errors.ErrUnsupported)
+		}
+	}
+	for _, target := range targets {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		switch {
+		case target.tracked && target.inHead:
+			if _, err := r.run(ctx, "--literal-pathspecs", "restore", "--worktree", "--source=HEAD", "--", target.name); err != nil {
+				return err
+			}
+		case target.tracked && target.inIdx:
+			if _, err := r.run(ctx, "--literal-pathspecs", "rm", "-f", "--", target.name); err != nil {
+				return err
+			}
+		default:
+			if err := remover.Remove(ctx, target.abs); err != nil {
+				return fmt.Errorf("gitx: remove untracked %q: %w", target.name, err)
+			}
+		}
+	}
+	return nil
 }
 
 func (r *Repo) applyDiscard(ctx context.Context, root *os.Root, targets []discardTarget, backups map[string]discardBackup, trasher Trasher, quarantine recovery.QuarantineFunc, undo *discardUndo) error {

@@ -19,6 +19,22 @@ var ErrOutsideRepo = errors.New("gitx: path is outside the repository")
 // It resolves symlinks up to the nearest existing ancestor and retains missing
 // components. The working-tree root is represented by ".".
 func (r *Repo) Rel(path string) (string, error) {
+	if r.IsRemote() {
+		style := fsutil.POSIXStyle()
+		if !style.IsAbs(path) || strings.ContainsAny(path, "\\\x00") {
+			return "", outsideRepo(path)
+		}
+		root := style.Clean(r.root)
+		cleaned := style.Clean(path)
+		if !style.Within(root, cleaned) {
+			return "", outsideRepo(path)
+		}
+		rel, err := style.Rel(root, cleaned)
+		if err != nil {
+			return "", outsideRepo(path)
+		}
+		return rel, nil
+	}
 	if !filepath.IsAbs(path) {
 		return "", outsideRepo(path)
 	}
@@ -100,6 +116,19 @@ func resolveRepoPath(path string) (string, error) {
 // Abs joins a repository-relative slash path to the working-tree root using
 // lexical validation. It rejects backslashes and drive prefixes on all systems.
 func (r *Repo) Abs(rel string) (string, error) {
+	if r.IsRemote() {
+		style := fsutil.POSIXStyle()
+		if !style.IsLocal(rel) || strings.ContainsAny(rel, "\\\x00") ||
+			len(rel) > 1 && rel[1] == ':' && strings.Contains("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ", rel[:1]) {
+			return "", outsideRepo(rel)
+		}
+		for component := range strings.SplitSeq(rel, "/") {
+			if component == ".." || strings.EqualFold(component, ".git") {
+				return "", outsideRepo(rel)
+			}
+		}
+		return style.Join(r.root, rel), nil
+	}
 	if !filepath.IsLocal(rel) || strings.ContainsAny(rel, "\\\x00") ||
 		len(rel) > 1 && rel[1] == ':' && strings.Contains("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ", rel[:1]) {
 		return "", outsideRepo(rel)

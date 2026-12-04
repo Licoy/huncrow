@@ -57,29 +57,73 @@ func (r *Repo) Operation(ctx context.Context) (Operation, error) {
 	return details.Operation, err
 }
 
-func (r *Repo) openOperationRoot(ctx context.Context) (*os.Root, error) {
+type operationFS interface {
+	marker(name string) (bool, error)
+	readFile(name string) (string, error)
+	close() error
+}
+
+type localOperationFS struct {
+	root *os.Root
+}
+
+func (l localOperationFS) marker(name string) (bool, error) {
+	_, err := l.root.Stat(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func (l localOperationFS) readFile(name string) (string, error) {
+	file, _, err := fsutil.OpenRegular(l.root, name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	data, err := io.ReadAll(file)
+	return string(data), errors.Join(err, file.Close())
+}
+
+func (l localOperationFS) close() error { return l.root.Close() }
+
+func (r *Repo) openOperationFS(ctx context.Context) (operationFS, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if r.IsRemote() {
+		if r.trust != nil {
+			if err := r.git.ValidateIdentity(ctx, *r.trust); err != nil {
+				return nil, err
+			}
+		}
+		return remoteOperationFS{ctx: ctx, remote: r.git.remote, gitDir: r.gitDir}, nil
 	}
 	if r.trust != nil {
 		if err := r.trust.Validate(); err != nil {
 			return nil, err
 		}
 	}
-	return os.OpenRoot(r.gitDir)
+	root, err := os.OpenRoot(r.gitDir)
+	if err != nil {
+		return nil, err
+	}
+	return localOperationFS{root: root}, nil
 }
 
-func readOperationState(root *os.Root) (operationState, error) {
-	merging, mergeErr := operationMarker(root, "MERGE_HEAD")
-	mergeRebase, mergeRebaseErr := operationMarker(root, "rebase-merge")
-	applyRebase, applyRebaseErr := operationMarker(root, "rebase-apply")
+func readOperationState(fsys operationFS) (operationState, error) {
+	merging, mergeErr := fsys.marker("MERGE_HEAD")
+	mergeRebase, mergeRebaseErr := fsys.marker("rebase-merge")
+	applyRebase, applyRebaseErr := fsys.marker("rebase-apply")
 	state := operationState{merging: merging, rebasing: mergeRebase || applyRebase}
 	var operationErr error
 	if mergeRebase {
 		state.kind, state.rebaseDir = OpRebase, "rebase-merge"
 	} else if applyRebase {
 		var applying bool
-		applying, operationErr = operationMarker(root, "rebase-apply/applying")
+		applying, operationErr = fsys.marker("rebase-apply/applying")
 		if !applying {
 			state.kind, state.rebaseDir = OpRebase, "rebase-apply"
 		}
@@ -88,18 +132,18 @@ func readOperationState(root *os.Root) (operationState, error) {
 		if merging {
 			state.kind = OpMerge
 		} else {
-			operationErr = errors.Join(operationErr, readPickState(root, &state))
+			operationErr = errors.Join(operationErr, readPickState(fsys, &state))
 		}
 	}
 	return state, errors.Join(mergeErr, mergeRebaseErr, applyRebaseErr, operationErr)
 }
 
-func readPickState(root *os.Root, state *operationState) error {
+func readPickState(fsys operationFS, state *operationState) error {
 	for _, pick := range []struct {
 		kind   OperationKind
 		marker string
 	}{{OpCherryPick, "CHERRY_PICK_HEAD"}, {OpRevert, "REVERT_HEAD"}} {
-		present, err := operationMarker(root, pick.marker)
+		present, err := fsys.marker(pick.marker)
 		if err != nil {
 			return err
 		}
@@ -109,7 +153,7 @@ func readPickState(root *os.Root, state *operationState) error {
 		}
 	}
 	// The todo remains after a manual commit until the sequencer continues.
-	todo, err := readOperationFile(root, "sequencer/todo")
+	todo, err := fsys.readFile("sequencer/todo")
 	if err != nil {
 		return err
 	}
@@ -130,45 +174,25 @@ func readPickState(root *os.Root, state *operationState) error {
 	return nil
 }
 
-func operationMarker(root *os.Root, name string) (bool, error) {
-	_, err := root.Stat(name)
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
-	return err == nil, err
-}
-
-func readOperationFile(root *os.Root, name string) (string, error) {
-	file, _, err := fsutil.OpenRegular(root, name)
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", nil
-	}
-	if err != nil {
-		return "", err
-	}
-	data, err := io.ReadAll(file)
-	return string(data), errors.Join(err, file.Close())
-}
-
 func (r *Repo) readOperation(ctx context.Context) (details operationDetails, err error) {
-	root, err := r.openOperationRoot(ctx)
+	fsys, err := r.openOperationFS(ctx)
 	if err != nil {
 		return details, err
 	}
 	defer func() {
-		err = errors.Join(err, root.Close())
+		err = errors.Join(err, fsys.close())
 		if err != nil {
 			details.Operation = Operation{Kind: details.Kind}
 			details.commit, details.mergeLabel = "", ""
 		}
 	}()
-	state, err := readOperationState(root)
+	state, err := readOperationState(fsys)
 	details.Kind, details.merging, details.rebasing = state.kind, state.merging, state.rebasing
 	if err != nil || state.kind == OpNone {
 		return details, err
 	}
 	if state.kind == OpRebase {
-		details.Operation, details.commit, err = readRebaseDetails(root, state.rebaseDir)
+		details.Operation, details.commit, err = readRebaseDetails(fsys, state.rebaseDir)
 		if err != nil {
 			return details, err
 		}
@@ -180,7 +204,7 @@ func (r *Repo) readOperation(ctx context.Context) (details operationDetails, err
 				return details, err
 			}
 		}
-	} else if err := readMergeOrPick(root, state, &details); err != nil {
+	} else if err := readMergeOrPick(fsys, state, &details); err != nil {
 		return details, err
 	}
 	details.Onto, err = r.shortOperationTarget(ctx, details.Onto)
@@ -199,20 +223,20 @@ func (r *Repo) readOperation(ctx context.Context) (details operationDetails, err
 	return details, err
 }
 
-func readMergeOrPick(root *os.Root, state operationState, d *operationDetails) error {
+func readMergeOrPick(fsys operationFS, state operationState, d *operationDetails) error {
 	var err error
-	d.Message, err = readOperationFile(root, "MERGE_MSG")
+	d.Message, err = fsys.readFile("MERGE_MSG")
 	if err != nil {
 		return err
 	}
 	if state.kind != OpMerge {
 		d.commit = state.todoOID
 		if state.pickHead != "" {
-			d.commit, err = readOperationFile(root, state.pickHead)
+			d.commit, err = fsys.readFile(state.pickHead)
 		}
 		return err
 	}
-	mergeHead, err := readOperationFile(root, "MERGE_HEAD")
+	mergeHead, err := fsys.readFile("MERGE_HEAD")
 	if err != nil {
 		return err
 	}

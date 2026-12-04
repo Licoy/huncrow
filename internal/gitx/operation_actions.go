@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 )
 
@@ -34,12 +33,12 @@ func (r *Repo) Skip(ctx context.Context) error {
 
 func (r *Repo) runOperationAction(ctx context.Context, action, message string) error {
 	return r.write(ctx, func() (err error) {
-		root, err := r.openOperationRoot(ctx)
+		fsys, err := r.openOperationFS(ctx)
 		if err != nil {
 			return err
 		}
-		defer func() { err = errors.Join(err, root.Close()) }()
-		state, err := readOperationState(root)
+		defer func() { err = errors.Join(err, fsys.close()) }()
+		state, err := readOperationState(fsys)
 		if err != nil {
 			return err
 		}
@@ -53,7 +52,7 @@ func (r *Repo) runOperationAction(ctx context.Context, action, message string) e
 				return ErrUnresolved
 			}
 		}
-		return r.executeOperationAction(ctx, root, operationAction{state, action, message})
+		return r.executeOperationAction(ctx, fsys, operationAction{state, action, message})
 	})
 }
 
@@ -63,7 +62,7 @@ type operationAction struct {
 	msg   string
 }
 
-func (r *Repo) executeOperationAction(ctx context.Context, root *os.Root, action operationAction) error {
+func (r *Repo) executeOperationAction(ctx context.Context, fsys operationFS, action operationAction) error {
 	options := commandOptions{env: []string{"GIT_EDITOR=true", "GIT_SEQUENCE_EDITOR=true"}}
 	if action.state.kind == OpMerge {
 		switch action.flag {
@@ -79,7 +78,7 @@ func (r *Repo) executeOperationAction(ctx context.Context, root *os.Root, action
 		if err := r.commitOperation(ctx, options, action.msg); err != nil {
 			return err
 		}
-		todo, err := operationMarker(root, "sequencer/todo")
+		todo, err := fsys.marker("sequencer/todo")
 		if err != nil || !todo {
 			return err // Git removes the todo after the final commit.
 		}

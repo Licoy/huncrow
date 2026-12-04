@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os/exec"
 	"strings"
 )
 
@@ -100,8 +99,7 @@ func (r *Repo) DeleteBranch(ctx context.Context, name string, force bool) error 
 			flag = "-D"
 		}
 		_, err = r.run(ctx, "branch", flag, "--", name)
-		var exit *exec.ExitError
-		if hasExitCode(err, 1) && errors.As(err, &exit) && strings.Contains(string(exit.Stderr), "not fully merged") {
+		if _, rawStderr, ok := exitInfo(err); hasExitCode(err, 1) && ok && strings.Contains(string(rawStderr), "not fully merged") {
 			return fmt.Errorf("%w: %w", ErrNotMerged, err)
 		}
 		return err

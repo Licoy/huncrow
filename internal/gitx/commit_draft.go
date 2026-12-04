@@ -145,10 +145,20 @@ func (r *Repo) draftHead(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if _, err := os.Lstat(ref); errors.Is(err, fs.ErrNotExist) {
+	var statErr error
+	exists := false
+	if r.IsRemote() {
+		var st RemoteStat
+		st, statErr = r.git.remote.Stat(ctx, ref)
+		exists = statErr == nil && st.Exists
+	} else {
+		_, statErr = os.Lstat(ref)
+		exists = statErr == nil
+	}
+	if errors.Is(statErr, fs.ErrNotExist) || (statErr == nil && !exists) {
 		return "", nil
-	} else if err != nil {
-		return "", fmt.Errorf("gitx: inspect HEAD reference: %w", err)
+	} else if statErr != nil {
+		return "", fmt.Errorf("gitx: inspect HEAD reference: %w", statErr)
 	}
 	return "", fmt.Errorf("gitx: unreadable HEAD reference %q", branch)
 }

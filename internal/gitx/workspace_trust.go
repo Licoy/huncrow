@@ -27,6 +27,44 @@ type DirectoryIdentity struct {
 // WorkspaceIdentity captures the scope of an explicit workspace trust decision.
 type WorkspaceIdentity struct {
 	Workspace, Worktree, GitDir, CommonDir DirectoryIdentity
+	RemoteAuthority                        string `json:",omitempty"`
+}
+
+// IsRemote reports whether this workspace identity belongs to a remote SSH host.
+func (id WorkspaceIdentity) IsRemote() bool { return id.RemoteAuthority != "" }
+
+// InspectWorkspace delegates workspace inspection to the remote backend when g
+// is remote, or calls local InspectWorkspace otherwise.
+func (g Git) InspectWorkspace(ctx context.Context, workspacePath string) (WorkspaceIdentity, error) {
+	if err := ctx.Err(); err != nil {
+		return WorkspaceIdentity{}, err
+	}
+	if !g.IsRemote() {
+		return InspectWorkspace(workspacePath)
+	}
+	id, err := g.remote.InspectWorkspace(ctx, workspacePath)
+	if err != nil {
+		return WorkspaceIdentity{}, err
+	}
+	if id.RemoteAuthority == "" {
+		id.RemoteAuthority = g.remoteAuthority
+	}
+	return id, nil
+}
+
+// ValidateIdentity rechecks id against the local filesystem or remote backend.
+func (g Git) ValidateIdentity(ctx context.Context, id WorkspaceIdentity) error {
+	if !g.IsRemote() {
+		return id.Validate()
+	}
+	if id.Workspace.Path == "" || id.RemoteAuthority != g.remoteAuthority {
+		return ErrWorkspaceChanged
+	}
+	got, err := g.InspectWorkspace(ctx, id.Workspace.Path)
+	if err != nil || got != id {
+		return errors.Join(ErrWorkspaceChanged, err)
+	}
+	return nil
 }
 
 // InspectWorkspace finds the Git worktree and metadata without executing Git.
@@ -167,9 +205,17 @@ func nativePointerPath(dir, target string) string {
 }
 
 // Validate rechecks the trusted scope immediately before using it.
+// For remote identities (RemoteAuthority != ""), local OS filesystem checks are
+// skipped; callers with a remote Git handle should use Git.ValidateIdentity.
 func (id WorkspaceIdentity) Validate() error {
 	if id.Workspace.Path == "" {
 		return ErrWorkspaceChanged
+	}
+	if id.RemoteAuthority != "" {
+		if !fsutil.POSIXStyle().IsAbs(id.Workspace.Path) {
+			return ErrWorkspaceChanged
+		}
+		return nil
 	}
 	got, err := InspectWorkspace(id.Workspace.Path)
 	if got != id || err != nil {
@@ -180,7 +226,7 @@ func (id WorkspaceIdentity) Validate() error {
 
 // OpenTrusted uses only explicitly approved Git directories.
 func (g Git) OpenTrusted(ctx context.Context, id WorkspaceIdentity) (*Repo, error) {
-	if err := id.Validate(); err != nil {
+	if err := g.ValidateIdentity(ctx, id); err != nil {
 		return nil, err
 	}
 	if id.Worktree.Path == "" {
@@ -195,7 +241,7 @@ func (g Git) OpenTrusted(ctx context.Context, id WorkspaceIdentity) (*Repo, erro
 
 // InitTrusted initializes the approved non-repository workspace itself.
 func (g Git) InitTrusted(ctx context.Context, id WorkspaceIdentity) (WorkspaceIdentity, error) {
-	if err := id.Validate(); err != nil {
+	if err := g.ValidateIdentity(ctx, id); err != nil {
 		return WorkspaceIdentity{}, err
 	}
 	if id.Worktree.Path != "" {
@@ -205,8 +251,11 @@ func (g Git) InitTrusted(ctx context.Context, id WorkspaceIdentity) (WorkspaceId
 	if _, err := g.run(ctx, id.Workspace.Path, commandOptions{}, "init", "--", "."); err != nil {
 		return WorkspaceIdentity{}, err
 	}
-	next, err := InspectWorkspace(id.Workspace.Path)
+	next, err := g.InspectWorkspace(ctx, id.Workspace.Path)
 	expected := filepath.Join(id.Workspace.Path, ".git")
+	if g.IsRemote() {
+		expected = fsutil.POSIXStyle().Join(id.Workspace.Path, ".git")
+	}
 	if err != nil || next.Workspace != id.Workspace || next.Worktree != id.Workspace ||
 		next.GitDir.Path != expected || next.CommonDir != next.GitDir {
 		return WorkspaceIdentity{}, errors.Join(ErrWorkspaceChanged, err)
@@ -224,7 +273,7 @@ func (g Git) runTrusted(ctx context.Context, id WorkspaceIdentity, dir string, o
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if err := id.Validate(); err != nil {
+	if err := g.ValidateIdentity(ctx, id); err != nil {
 		return nil, err
 	}
 	gitDir, err := g.execHostPath(id.GitDir.Path)

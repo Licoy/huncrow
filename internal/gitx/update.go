@@ -120,7 +120,7 @@ func (r *Repo) integrateUpstream(ctx context.Context, upstream string, o UpdateO
 
 // mergeWithManualStash implements merge autostash for Git 2.25 and 2.26.
 func (r *Repo) mergeWithManualStash(ctx context.Context, args []string) error {
-	if marker, err := r.pendingIntegration(); err != nil {
+	if marker, err := r.pendingIntegration(ctx); err != nil {
 		return err
 	} else if marker != "" {
 		return fmt.Errorf("gitx: cannot autostash during an operation in progress (%s)", marker)
@@ -138,7 +138,7 @@ func (r *Repo) mergeWithManualStash(ctx context.Context, args []string) error {
 		return fmt.Errorf("gitx: stash %q kept: %w", message, errors.Join(integrationErr, ctx.Err()))
 	}
 	if integrationErr != nil {
-		if marker, err := r.pendingIntegration(); marker != "" || err != nil {
+		if marker, err := r.pendingIntegration(ctx); marker != "" || err != nil {
 			return fmt.Errorf("gitx: stash %q kept: %w", message, errors.Join(integrationErr, err))
 		}
 	}
@@ -148,9 +148,9 @@ func (r *Repo) mergeWithManualStash(ctx context.Context, args []string) error {
 	return errors.Join(integrationErr, r.restoreUpdateStash(restoreCtx, message))
 }
 
-func (r *Repo) pendingIntegration() (string, error) {
+func (r *Repo) pendingIntegration(ctx context.Context) (string, error) {
 	for _, marker := range []string{"MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply", "sequencer"} {
-		if exists, err := r.hasMarker(marker); exists || err != nil {
+		if exists, err := r.hasMarker(ctx, marker); exists || err != nil {
 			return marker, err
 		}
 	}
@@ -177,7 +177,17 @@ func (r *Repo) restoreUpdateStash(ctx context.Context, message string) error {
 	return fmt.Errorf("gitx: could not locate saved stash %q", message)
 }
 
-func (r *Repo) hasMarker(name string) (bool, error) {
+func (r *Repo) hasMarker(ctx context.Context, name string) (bool, error) {
+	if r.IsRemote() {
+		st, err := r.git.remote.Stat(ctx, r.Style().Join(r.gitDir, name))
+		if errors.Is(err, fs.ErrNotExist) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		return st.Exists, nil
+	}
 	_, err := os.Stat(filepath.Join(r.gitDir, name))
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil

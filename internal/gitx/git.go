@@ -45,12 +45,14 @@ var (
 // Git describes an executable and the environment in which it runs. Treat its
 // fields as immutable while its methods are in use.
 type Git struct {
-	Path, Version string
-	Env           []string
-	WSLDistro     string
-	WSLPath       string
-	extraEnv      []string // Git-specific overrides, also passed to Git inside WSL.
-	proxy         *netproxy.Service
+	Path, Version   string
+	Env             []string
+	WSLDistro       string
+	WSLPath         string
+	extraEnv        []string // Git-specific overrides, also passed to Git inside WSL.
+	proxy           *netproxy.Service
+	remoteAuthority string
+	remote          RemoteBackend
 }
 
 // WithProxy returns a copy that reads the shared service before each explicit
@@ -158,6 +160,39 @@ type Repo struct {
 
 // Open finds the working tree containing dir.
 func (g Git) Open(dir string) (*Repo, error) {
+	return g.OpenContext(context.Background(), dir)
+}
+
+// OpenContext finds the working tree containing dir within ctx.
+func (g Git) OpenContext(ctx context.Context, dir string) (*Repo, error) {
+	if g.IsRemote() {
+		style := fsutil.POSIXStyle()
+		if !style.IsAbs(dir) {
+			return nil, outsideRepo(dir)
+		}
+		resolvedDir, err := g.remote.ResolvePath(ctx, style.Clean(dir))
+		if err != nil {
+			return nil, err
+		}
+		root, err := g.revParsePathContext(ctx, resolvedDir, "--show-toplevel")
+		if err != nil {
+			return nil, err
+		}
+		gitDir, err := g.revParsePathContext(ctx, resolvedDir, "--absolute-git-dir")
+		if err != nil {
+			return nil, err
+		}
+		commonDir, err := g.revParsePathContext(ctx, resolvedDir, "--git-common-dir")
+		if err != nil {
+			return nil, err
+		}
+		commonDir, err = g.remote.ResolvePath(ctx, commonDir)
+		if err != nil {
+			return nil, err
+		}
+		g.Env = slices.Clone(g.Env)
+		return &Repo{git: g, root: root, gitDir: gitDir, commonDir: commonDir}, nil
+	}
 	dir, err := filepath.EvalSymlinks(dir)
 	if err != nil {
 		return nil, err
@@ -166,15 +201,15 @@ func (g Git) Open(dir string) (*Repo, error) {
 	if err != nil {
 		return nil, err
 	}
-	root, err := g.revParsePath(dir, "--show-toplevel")
+	root, err := g.revParsePathContext(ctx, dir, "--show-toplevel")
 	if err != nil {
 		return nil, err
 	}
-	gitDir, err := g.revParsePath(dir, "--absolute-git-dir")
+	gitDir, err := g.revParsePathContext(ctx, dir, "--absolute-git-dir")
 	if err != nil {
 		return nil, err
 	}
-	commonDir, err := g.revParsePath(dir, "--git-common-dir")
+	commonDir, err := g.revParsePathContext(ctx, dir, "--git-common-dir")
 	if err != nil {
 		return nil, err
 	}
@@ -187,7 +222,11 @@ func (g Git) Open(dir string) (*Repo, error) {
 }
 
 func (g Git) revParsePath(dir, arg string) (string, error) {
-	out, err := g.run(context.Background(), dir, commandOptions{}, "rev-parse", arg)
+	return g.revParsePathContext(context.Background(), dir, arg)
+}
+
+func (g Git) revParsePathContext(ctx context.Context, dir, arg string) (string, error) {
+	out, err := g.run(ctx, dir, commandOptions{}, "rev-parse", arg)
 	if err != nil {
 		return "", err
 	}
@@ -200,11 +239,16 @@ func (g Git) revParsePath(dir, arg string) (string, error) {
 
 // Init initializes a working tree at dir.
 func (g Git) Init(dir string) error {
+	return g.InitContext(context.Background(), dir)
+}
+
+// InitContext initializes a working tree at dir within ctx.
+func (g Git) InitContext(ctx context.Context, dir string) error {
 	target, err := g.execHostPath(dir)
 	if err != nil {
 		return err
 	}
-	_, err = g.run(context.Background(), "", commandOptions{}, "init", "--", target)
+	_, err = g.run(ctx, "", commandOptions{}, "init", "--", target)
 	return err
 }
 
@@ -223,7 +267,9 @@ var repoWriters sync.Map // map[string]chan struct{}
 
 func (r *Repo) write(ctx context.Context, fn func() error) error {
 	key := r.commonDir
-	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+	if r.IsRemote() {
+		key = "ssh://" + r.git.remoteAuthority + r.commonDir
+	} else if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
 		key = strings.ToLower(key)
 	}
 	done := make(chan struct{})
@@ -288,6 +334,13 @@ func (g Git) execPath(p string) string {
 }
 
 func (g Git) execHostPath(p string) (string, error) {
+	if g.IsRemote() {
+		style := fsutil.POSIXStyle()
+		if !style.IsAbs(p) {
+			return "", fmt.Errorf("gitx: remote path %q must be an absolute POSIX path", p)
+		}
+		return style.Clean(p), nil
+	}
 	if g.WSLDistro == "" {
 		return p, nil
 	}
@@ -307,6 +360,13 @@ func checkWSLHostPath(raw string) error {
 }
 
 func (g Git) hostPath(dir, raw string) (string, error) {
+	if g.IsRemote() {
+		style := fsutil.POSIXStyle()
+		if !style.IsAbs(raw) {
+			return style.Join(dir, raw), nil
+		}
+		return style.Clean(raw), nil
+	}
 	if g.WSLDistro != "" {
 		if err := checkWSLHostPath(raw); err != nil {
 			return "", err
@@ -324,13 +384,16 @@ func (g Git) hostPath(dir, raw string) (string, error) {
 }
 
 func (g Git) nullDevice() string {
-	if g.WSLDistro != "" {
+	if g.IsRemote() || g.WSLDistro != "" {
 		return "/dev/null"
 	}
 	return os.DevNull
 }
 
 func (g Git) run(ctx context.Context, dir string, opts commandOptions, args ...string) ([]byte, error) {
+	if g.IsRemote() {
+		return g.runRemote(ctx, dir, opts, args)
+	}
 	cmd, proxyEnv, err := g.command(ctx, dir, opts, args)
 	if err != nil {
 		return nil, err
@@ -366,7 +429,8 @@ func commandFailure(ctx context.Context, err error, stderr *progressWriter, opts
 	raw := stderr.raw.String()
 	kind := gitErrorKind(raw, opts.isPush)
 	exit, exited := err.(*exec.ExitError)
-	if exited && opts.upstreamRef != "" && ctx.Err() == nil && kind != ErrAuthRequired && missingFetchUpstreamRef(raw, opts.upstreamRef) {
+	remoteExit, isRemoteExit := err.(*RemoteExitError)
+	if (exited || isRemoteExit) && opts.upstreamRef != "" && ctx.Err() == nil && kind != ErrAuthRequired && missingFetchUpstreamRef(raw, opts.upstreamRef) {
 		return ErrNoUpstream
 	}
 	diagnostic := raw
@@ -378,6 +442,8 @@ func commandFailure(ctx context.Context, err error, stderr *progressWriter, opts
 	}
 	if exited {
 		exit.Stderr = []byte(diagnostic)
+	} else if isRemoteExit {
+		remoteExit.Stderr = []byte(diagnostic)
 	}
 	if kind != nil {
 		err = fmt.Errorf("%w: %w", kind, err)

@@ -6,14 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
 	"time"
 
 	documentfs "github.com/Licoy/huncrow/internal/document"
+	"github.com/Licoy/huncrow/internal/workspace"
 )
 
 type document struct {
@@ -51,10 +50,11 @@ func openEvent(path string, doc *document) documentEvent {
 }
 
 func (m *Manager) documentPath(path string) string {
-	if !filepath.IsAbs(path) {
-		return filepath.Join(m.root, path)
+	style := m.pathStyle()
+	if !style.IsAbs(path) {
+		return style.Join(m.root, path)
 	}
-	return filepath.Clean(path)
+	return style.Clean(path)
 }
 
 // documentLocked returns the open document for path. Servers may report
@@ -64,7 +64,7 @@ func (m *Manager) documentLocked(path string) *document {
 	if doc := m.docs[path]; doc != nil {
 		return doc
 	}
-	if runtime.GOOS == "windows" {
+	if !m.runtime.IsRemote() && runtime.GOOS == "windows" {
 		for key, doc := range m.docs {
 			if strings.EqualFold(key, path) {
 				return doc
@@ -175,7 +175,7 @@ func (m *Manager) sendLocked(s *server, event documentEvent) {
 }
 
 func (s *serverSession) send(event documentEvent) error {
-	document := map[string]any{"uri": fileURIForWSL(s.wslDistro, event.path)}
+	document := map[string]any{"uri": s.fileURI(event.path)}
 	params := map[string]any{"textDocument": document}
 	switch event.method {
 	case "textDocument/didOpen", "textDocument/didClose":
@@ -335,7 +335,7 @@ func (m *Manager) documentRequest(ctx context.Context, path, method string, opts
 		return nil, "", "", ErrUnsupported
 	}
 	text, enc := doc.text, session.enc
-	params, err := opts.params(fileURIForWSL(session.wslDistro, path), text, enc)
+	params, err := opts.params(session.fileURI(path), text, enc)
 	if err != nil {
 		m.mu.Unlock()
 		return nil, "", "", err
@@ -353,6 +353,10 @@ func (m *Manager) documentRequest(ctx context.Context, path, method string, opts
 }
 
 func (m *Manager) targetText(path string) (string, error) {
+	return m.targetTextContext(context.Background(), path)
+}
+
+func (m *Manager) targetTextContext(ctx context.Context, path string) (string, error) {
 	path = m.documentPath(path)
 	m.mu.Lock()
 	doc := m.docs[path]
@@ -362,24 +366,23 @@ func (m *Manager) targetText(path string) (string, error) {
 		return text, nil
 	}
 	ws := m.workspaceFiles
+	rt := m.runtime
 	m.mu.Unlock()
 	if ws != nil {
-		doc, err := (documentfs.File{Path: path, Workspace: ws}).Load(documentfs.LoadOptions{MaxSize: 20 << 20})
-		if err != nil {
+		doc, err := (documentfs.File{Path: path, Workspace: ws}).Load(documentfs.LoadOptions{Context: ctx, MaxSize: 20 << 20})
+		if err == nil {
+			if doc.Kind != documentfs.Text {
+				return "", documentfs.ErrNotText
+			}
+			return doc.Text, nil
+		}
+		if !rt.IsRemote() || !errors.Is(err, workspace.ErrOutsideWorkspace) {
 			return "", err
 		}
-		if doc.Kind != documentfs.Text {
-			return "", documentfs.ErrNotText
-		}
-		return doc.Text, nil
 	}
-	info, err := os.Stat(path)
+	data, err := rt.ReadTargetFile(ctx, path)
 	if err != nil {
 		return "", err
 	}
-	if !info.Mode().IsRegular() {
-		return "", fmt.Errorf("lsp: definition target %q is not a regular file", path)
-	}
-	data, err := os.ReadFile(path)
-	return string(data), err
+	return string(data), nil
 }
