@@ -185,6 +185,12 @@ type Session struct {
 	wsByRemoteID        map[string]*WorkspaceBackend // remoteWorkspaceID -> backend
 	ptys                map[string]*RemotePTYConn    // ptyID -> conn
 	searches            map[string]*searchSubscription
+	gitWatches          map[string]*gitWatchSub // watchID -> git watch subscription
+	lspProcs            map[string]*remoteStreamProcess
+	earlyLSP            map[string]*earlyProcEvents
+	acpProcs            map[string]*remoteStreamProcess
+	earlyACP            map[string]*earlyProcEvents
+	portForwards        *PortForwardManager
 
 	latency   atomic.Int64 // nanoseconds
 	seq       atomic.Uint64
@@ -325,8 +331,14 @@ func newSession(opts ConnectOptions, sshMode bool) *Session {
 		wsByRemoteID:      make(map[string]*WorkspaceBackend),
 		ptys:              make(map[string]*RemotePTYConn),
 		searches:          make(map[string]*searchSubscription),
+		gitWatches:        make(map[string]*gitWatchSub),
+		lspProcs:          make(map[string]*remoteStreamProcess),
+		earlyLSP:          make(map[string]*earlyProcEvents),
+		acpProcs:          make(map[string]*remoteStreamProcess),
+		earlyACP:          make(map[string]*earlyProcEvents),
 		done:              make(chan struct{}),
 	}
+	s.portForwards = newPortForwardManager(s)
 	if opts.OnStateChange != nil {
 		id := s.seq.Add(1)
 		s.stateListeners = append(s.stateListeners, stateListener{id: id, fn: opts.OnStateChange})
@@ -465,6 +477,41 @@ func (s *Session) registerNotifications(rpc *remoteproto.RPCConn) {
 		}
 		s.dispatchPTYExit(notif)
 	})
+	rpc.HandleNotification(remoteproto.NotifyGitWatchEvent, func(_ context.Context, raw json.RawMessage) {
+		var notif remoteproto.GitWatchEventNotification
+		if err := json.Unmarshal(raw, &notif); err != nil {
+			return
+		}
+		s.dispatchGitWatchEvent(notif)
+	})
+	rpc.HandleNotification(remoteproto.NotifyLSPStderr, func(_ context.Context, raw json.RawMessage) {
+		var notif remoteproto.LSPStderrNotification
+		if err := json.Unmarshal(raw, &notif); err != nil {
+			return
+		}
+		s.dispatchLSPStderr(notif)
+	})
+	rpc.HandleNotification(remoteproto.NotifyLSPExit, func(_ context.Context, raw json.RawMessage) {
+		var notif remoteproto.LSPExitNotification
+		if err := json.Unmarshal(raw, &notif); err != nil {
+			return
+		}
+		s.dispatchLSPExit(notif)
+	})
+	rpc.HandleNotification(remoteproto.NotifyACPStderr, func(_ context.Context, raw json.RawMessage) {
+		var notif remoteproto.ACPStderrNotification
+		if err := json.Unmarshal(raw, &notif); err != nil {
+			return
+		}
+		s.dispatchACPStderr(notif)
+	})
+	rpc.HandleNotification(remoteproto.NotifyACPExit, func(_ context.Context, raw json.RawMessage) {
+		var notif remoteproto.ACPExitNotification
+		if err := json.Unmarshal(raw, &notif); err != nil {
+			return
+		}
+		s.dispatchACPExit(notif)
+	})
 }
 
 func (s *Session) monitorTransport(monCtx context.Context, gen uint64, mux *remoteproto.Mux, rpc *remoteproto.RPCConn) {
@@ -536,10 +583,14 @@ func (s *Session) handleTransportDrop(gen uint64, cause error) {
 			nonReconnectablePTYs = append(nonReconnectablePTYs, p)
 		}
 	}
+	droppedProcs := s.drainStreamProcsLocked()
 	s.mu.Unlock()
 
 	for _, p := range nonReconnectablePTYs {
 		p.markLocalClosed()
+	}
+	for _, proc := range droppedProcs {
+		proc.handleTransportClosed(cause)
 	}
 	for _, l := range stateLs {
 		l.fn(StateDisconnected, cause)
@@ -578,6 +629,7 @@ func (s *Session) Reconnect(ctx context.Context) error {
 	oldRPC := s.rpc
 	oldRWC := s.rwc
 	oldMonCancel := s.monCancel
+	oldProcs := s.drainStreamProcsLocked()
 	s.mux = nil
 	s.rpc = nil
 	s.rwc = nil
@@ -586,6 +638,9 @@ func (s *Session) Reconnect(ctx context.Context) error {
 	stateLs := slices.Clone(s.stateListeners)
 	s.mu.Unlock()
 
+	for _, proc := range oldProcs {
+		proc.handleTransportClosed(ErrSessionDisconnected)
+	}
 	for _, l := range stateLs {
 		l.fn(StateReconnecting, nil)
 	}
@@ -632,6 +687,10 @@ func (s *Session) Reconnect(ctx context.Context) error {
 	for _, p := range s.ptys {
 		ptys = append(ptys, p)
 	}
+	gitWatches := make([]*gitWatchSub, 0, len(s.gitWatches))
+	for _, gw := range s.gitWatches {
+		gitWatches = append(gitWatches, gw)
+	}
 	s.mu.Unlock()
 
 	daemonChanged := prevDaemonID != "" && newDaemonID != "" && prevDaemonID != newDaemonID
@@ -639,6 +698,11 @@ func (s *Session) Reconnect(ctx context.Context) error {
 
 	for _, wb := range workspaces {
 		if err := wb.restoreAfterReconnect(ctx, daemonChanged); err != nil {
+			restoreErrs = append(restoreErrs, err)
+		}
+	}
+	for _, gw := range gitWatches {
+		if err := s.restoreGitWatch(ctx, gw); err != nil {
 			restoreErrs = append(restoreErrs, err)
 		}
 	}
@@ -799,11 +863,29 @@ func (s *Session) Notify(ctx context.Context, method string, params any) error {
 
 // OpenStream opens a new multiplexed data stream on the active Mux.
 func (s *Session) OpenStream(ctx context.Context) (*remoteproto.Stream, error) {
-	mux, err := s.activeMux()
-	if err != nil {
-		return nil, err
+	stream, _, err := s.openStreamWithGen(ctx)
+	return stream, err
+}
+
+func (s *Session) openStreamWithGen(ctx context.Context) (*remoteproto.Stream, uint64, error) {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return nil, 0, ErrSessionClosed
 	}
-	return mux.OpenStream(ctx)
+	if s.mux == nil {
+		s.mu.Unlock()
+		return nil, 0, ErrSessionDisconnected
+	}
+	mux := s.mux
+	gen := s.gen
+	s.mu.Unlock()
+
+	stream, err := mux.OpenStream(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	return stream, gen, nil
 }
 
 // Ping sends an immediate Mux keepalive Ping and updates Latency.
@@ -962,6 +1044,186 @@ func (s *Session) dispatchPTYExit(notif remoteproto.PTYExitNotification) {
 	}
 }
 
+func (s *Session) dispatchGitWatchEvent(notif remoteproto.GitWatchEventNotification) {
+	s.mu.Lock()
+	gw := s.gitWatches[notif.WatchID]
+	s.mu.Unlock()
+	if gw != nil {
+		gw.deliver(notif.Paths)
+	}
+}
+
+func (s *Session) registerLSPProc(serverID string, proc *remoteStreamProcess, gen uint64) {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		proc.handleTransportClosed(ErrSessionClosed)
+		return
+	}
+	early := s.earlyLSP[serverID]
+	delete(s.earlyLSP, serverID)
+	if early != nil {
+		// memPipe.WriteString uses a non-blocking leaf lock that never acquires s.mu;
+		// replay early stderr before publishing proc so subsequent stderr/exit
+		// notifications cannot overtake or drop early diagnostics.
+		for _, chunk := range early.stderr {
+			proc.appendStderr(chunk)
+		}
+	}
+	if early != nil && early.hasExit {
+		s.mu.Unlock()
+		proc.handleExit(early.exitCode, early.signal, early.errMsg)
+		return
+	}
+	if s.state != StateConnected || s.rpc == nil || (gen != 0 && s.gen != gen) {
+		s.mu.Unlock()
+		proc.handleTransportClosed(ErrSessionDisconnected)
+		return
+	}
+	s.lspProcs[serverID] = proc
+	s.mu.Unlock()
+}
+
+func (s *Session) unregisterLSPProc(serverID string) {
+	s.mu.Lock()
+	delete(s.lspProcs, serverID)
+	delete(s.earlyLSP, serverID)
+	s.mu.Unlock()
+}
+
+func (s *Session) dispatchLSPStderr(notif remoteproto.LSPStderrNotification) {
+	s.mu.Lock()
+	proc := s.lspProcs[notif.ServerID]
+	if proc == nil && !s.closed && len(s.earlyLSP) < 128 {
+		ev := s.earlyLSP[notif.ServerID]
+		if ev == nil {
+			ev = &earlyProcEvents{}
+			s.earlyLSP[notif.ServerID] = ev
+		}
+		if len(ev.stderr) < 256 {
+			ev.stderr = append(ev.stderr, notif.Data)
+		}
+	}
+	s.mu.Unlock()
+	if proc != nil {
+		proc.appendStderr(notif.Data)
+	}
+}
+
+func (s *Session) dispatchLSPExit(notif remoteproto.LSPExitNotification) {
+	s.mu.Lock()
+	proc := s.lspProcs[notif.ServerID]
+	delete(s.lspProcs, notif.ServerID)
+	if proc == nil && !s.closed && len(s.earlyLSP) < 128 {
+		ev := s.earlyLSP[notif.ServerID]
+		if ev == nil {
+			ev = &earlyProcEvents{}
+			s.earlyLSP[notif.ServerID] = ev
+		}
+		ev.hasExit = true
+		ev.exitCode = notif.ExitCode
+		ev.signal = notif.Signal
+		ev.errMsg = notif.Error
+	}
+	s.mu.Unlock()
+	if proc != nil {
+		proc.handleExit(notif.ExitCode, notif.Signal, notif.Error)
+	}
+}
+
+func (s *Session) registerACPProc(procID string, proc *remoteStreamProcess, gen uint64) {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		proc.handleTransportClosed(ErrSessionClosed)
+		return
+	}
+	early := s.earlyACP[procID]
+	delete(s.earlyACP, procID)
+	if early != nil {
+		// memPipe.WriteString uses a non-blocking leaf lock that never acquires s.mu;
+		// replay early stderr before publishing proc so subsequent stderr/exit
+		// notifications cannot overtake or drop early diagnostics.
+		for _, chunk := range early.stderr {
+			proc.appendStderr(chunk)
+		}
+	}
+	if early != nil && early.hasExit {
+		s.mu.Unlock()
+		proc.handleExit(early.exitCode, early.signal, early.errMsg)
+		return
+	}
+	if s.state != StateConnected || s.rpc == nil || (gen != 0 && s.gen != gen) {
+		s.mu.Unlock()
+		proc.handleTransportClosed(ErrSessionDisconnected)
+		return
+	}
+	s.acpProcs[procID] = proc
+	s.mu.Unlock()
+}
+
+func (s *Session) unregisterACPProc(procID string) {
+	s.mu.Lock()
+	delete(s.acpProcs, procID)
+	delete(s.earlyACP, procID)
+	s.mu.Unlock()
+}
+
+func (s *Session) dispatchACPStderr(notif remoteproto.ACPStderrNotification) {
+	s.mu.Lock()
+	proc := s.acpProcs[notif.ProcessID]
+	if proc == nil && !s.closed && len(s.earlyACP) < 128 {
+		ev := s.earlyACP[notif.ProcessID]
+		if ev == nil {
+			ev = &earlyProcEvents{}
+			s.earlyACP[notif.ProcessID] = ev
+		}
+		if len(ev.stderr) < 256 {
+			ev.stderr = append(ev.stderr, notif.Data)
+		}
+	}
+	s.mu.Unlock()
+	if proc != nil {
+		proc.appendStderr(notif.Data)
+	}
+}
+
+func (s *Session) dispatchACPExit(notif remoteproto.ACPExitNotification) {
+	s.mu.Lock()
+	proc := s.acpProcs[notif.ProcessID]
+	delete(s.acpProcs, notif.ProcessID)
+	if proc == nil && !s.closed && len(s.earlyACP) < 128 {
+		ev := s.earlyACP[notif.ProcessID]
+		if ev == nil {
+			ev = &earlyProcEvents{}
+			s.earlyACP[notif.ProcessID] = ev
+		}
+		ev.hasExit = true
+		ev.exitCode = notif.ExitCode
+		ev.signal = notif.Signal
+		ev.errMsg = notif.Error
+	}
+	s.mu.Unlock()
+	if proc != nil {
+		proc.handleExit(notif.ExitCode, notif.Signal, notif.Error)
+	}
+}
+
+func (s *Session) drainStreamProcsLocked() []*remoteStreamProcess {
+	procs := make([]*remoteStreamProcess, 0, len(s.lspProcs)+len(s.acpProcs))
+	for id, p := range s.lspProcs {
+		procs = append(procs, p)
+		delete(s.lspProcs, id)
+	}
+	for id, p := range s.acpProcs {
+		procs = append(procs, p)
+		delete(s.acpProcs, id)
+	}
+	s.earlyLSP = make(map[string]*earlyProcEvents)
+	s.earlyACP = make(map[string]*earlyProcEvents)
+	return procs
+}
+
 func (s *Session) setState(state SessionState, err error) {
 	s.mu.Lock()
 	s.state = state
@@ -1008,6 +1270,13 @@ func (s *Session) Close() error {
 		}
 		s.workspaces = make(map[string]*WorkspaceBackend)
 		s.wsByRemoteID = make(map[string]*WorkspaceBackend)
+		gitWatches := make([]*gitWatchSub, 0, len(s.gitWatches))
+		for _, gw := range s.gitWatches {
+			gitWatches = append(gitWatches, gw)
+		}
+		s.gitWatches = make(map[string]*gitWatchSub)
+		streamProcs := s.drainStreamProcsLocked()
+		pfm := s.portForwards
 		listeners := slices.Clone(s.stateListeners)
 		s.mu.Unlock()
 
@@ -1020,6 +1289,15 @@ func (s *Session) Close() error {
 		}
 		for _, wb := range workspaces {
 			wb.markSessionClosed()
+		}
+		for _, gw := range gitWatches {
+			gw.markClosed()
+		}
+		for _, proc := range streamProcs {
+			proc.handleTransportClosed(ErrSessionClosed)
+		}
+		if pfm != nil {
+			_ = pfm.CloseAll()
 		}
 
 		var errs []error
