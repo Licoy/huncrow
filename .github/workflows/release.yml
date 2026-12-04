@@ -275,6 +275,10 @@ jobs:
       TAG: ${{ needs.preflight.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
       - uses: actions/download-artifact@v8
         with:
           pattern: assets-*
@@ -308,6 +312,10 @@ jobs:
           done
           sums="$(cd release/dist && sha256sum -- *)"
           printf '%s\n' "$sums" > release/dist/SHA256SUMS
+      - name: Sign SHA256SUMS manifest
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: go run ./scripts/sign-checksums -config mygo.json -in release/dist/SHA256SUMS -out release/dist/SHA256SUMS.sig
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ needs.preflight.outputs.dry_run == 'true' && format('release-{0}-dry-run', needs.preflight.outputs.tag) || 'release-assets' }}

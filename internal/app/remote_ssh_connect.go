@@ -131,6 +131,7 @@ func (w *Workbench) connectSSHHost(target remotessh.HostTarget, remotePath strin
 	userData := w.opts.UserData
 	proxy := w.opts.Proxy
 	exeFn := w.opts.Executable
+	devProvider := w.opts.RemoteDevProvider
 	env := w.processEnv()
 	connectFn := w.remote.connectFn
 	if connectFn == nil {
@@ -150,6 +151,7 @@ func (w *Workbench) connectSSHHost(target remotessh.HostTarget, remotePath strin
 		}
 		if downloadURL != "" {
 			rel.BaseURL = downloadURL
+			devProvider = nil
 		}
 		if rel.Version == "" {
 			rel.Version = appVersion
@@ -165,7 +167,7 @@ func (w *Workbench) connectSSHHost(target remotessh.HostTarget, remotePath strin
 			keepAliveDur = -1
 		}
 
-		var lastStage remotessh.BootstrapStage
+		lastStage := remotessh.StageConnecting
 		opts := remotessh.ConnectOptions{
 			Authority:         authority,
 			AppVersion:        appVersion,
@@ -175,6 +177,7 @@ func (w *Workbench) connectSSHHost(target remotessh.HostTarget, remotePath strin
 				Version:     appVersion,
 				InstallMode: installMode,
 				Release:     rel,
+				DevProvider: devProvider,
 				UserDataDir: userData,
 				Proxy:       proxy,
 				SSH: remotessh.CommandOptions{

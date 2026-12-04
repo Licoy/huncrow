@@ -20,6 +20,7 @@ import (
 	"github.com/Licoy/huncrow/internal/llm"
 	"github.com/Licoy/huncrow/internal/netproxy"
 	"github.com/Licoy/huncrow/internal/recovery"
+	"github.com/Licoy/huncrow/internal/remotessh"
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/theme"
@@ -77,6 +78,9 @@ type Options struct {
 	// Executable locates the running application binary (used for SSH_ASKPASS);
 	// defaults to os.Executable when nil.
 	Executable func() (string, error)
+	// RemoteDevProvider optionally cross-compiles huncrow-remote locally in
+	// development builds instead of fetching release assets from GitHub.
+	RemoteDevProvider remotessh.DevBinaryProvider
 	// Updates provides the native update window and its availability state.
 	Updates Updates
 	// FileAssoc reads and changes default file associations in Settings.

@@ -211,27 +211,95 @@ func launchOptions(version string) app.Options {
 		log.Printf("load proxy settings: %v", proxyErr)
 	}
 	return app.Options{
-		UserData:       dataDir,
-		StateDir:       stateDir(dataDir),
-		HomeDir:        homeDir(),
-		Environ:        os.Environ,
-		Trasher:        trasher{},
-		Quarantine:     quarantine,
-		Watcher:        watchFiles,
-		Proxy:          proxy,
-		AISecrets:      aiSecrets{mygo.Secrets},
-		AppVersion:     version,
-		AppConfig:      appConfig,
-		Executable:     os.Executable,
-		Updates:        configureUpdates(dataDir, proxy, proxyErr),
-		FileAssoc:      fileAssocDefaulter(),
-		LangPacks:      packs,
-		LangPackDir:    langPackDir,
-		LangPackErr:    langPackErr,
-		Open:           open,
-		SkipOnboarding: openSet || skipOnboarding,
-		DevTools:       devTools,
+		UserData:          dataDir,
+		StateDir:          stateDir(dataDir),
+		HomeDir:           homeDir(),
+		Environ:           os.Environ,
+		Trasher:           trasher{},
+		Quarantine:        quarantine,
+		Watcher:           watchFiles,
+		Proxy:             proxy,
+		AISecrets:         aiSecrets{mygo.Secrets},
+		AppVersion:        version,
+		AppConfig:         appConfig,
+		Executable:        os.Executable,
+		RemoteDevProvider: configureRemoteDevProvider(dataDir, version),
+		Updates:           configureUpdates(dataDir, proxy, proxyErr),
+		FileAssoc:         fileAssocDefaulter(),
+		LangPacks:         packs,
+		LangPackDir:       langPackDir,
+		LangPackErr:       langPackErr,
+		Open:              open,
+		SkipOnboarding:    openSet || skipOnboarding,
+		DevTools:          devTools,
 	}
+}
+
+func configureRemoteDevProvider(dataDir, version string) remotessh.DevBinaryProvider {
+	if dataDir == "" {
+		return nil
+	}
+	if mygo.App.IsPackaged() && !mygo.IsDev() && os.Getenv("HUNCROW_REMOTE_REPO") == "" {
+		return nil
+	}
+	repoDir := findRemoteSourceRepo()
+	if repoDir == "" {
+		return nil
+	}
+	var ldflags string
+	if version != "" {
+		ldflags = "-s -w -X main.Version=" + version
+	}
+	return &remotessh.GoBuildProvider{
+		RepoDir:  repoDir,
+		CacheDir: filepath.Join(dataDir, "remote-cache"),
+		LDFlags:  ldflags,
+	}
+}
+
+func findRemoteSourceRepo() string {
+	if envRepo := os.Getenv("HUNCROW_REMOTE_REPO"); envRepo != "" {
+		if hasRemoteServerSource(envRepo) {
+			return envRepo
+		}
+		return ""
+	}
+	if wd, err := os.Getwd(); err == nil && wd != "" {
+		if repo := walkUpForRemoteSource(wd); repo != "" {
+			return repo
+		}
+	}
+	if _, file, _, ok := runtime.Caller(0); ok && file != "" {
+		if repo := walkUpForRemoteSource(filepath.Dir(file)); repo != "" {
+			return repo
+		}
+	}
+	return ""
+}
+
+func walkUpForRemoteSource(dir string) string {
+	cur := filepath.Clean(dir)
+	for range 8 {
+		if hasRemoteServerSource(cur) {
+			return cur
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			break
+		}
+		cur = parent
+	}
+	return ""
+}
+
+func hasRemoteServerSource(dir string) bool {
+	if info, err := os.Stat(filepath.Join(dir, "go.mod")); err != nil || info.IsDir() {
+		return false
+	}
+	if info, err := os.Stat(filepath.Join(dir, "cmd", "huncrow-remote", "main.go")); err != nil || info.IsDir() {
+		return false
+	}
+	return true
 }
 
 func configureProxy(dataDir string) (*netproxy.Service, error) {

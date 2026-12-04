@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/Licoy/huncrow/internal/netproxy"
+	"github.com/Licoy/huncrow/internal/shellenv"
 )
 
 const (
@@ -141,9 +142,23 @@ func (p *GoBuildProvider) BuildBinary(ctx context.Context, target Platform, vers
 	if pkg == "" {
 		pkg = "./cmd/huncrow-remote"
 	}
+	baseEnv := p.Env
+	if baseEnv == nil {
+		baseEnv = os.Environ()
+	}
 	goBin := p.GoBin
 	if goBin == "" {
-		goBin = "go"
+		if found, err := shellenv.LookPath(baseEnv, "go"); err == nil && found != "" {
+			goBin = found
+		} else if loginEnv, err := shellenv.Resolve(ctx, 5*time.Second); err == nil && len(loginEnv) > 0 {
+			baseEnv = loginEnv
+			if found, err := shellenv.LookPath(baseEnv, "go"); err == nil && found != "" {
+				goBin = found
+			}
+		}
+		if goBin == "" {
+			goBin = "go"
+		}
 	}
 
 	destDir := filepath.Join(p.CacheDir, "dev-"+ver+"-"+target.String())
@@ -169,10 +184,6 @@ func (p *GoBuildProvider) BuildBinary(ctx context.Context, target Platform, vers
 	}
 	args = append(args, "-o", tmpPath, pkg)
 
-	baseEnv := p.Env
-	if baseEnv == nil {
-		baseEnv = os.Environ()
-	}
 	buildEnv := mergeEnv(baseEnv, []string{
 		"CGO_ENABLED=0",
 		"GOOS=" + target.OS,
