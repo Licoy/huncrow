@@ -836,10 +836,24 @@ func TestServerGitWriteTempBoundaryAndCleanup(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(wsDir, ".git"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// Create a symlink inside workspace pointing outside allowed roots.
+	// Create symlinks (existing target and dangling target) inside workspace pointing outside allowed roots.
+	escapeTarget := "/usr"
+	danglingTarget := "/etc/huncrow-nonexistent-escape"
+	if runtime.GOOS == "windows" {
+		if sysRoot := os.Getenv("SystemRoot"); sysRoot != "" {
+			escapeTarget = sysRoot
+		} else {
+			escapeTarget = filepath.Join(filepath.VolumeName(wsDir)+string(filepath.Separator), "Windows")
+		}
+		danglingTarget = filepath.Join(filepath.VolumeName(wsDir)+string(filepath.Separator), "huncrow-nonexistent-escape")
+	}
 	escapeLink := filepath.Join(wsDir, "escape")
-	if err := os.Symlink("/usr", escapeLink); err != nil {
+	if err := os.Symlink(escapeTarget, escapeLink); err != nil {
 		t.Fatalf("symlink: %v", err)
+	}
+	danglingLink := filepath.Join(wsDir, "dangling-escape")
+	if err := os.Symlink(danglingTarget, danglingLink); err != nil {
+		t.Fatalf("dangling symlink: %v", err)
 	}
 
 	client, srv := startInProcessServer(t, "")
@@ -865,6 +879,7 @@ func TestServerGitWriteTempBoundaryAndCleanup(t *testing.T) {
 		filepath.Join(openRes.Root, ".git"),
 		filepath.Join(openRes.Root, ".git", "hooks"),
 		filepath.Join(openRes.Root, "escape", "sub"),
+		filepath.Join(openRes.Root, "dangling-escape", "sub"),
 	} {
 		if err := client.rpc.Call(ctx, remoteproto.MethodGitWriteTemp, remoteproto.GitWriteTempParams{
 			WorkspaceID: wsID,

@@ -345,6 +345,13 @@ func (cs *clientSession) handleGitResolvePath(_ context.Context, raw json.RawMes
 }
 
 func resolvePathWithMissingTail(target string) (string, error) {
+	return resolvePathWithMissingTailDepth(target, 0)
+}
+
+func resolvePathWithMissingTailDepth(target string, depth int) (string, error) {
+	if depth > 40 {
+		return "", errors.New("too many symbolic links")
+	}
 	clean := filepath.Clean(target)
 	resolved, err := filepath.EvalSymlinks(clean)
 	if err == nil {
@@ -353,11 +360,23 @@ func resolvePathWithMissingTail(target string) (string, error) {
 	if !errors.Is(err, fs.ErrNotExist) {
 		return "", err
 	}
+	// EvalSymlinks returns ErrNotExist for a dangling symlink; follow the link
+	// target so symlink escapes into nonexistent external directories are caught.
+	if info, lErr := os.Lstat(clean); lErr == nil && info.Mode()&fs.ModeSymlink != 0 {
+		linkTarget, rErr := os.Readlink(clean)
+		if rErr != nil {
+			return "", rErr
+		}
+		if !filepath.IsAbs(linkTarget) {
+			linkTarget = filepath.Join(filepath.Dir(clean), linkTarget)
+		}
+		return resolvePathWithMissingTailDepth(linkTarget, depth+1)
+	}
 	parent := filepath.Dir(clean)
 	if parent == clean {
 		return clean, nil
 	}
-	resolvedParent, pErr := resolvePathWithMissingTail(parent)
+	resolvedParent, pErr := resolvePathWithMissingTailDepth(parent, depth)
 	if pErr != nil {
 		return "", pErr
 	}
