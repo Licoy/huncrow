@@ -244,6 +244,7 @@ func (w *Workbench) reconcileGroups() {
 	}
 	w.active = w.groupActive[w.activeGroup]
 	w.noteActiveEditorChanged()
+	w.syncAICommitSettingsVisibility()
 }
 
 // peerTabs returns all other tabs in w.tabs that represent the same file path
@@ -501,6 +502,7 @@ func (w *Workbench) splitTab(id int) {
 		w.tabGroup[dst].tabRevealID = existing.id
 		w.focusGroupPending = dst + 1
 		w.noteActiveEditorChanged()
+		w.syncAICommitSettingsVisibility()
 		return
 	}
 
@@ -516,6 +518,7 @@ func (w *Workbench) splitTab(id int) {
 	w.tabGroup[dst].tabRevealID = nt.id
 	w.focusGroupPending = dst + 1
 	w.noteActiveEditorChanged()
+	w.syncAICommitSettingsVisibility()
 }
 
 // openFileToSide opens path in the opposite editor group, opening split mode if
@@ -684,6 +687,7 @@ func (w *Workbench) editorGroupPane(c *ui.Context, p *theme.Palette, gi int, wid
 func (w *Workbench) editorSplitArea(c *ui.Context, p *theme.Palette) {
 	w.syncGroupState()
 	w.syncMediaVisibility()
+	w.syncAICommitSettingsVisibility()
 	if !w.splitOpen {
 		w.paneFocused[0], w.paneFocused[1] = false, false
 		w.editorGroupPane(c, p, 0, 0, true)

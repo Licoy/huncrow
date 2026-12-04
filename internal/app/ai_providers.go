@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io/fs"
 	"maps"
@@ -570,6 +569,7 @@ func (w *Workbench) deleteAIProvider(id string) {
 			delete(w.set.AIProviders, id)
 			delete(w.applied.AIProviders, id)
 			w.aiProviders.clearTest(id)
+			w.reconcileAICommitProviderModelsState(w.effectiveAICommitMessage())
 			if cleanupWarn {
 				w.toast(locales.AiProviderDeleteKeyCleanupFailed())
 			}
@@ -583,7 +583,7 @@ func aiProviderErrorInfo(err error, secret string) (short, detail string) {
 	}
 	var apiErr *llm.APIError
 	if errors.As(err, &apiErr) && apiErr != nil {
-		detail = scrubProviderText(apiErr.Detail(), secret)
+		detail = scrubProviderText(apiErr.Message, secret)
 		switch {
 		case apiErr.Status == 401 || apiErr.Status == 403:
 			return locales.AiProviderErrAuth(apiErr.Status), detail
@@ -640,20 +640,20 @@ func scrubProviderText(msg, secret string) string {
 		return ""
 	}
 	if secret != "" {
-		encoded, _ := json.Marshal(secret)
-		forms := []string{secret, url.QueryEscape(secret), url.PathEscape(secret)}
-		if len(encoded) >= 2 {
-			forms = append(forms, string(encoded[1:len(encoded)-1]))
-		}
-		slices.SortFunc(forms, func(a, b string) int { return len(b) - len(a) })
-		pairs := make([]string, 0, len(forms)*2)
-		for _, f := range forms {
-			if f != "" {
+		exact, lower := secretLeakForms(secret)
+		if len(exact) > 0 {
+			slices.SortFunc(exact, func(a, b string) int { return len(b) - len(a) })
+			pairs := make([]string, 0, len(exact)*2)
+			for _, f := range exact {
 				pairs = append(pairs, f, "[redacted]")
 			}
-		}
-		if len(pairs) > 0 {
 			msg = strings.NewReplacer(pairs...).Replace(msg)
+		}
+		if len(lower) > 0 {
+			slices.SortFunc(lower, func(a, b string) int { return len(b) - len(a) })
+			for _, f := range lower {
+				msg = replaceASCIIFold(msg, f, "[redacted]")
+			}
 		}
 	}
 	normalized := strings.Map(func(r rune) rune {
@@ -671,4 +671,35 @@ func scrubProviderText(msg, secret string) string {
 		count++
 	}
 	return cleaned
+}
+
+// replaceASCIIFold replaces every ASCII case-insensitive occurrence of
+// lowerNeedle (which must be lowercase ASCII, as URL escapes are) in s with
+// repl without disturbing non-ASCII UTF-8 bytes.
+func replaceASCIIFold(s, lowerNeedle, repl string) string {
+	if s == "" || lowerNeedle == "" {
+		return s
+	}
+	buf := []byte(s)
+	for i, b := range buf {
+		if b >= 'A' && b <= 'Z' {
+			buf[i] = b + ('a' - 'A')
+		}
+	}
+	folded := string(buf)
+	idx := strings.Index(folded, lowerNeedle)
+	if idx < 0 {
+		return s
+	}
+	var out strings.Builder
+	out.Grow(len(s))
+	pos := 0
+	for idx >= 0 {
+		out.WriteString(s[pos : pos+idx])
+		out.WriteString(repl)
+		pos += idx + len(lowerNeedle)
+		idx = strings.Index(folded[pos:], lowerNeedle)
+	}
+	out.WriteString(s[pos:])
+	return out.String()
 }

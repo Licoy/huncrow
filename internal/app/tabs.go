@@ -517,6 +517,7 @@ func (w *Workbench) newUntitledTab() *docTab {
 	w.active = t.id
 	w.tabGroup[gi].tabRevealID = t.id
 	w.noteActiveEditorChanged()
+	w.syncAICommitSettingsVisibility()
 	if access == standaloneDocument {
 		w.ensureStandaloneDrafts(nil, nil)
 	}
@@ -580,6 +581,7 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, access docum
 					w.load(t, false)
 				}
 				w.noteActiveEditorChanged()
+				w.syncAICommitSettingsVisibility()
 				return t
 			}
 		}
@@ -597,6 +599,7 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, access docum
 		w.load(t, false)
 	}
 	w.noteActiveEditorChanged()
+	w.syncAICommitSettingsVisibility()
 	return t
 }
 
@@ -624,6 +627,7 @@ func (w *Workbench) activate(id int, record bool) {
 	w.groupActive[t.group] = id
 	w.active = id
 	w.noteActiveEditorChanged()
+	w.syncAICommitSettingsVisibility()
 }
 
 // goBack and goForward go to the places of the history.
@@ -674,6 +678,7 @@ func (w *Workbench) goPlace(e navEntry) {
 		w.active = t.id
 		w.load(t, false)
 		w.noteActiveEditorChanged()
+		w.syncAICommitSettingsVisibility()
 		return
 	}
 	w.activate(t.id, false)

@@ -160,6 +160,23 @@ func (w *Workbench) runSettingsWriteOp(op settingsWriteOp) {
 			if w.settingsResave {
 				w.settingsResave = false
 				w.saveSettings()
+				if w.settingsSaving {
+					return
+				}
+			}
+			if w.settingsReloadPending && !w.shutDown {
+				w.settingsReloadPending = false
+				afters := w.settingsReloadAfter
+				w.settingsReloadAfter = nil
+				if len(afters) == 0 {
+					w.reloadSettings()
+				} else {
+					w.reloadSettingsAfter(func() {
+						for _, fn := range afters {
+							fn()
+						}
+					})
+				}
 			}
 		})
 	}()
@@ -307,7 +324,17 @@ func (w *Workbench) reloadSettings() {
 }
 
 func (w *Workbench) reloadSettingsAfter(after func()) {
+	if w.shutDown {
+		return
+	}
 	w.settingsGen++
+	if w.settingsSaving {
+		w.settingsReloadPending = true
+		if after != nil {
+			w.settingsReloadAfter = append(w.settingsReloadAfter, after)
+		}
+		return
+	}
 	gen := w.settingsGen
 	path, ctx, proxy := w.settingsPath(), w.ctx, w.opts.Proxy
 	go func() {
@@ -319,7 +346,14 @@ func (w *Workbench) reloadSettingsAfter(after func()) {
 		w.update(func() {
 			// A write of the settings changes the file again as it ends,
 			// which loads it again.
-			if gen != w.settingsGen || w.settingsSaving || w.shutDown {
+			if gen != w.settingsGen || w.shutDown {
+				return
+			}
+			if w.settingsSaving {
+				w.settingsReloadPending = true
+				if after != nil {
+					w.settingsReloadAfter = append(w.settingsReloadAfter, after)
+				}
 				return
 			}
 			if after != nil {
@@ -459,6 +493,12 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 	}
 	if !reflect.DeepEqual(s.AIProviders, old.AIProviders) {
 		w.aiProviders.pruneTestsForSettings(s.AIProviders)
+		w.reconcileAICommitProviderModelsState(w.effectiveAICommitMessage())
+	}
+	if s.AICommitMessage != old.AICommitMessage {
+		eff := w.effectiveAICommitMessage()
+		w.page.aiCommit.syncFromEffective(eff)
+		w.reconcileAICommitProviderModelsState(eff)
 	}
 	if !reflect.DeepEqual(s.FormatFormatters, old.FormatFormatters) {
 		w.formattersSettingsChanged(old.FormatFormatters, s.FormatFormatters)

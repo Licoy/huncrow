@@ -6044,7 +6044,7 @@ func (msgs Messages) SettingGitCommitMessagePrompt() string {
 	return Catalog.Format(msgs.locale, "settingGitCommitMessagePrompt", nil)
 }
 
-// SettingGitCommitMessagePromptHint says "Adds your instructions to the prompt for AI-generated Git commit messages."
+// SettingGitCommitMessagePromptHint says "Additional style, language, or format instructions for AI-generated Git commit messages (up to 2048 bytes)."
 // in the language the app shows.
 //
 // Explains how the custom prompt is used in commit message generation.
@@ -6052,7 +6052,7 @@ func SettingGitCommitMessagePromptHint() string {
 	return In(i18n.Locale()).SettingGitCommitMessagePromptHint()
 }
 
-// SettingGitCommitMessagePromptHint says "Adds your instructions to the prompt for AI-generated Git commit messages."
+// SettingGitCommitMessagePromptHint says "Additional style, language, or format instructions for AI-generated Git commit messages (up to 2048 bytes)."
 // in the language of msgs.
 //
 // Explains how the custom prompt is used in commit message generation.
@@ -26912,6 +26912,630 @@ func AiProviderErrUserDataUnavailable() string {
 // Error summary when the user data directory is not configured.
 func (msgs Messages) AiProviderErrUserDataUnavailable() string {
 	return Catalog.Format(msgs.locale, "aiProviderErrUserDataUnavailable", nil)
+}
+
+// AiCommitEditPrompt says "Edit prompt in Git settings"
+// in the language the app shows.
+//
+// Link button in AI settings that navigates to the Git commit message
+// prompt setting.
+func AiCommitEditPrompt() string { return In(i18n.Locale()).AiCommitEditPrompt() }
+
+// AiCommitEditPrompt says "Edit prompt in Git settings"
+// in the language of msgs.
+//
+// Link button in AI settings that navigates to the Git commit message
+// prompt setting.
+func (msgs Messages) AiCommitEditPrompt() string {
+	return Catalog.Format(msgs.locale, "aiCommitEditPrompt", nil)
+}
+
+// AiCommitBackend says "Backend"
+// in the language the app shows.
+//
+// Row label for selecting the commit message generation backend (ACP Agent
+// or Custom API).
+func AiCommitBackend() string { return In(i18n.Locale()).AiCommitBackend() }
+
+// AiCommitBackend says "Backend"
+// in the language of msgs.
+//
+// Row label for selecting the commit message generation backend (ACP Agent
+// or Custom API).
+func (msgs Messages) AiCommitBackend() string {
+	return Catalog.Format(msgs.locale, "aiCommitBackend", nil)
+}
+
+// AiCommitBackendACP says "ACP Agent"
+// in the language the app shows.
+//
+// Segmented option selecting an ACP agent as the commit message generation
+// backend.
+func AiCommitBackendACP() string { return In(i18n.Locale()).AiCommitBackendACP() }
+
+// AiCommitBackendACP says "ACP Agent"
+// in the language of msgs.
+//
+// Segmented option selecting an ACP agent as the commit message generation
+// backend.
+func (msgs Messages) AiCommitBackendACP() string {
+	return Catalog.Format(msgs.locale, "aiCommitBackendACP", nil)
+}
+
+// AiCommitBackendProvider says "Custom API"
+// in the language the app shows.
+//
+// Segmented option selecting a custom API provider as the commit message
+// generation backend.
+func AiCommitBackendProvider() string { return In(i18n.Locale()).AiCommitBackendProvider() }
+
+// AiCommitBackendProvider says "Custom API"
+// in the language of msgs.
+//
+// Segmented option selecting a custom API provider as the commit message
+// generation backend.
+func (msgs Messages) AiCommitBackendProvider() string {
+	return Catalog.Format(msgs.locale, "aiCommitBackendProvider", nil)
+}
+
+// AiCommitAgent says "Agent"
+// in the language the app shows.
+//
+// Row label for choosing the ACP agent used to generate commit messages.
+func AiCommitAgent() string { return In(i18n.Locale()).AiCommitAgent() }
+
+// AiCommitAgent says "Agent"
+// in the language of msgs.
+//
+// Row label for choosing the ACP agent used to generate commit messages.
+func (msgs Messages) AiCommitAgent() string {
+	return Catalog.Format(msgs.locale, "aiCommitAgent", nil)
+}
+
+// AiCommitAgentAuto says "Auto (follow AI panel / default agent)"
+// in the language the app shows.
+//
+// Dropdown option that automatically follows the active AI panel agent or
+// default agent.
+func AiCommitAgentAuto() string { return In(i18n.Locale()).AiCommitAgentAuto() }
+
+// AiCommitAgentAuto says "Auto (follow AI panel / default agent)"
+// in the language of msgs.
+//
+// Dropdown option that automatically follows the active AI panel agent or
+// default agent.
+func (msgs Messages) AiCommitAgentAuto() string {
+	return Catalog.Format(msgs.locale, "aiCommitAgentAuto", nil)
+}
+
+// AiCommitAgentWithStatus says "{name} ({status})"
+// in the language the app shows.
+//
+// Disabled agent option showing the agent name along with its unavailable
+// status.
+func AiCommitAgentWithStatus(name string, status string) string {
+	return In(i18n.Locale()).AiCommitAgentWithStatus(name, status)
+}
+
+// AiCommitAgentWithStatus says "{name} ({status})"
+// in the language of msgs.
+//
+// Disabled agent option showing the agent name along with its unavailable
+// status.
+func (msgs Messages) AiCommitAgentWithStatus(name string, status string) string {
+	return Catalog.Format(msgs.locale, "aiCommitAgentWithStatus", map[string]any{"name": name, "status": status})
+}
+
+// AiCommitAgentUnknown says "Unknown agent"
+// in the language the app shows.
+//
+// Status label for a configured ACP agent ID that is no longer present.
+func AiCommitAgentUnknown() string { return In(i18n.Locale()).AiCommitAgentUnknown() }
+
+// AiCommitAgentUnknown says "Unknown agent"
+// in the language of msgs.
+//
+// Status label for a configured ACP agent ID that is no longer present.
+func (msgs Messages) AiCommitAgentUnknown() string {
+	return Catalog.Format(msgs.locale, "aiCommitAgentUnknown", nil)
+}
+
+// AiCommitModelFollowAgentAuto says "Follows the selected agent's default model (select a specific agent to override)."
+// in the language the app shows.
+//
+// Read-only hint shown when the ACP commit agent is set to Auto.
+func AiCommitModelFollowAgentAuto() string { return In(i18n.Locale()).AiCommitModelFollowAgentAuto() }
+
+// AiCommitModelFollowAgentAuto says "Follows the selected agent's default model (select a specific agent to override)."
+// in the language of msgs.
+//
+// Read-only hint shown when the ACP commit agent is set to Auto.
+func (msgs Messages) AiCommitModelFollowAgentAuto() string {
+	return Catalog.Format(msgs.locale, "aiCommitModelFollowAgentAuto", nil)
+}
+
+// AiCommitDefaultFollowAgent says "Default (follow agent)"
+// in the language the app shows.
+//
+// Dropdown option using the ACP agent's default model or reasoning level.
+func AiCommitDefaultFollowAgent() string { return In(i18n.Locale()).AiCommitDefaultFollowAgent() }
+
+// AiCommitDefaultFollowAgent says "Default (follow agent)"
+// in the language of msgs.
+//
+// Dropdown option using the ACP agent's default model or reasoning level.
+func (msgs Messages) AiCommitDefaultFollowAgent() string {
+	return Catalog.Format(msgs.locale, "aiCommitDefaultFollowAgent", nil)
+}
+
+// AiCommitOptionUnavailable says "{value} (currently unavailable)"
+// in the language the app shows.
+//
+// Disabled dropdown option shown when a saved model or reasoning level is
+// no longer advertised by the agent.
+func AiCommitOptionUnavailable(value string) string {
+	return In(i18n.Locale()).AiCommitOptionUnavailable(value)
+}
+
+// AiCommitOptionUnavailable says "{value} (currently unavailable)"
+// in the language of msgs.
+//
+// Disabled dropdown option shown when a saved model or reasoning level is
+// no longer advertised by the agent.
+func (msgs Messages) AiCommitOptionUnavailable(value string) string {
+	return Catalog.Format(msgs.locale, "aiCommitOptionUnavailable", map[string]any{"value": value})
+}
+
+// AiCommitProbeOptions says "Refresh agent models and options"
+// in the language the app shows.
+//
+// Accessible label and tooltip for the button that probes an ACP agent's
+// available models and reasoning options.
+func AiCommitProbeOptions() string { return In(i18n.Locale()).AiCommitProbeOptions() }
+
+// AiCommitProbeOptions says "Refresh agent models and options"
+// in the language of msgs.
+//
+// Accessible label and tooltip for the button that probes an ACP agent's
+// available models and reasoning options.
+func (msgs Messages) AiCommitProbeOptions() string {
+	return Catalog.Format(msgs.locale, "aiCommitProbeOptions", nil)
+}
+
+// AiCommitProbingModels says "Reading supported models from agent…"
+// in the language the app shows.
+//
+// Status text shown while probing an ACP agent for supported models and
+// reasoning options.
+func AiCommitProbingModels() string { return In(i18n.Locale()).AiCommitProbingModels() }
+
+// AiCommitProbingModels says "Reading supported models from agent…"
+// in the language of msgs.
+//
+// Status text shown while probing an ACP agent for supported models and
+// reasoning options.
+func (msgs Messages) AiCommitProbingModels() string {
+	return Catalog.Format(msgs.locale, "aiCommitProbingModels", nil)
+}
+
+// AiCommitProbingThoughtLevel says "Refreshing reasoning options…"
+// in the language the app shows.
+//
+// Status text shown while refreshing model-dependent reasoning options from
+// an ACP agent.
+func AiCommitProbingThoughtLevel() string { return In(i18n.Locale()).AiCommitProbingThoughtLevel() }
+
+// AiCommitProbingThoughtLevel says "Refreshing reasoning options…"
+// in the language of msgs.
+//
+// Status text shown while refreshing model-dependent reasoning options from
+// an ACP agent.
+func (msgs Messages) AiCommitProbingThoughtLevel() string {
+	return Catalog.Format(msgs.locale, "aiCommitProbingThoughtLevel", nil)
+}
+
+// AiCommitProbeAuthRequired says "This agent requires sign-in before reading its options."
+// in the language the app shows.
+//
+// Warning shown when probing an ACP agent fails because the user has not
+// signed in.
+func AiCommitProbeAuthRequired() string { return In(i18n.Locale()).AiCommitProbeAuthRequired() }
+
+// AiCommitProbeAuthRequired says "This agent requires sign-in before reading its options."
+// in the language of msgs.
+//
+// Warning shown when probing an ACP agent fails because the user has not
+// signed in.
+func (msgs Messages) AiCommitProbeAuthRequired() string {
+	return Catalog.Format(msgs.locale, "aiCommitProbeAuthRequired", nil)
+}
+
+// AiCommitProbeFailed says "Could not read agent options: {reason}"
+// in the language the app shows.
+//
+// Error shown when probing an ACP agent for models and options fails.
+func AiCommitProbeFailed(reason string) string { return In(i18n.Locale()).AiCommitProbeFailed(reason) }
+
+// AiCommitProbeFailed says "Could not read agent options: {reason}"
+// in the language of msgs.
+//
+// Error shown when probing an ACP agent for models and options fails.
+func (msgs Messages) AiCommitProbeFailed(reason string) string {
+	return Catalog.Format(msgs.locale, "aiCommitProbeFailed", map[string]any{"reason": reason})
+}
+
+// AiCommitProbeUnavailable says "Make sure the agent is ready before reading its options."
+// in the language the app shows.
+//
+// Hint or tooltip explaining why probing options from the selected ACP
+// agent is unavailable.
+func AiCommitProbeUnavailable() string { return In(i18n.Locale()).AiCommitProbeUnavailable() }
+
+// AiCommitProbeUnavailable says "Make sure the agent is ready before reading its options."
+// in the language of msgs.
+//
+// Hint or tooltip explaining why probing options from the selected ACP
+// agent is unavailable.
+func (msgs Messages) AiCommitProbeUnavailable() string {
+	return Catalog.Format(msgs.locale, "aiCommitProbeUnavailable", nil)
+}
+
+// AiCommitProbeAIDisabled says "Enable AI Assistant to probe options from this agent."
+// in the language the app shows.
+//
+// Hint shown when AI Assistant is disabled and probing options is skipped.
+func AiCommitProbeAIDisabled() string { return In(i18n.Locale()).AiCommitProbeAIDisabled() }
+
+// AiCommitProbeAIDisabled says "Enable AI Assistant to probe options from this agent."
+// in the language of msgs.
+//
+// Hint shown when AI Assistant is disabled and probing options is skipped.
+func (msgs Messages) AiCommitProbeAIDisabled() string {
+	return Catalog.Format(msgs.locale, "aiCommitProbeAIDisabled", nil)
+}
+
+// AiCommitModelUnsupported says "This agent does not expose selectable models (its default model will be used)."
+// in the language the app shows.
+//
+// Muted hint shown when the probed ACP agent does not advertise a model
+// selector.
+func AiCommitModelUnsupported() string { return In(i18n.Locale()).AiCommitModelUnsupported() }
+
+// AiCommitModelUnsupported says "This agent does not expose selectable models (its default model will be used)."
+// in the language of msgs.
+//
+// Muted hint shown when the probed ACP agent does not advertise a model
+// selector.
+func (msgs Messages) AiCommitModelUnsupported() string {
+	return Catalog.Format(msgs.locale, "aiCommitModelUnsupported", nil)
+}
+
+// AiCommitThoughtUnsupported says "This agent or model does not support setting reasoning effort separately."
+// in the language the app shows.
+//
+// Muted hint shown when the probed ACP agent or model does not advertise
+// reasoning effort options.
+func AiCommitThoughtUnsupported() string { return In(i18n.Locale()).AiCommitThoughtUnsupported() }
+
+// AiCommitThoughtUnsupported says "This agent or model does not support setting reasoning effort separately."
+// in the language of msgs.
+//
+// Muted hint shown when the probed ACP agent or model does not advertise
+// reasoning effort options.
+func (msgs Messages) AiCommitThoughtUnsupported() string {
+	return Catalog.Format(msgs.locale, "aiCommitThoughtUnsupported", nil)
+}
+
+// AiCommitProvider says "Provider"
+// in the language the app shows.
+//
+// Row label for selecting a custom API provider for commit message
+// generation.
+func AiCommitProvider() string { return In(i18n.Locale()).AiCommitProvider() }
+
+// AiCommitProvider says "Provider"
+// in the language of msgs.
+//
+// Row label for selecting a custom API provider for commit message
+// generation.
+func (msgs Messages) AiCommitProvider() string {
+	return Catalog.Format(msgs.locale, "aiCommitProvider", nil)
+}
+
+// AiCommitProviderEmpty says "No custom API providers configured yet."
+// in the language the app shows.
+//
+// Empty-state message shown when Custom API backend is selected without any
+// configured providers.
+func AiCommitProviderEmpty() string { return In(i18n.Locale()).AiCommitProviderEmpty() }
+
+// AiCommitProviderEmpty says "No custom API providers configured yet."
+// in the language of msgs.
+//
+// Empty-state message shown when Custom API backend is selected without any
+// configured providers.
+func (msgs Messages) AiCommitProviderEmpty() string {
+	return Catalog.Format(msgs.locale, "aiCommitProviderEmpty", nil)
+}
+
+// AiCommitProviderPlaceholder says "Select a provider…"
+// in the language the app shows.
+//
+// Placeholder shown in the custom API provider selector when none is
+// selected.
+func AiCommitProviderPlaceholder() string { return In(i18n.Locale()).AiCommitProviderPlaceholder() }
+
+// AiCommitProviderPlaceholder says "Select a provider…"
+// in the language of msgs.
+//
+// Placeholder shown in the custom API provider selector when none is
+// selected.
+func (msgs Messages) AiCommitProviderPlaceholder() string {
+	return Catalog.Format(msgs.locale, "aiCommitProviderPlaceholder", nil)
+}
+
+// AiCommitProviderDeleted says "{id} (deleted)"
+// in the language the app shows.
+//
+// Disabled provider option shown when the saved provider ID no longer
+// exists.
+func AiCommitProviderDeleted(id string) string { return In(i18n.Locale()).AiCommitProviderDeleted(id) }
+
+// AiCommitProviderDeleted says "{id} (deleted)"
+// in the language of msgs.
+//
+// Disabled provider option shown when the saved provider ID no longer
+// exists.
+func (msgs Messages) AiCommitProviderDeleted(id string) string {
+	return Catalog.Format(msgs.locale, "aiCommitProviderDeleted", map[string]any{"id": id})
+}
+
+// AiCommitProviderSelectFirst says "Select a provider first."
+// in the language the app shows.
+//
+// Tooltip or hint shown when provider model controls are disabled because
+// no provider is selected.
+func AiCommitProviderSelectFirst() string { return In(i18n.Locale()).AiCommitProviderSelectFirst() }
+
+// AiCommitProviderSelectFirst says "Select a provider first."
+// in the language of msgs.
+//
+// Tooltip or hint shown when provider model controls are disabled because
+// no provider is selected.
+func (msgs Messages) AiCommitProviderSelectFirst() string {
+	return Catalog.Format(msgs.locale, "aiCommitProviderSelectFirst", nil)
+}
+
+// AiCommitModelFollowProvider says "Follow provider default ({model})"
+// in the language the app shows.
+//
+// Placeholder or menu item indicating the provider's configured default
+// model will be used.
+func AiCommitModelFollowProvider(model string) string {
+	return In(i18n.Locale()).AiCommitModelFollowProvider(model)
+}
+
+// AiCommitModelFollowProvider says "Follow provider default ({model})"
+// in the language of msgs.
+//
+// Placeholder or menu item indicating the provider's configured default
+// model will be used.
+func (msgs Messages) AiCommitModelFollowProvider(model string) string {
+	return Catalog.Format(msgs.locale, "aiCommitModelFollowProvider", map[string]any{"model": model})
+}
+
+// AiCommitModelFollowProviderEmpty says "Follow provider default model"
+// in the language the app shows.
+//
+// Menu item clearing the custom commit model override so the provider's
+// default model is used.
+func AiCommitModelFollowProviderEmpty() string {
+	return In(i18n.Locale()).AiCommitModelFollowProviderEmpty()
+}
+
+// AiCommitModelFollowProviderEmpty says "Follow provider default model"
+// in the language of msgs.
+//
+// Menu item clearing the custom commit model override so the provider's
+// default model is used.
+func (msgs Messages) AiCommitModelFollowProviderEmpty() string {
+	return Catalog.Format(msgs.locale, "aiCommitModelFollowProviderEmpty", nil)
+}
+
+// AiCommitModelPlaceholder says "Enter model ID or leave empty to follow provider default"
+// in the language the app shows.
+//
+// Placeholder for the custom API commit model input when the provider has
+// no default model set.
+func AiCommitModelPlaceholder() string { return In(i18n.Locale()).AiCommitModelPlaceholder() }
+
+// AiCommitModelPlaceholder says "Enter model ID or leave empty to follow provider default"
+// in the language of msgs.
+//
+// Placeholder for the custom API commit model input when the provider has
+// no default model set.
+func (msgs Messages) AiCommitModelPlaceholder() string {
+	return Catalog.Format(msgs.locale, "aiCommitModelPlaceholder", nil)
+}
+
+// AiCommitEffortDefault says "Default (omit)"
+// in the language the app shows.
+//
+// Dropdown option omitting reasoning effort from custom API requests.
+func AiCommitEffortDefault() string { return In(i18n.Locale()).AiCommitEffortDefault() }
+
+// AiCommitEffortDefault says "Default (omit)"
+// in the language of msgs.
+//
+// Dropdown option omitting reasoning effort from custom API requests.
+func (msgs Messages) AiCommitEffortDefault() string {
+	return Catalog.Format(msgs.locale, "aiCommitEffortDefault", nil)
+}
+
+// AiCommitEffortNone says "Off (none)"
+// in the language the app shows.
+//
+// Dropdown option disabling reasoning effort (none).
+func AiCommitEffortNone() string { return In(i18n.Locale()).AiCommitEffortNone() }
+
+// AiCommitEffortNone says "Off (none)"
+// in the language of msgs.
+//
+// Dropdown option disabling reasoning effort (none).
+func (msgs Messages) AiCommitEffortNone() string {
+	return Catalog.Format(msgs.locale, "aiCommitEffortNone", nil)
+}
+
+// AiCommitEffortLow says "Low (low)"
+// in the language the app shows.
+//
+// Dropdown option selecting low reasoning effort.
+func AiCommitEffortLow() string { return In(i18n.Locale()).AiCommitEffortLow() }
+
+// AiCommitEffortLow says "Low (low)"
+// in the language of msgs.
+//
+// Dropdown option selecting low reasoning effort.
+func (msgs Messages) AiCommitEffortLow() string {
+	return Catalog.Format(msgs.locale, "aiCommitEffortLow", nil)
+}
+
+// AiCommitEffortMedium says "Medium (medium)"
+// in the language the app shows.
+//
+// Dropdown option selecting medium reasoning effort.
+func AiCommitEffortMedium() string { return In(i18n.Locale()).AiCommitEffortMedium() }
+
+// AiCommitEffortMedium says "Medium (medium)"
+// in the language of msgs.
+//
+// Dropdown option selecting medium reasoning effort.
+func (msgs Messages) AiCommitEffortMedium() string {
+	return Catalog.Format(msgs.locale, "aiCommitEffortMedium", nil)
+}
+
+// AiCommitEffortHigh says "High (high)"
+// in the language the app shows.
+//
+// Dropdown option selecting high reasoning effort.
+func AiCommitEffortHigh() string { return In(i18n.Locale()).AiCommitEffortHigh() }
+
+// AiCommitEffortHigh says "High (high)"
+// in the language of msgs.
+//
+// Dropdown option selecting high reasoning effort.
+func (msgs Messages) AiCommitEffortHigh() string {
+	return Catalog.Format(msgs.locale, "aiCommitEffortHigh", nil)
+}
+
+// AiCommitEffortXHigh says "Extra High (xhigh)"
+// in the language the app shows.
+//
+// Dropdown option selecting extra high reasoning effort.
+func AiCommitEffortXHigh() string { return In(i18n.Locale()).AiCommitEffortXHigh() }
+
+// AiCommitEffortXHigh says "Extra High (xhigh)"
+// in the language of msgs.
+//
+// Dropdown option selecting extra high reasoning effort.
+func (msgs Messages) AiCommitEffortXHigh() string {
+	return Catalog.Format(msgs.locale, "aiCommitEffortXHigh", nil)
+}
+
+// AiCommitEffortCompatHint says "Not all models or compatible endpoints support reasoning effort; choose Default (omit) if unsupported."
+// in the language the app shows.
+//
+// Compatibility hint shown below the custom API reasoning effort selector.
+func AiCommitEffortCompatHint() string { return In(i18n.Locale()).AiCommitEffortCompatHint() }
+
+// AiCommitEffortCompatHint says "Not all models or compatible endpoints support reasoning effort; choose Default (omit) if unsupported."
+// in the language of msgs.
+//
+// Compatibility hint shown below the custom API reasoning effort selector.
+func (msgs Messages) AiCommitEffortCompatHint() string {
+	return Catalog.Format(msgs.locale, "aiCommitEffortCompatHint", nil)
+}
+
+// GitCommitPromptConfigureAI says "Configure model in AI Assistant settings"
+// in the language the app shows.
+//
+// Link button in Git settings that navigates to the AI Assistant commit
+// message target settings.
+func GitCommitPromptConfigureAI() string { return In(i18n.Locale()).GitCommitPromptConfigureAI() }
+
+// GitCommitPromptConfigureAI says "Configure model in AI Assistant settings"
+// in the language of msgs.
+//
+// Link button in Git settings that navigates to the AI Assistant commit
+// message target settings.
+func (msgs Messages) GitCommitPromptConfigureAI() string {
+	return Catalog.Format(msgs.locale, "gitCommitPromptConfigureAI", nil)
+}
+
+// GitCommitPromptPlaceholder says "e.g. Use Conventional Commits in English, keep the subject under 72 characters, and list key reasons in the body…"
+// in the language the app shows.
+//
+// Placeholder text inside the Git custom commit message prompt textarea.
+func GitCommitPromptPlaceholder() string { return In(i18n.Locale()).GitCommitPromptPlaceholder() }
+
+// GitCommitPromptPlaceholder says "e.g. Use Conventional Commits in English, keep the subject under 72 characters, and list key reasons in the body…"
+// in the language of msgs.
+//
+// Placeholder text inside the Git custom commit message prompt textarea.
+func (msgs Messages) GitCommitPromptPlaceholder() string {
+	return Catalog.Format(msgs.locale, "gitCommitPromptPlaceholder", nil)
+}
+
+// GitCommitPromptByteCount says "{used} / {max} bytes"
+// in the language the app shows.
+//
+// Live UTF-8 byte counter shown when the custom commit message prompt
+// approaches or exceeds its limit.
+func GitCommitPromptByteCount(used int, max int) string {
+	return In(i18n.Locale()).GitCommitPromptByteCount(used, max)
+}
+
+// GitCommitPromptByteCount says "{used} / {max} bytes"
+// in the language of msgs.
+//
+// Live UTF-8 byte counter shown when the custom commit message prompt
+// approaches or exceeds its limit.
+func (msgs Messages) GitCommitPromptByteCount(used int, max int) string {
+	return Catalog.Format(msgs.locale, "gitCommitPromptByteCount", map[string]any{"used": used, "max": max})
+}
+
+// GitCommitPromptTooLong says "Custom prompt exceeds the {max}-byte limit by {over} bytes; changes are not saved yet."
+// in the language the app shows.
+//
+// Validation error shown when the custom commit message prompt exceeds the
+// maximum UTF-8 byte length.
+func GitCommitPromptTooLong(max int, over int) string {
+	return In(i18n.Locale()).GitCommitPromptTooLong(max, over)
+}
+
+// GitCommitPromptTooLong says "Custom prompt exceeds the {max}-byte limit by {over} bytes; changes are not saved yet."
+// in the language of msgs.
+//
+// Validation error shown when the custom commit message prompt exceeds the
+// maximum UTF-8 byte length.
+func (msgs Messages) GitCommitPromptTooLong(max int, over int) string {
+	return Catalog.Format(msgs.locale, "gitCommitPromptTooLong", map[string]any{"max": max, "over": over})
+}
+
+// GitCommitPromptInvalidNUL says "Custom prompt cannot contain NUL characters; changes are not saved yet."
+// in the language the app shows.
+//
+// Validation error shown when the custom commit message prompt contains a
+// NUL character.
+func GitCommitPromptInvalidNUL() string { return In(i18n.Locale()).GitCommitPromptInvalidNUL() }
+
+// GitCommitPromptInvalidNUL says "Custom prompt cannot contain NUL characters; changes are not saved yet."
+// in the language of msgs.
+//
+// Validation error shown when the custom commit message prompt contains a
+// NUL character.
+func (msgs Messages) GitCommitPromptInvalidNUL() string {
+	return Catalog.Format(msgs.locale, "gitCommitPromptInvalidNUL", nil)
 }
 
 // SettingsDefaultAppTitle says "Default Editor"

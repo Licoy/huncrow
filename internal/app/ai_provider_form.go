@@ -19,6 +19,7 @@ import (
 	"github.com/Licoy/huncrow/internal/aibrands"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/llm"
+	"github.com/Licoy/huncrow/internal/netproxy"
 	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
@@ -720,133 +721,157 @@ func (f *aiProviderForm) apiKeyField(c *ui.Context, p *theme.Palette, v aiProvid
 	})
 }
 
-func (f *aiProviderForm) modelField(c *ui.Context, p *theme.Palette, w *Workbench, v aiProviderValidation) {
-	d, draft := f.dialog, f.draft
-	lspFormField(c.Key("ai-provider-model-field"), p, locales.AiProviderModel(), locales.AiProviderModelHint(), func() {
-		ui.Row(c).AlignItems(ui.Center).Gap(theme.Space6).Children(func() {
-			if brand := aibrands.Model(draft.model, ""); brand != nil {
-				aiBrandImage(c, p, brand, theme.FileIconSize)
-			} else {
-				ui.Icon(c, icons.Model).FontSize(theme.FileIconSize).TextColor(p.Text3).Shrink(0)
-			}
-
-			cb := ui.ComboboxBase(c.Key("ai-provider-model"), &draft.model)
-			cb.Input.Height(theme.ButtonHeight).MinWidth(0).Grow(1).
-				Padding(0, theme.Space8).Radius(theme.RadiusM).Background(p.Base).Border(theme.Hairline, p.Line).
-				Font(theme.CodeFont).FontSize(theme.FontUI).TextColor(p.Text).CaretColor(p.Accent).
-				PlaceholderColor(p.Text3).Placeholder(locales.AiProviderModelPlaceholder()).
-				Label(locales.AiProviderModel()).Disabled(d.running)
-			menuOpen := !w.menu.ctx && w.menu.id == "ai-provider-models"
-			if d.running || menuOpen {
-				cb.SetOpen(false)
-			}
-			if cb.Input.Changed() {
-				d.edit(&draft.model)
-				f.clearTestStatus()
-				d.err = ""
-			}
-
-			if len(draft.models) > 0 {
-				toggleBtn := IconButton{
-					Icon:     icons.ChevronDown,
-					Label:    locales.AiProviderChooseModel(),
-					On:       menuOpen,
-					Disabled: d.running,
-				}.Build(c.Key("ai-provider-model-toggle"))
-				w.popupMenu(c, p, toggleBtn, popupMenuOptions{
-					ID:        "ai-provider-models",
-					At:        ui.AnchorBottomEnd,
-					Self:      ui.AnchorTopEnd,
-					MarginTop: theme.Space4,
-					MinWidth:  theme.FontPickerWidth,
-					MaxWidth:  theme.MenuMaxWidth,
-					MaxHeight: theme.FontPickerMax,
-					OnClose:   func() { f.modelSearch = "" },
-				}, func() []menuEntry {
-					return f.modelMenuEntries(p)
-				})
-				cb.Popup(func(panel ui.Element) {
-					shown := draft.models
-					if cb.Filtering() {
-						shown = filterAIProviderModels(draft.models, draft.model)
-					}
-					if len(shown) == 0 {
-						return
-					}
-					theme.ShadowPopover.On(panel, p).Margin(theme.Space4, 0, 0, 0).
-						Padding(theme.Space4).AlignItems(ui.Stretch).
-						Radius(theme.RadiusL).Background(p.Elev).Border(theme.Hairline, p.Line)
-					cur := strings.TrimSpace(draft.model)
-					ui.Scroll(c).MaxHeight(theme.DialogListMax).AlignItems(ui.Stretch).Children(func() {
-						for _, m := range shown {
-							selected := m == cur
-							item := cb.Item(m).Height(theme.MenuRowHeight).Padding(0, theme.Space8).Gap(theme.Space6).
-								Radius(theme.RadiusS).Cursor(ui.CursorPointer)
-							color := p.Text
-							switch {
-							case selected && item.Highlighted():
-								item.Background(p.Hover.Over(p.Select))
-								color = p.AccentText
-							case selected:
-								item.Background(p.Select)
-								color = p.AccentText
-							case item.Highlighted():
-								item.Background(p.Hover)
-							}
-							item.Children(func() {
-								if brand := aibrands.Model(m, ""); brand != nil {
-									aiBrandImage(c, p, brand, theme.SwitcherIcon)
-								}
-								ui.Text(c, m).Font(theme.CodeFont).FontSize(theme.FontUI).TextColor(color).SingleLine()
-							})
-						}
-					})
-				})
-				if selected, ok := cb.Chosen(); ok {
-					draft.model = selected
-					d.edit(&draft.model)
-					f.clearTestStatus()
-					d.err = ""
-				}
-			}
-
-			fetchDisabled := d.running || f.modelsFetching || v.baseURLErr != "" || v.headersErr != "" || v.apiKeyErr != ""
-			fetchTip := locales.AiProviderFetchModels()
-			if f.modelsFetching {
-				fetchTip = locales.AiProviderFetchingModels()
-			} else if v.baseURLErr != "" {
-				fetchTip = v.baseURLErr
-			} else if v.headersErr != "" {
-				fetchTip = v.headersErr
-			} else if v.apiKeyErr != "" {
-				fetchTip = v.apiKeyErr
-			}
-			IconButton{
-				Icon:     icons.Refresh,
-				Label:    locales.AiProviderFetchModels(),
-				Tooltip:  fetchTip,
-				Disabled: fetchDisabled,
-			}.Build(c.Key("ai-provider-fetch-models")).OnClick(func() { f.startFetchModels(w) })
-		})
-
-		if v.modelErr != "" && (d.attempted || d.edited[&draft.model]) {
-			ui.Text(c, v.modelErr).FontSize(theme.FontSmall).TextColor(p.Deleted)
-		}
-		f.modelsStatusLine(c, p)
-	})
+type aiModelComboboxSpec struct {
+	keyPrefix     string
+	menuID        string
+	value         *string
+	inputHandle   *ui.Handle
+	brandModel    string
+	brandHint     string
+	iconSize      float32
+	inputBg       ui.Color
+	inputBorder   ui.Color
+	label         string
+	placeholder   string
+	disabled      bool
+	models        []string
+	search        *string
+	emptyLabel    string
+	onCommit      func(value string, fromPick bool)
+	fetchDisabled bool
+	fetchTooltip  string
+	onFetch       func()
 }
 
-func (f *aiProviderForm) modelMenuEntries(p *theme.Palette) []menuEntry {
-	d, draft := f.dialog, f.draft
-	cur := strings.TrimSpace(draft.model)
-	entries := make([]menuEntry, 0, len(draft.models)+1)
-	if len(draft.models) > 8 {
+func (w *Workbench) aiModelCombobox(c *ui.Context, p *theme.Palette, spec aiModelComboboxSpec) {
+	if brand := aibrands.Model(spec.brandModel, spec.brandHint); brand != nil {
+		aiBrandImage(c, p, brand, spec.iconSize)
+	} else {
+		ui.Icon(c, icons.Model).FontSize(spec.iconSize).TextColor(p.Text3).Shrink(0)
+	}
+
+	cb := ui.ComboboxBase(c.Key(spec.keyPrefix+"-model"), spec.value)
+	in := cb.Input
+	if spec.inputHandle != nil {
+		in.Bind(spec.inputHandle)
+	}
+	in.Height(theme.ButtonHeight).MinWidth(0).Grow(1).
+		Padding(0, theme.Space8).Radius(theme.RadiusM).Background(spec.inputBg).Border(theme.Hairline, spec.inputBorder).
+		Font(theme.CodeFont).FontSize(theme.FontUI).TextColor(p.Text).CaretColor(p.Accent).
+		PlaceholderColor(p.Text3).Placeholder(spec.placeholder).
+		Label(spec.label).Disabled(spec.disabled)
+	menuOpen := !w.menu.ctx && w.menu.id == spec.menuID
+	if spec.disabled {
+		cb.SetOpen(false)
+		if menuOpen {
+			w.closePopupMenu()
+			menuOpen = false
+		}
+	} else if menuOpen {
+		cb.SetOpen(false)
+	}
+	if cb.Input.Changed() && !spec.disabled && spec.onCommit != nil {
+		spec.onCommit(*spec.value, false)
+	}
+
+	if len(spec.models) > 0 {
+		toggleBtn := IconButton{
+			Icon:     icons.ChevronDown,
+			Label:    locales.AiProviderChooseModel(),
+			On:       menuOpen,
+			Disabled: spec.disabled,
+		}.Build(c.Key(spec.keyPrefix + "-model-toggle"))
+		if !spec.disabled {
+			w.popupMenu(c, p, toggleBtn, popupMenuOptions{
+				ID:        spec.menuID,
+				At:        ui.AnchorBottomEnd,
+				Self:      ui.AnchorTopEnd,
+				MarginTop: theme.Space4,
+				MinWidth:  theme.FontPickerWidth,
+				MaxWidth:  theme.MenuMaxWidth,
+				MaxHeight: theme.FontPickerMax,
+				OnClose: func() {
+					if spec.search != nil {
+						*spec.search = ""
+					}
+				},
+			}, func() []menuEntry {
+				return aiModelMenuEntries(p, spec)
+			})
+			cb.Popup(func(panel ui.Element) {
+				shown := spec.models
+				if cb.Filtering() {
+					shown = filterAIProviderModels(spec.models, *spec.value)
+				}
+				if len(shown) == 0 {
+					return
+				}
+				theme.ShadowPopover.On(panel, p).Margin(theme.Space4, 0, 0, 0).
+					Padding(theme.Space4).AlignItems(ui.Stretch).
+					Radius(theme.RadiusL).Background(p.Elev).Border(theme.Hairline, p.Line)
+				cur := strings.TrimSpace(*spec.value)
+				ui.Scroll(c).MaxHeight(theme.DialogListMax).AlignItems(ui.Stretch).Children(func() {
+					for _, m := range shown {
+						selected := m == cur
+						item := cb.Item(m).Height(theme.MenuRowHeight).Padding(0, theme.Space8).Gap(theme.Space6).
+							Radius(theme.RadiusS).Cursor(ui.CursorPointer)
+						color := p.Text
+						switch {
+						case selected && item.Highlighted():
+							item.Background(p.Hover.Over(p.Select))
+							color = p.AccentText
+						case selected:
+							item.Background(p.Select)
+							color = p.AccentText
+						case item.Highlighted():
+							item.Background(p.Hover)
+						}
+						item.Children(func() {
+							if brand := aibrands.Model(m, ""); brand != nil {
+								aiBrandImage(c, p, brand, theme.SwitcherIcon)
+							}
+							ui.Text(c, m).Font(theme.CodeFont).FontSize(theme.FontUI).TextColor(color).SingleLine().MinWidth(0).Shrink(1)
+						})
+					}
+				})
+			})
+			if selected, ok := cb.Chosen(); ok && spec.onCommit != nil {
+				spec.onCommit(selected, true)
+			}
+		}
+	}
+
+	IconButton{
+		Icon:     icons.Refresh,
+		Label:    locales.AiProviderFetchModels(),
+		Tooltip:  spec.fetchTooltip,
+		Disabled: spec.fetchDisabled,
+	}.Build(c.Key(spec.keyPrefix + "-fetch-models")).OnClick(spec.onFetch)
+}
+
+func aiModelMenuEntries(p *theme.Palette, spec aiModelComboboxSpec) []menuEntry {
+	cur := strings.TrimSpace(*spec.value)
+	entries := make([]menuEntry, 0, len(spec.models)+3)
+	if len(spec.models) > 8 && spec.search != nil {
 		entries = append(entries, menuEntry{
-			Search: &f.modelSearch,
+			Search: spec.search,
 			Label:  locales.AiProviderChooseModel(),
 		})
 	}
-	for _, m := range draft.models {
+	if spec.emptyLabel != "" {
+		entries = append(entries, menuEntry{
+			Key:      spec.keyPrefix + "-model-default",
+			Label:    spec.emptyLabel,
+			Selected: cur == "",
+			Checked:  cur == "",
+			Do: func() {
+				if spec.onCommit != nil {
+					spec.onCommit("", true)
+				}
+			},
+		}, menuEntry{Sep: true})
+	}
+	for _, m := range spec.models {
 		modelID := m
 		var img ui.ImageSource
 		if brand := aibrands.Model(modelID, ""); brand != nil {
@@ -854,54 +879,119 @@ func (f *aiProviderForm) modelMenuEntries(p *theme.Palette) []menuEntry {
 		}
 		selected := modelID == cur
 		entries = append(entries, menuEntry{
-			Key:      "ai-provider-model-opt-" + modelID,
+			Key:      spec.keyPrefix + "-model-opt-" + modelID,
 			Image:    img,
 			Label:    modelID,
 			Selected: selected,
 			Checked:  selected,
 			Do: func() {
-				draft.model = modelID
-				d.edit(&draft.model)
-				f.clearTestStatus()
-				d.err = ""
+				if spec.onCommit != nil {
+					spec.onCommit(modelID, true)
+				}
 			},
 		})
 	}
 	return entries
 }
 
-func (f *aiProviderForm) modelsStatusLine(c *ui.Context, p *theme.Palette) {
+type aiModelsStatusSpec struct {
+	keyPrefix string
+	fetching  bool
+	fetched   bool
+	count     int
+	errShort  string
+	errDetail string
+	onCancel  func()
+}
+
+func aiModelsStatusView(c *ui.Context, p *theme.Palette, spec aiModelsStatusSpec) {
 	switch {
-	case f.modelsFetching:
-		ui.Row(c.Key("ai-provider-models-status")).AlignItems(ui.Center).Gap(theme.Space6).Children(func() {
+	case spec.fetching:
+		ui.Row(c.Key(spec.keyPrefix + "-models-status")).AlignItems(ui.Center).Gap(theme.Space6).Children(func() {
 			ui.Spinner(c).FontSize(theme.IconSmall).TextColor(p.AccentText).Shrink(0)
 			ui.Text(c, locales.AiProviderFetchingModels()).FontSize(theme.FontSmall).TextColor(p.AccentText).SingleLine().MinWidth(0).Shrink(1)
 			IconButton{
 				Icon:  icons.Close,
 				Label: locales.ActionCancel(),
 				Size:  Compact,
-			}.Build(c.Key("ai-provider-models-cancel")).OnClick(f.cancelModelsFetch)
+			}.Build(c.Key(spec.keyPrefix + "-models-cancel")).OnClick(spec.onCancel)
 		})
-	case f.modelsErr != "":
-		row := ui.Row(c.Key("ai-provider-models-status")).AlignItems(ui.Center).Gap(theme.Space5).MinWidth(0)
-		full := aiProviderInlineError(f.modelsErr, f.modelsErrDetail)
-		row.Tooltip(full)
+	case spec.errShort != "":
+		full := aiProviderInlineError(spec.errShort, spec.errDetail)
+		row := ui.Row(c.Key(spec.keyPrefix + "-models-status")).AlignItems(ui.Center).Gap(theme.Space5).MinWidth(0).Tooltip(full)
 		row.Children(func() {
 			ui.Box(c).Size(theme.BadgeDotSize, theme.BadgeDotSize).Radius(theme.RadiusFull).Background(p.Deleted).Shrink(0)
-			ui.Text(c, full).FontSize(theme.FontSmall).TextColor(p.Deleted).SingleLine().MinWidth(0).Shrink(1)
+			ui.Text(c, full).FontSize(theme.FontSmall).TextColor(p.Deleted).SingleLine().MinWidth(0).Shrink(1).Role(ui.RoleAlert)
 		})
-	case f.modelsFetched:
+	case spec.fetched:
 		msg := locales.AiProviderFetchedModelsEmpty()
 		color := p.Text2
-		if f.modelsCount > 0 {
-			msg = locales.AiProviderFetchedModels(f.modelsCount)
+		if spec.count > 0 {
+			msg = locales.AiProviderFetchedModels(spec.count)
 			color = p.Added
 		}
-		ui.Row(c.Key("ai-provider-models-status")).AlignItems(ui.Center).Gap(theme.Space5).MinWidth(0).Children(func() {
+		ui.Row(c.Key(spec.keyPrefix + "-models-status")).AlignItems(ui.Center).Gap(theme.Space5).MinWidth(0).Children(func() {
 			ui.Box(c).Size(theme.BadgeDotSize, theme.BadgeDotSize).Radius(theme.RadiusFull).Background(color).Shrink(0)
-			ui.Text(c, msg).FontSize(theme.FontSmall).TextColor(color).SingleLine().MinWidth(0).Shrink(1)
+			ui.Text(c, msg).FontSize(theme.FontSmall).TextColor(color).SingleLine().MinWidth(0).Shrink(1).Role(ui.RoleStatus)
 		})
 	}
+}
+
+func (f *aiProviderForm) modelField(c *ui.Context, p *theme.Palette, w *Workbench, v aiProviderValidation) {
+	d, draft := f.dialog, f.draft
+	lspFormField(c.Key("ai-provider-model-field"), p, locales.AiProviderModel(), locales.AiProviderModelHint(), func() {
+		fetchDisabled := d.running || f.modelsFetching || v.baseURLErr != "" || v.headersErr != "" || v.apiKeyErr != ""
+		fetchTip := locales.AiProviderFetchModels()
+		if f.modelsFetching {
+			fetchTip = locales.AiProviderFetchingModels()
+		} else if v.baseURLErr != "" {
+			fetchTip = v.baseURLErr
+		} else if v.headersErr != "" {
+			fetchTip = v.headersErr
+		} else if v.apiKeyErr != "" {
+			fetchTip = v.apiKeyErr
+		}
+		ui.Row(c).AlignItems(ui.Center).Gap(theme.Space6).Children(func() {
+			w.aiModelCombobox(c, p, aiModelComboboxSpec{
+				keyPrefix:   "ai-provider",
+				menuID:      "ai-provider-models",
+				value:       &draft.model,
+				brandModel:  draft.model,
+				iconSize:    theme.FileIconSize,
+				inputBg:     p.Base,
+				inputBorder: p.Line,
+				label:       locales.AiProviderModel(),
+				placeholder: locales.AiProviderModelPlaceholder(),
+				disabled:    d.running,
+				models:      draft.models,
+				search:      &f.modelSearch,
+				onCommit: func(val string, fromPick bool) {
+					if fromPick {
+						draft.model = val
+					}
+					d.edit(&draft.model)
+					f.clearTestStatus()
+					d.err = ""
+				},
+				fetchDisabled: fetchDisabled,
+				fetchTooltip:  fetchTip,
+				onFetch:       func() { f.startFetchModels(w) },
+			})
+		})
+
+		if v.modelErr != "" && (d.attempted || d.edited[&draft.model]) {
+			ui.Text(c, v.modelErr).FontSize(theme.FontSmall).TextColor(p.Deleted)
+		}
+		aiModelsStatusView(c, p, aiModelsStatusSpec{
+			keyPrefix: "ai-provider",
+			fetching:  f.modelsFetching,
+			fetched:   f.modelsFetched,
+			count:     f.modelsCount,
+			errShort:  f.modelsErr,
+			errDetail: f.modelsErrDetail,
+			onCancel:  f.cancelModelsFetch,
+		})
+	})
 }
 
 func (f *aiProviderForm) advancedSection(c *ui.Context, p *theme.Palette, v aiProviderValidation) {
@@ -1002,6 +1092,55 @@ func (f *aiProviderForm) resolveRequestAuth(submittedKey string) (directKey stri
 	return "", true
 }
 
+// fetchAIProviderModels loads the stored credential when needed, queries
+// /models via listFn (or llm.Client.ListModels when nil), filters leaked secret
+// forms from returned model IDs, and scrubs any error detail before returning.
+func fetchAIProviderModels(
+	ctx context.Context,
+	prov settings.AIProvider,
+	providerID, credRef, directKey string,
+	loadStored bool,
+	keyStore *lazyAIKeyStore,
+	userData string,
+	secrets llm.SecretStore,
+	proxy *netproxy.Service,
+	listFn func(context.Context, settings.AIProvider, string) ([]string, error),
+) (models []string, short, detail string, canceled bool, err error) {
+	apiKey := directKey
+	if loadStored {
+		var ks *llm.KeyStore
+		ks, err = keyStore.get(userData, secrets)
+		if err == nil {
+			apiKey, err = ks.Load(ctx, providerID, credRef)
+		}
+	}
+	if err == nil {
+		if listFn != nil {
+			models, err = listFn(ctx, prov, apiKey)
+		} else {
+			client := &llm.Client{
+				Format:      aiProviderEffectiveFormat(prov.Format),
+				BaseURL:     prov.BaseURL,
+				APIKey:      apiKey,
+				Headers:     maps.Clone(prov.Headers),
+				IdleTimeout: aiProviderModelsTimeout,
+				Proxy:       proxy,
+			}
+			models, err = client.ListModels(ctx)
+		}
+		if err == nil {
+			models = sanitizeAIProviderModels(filterLeakedModelIDs(models, apiKey))
+		}
+	}
+	if errors.Is(err, context.Canceled) && ctx.Err() != nil {
+		return nil, "", "", true, err
+	}
+	if err != nil {
+		short, detail = aiProviderErrorInfo(err, apiKey)
+	}
+	return models, short, detail, false, err
+}
+
 func (f *aiProviderForm) startFetchModels(w *Workbench) {
 	d := f.dialog
 	if w.shutDown || d.running || f.modelsFetching {
@@ -1033,36 +1172,11 @@ func (f *aiProviderForm) startFetchModels(w *Workbench) {
 	secrets := w.opts.AISecrets
 	go func() {
 		defer cancel()
-		apiKey := directKey
-		var err error
-		if loadOld {
-			var ks *llm.KeyStore
-			ks, err = keyStore.get(userData, secrets)
-			if err == nil {
-				apiKey, err = ks.Load(ctx, oldID, oldRef)
-			}
-		}
-		var models []string
-		if err == nil {
-			client := &llm.Client{
-				Format:      aiProviderEffectiveFormat(prov.Format),
-				BaseURL:     prov.BaseURL,
-				APIKey:      apiKey,
-				Headers:     maps.Clone(prov.Headers),
-				IdleTimeout: aiProviderModelsTimeout,
-				Proxy:       proxy,
-			}
-			models, err = client.ListModels(ctx)
-			if err == nil {
-				models = sanitizeAIProviderModels(filterLeakedModelIDs(models, apiKey))
-			}
-		}
-		if errors.Is(err, context.Canceled) && ctx.Err() != nil {
+		models, short, detail, canceled, err := fetchAIProviderModels(
+			ctx, prov, oldID, oldRef, directKey, loadOld, keyStore, userData, secrets, proxy, nil,
+		)
+		if canceled {
 			return
-		}
-		short, detail := "", ""
-		if err != nil {
-			short, detail = aiProviderErrorInfo(err, apiKey)
 		}
 		w.updateLive(func() {
 			if w.form != d || f.modelsGen != gen {
@@ -1254,6 +1368,7 @@ func (f *aiProviderForm) startSave(w *Workbench) {
 				w.set.AIProviders[targetID] = saved.Clone()
 				w.applied.AIProviders[targetID] = saved.Clone()
 				w.aiProviders.clearTest(targetID)
+				w.reconcileAICommitProviderModelsState(w.effectiveAICommitMessage())
 				if cleanupWarn {
 					w.toast(locales.AiProviderClearKeyCleanupFailed())
 				}

@@ -131,10 +131,12 @@ type Workbench struct {
 	// applied is the settings as they were applied last; settingsSaving
 	// tells that a write of them runs, settingsResave that they changed
 	// since it began.
-	applied        settings.Settings
-	settingsSaving bool
-	settingsResave bool
-	settingsWrites []settingsWriteOp
+	applied               settings.Settings
+	settingsSaving        bool
+	settingsResave        bool
+	settingsReloadPending bool
+	settingsReloadAfter   []func()
+	settingsWrites        []settingsWriteOp
 	// page is the state of the settings page.
 	page           settingsPage
 	proxySettings  proxySettingsState

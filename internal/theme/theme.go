@@ -555,6 +555,8 @@ const (
 	DefaultAppRowHeight      float32 = 26
 	KeyActionWidth           float32 = 260
 	AIAgentStatusMaxPercent  float32 = 45
+	AICommitControlWidth     float32 = 300
+	GitCommitPromptHeight    float32 = 108
 	FormatDefaultKeyWidth    float32 = 148
 	FormatDefaultSelectWidth float32 = 208
 

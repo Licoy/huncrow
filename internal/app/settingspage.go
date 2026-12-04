@@ -295,10 +295,14 @@ type settingsPage struct {
 	filter     string
 	fontSearch string
 	menuScope  string
+	revealKey  string
 	// nums are the values of the inputs of numbers, seen the settings'
 	// values as last synchronized.
 	nums map[string]*float64
 	seen map[string]float64
+
+	aiCommit        aiCommitSettingsState
+	gitCommitPrompt gitCommitPromptState
 }
 
 func (w *Workbench) settingsMenuID(base string) string {
@@ -406,6 +410,11 @@ func (w *Workbench) settingsView(c *ui.Context, p *theme.Palette) {
 				})
 				b.OnClick(func() {
 					pg.cat, pg.filter = cat, ""
+					pg.revealKey = ""
+					pg.gitCommitPrompt.wantFocus = false
+					if cat != catAI {
+						w.cancelAICommitWork()
+					}
 					if cat == catKeys {
 						w.loadKeymapProfiles()
 					}
@@ -453,6 +462,7 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 		return false
 	}
 	found := false
+	renderedAICommit := false
 	for cat := range catCount {
 		if filter == "" && cat != pg.cat {
 			continue
@@ -503,6 +513,9 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 		if cat == catEditor {
 			keys = sortEditorSettingKeys(keys)
 		}
+		if cat == catGit {
+			keys = sortGitSettingKeys(keys)
+		}
 		if cat == catLSP {
 			w.ensureFormattersLookedUp()
 			keys = sortLSPSettingKeys(keys)
@@ -527,6 +540,9 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 				w.proxySettingsSection(c.Key("network-proxy"), p)
 				continue
 			}
+			if k.Key == "ai.commitMessage" {
+				renderedAICommit = true
+			}
 			w.settingItem(c.Key(k.Key), p, k)
 			if k.Key == "workbench.locale" {
 				w.languagePacksSection(c.Key("language-packs"), p)
@@ -542,6 +558,9 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 		if cat == catKeys && (filter == "" || len(actions) > 0) {
 			w.keybindingsSection(c, p, actions)
 		}
+	}
+	if !renderedAICommit {
+		w.cancelAICommitWork()
 	}
 	if !found {
 		ui.Text(c, locales.SettingsNoMatch()).FontSize(theme.FontUI).TextColor(p.Text3).Padding(theme.Space16, 0)
@@ -569,6 +588,12 @@ func (w *Workbench) settingMatches(key string, matches func(...string) bool) boo
 		return aiAgentsMatch(w.aiAgents.agents, w.set.AIAgents, matches)
 	case "ai.providers":
 		return aiProvidersMatch(w.set.AIProviders, matches)
+	case "ai.commitMessage":
+		return w.aiCommitSettingsMatch(matches)
+	case "git.commitMessageIncludeHistory":
+		return gitCommitIncludeHistoryMatch(matches)
+	case "git.commitMessagePrompt":
+		return gitCommitPromptMatch(w.set.GitCommitMessagePrompt, matches)
 	}
 	return false
 }
@@ -576,9 +601,14 @@ func (w *Workbench) settingMatches(key string, matches func(...string) bool) boo
 // settingItem is a setting: its name, key and description, and the
 // control changing it, which applies at once.
 func (w *Workbench) settingItem(c *ui.Context, p *theme.Palette, k settings.KeyInfo) {
-	wide := strings.HasPrefix(k.Default, "[") || k.Key == "workbench.colorTheme" || k.Key == "lsp.servers" || k.Key == "format.formatters" || k.Key == "format.default" || k.Key == "ai.agents" || k.Key == "ai.providers"
-	ui.Column(c).Padding(theme.Space12, 0).Gap(theme.Space8).AlignItems(ui.Stretch).
-		BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
+	wide := strings.HasPrefix(k.Default, "[") || k.Key == "workbench.colorTheme" || k.Key == "lsp.servers" || k.Key == "format.formatters" || k.Key == "format.default" || k.Key == "ai.agents" || k.Key == "ai.providers" || k.Key == "ai.commitMessage" || k.Key == "git.commitMessagePrompt"
+	item := ui.Column(c).Padding(theme.Space12, 0).Gap(theme.Space8).AlignItems(ui.Stretch).
+		BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line)
+	if w.page.revealKey == k.Key {
+		w.page.revealKey = ""
+		item.ScrollIntoView(ui.ScrollIntoViewOptions{Block: ui.ScrollStart})
+	}
+	item.Children(func() {
 		ui.Row(c).Gap(theme.Space16).Children(func() {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(theme.Space3).Children(func() {
 				ui.Text(c, settingName(k.Key)).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).TextColor(p.Text)
@@ -616,6 +646,14 @@ func (w *Workbench) settingHeaderActions(c *ui.Context, p *theme.Palette, key st
 	case "ai.providers":
 		ui.Row(c.Key("actions")).Shrink(0).Gap(theme.Space4).AlignItems(ui.Center).AlignSelf(ui.Start).Children(func() {
 			w.aiProvidersHeaderActions(c)
+		})
+	case "ai.commitMessage":
+		ui.Row(c.Key("actions")).Shrink(0).Gap(theme.Space4).AlignItems(ui.Center).AlignSelf(ui.Start).Children(func() {
+			w.aiCommitHeaderActions(c, p)
+		})
+	case "git.commitMessagePrompt":
+		ui.Row(c.Key("actions")).Shrink(0).Gap(theme.Space4).AlignItems(ui.Center).AlignSelf(ui.Start).Children(func() {
+			w.gitCommitPromptHeaderActions(c, p)
 		})
 	}
 }
@@ -656,6 +694,57 @@ func sortEditorSettingKeys(keys []settings.KeyInfo) []settings.KeyInfo {
 			out = append(out, vimKey)
 		}
 	}
+	return out
+}
+
+func sortGitSettingKeys(keys []settings.KeyInfo) []settings.KeyInfo {
+	var (
+		historyKey, promptKey settings.KeyInfo
+		hasHistory, hasPrompt bool
+	)
+	for _, k := range keys {
+		switch k.Key {
+		case "git.commitMessageIncludeHistory":
+			historyKey, hasHistory = k, true
+		case "git.commitMessagePrompt":
+			promptKey, hasPrompt = k, true
+		}
+	}
+	if !hasHistory && !hasPrompt {
+		return keys
+	}
+	anchor := "git.commitSign"
+	if !slices.ContainsFunc(keys, func(k settings.KeyInfo) bool { return k.Key == anchor }) {
+		anchor = "git.signoff"
+	}
+	hasAnchor := slices.ContainsFunc(keys, func(k settings.KeyInfo) bool { return k.Key == anchor })
+	out := make([]settings.KeyInfo, 0, len(keys))
+	inserted := false
+	insertCommit := func() {
+		if inserted {
+			return
+		}
+		inserted = true
+		if hasHistory {
+			out = append(out, historyKey)
+		}
+		if hasPrompt {
+			out = append(out, promptKey)
+		}
+	}
+	for _, k := range keys {
+		if k.Key == "git.commitMessageIncludeHistory" || k.Key == "git.commitMessagePrompt" {
+			if !hasAnchor {
+				insertCommit()
+			}
+			continue
+		}
+		out = append(out, k)
+		if hasAnchor && k.Key == anchor {
+			insertCommit()
+		}
+	}
+	insertCommit()
 	return out
 }
 
@@ -709,6 +798,12 @@ func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.K
 		return
 	case "ai.providers":
 		w.aiProvidersControl(c.Key("ctl"), p)
+		return
+	case "ai.commitMessage":
+		w.aiCommitControl(c.Key("ctl"), p)
+		return
+	case "git.commitMessagePrompt":
+		w.gitCommitPromptControl(c.Key("ctl"), p)
 		return
 	case "git.updateMethod", "git.submoduleUpdate", "ai.panelSide":
 		enumSelect(c.Key("ctl"), p, k, stringSetting(s, k.Key), false)
@@ -1058,6 +1153,8 @@ func boolSetting(s *settings.Settings, key string) *bool {
 		return &s.GitSignoff
 	case "git.commitSign":
 		return &s.GitCommitSign
+	case "git.commitMessageIncludeHistory":
+		return &s.GitCommitMessageIncludeHistory
 	case "git.blameInline":
 		return &s.GitBlameInline
 	case "git.stageCheckboxes":
