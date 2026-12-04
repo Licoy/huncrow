@@ -8,25 +8,33 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 const (
-	colorThemeKey              = "workbench.colorTheme"
-	colorCustomizationsKey     = "workbench.colorCustomizations"
-	gitHostingKindKey          = "git.hostingKind"
-	gitCommitMessagePromptKey  = "git.commitMessagePrompt"
-	gitCommitMessageHistoryKey = "git.commitMessageIncludeHistory"
-	editorFormatOnSaveKey      = "editor.formatOnSave"
-	formatFormattersKey        = "format.formatters"
-	formatDefaultKey           = "format.default"
-	lspServersKey              = "lsp.servers"
-	aiEnabledKey               = "ai.enabled"
-	aiDefaultAgentKey          = "ai.defaultAgent"
-	aiAgentsKey                = "ai.agents"
-	aiProvidersKey             = "ai.providers"
-	aiCommitMessageKey         = "ai.commitMessage"
-	proxyKey                   = "network.proxy"
-	defaultUpdateCheckInterval = "6h"
+	colorThemeKey                 = "workbench.colorTheme"
+	colorCustomizationsKey        = "workbench.colorCustomizations"
+	gitHostingKindKey             = "git.hostingKind"
+	gitCommitMessagePromptKey     = "git.commitMessagePrompt"
+	gitCommitMessageHistoryKey    = "git.commitMessageIncludeHistory"
+	editorFormatOnSaveKey         = "editor.formatOnSave"
+	formatFormattersKey           = "format.formatters"
+	formatDefaultKey              = "format.default"
+	lspServersKey                 = "lsp.servers"
+	aiEnabledKey                  = "ai.enabled"
+	aiDefaultAgentKey             = "ai.defaultAgent"
+	aiAgentsKey                   = "ai.agents"
+	aiProvidersKey                = "ai.providers"
+	aiCommitMessageKey            = "ai.commitMessage"
+	proxyKey                      = "network.proxy"
+	remoteSSHPathKey              = "remote.ssh.path"
+	remoteSSHConfigFileKey        = "remote.ssh.configFile"
+	remoteSSHConnectTimeoutKey    = "remote.ssh.connectTimeout"
+	remoteSSHKeepAliveIntervalKey = "remote.ssh.keepAliveInterval"
+	remoteSSHServerInstallModeKey = "remote.ssh.serverInstallMode"
+	remoteSSHServerDownloadURLKey = "remote.ssh.serverDownloadURL"
+	remoteSSHDaemonIdleTimeoutKey = "remote.ssh.daemonIdleTimeout"
+	defaultUpdateCheckInterval    = "6h"
 )
 
 var updateCheckIntervals = []string{"1h", defaultUpdateCheckInterval, "12h", "24h", "168h"}
@@ -121,6 +129,13 @@ var fields = [...]settingField{
 	field("update.autoCheck", func(s *Settings) *bool { return &s.UpdateAutoCheck }, nil),
 	enumField("update.checkInterval", func(s *Settings) *string { return &s.UpdateCheckInterval }, updateCheckIntervals...),
 	enumField("ai.panelSide", func(s *Settings) *string { return &s.AIPanelSide }, "right", "left"),
+	field(remoteSSHPathKey, func(s *Settings) *string { return &s.RemoteSSHPath }, validateRemoteSSHPath),
+	field(remoteSSHConfigFileKey, func(s *Settings) *string { return &s.RemoteSSHConfigFile }, validateRemoteSSHPath),
+	field(remoteSSHConnectTimeoutKey, func(s *Settings) *int { return &s.RemoteSSHConnectTimeout }, intRange(MinRemoteSSHConnectTimeout, MaxRemoteSSHConnectTimeout)),
+	field(remoteSSHKeepAliveIntervalKey, func(s *Settings) *int { return &s.RemoteSSHKeepAliveInterval }, intRange(MinRemoteSSHKeepAliveInterval, MaxRemoteSSHKeepAliveInterval)),
+	enumField(remoteSSHServerInstallModeKey, func(s *Settings) *string { return &s.RemoteSSHServerInstallMode }, RemoteSSHServerInstallLocalUpload, RemoteSSHServerInstallRemoteDownload),
+	field(remoteSSHServerDownloadURLKey, func(s *Settings) *string { return &s.RemoteSSHServerDownloadURL }, validateRemoteSSHServerDownloadURL),
+	field(remoteSSHDaemonIdleTimeoutKey, func(s *Settings) *int { return &s.RemoteSSHDaemonIdleTimeout }, intRange(MinRemoteSSHDaemonIdleTimeout, MaxRemoteSSHDaemonIdleTimeout)),
 }
 
 var fieldsByKey = func() map[string]settingField {
@@ -264,6 +279,47 @@ func validateFontSize(_ float32, raw []byte) error {
 	}
 	if value < MinFontSize || value > MaxFontSize {
 		return fmt.Errorf("expected a value between %d and %d", MinFontSize, MaxFontSize)
+	}
+	return nil
+}
+
+func isRemoteSSHSetting(key string) bool {
+	switch key {
+	case remoteSSHPathKey, remoteSSHConfigFileKey, remoteSSHConnectTimeoutKey,
+		remoteSSHKeepAliveIntervalKey, remoteSSHServerInstallModeKey,
+		remoteSSHServerDownloadURLKey, remoteSSHDaemonIdleTimeoutKey:
+		return true
+	default:
+		return false
+	}
+}
+
+func validateRemoteSSHPath(value string, _ []byte) error {
+	if strings.ContainsAny(value, "\x00\r\n") {
+		return errors.New("expected a path without NUL, CR or LF")
+	}
+	return nil
+}
+
+func validateRemoteSSHServerDownloadURL(value string, _ []byte) error {
+	if value == "" {
+		return nil
+	}
+	if strings.ContainsFunc(value, unicode.IsControl) || strings.TrimSpace(value) != value || strings.ContainsAny(value, " \t#") {
+		return errors.New("expected an empty string or an HTTP/HTTPS URL without whitespace, fragment or control characters")
+	}
+	u, err := url.Parse(value)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil {
+		return errors.New("expected an empty string or an HTTP/HTTPS URL with a host and without userinfo")
+	}
+	if strings.HasSuffix(u.Host, ":") {
+		return errors.New("expected a valid URL port")
+	}
+	if port := u.Port(); port != "" {
+		n, err := strconv.Atoi(port)
+		if err != nil || n < 1 || n > 65535 {
+			return errors.New("expected a valid URL port between 1 and 65535")
+		}
 	}
 	return nil
 }

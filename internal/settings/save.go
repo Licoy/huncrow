@@ -154,7 +154,7 @@ func (file document) editProperty(property property, field settingField, value j
 	if value != nil && equivalentValue(property.value, field, value) {
 		return nil, true
 	}
-	if isFormatSetting(property.key) {
+	if isFormatSetting(property.key) || isRemoteSSHSetting(property.key) {
 		return file.editCommentedSetting(property, value)
 	}
 	switch property.key {
