@@ -15,6 +15,7 @@ import (
 	"github.com/Licoy/huncrow/internal/colortheme"
 	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/keymap"
+	"github.com/Licoy/huncrow/internal/remoteuri"
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/settings"
 )
@@ -93,6 +94,10 @@ func (result *Result) importRecent(src *Source, dir string) {
 	var entries []session.RecentEntry
 	var validationErr error
 	for _, entry := range src.recent {
+		if remoteuri.IsSSH(entry.Path) {
+			entries = append(entries, entry)
+			continue
+		}
 		info, err := os.Stat(entry.Path)
 		if err == nil && info.IsDir() {
 			entries = append(entries, entry)

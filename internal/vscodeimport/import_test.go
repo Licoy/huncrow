@@ -140,9 +140,10 @@ func TestImportRecentRechecksMissingFolders(t *testing.T) {
 		makeSourceDir(t, dir)
 		writeSourceWorkspace(t, userDir, filepath.Base(dir), sourceFileURI(dir), 20)
 	}
-	writeSourceWorkspace(t, userDir, "remote", "vscode-remote://ssh-remote+host/app", 100)
+	writeSourceWorkspace(t, userDir, "remote-ssh", "vscode-remote://ssh-remote+host/app", 100)
+	writeSourceWorkspace(t, userDir, "remote-other", "vscode-remote://dev-container+abc/app", 105)
 	src, err := Read(t.Context(), Install{UserDir: userDir}, runtime.GOOS)
-	if err != nil || src.Preview().Recent != 2 {
+	if err != nil || src.Preview().Recent != 3 {
 		t.Fatalf("Read = %+v, %v", src, err)
 	}
 	if err := os.Remove(removed); err != nil {
@@ -151,7 +152,7 @@ func TestImportRecentRechecksMissingFolders(t *testing.T) {
 	dst := Targets{StateDir: filepath.Join(t.TempDir(), "state")}
 	got := Import(t.Context(), src, Parts{Recent: true}, dst, runtime.GOOS)
 	entries := session.Recent(dst.StateDir)
-	if got.RecentAdded != 1 || got.RecentSkipped != 2 || len(got.Errors) != 0 || len(entries) != 1 || entries[0].Path != keep {
+	if got.RecentAdded != 2 || got.RecentSkipped != 2 || len(got.Errors) != 0 || len(entries) != 2 || entries[0].Path != "ssh://host/app" || entries[1].Path != keep {
 		t.Errorf("Import = %+v, recent = %+v", got, entries)
 	}
 }
@@ -166,7 +167,7 @@ func TestImportRecentPreviewAndLimit(t *testing.T) {
 		writeSourceWorkspace(t, userDir, name, sourceFileURI(dir), int64(i+10))
 		paths = append(paths, dir)
 	}
-	writeSourceWorkspace(t, userDir, "remote", "vscode-remote://ssh-remote+host/app", 100)
+	writeSourceWorkspace(t, userDir, "remote", "vscode-remote://dev-container+abc/app", 100)
 	writeSourceWorkspace(t, userDir, "missing", sourceFileURI(filepath.Join(root, "missing")), 110)
 	writeSourceFixture(t, filepath.Join(userDir, workspaceStorage, "multi-root", "workspace.json"),
 		`{"workspace":"file:///example.code-workspace"}`)

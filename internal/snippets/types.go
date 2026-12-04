@@ -1,7 +1,12 @@
 // Package snippets loads and manages custom code snippets.
 package snippets
 
-import "path/filepath"
+import (
+	"path/filepath"
+
+	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/workspace"
+)
 
 // Level identifies the source and visibility of a snippet.
 type Level int
@@ -33,13 +38,34 @@ type Problem struct {
 }
 
 // Dirs locates the user snippet directory and the optional workspace root.
+// When Workspace is set and remote, project-level snippet I/O uses Workspace
+// methods instead of local os.OpenRoot.
 type Dirs struct {
 	User        string
 	ProjectRoot string
+	Workspace   *workspace.Workspace
+}
+
+func (d Dirs) isRemoteProject() bool {
+	return d.Workspace != nil && d.Workspace.IsRemote()
+}
+
+func (d Dirs) levelStyle(level Level) fsutil.PathStyle {
+	if level == LevelProject && d.Workspace != nil {
+		return d.Workspace.Style()
+	}
+	return fsutil.LocalStyle()
 }
 
 // ProjectDir returns the project's snippet directory, or empty without a workspace.
 func (d Dirs) ProjectDir() string {
+	if d.Workspace != nil {
+		root := d.Workspace.Root()
+		if root == "" {
+			return ""
+		}
+		return d.Workspace.Style().Join(root, ".huncrow", "snippets")
+	}
 	if d.ProjectRoot == "" {
 		return ""
 	}

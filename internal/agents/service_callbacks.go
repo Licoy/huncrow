@@ -98,6 +98,25 @@ func (c *serviceConn) ReadTextFile(ctx context.Context, req acp.ReadTextFileRequ
 	if req.Line != nil && *req.Line == 0 {
 		return "", errors.New("agents: file line numbers start at 1")
 	}
+	if c.service.isRemote() {
+		cleaned, err := c.remoteFilePath(req.Path)
+		if err != nil {
+			return "", err
+		}
+		if host := c.service.opts.Host; host != nil {
+			if text, ok := host.OpenDocument(cleaned); ok {
+				return fileLines(text, req.Line, req.Limit), nil
+			}
+		}
+		if c.service.opts.RemoteFS == nil {
+			return "", errors.New("agents: remote filesystem is unavailable")
+		}
+		text, err := c.service.opts.RemoteFS.ReadTextFile(ctx, cleaned)
+		if err != nil {
+			return "", err
+		}
+		return fileLines(text, req.Line, req.Limit), nil
+	}
 	root, name, err := c.fileRoot(req.Path)
 	if err != nil {
 		return "", err
@@ -138,6 +157,22 @@ func (c *serviceConn) WriteTextFile(ctx context.Context, req acp.WriteTextFileRe
 }
 
 func (c *serviceConn) applyWrite(ctx context.Context, req acp.WriteTextFileRequest) error {
+	if c.service.isRemote() {
+		cleaned, err := c.remoteFilePath(req.Path)
+		if err != nil {
+			return err
+		}
+		if host := c.service.opts.Host; host != nil {
+			handled, err := host.ApplyToOpenDocument(cleaned, req.Content)
+			if handled || err != nil {
+				return err
+			}
+		}
+		if c.service.opts.RemoteFS == nil {
+			return errors.New("agents: remote filesystem is unavailable")
+		}
+		return c.service.opts.RemoteFS.WriteTextFile(ctx, cleaned, req.Content)
+	}
 	root, name, err := c.fileRoot(req.Path)
 	if err != nil {
 		return err
@@ -149,6 +184,20 @@ func (c *serviceConn) applyWrite(ctx context.Context, req acp.WriteTextFileReque
 		}
 	}
 	return writeTextFile(ctx, root, name, req.Content)
+}
+
+func (c *serviceConn) remoteFilePath(p string) (string, error) {
+	style := c.service.pathStyle()
+	if !style.IsAbs(p) || strings.IndexByte(p, 0) >= 0 {
+		return "", fmt.Errorf("%w: %q", fsutil.ErrOutside, p)
+	}
+	cleaned := style.Clean(p)
+	for _, root := range c.remoteRoots {
+		if style.Within(root, cleaned) {
+			return cleaned, nil
+		}
+	}
+	return "", fmt.Errorf("%w: %q", fsutil.ErrOutside, p)
 }
 
 func (c *serviceConn) openRoots(paths []string) error {

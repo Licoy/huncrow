@@ -47,6 +47,14 @@ type Host interface {
 	Event(ev Event)
 }
 
+// RemoteFS reads and writes remote workspace files when ACP file callbacks
+// fall through past open editor buffers. Implementations must be safe for
+// concurrent use.
+type RemoteFS interface {
+	ReadTextFile(ctx context.Context, path string) (string, error)
+	WriteTextFile(ctx context.Context, path, content string) error
+}
+
 // ServiceOptions configures the service's ACP identity, application host and proxy.
 type ServiceOptions struct {
 	Client acp.ClientInfo
@@ -57,6 +65,16 @@ type ServiceOptions struct {
 	PrivateSessionDir string
 	// TextIdleTimeout defaults to ten minutes when it is nonpositive.
 	TextIdleTimeout time.Duration
+
+	// RemoteStarter launches ACP agent processes on a remote host (for example
+	// via huncrow-remote). When non-nil (or when RemoteStyle is POSIX), workspace
+	// paths skip local os.OpenRoot/EvalSymlinks and delegate fallback file I/O to RemoteFS.
+	RemoteStarter acp.ProcessStarter
+	// RemoteStyle configures lexical path rules for remote workspaces (typically
+	// fsutil.POSIXStyle()). Zero defaults to POSIXStyle when remote, else LocalStyle.
+	RemoteStyle fsutil.PathStyle
+	// RemoteFS performs remote disk reads/writes when a file is not open in Host.
+	RemoteFS RemoteFS
 }
 
 // Event is a notification delivered to Host.Event. Mutable portions of an
@@ -286,12 +304,36 @@ func (s *Service) Shutdown() {
 	s.callbacks.Wait()
 }
 
+func (s *Service) isRemote() bool {
+	return s.opts.RemoteStarter != nil || s.opts.RemoteFS != nil || s.opts.RemoteStyle.IsPOSIX()
+}
+
+func (s *Service) pathStyle() fsutil.PathStyle {
+	if s.opts.RemoteStyle.IsPOSIX() {
+		return s.opts.RemoteStyle
+	}
+	if s.isRemote() {
+		return fsutil.POSIXStyle()
+	}
+	return fsutil.LocalStyle()
+}
+
 // sessionsIn keeps the sessions of root. Some agents ignore the cwd filter of
 // session/list and return every project's sessions; a session without a
 // cwd is kept.
 func sessionsIn(root string, sessions []acp.SessionSummary) []acp.SessionSummary {
+	return sessionsInWithStyle(fsutil.LocalStyle(), root, sessions)
+}
+
+func sessionsInWithStyle(style fsutil.PathStyle, root string, sessions []acp.SessionSummary) []acp.SessionSummary {
+	if !style.IsPOSIX() {
+		return slices.DeleteFunc(slices.Clone(sessions), func(s acp.SessionSummary) bool {
+			return s.CWD != "" && !fsutil.EqualPath(filepath.Clean(s.CWD), filepath.Clean(root))
+		})
+	}
+	cleanRoot := style.Clean(root)
 	return slices.DeleteFunc(slices.Clone(sessions), func(s acp.SessionSummary) bool {
-		return s.CWD != "" && !fsutil.EqualPath(filepath.Clean(s.CWD), filepath.Clean(root))
+		return s.CWD != "" && !style.Equal(style.Clean(s.CWD), cleanRoot)
 	})
 }
 

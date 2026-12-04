@@ -7,11 +7,12 @@ import (
 	"io"
 	"maps"
 	"math/big"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Licoy/huncrow/internal/fsutil"
 )
 
 // Vars supplies the editor context for Expand. When Rand is shared across
@@ -19,6 +20,7 @@ import (
 type Vars struct {
 	FilePath      string
 	WorkspaceRoot string
+	PathStyle     fsutil.PathStyle // Zero value uses fsutil.LocalStyle().
 	CurrentLine   string
 	CurrentWord   string
 	LineIndex     int
@@ -37,12 +39,12 @@ var variableValue = map[string]func(Vars) string{
 	"TM_CURRENT_WORD":          func(v Vars) string { return v.CurrentWord },
 	"TM_LINE_INDEX":            func(v Vars) string { return strconv.Itoa(v.LineIndex) },
 	"TM_LINE_NUMBER":           func(v Vars) string { return strconv.Itoa(v.LineIndex + 1) },
-	"TM_FILENAME":              func(v Vars) string { return baseName(v.FilePath) },
+	"TM_FILENAME":              func(v Vars) string { return baseNameWithStyle(v.PathStyle, v.FilePath) },
 	"TM_FILENAME_BASE":         fileStem,
 	"TM_DIRECTORY":             fileDirectory,
 	"TM_FILEPATH":              func(v Vars) string { return v.FilePath },
 	"RELATIVE_FILEPATH":        relativeFile,
-	"WORKSPACE_NAME":           func(v Vars) string { return baseName(v.WorkspaceRoot) },
+	"WORKSPACE_NAME":           func(v Vars) string { return baseNameWithStyle(v.PathStyle, v.WorkspaceRoot) },
 	"WORKSPACE_FOLDER":         func(v Vars) string { return v.WorkspaceRoot },
 	"CLIPBOARD":                func(v Vars) string { return v.Clipboard },
 	"CURRENT_YEAR":             timeValue("2006"),
@@ -71,15 +73,15 @@ func Variables() []string {
 	return slices.Sorted(maps.Keys(variableValue))
 }
 
-func baseName(path string) string {
+func baseNameWithStyle(style fsutil.PathStyle, path string) string {
 	if path == "" {
 		return ""
 	}
-	return filepath.Base(path)
+	return style.Base(path)
 }
 
 func fileStem(v Vars) string {
-	name := baseName(v.FilePath)
+	name := baseNameWithStyle(v.PathStyle, v.FilePath)
 	if dot := strings.LastIndexByte(name, '.'); dot > 0 {
 		return name[:dot]
 	}
@@ -90,14 +92,14 @@ func fileDirectory(v Vars) string {
 	if v.FilePath == "" {
 		return ""
 	}
-	return filepath.Dir(v.FilePath)
+	return v.PathStyle.Dir(v.FilePath)
 }
 
 func relativeFile(v Vars) string {
 	if v.WorkspaceRoot == "" || v.FilePath == "" {
-		return baseName(v.FilePath)
+		return baseNameWithStyle(v.PathStyle, v.FilePath)
 	}
-	path, err := filepath.Rel(v.WorkspaceRoot, v.FilePath)
+	path, err := v.PathStyle.Rel(v.WorkspaceRoot, v.FilePath)
 	if err != nil {
 		return v.FilePath // Paths on different volumes have no relative spelling.
 	}

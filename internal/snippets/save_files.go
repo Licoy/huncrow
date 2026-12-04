@@ -11,9 +11,19 @@ import (
 	"path/filepath"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/workspace"
 )
 
+const maxRemoteSnippetFileSize int64 = 4 << 20
+
 func snippetDirectory(d Dirs, level Level) (string, error) {
+	if level == LevelProject && d.isRemoteProject() {
+		dir := d.ProjectDir()
+		if dir == "" {
+			return "", ErrNoProject
+		}
+		return d.Workspace.Style().Clean(dir), nil
+	}
 	dir := d.LevelDir(level)
 	if dir != "" {
 		return filepath.Abs(dir)
@@ -129,13 +139,31 @@ type snippetFile struct {
 	path  string
 	level Level
 	root  *os.Root
-	info  fs.FileInfo // nil when the file doesn't exist
+	info  fs.FileInfo // nil when the local file doesn't exist
+	ws    *workspace.Workspace
+	stamp *workspace.FileStamp // nil when the remote file doesn't exist
 	doc   document
+}
+
+func (f snippetFile) hasBacking() bool {
+	return f.root != nil || f.ws != nil
+}
+
+type snippetWriteResult struct {
+	info  fs.FileInfo
+	stamp *workspace.FileStamp
 }
 
 var errInvalidSnippetDocument = errors.New("invalid snippets file")
 
 func openSnippetFile(d Dirs, level Level, path string) (snippetFile, error) {
+	return openSnippetFileCtx(context.Background(), d, level, path)
+}
+
+func openSnippetFileCtx(ctx context.Context, d Dirs, level Level, path string) (snippetFile, error) {
+	if level == LevelProject && d.isRemoteProject() {
+		return openRemoteSnippetFile(ctx, d.Workspace, path)
+	}
 	file := snippetFile{path: path, level: level}
 	root, err := openSnippetDir(d, level, false)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -159,6 +187,29 @@ func openSnippetFile(d Dirs, level Level, path string) (snippetFile, error) {
 	return file, nil
 }
 
+func openRemoteSnippetFile(ctx context.Context, ws *workspace.Workspace, path string) (snippetFile, error) {
+	file := snippetFile{path: path, level: LevelProject, ws: ws}
+	source := []byte("{\n}\n")
+	res, err := ws.ReadFile(ctx, path, workspace.ReadFileOptions{MaxSize: maxRemoteSnippetFileSize})
+	switch {
+	case err == nil:
+		if res.TooLarge {
+			return snippetFile{}, errors.New("snippet file too large")
+		}
+		source = res.Data
+		stamp := workspace.FileStamp{Size: res.Size, ModTime: res.ModTime, Sum: res.Sum, Target: res.Target}
+		file.stamp = &stamp
+	case errors.Is(err, fs.ErrNotExist):
+	default:
+		return snippetFile{}, err
+	}
+	file.doc, err = parseDocument(source)
+	if err != nil {
+		return snippetFile{}, fmt.Errorf("%w: %w", errInvalidSnippetDocument, err)
+	}
+	return file, nil
+}
+
 func (f snippetFile) close() error {
 	if f.root != nil {
 		return f.root.Close()
@@ -167,6 +218,29 @@ func (f snippetFile) close() error {
 }
 
 func (f snippetFile) check() error {
+	return f.checkCtx(context.Background())
+}
+
+func (f snippetFile) checkCtx(ctx context.Context) error {
+	if f.ws != nil {
+		res, err := f.ws.ReadFile(ctx, f.path, workspace.ReadFileOptions{MaxSize: maxRemoteSnippetFileSize})
+		if errors.Is(err, fs.ErrNotExist) {
+			if f.stamp == nil {
+				return nil
+			}
+			return ErrConflict
+		}
+		if err != nil {
+			if errors.Is(err, fsutil.ErrNotRegular) {
+				return errors.Join(ErrConflict, err)
+			}
+			return err
+		}
+		if f.stamp == nil || res.Sum != f.stamp.Sum || !bytes.Equal(f.doc.source, res.Data) {
+			return ErrConflict
+		}
+		return nil
+	}
 	current, info, err := readSnippetFile(f.root, filepath.Base(f.path))
 	if errors.Is(err, fs.ErrNotExist) {
 		if f.info == nil {
@@ -186,7 +260,35 @@ func (f snippetFile) check() error {
 	return nil
 }
 
-func (f snippetFile) write(ctx context.Context, data []byte, alsoCheck func() error) (fs.FileInfo, error) {
+func (f snippetFile) write(ctx context.Context, data []byte, alsoCheck func() error) (snippetWriteResult, error) {
+	if f.ws != nil {
+		if err := ctx.Err(); err != nil {
+			return snippetWriteResult{}, err
+		}
+		if err := f.checkCtx(ctx); err != nil {
+			return snippetWriteResult{}, err
+		}
+		if alsoCheck != nil {
+			if err := alsoCheck(); err != nil {
+				return snippetWriteResult{}, err
+			}
+		}
+		dir := f.ws.Style().Dir(f.path)
+		if err := f.ws.CreateDir(dir); err != nil && !errors.Is(err, workspace.ErrExists) && !errors.Is(err, fs.ErrExist) {
+			return snippetWriteResult{}, err
+		}
+		stamp, err := f.ws.WriteFile(ctx, f.path, data, f.stamp, workspace.WriteFileOptions{
+			Perm:       0o644,
+			CreateOnly: f.stamp == nil,
+		})
+		if errors.Is(err, workspace.ErrConflict) || (f.stamp == nil && errors.Is(err, fs.ErrExist)) {
+			return snippetWriteResult{}, errors.Join(ErrConflict, err)
+		}
+		if err != nil {
+			return snippetWriteResult{}, err
+		}
+		return snippetWriteResult{stamp: &stamp}, nil
+	}
 	mode := fs.FileMode(0o600)
 	if f.level == LevelProject {
 		mode = 0o644
@@ -198,7 +300,7 @@ func (f snippetFile) write(ctx context.Context, data []byte, alsoCheck func() er
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			if err := f.check(); err != nil {
+			if err := f.checkCtx(ctx); err != nil {
 				return err
 			}
 			if alsoCheck != nil {
@@ -208,33 +310,56 @@ func (f snippetFile) write(ctx context.Context, data []byte, alsoCheck func() er
 		},
 	})
 	if errors.Is(err, fsutil.ErrDestinationChanged) || f.info == nil && errors.Is(err, fs.ErrExist) {
-		return info, errors.Join(ErrConflict, err)
+		return snippetWriteResult{info: info}, errors.Join(ErrConflict, err)
 	}
-	return info, err
+	return snippetWriteResult{info: info}, err
 }
 
 func (target snippetFile) moveFrom(ctx context.Context, source snippetFile, index int, added, removed []byte) error {
-	info, err := target.write(ctx, added, source.check)
+	written, err := target.write(ctx, added, func() error { return source.checkCtx(ctx) })
 	if err != nil {
-		return errors.Join(err, target.rollback(ctx, source, index, info, added))
+		return errors.Join(err, target.rollback(ctx, source, index, written, added))
 	}
 	published := target
-	published.info, published.doc.source = info, added
-	if _, err := source.write(ctx, removed, published.check); err != nil {
-		return errors.Join(err, target.rollback(ctx, source, index, info, added))
+	published.info, published.stamp, published.doc.source = written.info, written.stamp, added
+	if _, err := source.write(ctx, removed, func() error { return published.checkCtx(ctx) }); err != nil {
+		return errors.Join(err, target.rollback(ctx, source, index, written, added))
 	}
 	return nil
 }
 
 // Atomic writes can report errors after publication. Revert only the exact
 // staged file while the source still contains the original snippet.
-func (target snippetFile) rollback(ctx context.Context, source snippetFile, index int, staged fs.FileInfo, added []byte) error {
-	if staged == nil {
+func (target snippetFile) rollback(ctx context.Context, source snippetFile, index int, staged snippetWriteResult, added []byte) error {
+	if target.ws != nil {
+		if staged.stamp == nil {
+			return nil
+		}
+		res, err := target.ws.ReadFile(context.WithoutCancel(ctx), target.path, workspace.ReadFileOptions{MaxSize: maxRemoteSnippetFileSize})
+		if errors.Is(err, fs.ErrNotExist) || (err == nil && res.Sum != staged.stamp.Sum) {
+			return nil
+		}
+		if err == nil && !bytes.Equal(res.Data, added) {
+			err = ErrConflict
+		}
+		if err != nil {
+			return fmt.Errorf("verify rollback of %q: %w", target.path, err)
+		}
+		original := target.doc.source
+		target.doc.source, target.stamp = res.Data, staged.stamp
+		if _, err := target.write(context.WithoutCancel(ctx), original, func() error {
+			return source.checkSnippet(context.WithoutCancel(ctx), index)
+		}); err != nil {
+			return fmt.Errorf("restore %q: %w", target.path, err)
+		}
+		return nil
+	}
+	if staged.info == nil {
 		return nil
 	}
 	name := filepath.Base(target.path)
 	current, info, err := readSnippetFile(target.root, name)
-	if errors.Is(err, fs.ErrNotExist) || err == nil && !os.SameFile(info, staged) {
+	if errors.Is(err, fs.ErrNotExist) || err == nil && !os.SameFile(info, staged.info) {
 		return nil
 	}
 	if err == nil && !bytes.Equal(current, added) {
@@ -248,20 +373,26 @@ func (target snippetFile) rollback(ctx context.Context, source snippetFile, inde
 	original := target.doc.source
 	target.doc.source, target.info = current, info
 	if _, err := target.write(context.WithoutCancel(ctx), original, func() error {
-		return source.checkSnippet(index)
+		return source.checkSnippet(context.WithoutCancel(ctx), index)
 	}); err != nil {
 		return fmt.Errorf("restore %q: %w", target.path, err)
 	}
 	return nil
 }
 
-func (f snippetFile) checkSnippet(index int) error {
+func (f snippetFile) checkSnippet(ctx context.Context, index int) error {
 	property := f.doc.properties[index]
 	original, err := decodeSnippet(property.name, property.value, f.level, f.path)
 	if err != nil {
 		return err
 	}
-	current, _, err := readSnippetFile(f.root, filepath.Base(f.path))
+	var current []byte
+	if f.ws != nil {
+		res, readErr := f.ws.ReadFile(ctx, f.path, workspace.ReadFileOptions{MaxSize: maxRemoteSnippetFileSize})
+		current, err = res.Data, readErr
+	} else {
+		current, _, err = readSnippetFile(f.root, filepath.Base(f.path))
+	}
 	if err == nil {
 		f.doc, err = parseDocument(current)
 	}

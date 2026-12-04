@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"path/filepath"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -60,7 +59,7 @@ func Save(ctx context.Context, d Dirs, prev *Snippet, next Snippet) (Snippet, er
 	}
 	change := snippetChange{next: next}
 	if prev != nil {
-		file, index, err := openPreviousSnippet(d, *prev)
+		file, index, err := openPreviousSnippet(ctx, d, *prev)
 		if err != nil {
 			return Snippet{}, err
 		}
@@ -89,7 +88,7 @@ func Delete(ctx context.Context, d Dirs, s Snippet) error {
 		return err
 	}
 	defer unlock()
-	file, index, err := openPreviousSnippet(d, s)
+	file, index, err := openPreviousSnippet(ctx, d, s)
 	if err != nil {
 		return err
 	}
@@ -118,7 +117,7 @@ func prepareSnippet(d Dirs, next Snippet) (Snippet, error) {
 	}
 	next.Languages = splitScope(strings.Join(next.Languages, ","))
 	next.Prefixes = slices.Clone(next.Prefixes)
-	next.File = filepath.Join(dir, defaultSnippetFile)
+	next.File = d.levelStyle(next.Level).Join(dir, defaultSnippetFile)
 	return next, nil
 }
 
@@ -128,17 +127,18 @@ func sameSnippetFields(a, b Snippet) bool {
 	return slices.Equal(a.Prefixes, b.Prefixes) && a.Body == b.Body && a.Description == b.Description && slices.Equal(a.Languages, b.Languages)
 }
 
-func openPreviousSnippet(d Dirs, s Snippet) (snippetFile, int, error) {
+func openPreviousSnippet(ctx context.Context, d Dirs, s Snippet) (snippetFile, int, error) {
 	dir, err := snippetDirectory(d, s.Level)
 	if err != nil {
 		return snippetFile{}, -1, err
 	}
-	path := filepath.Clean(s.File)
-	name := filepath.Base(path)
-	if !filepath.IsAbs(path) || filepath.Dir(path) != dir || snippetExtension(name) == "" || !filepath.IsLocal(name) {
+	style := d.levelStyle(s.Level)
+	path := style.Clean(s.File)
+	name := style.Base(path)
+	if !style.IsAbs(path) || style.Dir(path) != dir || snippetExtension(name) == "" || !style.IsLocal(name) {
 		return snippetFile{}, -1, &fs.PathError{Op: "locate snippet in its level directory", Path: s.File, Err: fs.ErrInvalid}
 	}
-	file, err := openSnippetFile(d, s.Level, path)
+	file, err := openSnippetFileCtx(ctx, d, s.Level, path)
 	if err != nil {
 		if errors.Is(err, errInvalidSnippetDocument) {
 			err = fmt.Errorf("%w: %w", ErrConflict, err)
@@ -170,7 +170,7 @@ func (c snippetChange) save(ctx context.Context, d Dirs) error {
 		_, err = c.source.write(ctx, data, nil)
 		return err
 	}
-	target, err := openSnippetFile(d, c.next.Level, c.next.File)
+	target, err := openSnippetFileCtx(ctx, d, c.next.Level, c.next.File)
 	if err != nil {
 		return err
 	}
@@ -183,7 +183,7 @@ func (c snippetChange) save(ctx context.Context, d Dirs) error {
 		return err
 	}
 	var removed []byte
-	if c.source.root != nil {
+	if c.source.hasBacking() {
 		removed = c.source.doc.remove(c.index)
 		if _, err := parseDocument(removed); err != nil {
 			return fmt.Errorf("edit %q: %w", c.source.path, err)
@@ -192,7 +192,7 @@ func (c snippetChange) save(ctx context.Context, d Dirs) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if target.root == nil {
+	if target.ws == nil && target.root == nil {
 		target.root, err = openSnippetDir(d, target.level, true)
 		if err != nil {
 			return err

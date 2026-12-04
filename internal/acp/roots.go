@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/Licoy/huncrow/internal/fsutil"
 )
 
 type fileRoot struct {
@@ -14,38 +16,69 @@ type fileRoot struct {
 	resolved string
 }
 
-type fileRoots []fileRoot
+type fileRoots struct {
+	entries []fileRoot
+	remote  bool
+	style   fsutil.PathStyle
+}
 
 func newFileRoots(paths []string) (fileRoots, error) {
-	roots := make(fileRoots, 0, len(paths))
+	return newFileRootsWithStyle(paths, false, fsutil.LocalStyle())
+}
+
+func newFileRootsWithStyle(paths []string, remote bool, style fsutil.PathStyle) (fileRoots, error) {
+	if remote {
+		entries := make([]fileRoot, 0, len(paths))
+		for _, p := range paths {
+			if !style.IsAbs(p) || strings.IndexByte(p, 0) >= 0 {
+				return fileRoots{}, fmt.Errorf("invalid ACP filesystem root %q", p)
+			}
+			cleaned := style.Clean(p)
+			entries = append(entries, fileRoot{path: cleaned, resolved: cleaned})
+		}
+		return fileRoots{entries: entries, remote: true, style: style}, nil
+	}
+	entries := make([]fileRoot, 0, len(paths))
 	for _, path := range paths {
 		if !absoluteFilePath(path) {
-			return nil, fmt.Errorf("invalid ACP filesystem root %q", path)
+			return fileRoots{}, fmt.Errorf("invalid ACP filesystem root %q", path)
 		}
 		resolved, err := filepath.EvalSymlinks(path)
 		if err != nil {
-			return nil, fmt.Errorf("resolve ACP filesystem root %q: %w", path, err)
+			return fileRoots{}, fmt.Errorf("resolve ACP filesystem root %q: %w", path, err)
 		}
 		info, err := os.Stat(resolved)
 		if err != nil {
-			return nil, fmt.Errorf("stat ACP filesystem root %q: %w", path, err)
+			return fileRoots{}, fmt.Errorf("stat ACP filesystem root %q: %w", path, err)
 		}
 		if !info.IsDir() {
-			return nil, fmt.Errorf("ACP filesystem root %q is not a directory", path)
+			return fileRoots{}, fmt.Errorf("ACP filesystem root %q is not a directory", path)
 		}
-		roots = append(roots, fileRoot{path: filepath.Clean(path), resolved: resolved})
+		entries = append(entries, fileRoot{path: filepath.Clean(path), resolved: resolved})
 	}
-	return roots, nil
+	return fileRoots{entries: entries, style: fsutil.LocalStyle()}, nil
 }
 
 func (roots fileRoots) resolve(path string) (string, error) {
+	if roots.remote {
+		if !roots.style.IsAbs(path) || strings.IndexByte(path, 0) >= 0 {
+			return "", errors.New("expected an absolute file path")
+		}
+		cleaned := roots.style.Clean(path)
+		for _, root := range roots.entries {
+			if roots.style.Within(root.resolved, cleaned) {
+				return cleaned, nil
+			}
+		}
+		return "", errors.New("file path is outside the allowed roots")
+	}
 	if !absoluteFilePath(path) {
 		return "", errors.New("expected an absolute file path")
 	}
 
 	cleaned := filepath.Clean(path)
 	var resolved string
-	for _, root := range roots {
+	for _, root := range roots.entries {
 		if !relativeWithin(root.path, cleaned) && !relativeWithin(root.resolved, cleaned) {
 			continue
 		}

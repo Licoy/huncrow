@@ -1,6 +1,7 @@
 package vscodeimport
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/workspace"
 )
 
 const (
@@ -44,6 +46,59 @@ func ReadWorkspace(root, goos string) (Workspace, error) {
 		env[name] = strings.ReplaceAll(value, "${workspaceFolder}", root)
 	}
 	return Workspace{TerminalEnv: env, PythonInterpreter: interpreter}, nil
+}
+
+// ReadWorkspaceFrom reads <root>/.vscode/settings.json from ws. For remote
+// workspaces it uses ws.ReadFile and ws.Style() instead of local os.OpenRoot;
+// for local workspaces it delegates to ReadWorkspace.
+func ReadWorkspaceFrom(ctx context.Context, ws *workspace.Workspace, targetOS string) (Workspace, error) {
+	if ws == nil {
+		return Workspace{}, nil
+	}
+	if !ws.IsRemote() {
+		return ReadWorkspace(ws.Root(), targetOS)
+	}
+	style := ws.Style()
+	root := ws.Root()
+	settingsPath := style.Join(root, workspaceSettingsDir, workspaceSettingsFile)
+	res, err := ws.ReadFile(ctx, settingsPath, workspace.ReadFileOptions{MaxSize: maxWorkspaceSettings})
+	if errors.Is(err, fs.ErrNotExist) {
+		return Workspace{}, nil
+	}
+	if err != nil {
+		return Workspace{}, &fs.PathError{Op: "read workspace settings", Path: settingsPath, Err: err}
+	}
+	if res.TooLarge {
+		return Workspace{}, &fs.PathError{Op: "read workspace settings", Path: settingsPath, Err: errors.New("settings file exceeds 1 MiB")}
+	}
+	var raw map[string]json.RawMessage
+	if err := decodeJSONC(res.Data, '{', &raw); err != nil {
+		return Workspace{}, &fs.PathError{Op: "read workspace settings", Path: settingsPath, Err: err}
+	}
+	interpreter := remoteWorkspaceInterpreter(raw, root, style)
+	env := decodeTerminalEnv(raw, targetOS)
+	for name, value := range env {
+		env[name] = strings.ReplaceAll(value, "${workspaceFolder}", root)
+	}
+	return Workspace{TerminalEnv: env, PythonInterpreter: interpreter}, nil
+}
+
+func remoteWorkspaceInterpreter(raw map[string]json.RawMessage, root string, style fsutil.PathStyle) string {
+	p, _ := decodeSetting[string](raw["python.defaultInterpreterPath"])
+	if p == "" {
+		p, _ = decodeSetting[string](raw["python.pythonPath"])
+	}
+	if p == "" {
+		return ""
+	}
+	p = strings.ReplaceAll(p, "${workspaceFolder}", root)
+	if strings.HasPrefix(p, "~/") {
+		return p
+	}
+	if !style.IsAbs(p) {
+		return style.Join(root, p)
+	}
+	return style.Clean(p)
 }
 
 func readWorkspaceSettings(root string) (map[string]json.RawMessage, error) {

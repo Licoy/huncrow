@@ -2,9 +2,10 @@ package snippets
 
 import (
 	"cmp"
-	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/Licoy/huncrow/internal/fsutil"
 )
 
 // Language identifies a language by its snippet scope ID and display name.
@@ -87,8 +88,15 @@ func languageCatalog() ([]Language, map[string]string) {
 // Languages returns independent language IDs and display names sorted by name.
 func Languages() []Language { return slices.Clone(languages) }
 
-// LanguageForPath finds a snippet scope ID by file name or extension.
+// LanguageForPath finds a snippet scope ID by file name or extension using the
+// host's local path style.
 func LanguageForPath(path string) string {
-	base := strings.ToLower(filepath.Base(path))
-	return cmp.Or(languagesByFile[base], languagesByFile[filepath.Ext(base)])
+	return LanguageForPathWithStyle(path, fsutil.LocalStyle())
+}
+
+// LanguageForPathWithStyle finds a snippet scope ID by file name or extension
+// using style (zero value defaults to fsutil.LocalStyle()).
+func LanguageForPathWithStyle(path string, style fsutil.PathStyle) string {
+	base := strings.ToLower(style.Base(path))
+	return cmp.Or(languagesByFile[base], languagesByFile[style.Ext(base)])
 }

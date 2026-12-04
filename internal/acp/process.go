@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"slices"
@@ -21,7 +22,8 @@ const (
 )
 
 type agentProcess struct {
-	stdin, stdout, stderr *os.File
+	stdin                 io.WriteCloser
+	stdout, stderr        io.ReadCloser
 	exited                chan struct{}
 	waitErr, terminateErr error // published by closing exited
 	terminate             func() error
@@ -86,6 +88,26 @@ func startProcess(cmd *exec.Cmd) (*agentProcess, error) {
 		close(p.exited)
 	}()
 	return p, nil
+}
+
+func startProcessFromConn(conn ProcessConn) *agentProcess {
+	stderr := conn.Stderr()
+	if stderr == nil {
+		stderr = io.NopCloser(strings.NewReader(""))
+	}
+	p := &agentProcess{
+		stdin:     conn.Stdin(),
+		stdout:    conn.Stdout(),
+		stderr:    stderr,
+		exited:    make(chan struct{}),
+		terminate: sync.OnceValue(conn.Kill),
+	}
+	go func() {
+		p.waitErr = conn.Wait()
+		p.terminateErr = p.terminate()
+		close(p.exited)
+	}()
+	return p
 }
 
 func (p *agentProcess) shutdown() (forced bool) {

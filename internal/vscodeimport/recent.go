@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/remoteuri"
 	"github.com/Licoy/huncrow/internal/session"
 )
 
@@ -59,18 +60,20 @@ func readWorkspace(ctx context.Context, s *Source, userDir, name, goos string) {
 		}
 		return
 	}
-	root, ok := fileURIPath(data.Folder, goos)
+	root, isRemote, ok := folderURIPath(data.Folder, goos)
 	if !ok || ctx.Err() != nil {
 		s.recentSkipped++
 		return
 	}
-	info, err := os.Stat(root)
-	if err != nil || !info.IsDir() {
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			s.addProblem(record, err)
+	if !isRemote {
+		info, err := os.Stat(root)
+		if err != nil || !info.IsDir() {
+			if err != nil && !errors.Is(err, fs.ErrNotExist) {
+				s.addProblem(record, err)
+			}
+			s.recentSkipped++
+			return
 		}
-		s.recentSkipped++
-		return
 	}
 	dir := filepath.Join(workspaceStorage, name)
 	opened, err := workspaceMtime(ctx, filepath.Join(userDir, dir))
@@ -84,6 +87,9 @@ func readWorkspace(ctx context.Context, s *Source, userDir, name, goos string) {
 
 func (s *Source) recordRecent(entry session.RecentEntry) {
 	i := slices.IndexFunc(s.recent, func(existing session.RecentEntry) bool {
+		if remoteuri.IsSSH(existing.Path) || remoteuri.IsSSH(entry.Path) {
+			return remoteuri.Equal(existing.Path, entry.Path)
+		}
 		return fsutil.EqualPath(existing.Path, entry.Path)
 	})
 	if i < 0 {
@@ -120,6 +126,45 @@ func workspaceMtime(ctx context.Context, dir string) (time.Time, error) {
 		latest = directory
 	}
 	return latest, err
+}
+
+// folderURIPath converts a VS Code workspace.json folder URI into either a
+// local filesystem path or a canonical ssh://<authority><posix-path> URI.
+func folderURIPath(raw, goos string) (folder string, isRemote bool, ok bool) {
+	if sshURI, ok := vscodeRemoteSSHURI(raw); ok {
+		return sshURI, true, true
+	}
+	local, ok := fileURIPath(raw, goos)
+	return local, false, ok
+}
+
+func vscodeRemoteSSHURI(raw string) (string, bool) {
+	if raw == "" || strings.ContainsAny(raw, "?#") {
+		return "", false
+	}
+	scheme, rest, ok := strings.Cut(raw, "://")
+	if !ok || !strings.EqualFold(scheme, "vscode-remote") {
+		return "", false
+	}
+	slash := strings.IndexByte(rest, '/')
+	if slash <= 0 {
+		return "", false
+	}
+	rawHost := rest[:slash]
+	rawPath := rest[slash:]
+	unescapedHost, err := url.PathUnescape(rawHost)
+	if err != nil {
+		return "", false
+	}
+	auth, ok := remoteuri.ParseRemoteAuthority(unescapedHost)
+	if !ok {
+		return "", false
+	}
+	target, ok := remoteuri.Parse("ssh://" + auth + rawPath)
+	if !ok {
+		return "", false
+	}
+	return target.URI(), true
 }
 
 func fileURIPath(raw, goos string) (string, bool) {
