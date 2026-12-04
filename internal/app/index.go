@@ -30,7 +30,7 @@ type gitEnv struct {
 // environment, at the path the settings give or else on its PATH. The
 // folder's file index and its repository wait for it.
 func (w *Workbench) detectGit() {
-	if w.trust.ctx == nil {
+	if w.trust.ctx == nil || w.isRemote() {
 		return
 	}
 	ctx, check := w.trust.ctx, w.trustGuard()
@@ -102,13 +102,18 @@ func (w *Workbench) startIndex() {
 		return
 	}
 	w.indexGen++
-	git, gitBin, env, trust := w.searchGit()
-	ix := search.NewIndex(w.ws.Root(), search.IndexOptions{
+	opts := search.IndexOptions{
 		Workspace:      w.ws,
+		PathStyle:      w.pathStyle(),
+		Remote:         w.remoteSearchBackend(),
 		Exclude:        slices.Concat(w.set.FilesExclude, w.set.SearchExclude),
 		UseIgnoreFiles: w.set.SearchUseIgnore,
-		Git:            git, GitBin: gitBin, Env: env, GitTrust: trust, WorkspaceOnly: true,
-	})
+		WorkspaceOnly:  true,
+	}
+	if opts.Remote == nil {
+		opts.Git, opts.GitBin, opts.Env, opts.GitTrust = w.searchGit()
+	}
+	ix := search.NewIndex(w.ws.Root(), opts)
 	ix.SetRecent(w.recent)
 	ctx, stop := context.WithCancel(context.Background())
 	fi := &fileIndex{ix: ix, stop: stop, wake: make(chan struct{}, 1), gen: w.indexGen}

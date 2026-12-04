@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Licoy/huncrow/internal/icons"
+	"github.com/Licoy/huncrow/internal/remoteuri"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/internal/wsl"
 	"github.com/Licoy/huncrow/locales"
@@ -234,6 +235,9 @@ func (w *Workbench) statusWSL(c *ui.Context, p *theme.Palette) {
 }
 
 func projectBaseName(p string) string {
+	if target, ok := remoteuri.Parse(p); ok {
+		return target.BaseName()
+	}
 	if target, ok := wsl.ParsePath(p); ok {
 		return target.BaseName()
 	}
@@ -241,6 +245,9 @@ func projectBaseName(p string) string {
 }
 
 func formatDisplayPath(p, home string) string {
+	if target, ok := remoteuri.Parse(p); ok {
+		return locales.RemoteSSHPathBadge(target.Authority, target.Path)
+	}
 	if target, ok := wsl.ParsePath(p); ok {
 		return locales.WslPathBadge(target.Distro, target.LinuxPath)
 	}
@@ -248,6 +255,9 @@ func formatDisplayPath(p, home string) string {
 }
 
 func formatParentPath(p, home string) string {
+	if target, ok := remoteuri.Parse(p); ok {
+		return locales.RemoteSSHPathBadge(target.Authority, target.Parent())
+	}
 	if target, ok := wsl.ParsePath(p); ok {
 		return locales.WslPathBadge(target.Distro, target.Parent())
 	}

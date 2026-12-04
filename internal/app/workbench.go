@@ -72,6 +72,11 @@ type Options struct {
 	DevTools       mygo.DevTools
 	// AppVersion is the running application's version.
 	AppVersion string
+	// AppConfig is the embedded mygo.json configuration for release lookups.
+	AppConfig []byte
+	// Executable locates the running application binary (used for SSH_ASKPASS);
+	// defaults to os.Executable when nil.
+	Executable func() (string, error)
 	// Updates provides the native update window and its availability state.
 	Updates Updates
 	// FileAssoc reads and changes default file associations in Settings.
@@ -182,6 +187,7 @@ type Workbench struct {
 	problems     problemsState
 	lsp          lspState
 	wsl          wslState
+	remote       remoteSSHState
 
 	// saver debounces workspace state writes; sessionReady guards against
 	// saving before a workspace's initial session has been restored.
@@ -574,6 +580,7 @@ func (w *Workbench) View(c *ui.Context) {
 	root.Children(func() {
 		w.titleBar(c, p)
 		w.trustBanner(c, p)
+		w.remoteBanner(c, p)
 		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			w.rail(c, p)
 			if w.leftOpen {
@@ -614,6 +621,7 @@ func (w *Workbench) View(c *ui.Context) {
 	w.askDialog(c, p)
 	w.gitRecoveryView(c, p)
 	w.lspInstallDialogView(c, p)
+	w.remoteSSHDialogsView(c, p)
 	hadContextMenu := w.menu.ctx
 	w.contextMenuView(c, p)
 	w.finishProjectPanel(c, hadContextMenu)

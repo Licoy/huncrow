@@ -3,7 +3,6 @@ package app
 import (
 	"errors"
 	"io/fs"
-	"path/filepath"
 
 	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/fsutil"
@@ -38,6 +37,9 @@ func inspectDrafts(snapshot session.DraftSnapshot, fallback document.Encoding, w
 		file := document.File{Path: draft.Path}
 		if !draft.External {
 			file.Workspace = ws
+		} else if ws != nil && ws.IsRemote() {
+			file.Workspace = ws
+			file.ExternalRemote = true
 		}
 		doc, err := file.Load(document.LoadOptions{
 			Encoding: draft.SavedEncoding, Fallback: fallback,
@@ -50,8 +52,8 @@ func inspectDrafts(snapshot session.DraftSnapshot, fallback document.Encoding, w
 		default:
 			record.doc = &document.Doc{Stamp: doc.Stamp, Indent: doc.Indent, ReadOnly: doc.ReadOnly, Lossy: doc.Lossy}
 			target := draft.Stamp.WorkspaceTarget
-			if target == "" && file.Workspace != nil {
-				target, _ = filepath.Rel(file.Workspace.Root(), draft.Path)
+			if target == "" && file.Workspace != nil && !file.ExternalRemote {
+				target, _ = file.Workspace.Style().Rel(file.Workspace.Root(), draft.Path)
 			}
 			if draft.Stamp == (document.Stamp{}) || doc.Stamp.WorkspaceTarget != target || doc.Stamp.Size != draft.Stamp.Size ||
 				doc.Stamp.Sum != draft.Stamp.Sum || doc.Kind != document.Text {

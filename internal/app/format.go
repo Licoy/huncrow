@@ -88,7 +88,7 @@ func (w *Workbench) formatResolution(t *docTab) (format.Resolution, lsp.FormatSu
 // also runs when its result has become stale, so disk I/O can proceed.
 func (w *Workbench) startFormat(t *docTab, candidate format.Candidate, selection *lsp.Range, done func()) {
 	saving := done != nil
-	if !w.hasTab(t) || !formatEligible(t) {
+	if !w.hasTab(t) || !formatEligible(t) || t.isRemoteTab() {
 		if saving {
 			done()
 		}

@@ -2,7 +2,6 @@ package app
 
 import (
 	"path"
-	"path/filepath"
 	"slices"
 	"strconv"
 
@@ -89,9 +88,10 @@ type docTab struct {
 	group int // 0 = left/primary, 1 = right/secondary
 	path  string
 	// untitled is a positive index (Untitled-N) for an unsaved new file tab.
-	untitled int
-	scope    *workspace.Workspace
-	access   documentAccess
+	untitled       int
+	scope          *workspace.Workspace
+	access         documentAccess
+	externalRemote bool
 	// preview is the tab a single click opens, which the next one
 	// replaces, until it is edited or double-clicked.
 	preview          bool
@@ -298,6 +298,22 @@ func (t *docTab) savedMetadata(version uint64, enc document.Encoding, eol docume
 	t.updateMetaDirty()
 }
 
+func (t *docTab) pathStyle() fsutil.PathStyle {
+	if t != nil {
+		if t.scope != nil {
+			return t.scope.Style()
+		}
+		if t.externalRemote {
+			return fsutil.POSIXStyle()
+		}
+	}
+	return fsutil.LocalStyle()
+}
+
+func (t *docTab) isRemoteTab() bool {
+	return t != nil && (t.externalRemote || (t.scope != nil && t.scope.IsRemote()))
+}
+
 func (t *docTab) name() string {
 	switch t.kind {
 	case kindSettings:
@@ -305,7 +321,7 @@ func (t *docTab) name() string {
 	case kindSnippets:
 		return locales.SnippetsPageTitle()
 	case kindRevision:
-		return locales.GitRevisionTitle(filepath.Base(t.revision.rel), gitLogShort(t.revision.hash))
+		return locales.GitRevisionTitle(path.Base(t.revision.rel), gitLogShort(t.revision.hash))
 	case kindSelectionHistory:
 		return locales.GitSelectionHistory()
 	case kindDiff:
@@ -316,7 +332,7 @@ func (t *docTab) name() string {
 	if t.isUntitled() {
 		return locales.UntitledTitle(t.untitled)
 	}
-	return filepath.Base(t.path)
+	return t.pathStyle().Base(t.path)
 }
 
 // file is the file t shows, or compares; "" for none.
@@ -367,8 +383,9 @@ func (w *Workbench) tabForPath(path string) *docTab {
 	if t := w.tabForPathInGroup(path, w.activeGroup); t != nil {
 		return t
 	}
+	style := w.pathStyle()
 	for _, t := range w.tabs {
-		if t.path != "" && fsutil.EqualPath(t.path, path) {
+		if t.path != "" && style.Equal(t.path, path) {
 			return t
 		}
 	}
@@ -441,8 +458,77 @@ func (w *Workbench) openExternalFile(path string, preview bool) *docTab {
 	return w.openDocument(path, preview, w.activeGroup, externalDocument)
 }
 
+// openRemoteExternalFile opens a POSIX path on the active remote host. When
+// path lies inside the open remote workspace root, it opens as a regular
+// workspace document; otherwise it opens with ExternalRemote=true backed by
+// the remote workspace so it reads from the remote host and never touches
+// local disk.
+func (w *Workbench) openRemoteExternalFile(path string, preview bool) *docTab {
+	if path == "" || w.ws == nil || !w.ws.IsRemote() {
+		return nil
+	}
+	posix := fsutil.POSIXStyle()
+	path = posix.Clean(path)
+	if posix.Within(w.ws.Root(), path) && !posix.Equal(w.ws.Root(), path) {
+		return w.openFile(path, preview)
+	}
+	return w.openRemoteDocument(path, preview, w.activeGroup)
+}
+
+func (w *Workbench) openRemoteDocument(path string, preview bool, gi int) *docTab {
+	if path == "" || w.ws == nil || !w.ws.IsRemote() {
+		return nil
+	}
+	if gi < 0 || gi > 1 {
+		gi = 0
+	}
+	if gi == 1 && !w.splitOpen {
+		w.splitOpen = true
+	}
+	w.bottomMax = false
+	w.noteRecent(path)
+	if t := w.scopedTab(path, gi, externalDocument); t != nil && t.externalRemote {
+		if !preview {
+			t.preview = false
+		}
+		w.activate(t.id, true)
+		return t
+	}
+	w.nav.Visit(w.place())
+	peer := w.scopedTab(path, 1-gi, externalDocument)
+	sharePeer := peer != nil && peer.externalRemote && canSharePeer(peer)
+	t := &docTab{
+		id:             w.nextID,
+		group:          gi,
+		path:           path,
+		scope:          w.ws,
+		access:         externalDocument,
+		externalRemote: true,
+		preview:        preview,
+		mdMode:         w.initialMarkdownMode(path),
+	}
+	w.nextID++
+	at := w.insertIndexForGroup(gi)
+	w.tabs = slices.Insert(w.tabs, at, t)
+	w.activeGroup = gi
+	w.groupActive[gi] = t.id
+	w.active = t.id
+	if sharePeer {
+		w.populatePeerTab(t, peer)
+	} else {
+		w.load(t, false)
+	}
+	w.noteActiveEditorChanged()
+	w.syncAICommitSettingsVisibility()
+	return t
+}
+
 func (t *docTab) documentFile() document.File {
-	return document.File{Path: t.path, Workspace: t.scope}
+	return document.File{
+		Path:           t.path,
+		Workspace:      t.scope,
+		ExternalRemote: t.externalRemote,
+	}
 }
 
 func (w *Workbench) scopedTab(path string, group int, access documentAccess) *docTab {
@@ -1199,12 +1285,18 @@ func (w *Workbench) tabContextMenuEntries(id int) []menuEntry {
 		entries = append(entries, menuEntry{Sep: true}, w.aiRefsMenuEntry([]agents.Ref{ref}))
 	}
 	if file := t.file(); file != "" {
-		inWorkspace := w.ws != nil && inside(file, w.ws.Root())
+		style := w.pathStyle()
+		inWorkspace := w.ws != nil && insideWithStyle(style, file, w.ws.Root())
+		remoteTab := t.isRemoteTab()
+		copyLabel := locales.ActionCopyPath()
+		if remoteTab {
+			copyLabel = locales.ActionCopyRemotePath()
+		}
 		entries = append(entries,
 			menuEntry{Sep: true},
 			menuEntry{
 				Icon:  icons.Copy,
-				Label: locales.ActionCopyPath(),
+				Label: copyLabel,
 				Do:    func() { w.services.WriteClipboard(file) },
 			},
 			menuEntry{
@@ -1212,18 +1304,20 @@ func (w *Workbench) tabContextMenuEntries(id int) []menuEntry {
 				Label: locales.ActionCopyRelativePath(),
 				Do:    func() { w.services.WriteClipboard(w.relPath(file)) },
 			},
-			menuEntry{
+		)
+		if !remoteTab {
+			entries = append(entries, menuEntry{
 				Icon:  icons.FolderOpen,
 				Label: w.revealLabel(),
 				Do:    func() { mygo.Shell.ShowItemInFolder(file) },
-			},
-			menuEntry{
-				Icon:     icons.Focus,
-				Label:    locales.ActionRevealInFiles(),
-				Disabled: !inWorkspace,
-				Do:       func() { w.revealPath(file) },
-			},
-		)
+			})
+		}
+		entries = append(entries, menuEntry{
+			Icon:     icons.Focus,
+			Label:    locales.ActionRevealInFiles(),
+			Disabled: !inWorkspace,
+			Do:       func() { w.revealPath(file) },
+		})
 	}
 	if hist, ok := w.gitHistoryEntry(t); ok {
 		open := hist.Do

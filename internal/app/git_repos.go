@@ -295,7 +295,7 @@ func (w *Workbench) discoverRepos() {
 		g.discoverCancel()
 		g.discoverCancel = nil
 	}
-	if w.ws == nil || w.trust.ctx == nil || !w.gitReady {
+	if w.ws == nil || w.isRemote() || w.trust.ctx == nil || !w.gitReady {
 		return
 	}
 	if err := w.gitEnv.err; err != nil {

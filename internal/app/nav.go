@@ -1,8 +1,7 @@
 package app
 
 import (
-	"path/filepath"
-	"strings"
+	"github.com/Licoy/huncrow/internal/fsutil"
 )
 
 // navEntry is a place the editor showed: a file and its caret.
@@ -67,11 +66,18 @@ func (h *navHistory) CanBack() bool    { return len(h.back) > 0 }
 func (h *navHistory) CanForward() bool { return len(h.forward) > 0 }
 
 // Moved follows a file or a directory moved from old to new: the places
-// in it move with it.
+// Moved updates navigation history entries under old to point under new using
+// local host path semantics.
 func (h *navHistory) Moved(old, new string) {
+	h.MovedWithStyle(fsutil.LocalStyle(), old, new)
+}
+
+// MovedWithStyle updates navigation history entries under old to point under
+// new using style's lexical path semantics.
+func (h *navHistory) MovedWithStyle(style fsutil.PathStyle, old, new string) {
 	for _, list := range [][]navEntry{h.back, h.forward} {
 		for i := range list {
-			if p, ok := movedPath(list[i].Path, old, new); ok {
+			if p, ok := movedPathWithStyle(style, list[i].Path, old, new); ok {
 				list[i].Path = p
 			}
 		}
@@ -81,22 +87,34 @@ func (h *navHistory) Moved(old, new string) {
 // movedPath returns where path is once old moved to new: new itself, or a
 // path inside it when path was inside old.
 func movedPath(path, old, new string) (string, bool) {
+	return movedPathWithStyle(fsutil.LocalStyle(), path, old, new)
+}
+
+func movedPathWithStyle(style fsutil.PathStyle, path, old, new string) (string, bool) {
 	if path == "" || old == "" {
 		return path, false
 	}
-	if path == old {
+	if style.Equal(path, old) {
 		return new, true
 	}
-	if rest, ok := strings.CutPrefix(path, old+string(filepath.Separator)); ok {
-		return filepath.Join(new, rest), true
+	if !style.Within(old, path) {
+		return path, false
 	}
-	return path, false
+	rel, err := style.Rel(old, path)
+	if err != nil || rel == "." || rel == ".." {
+		return path, false
+	}
+	return style.Join(new, rel), true
 }
 
 // inside reports whether path is dir or inside it.
 func inside(path, dir string) bool {
+	return insideWithStyle(fsutil.LocalStyle(), path, dir)
+}
+
+func insideWithStyle(style fsutil.PathStyle, path, dir string) bool {
 	if path == "" || dir == "" {
 		return false
 	}
-	return path == dir || strings.HasPrefix(path, dir+string(filepath.Separator))
+	return style.Within(dir, path)
 }

@@ -44,6 +44,7 @@ const (
 	catGit
 	catTerminal
 	catProxy
+	catRemote
 	catLSP
 	catAI
 	catKeys
@@ -71,6 +72,8 @@ func categoryOf(key string) settingsCategory {
 		return catGit
 	case "terminal":
 		return catTerminal
+	case "remote":
+		return catRemote
 	case "lsp", "format":
 		return catLSP
 	case "ai":
@@ -95,6 +98,8 @@ func categoryName(cat settingsCategory) string {
 		return locales.SettingsCatTerminal()
 	case catProxy:
 		return locales.SettingsCatProxy()
+	case catRemote:
+		return locales.SettingsCatRemote()
 	case catLSP:
 		return locales.SettingsCatLSP()
 	case catAI:
@@ -185,6 +190,14 @@ var settingTexts = map[string][2]func() string{
 	"ai.commitMessage":                {locales.SettingAICommitMessage, locales.SettingAICommitMessageHint},
 	"git.commitMessagePrompt":         {locales.SettingGitCommitMessagePrompt, locales.SettingGitCommitMessagePromptHint},
 	"git.commitMessageIncludeHistory": {locales.SettingGitCommitMessageIncludeHistory, locales.SettingGitCommitMessageIncludeHistoryHint},
+
+	"remote.ssh.path":              {locales.SettingRemoteSSHPath, locales.SettingRemoteSSHPathHint},
+	"remote.ssh.configFile":        {locales.SettingRemoteSSHConfigFile, locales.SettingRemoteSSHConfigFileHint},
+	"remote.ssh.connectTimeout":    {locales.SettingRemoteSSHConnectTimeout, locales.SettingRemoteSSHConnectTimeoutHint},
+	"remote.ssh.keepAliveInterval": {locales.SettingRemoteSSHKeepAliveInterval, locales.SettingRemoteSSHKeepAliveIntervalHint},
+	"remote.ssh.serverInstallMode": {locales.SettingRemoteSSHServerInstallMode, locales.SettingRemoteSSHServerInstallModeHint},
+	"remote.ssh.serverDownloadURL": {locales.SettingRemoteSSHServerDownloadURL, locales.SettingRemoteSSHServerDownloadURLHint},
+	"remote.ssh.daemonIdleTimeout": {locales.SettingRemoteSSHDaemonIdleTimeout, locales.SettingRemoteSSHDaemonIdleTimeoutHint},
 }
 
 func settingName(key string) string {
@@ -284,6 +297,10 @@ func enumLabel(key, value string) string {
 		return locales.SettingAIPanelSideRight()
 	case "ai.panelSide=left":
 		return locales.SettingAIPanelSideLeft()
+	case "remote.ssh.serverInstallMode=" + settings.RemoteSSHServerInstallLocalUpload:
+		return locales.SettingRemoteSSHServerInstallLocalUpload()
+	case "remote.ssh.serverInstallMode=" + settings.RemoteSSHServerInstallRemoteDownload:
+		return locales.SettingRemoteSSHServerInstallRemoteDownload()
 	}
 	if key == "files.encoding" {
 		return encodingName(encodingOf(value))
@@ -531,6 +548,9 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 		if cat == catGit {
 			keys = sortGitSettingKeys(keys)
 		}
+		if cat == catRemote {
+			keys = sortRemoteSettingKeys(keys)
+		}
 		if cat == catLSP {
 			w.ensureFormattersLookedUp()
 			keys = sortLSPSettingKeys(keys)
@@ -609,6 +629,8 @@ func (w *Workbench) settingMatches(key string, matches func(...string) bool) boo
 		return gitCommitIncludeHistoryMatch(matches)
 	case "git.commitMessagePrompt":
 		return gitCommitPromptMatch(w.set.GitCommitMessagePrompt, matches)
+	case "remote.ssh.serverInstallMode", "remote.ssh.configFile":
+		return remoteSSHSettingMatches(key, matches)
 	}
 	return false
 }
@@ -794,6 +816,9 @@ func sortAISettingKeys(keys []settings.KeyInfo) []settings.KeyInfo {
 // choice, a number, a text or a list; settings it cannot edit open
 // settings.json.
 func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.KeyInfo) {
+	if w.remoteSSHSettingControl(c, p, k) {
+		return
+	}
 	s := &w.set
 	switch k.Key {
 	case "lsp.servers":
@@ -1242,6 +1267,14 @@ func stringSetting(s *settings.Settings, key string) *string {
 		return &s.UpdateCheckInterval
 	case "ai.panelSide":
 		return &s.AIPanelSide
+	case "remote.ssh.path":
+		return &s.RemoteSSHPath
+	case "remote.ssh.configFile":
+		return &s.RemoteSSHConfigFile
+	case "remote.ssh.serverInstallMode":
+		return &s.RemoteSSHServerInstallMode
+	case "remote.ssh.serverDownloadURL":
+		return &s.RemoteSSHServerDownloadURL
 	}
 	return nil
 }
@@ -1274,6 +1307,12 @@ func numberRange(key string) (lo, hi, step float64, ok bool) {
 		return settings.MinGitAutoFetchPeriod, float64(settings.MaxGitAutoFetchPeriod), 1, true
 	case "git.repositoryScanMaxDepth":
 		return settings.MinGitRepositoryScanMaxDepth, settings.MaxGitRepositoryScanMaxDepth, 1, true
+	case "remote.ssh.connectTimeout":
+		return settings.MinRemoteSSHConnectTimeout, settings.MaxRemoteSSHConnectTimeout, 1, true
+	case "remote.ssh.keepAliveInterval":
+		return settings.MinRemoteSSHKeepAliveInterval, settings.MaxRemoteSSHKeepAliveInterval, 1, true
+	case "remote.ssh.daemonIdleTimeout":
+		return settings.MinRemoteSSHDaemonIdleTimeout, settings.MaxRemoteSSHDaemonIdleTimeout, 1, true
 	}
 	return 0, 0, 0, false
 }
@@ -1296,6 +1335,12 @@ func numberSetting(s *settings.Settings, key string) float64 {
 		return float64(s.GitAutoFetchPeriod)
 	case "git.repositoryScanMaxDepth":
 		return float64(s.GitRepositoryScanMaxDepth)
+	case "remote.ssh.connectTimeout":
+		return float64(s.RemoteSSHConnectTimeout)
+	case "remote.ssh.keepAliveInterval":
+		return float64(s.RemoteSSHKeepAliveInterval)
+	case "remote.ssh.daemonIdleTimeout":
+		return float64(s.RemoteSSHDaemonIdleTimeout)
 	}
 	return 0
 }
@@ -1318,6 +1363,12 @@ func setNumberSetting(s *settings.Settings, key string, v float64) {
 		s.GitAutoFetchPeriod = int(v)
 	case "git.repositoryScanMaxDepth":
 		s.GitRepositoryScanMaxDepth = int(v)
+	case "remote.ssh.connectTimeout":
+		s.RemoteSSHConnectTimeout = int(v)
+	case "remote.ssh.keepAliveInterval":
+		s.RemoteSSHKeepAliveInterval = int(v)
+	case "remote.ssh.daemonIdleTimeout":
+		s.RemoteSSHDaemonIdleTimeout = int(v)
 	}
 }
 

@@ -221,6 +221,8 @@ func launchOptions(version string) app.Options {
 		Proxy:          proxy,
 		AISecrets:      aiSecrets{mygo.Secrets},
 		AppVersion:     version,
+		AppConfig:      appConfig,
+		Executable:     os.Executable,
 		Updates:        configureUpdates(dataDir, proxy, proxyErr),
 		FileAssoc:      fileAssocDefaulter(),
 		LangPacks:      packs,

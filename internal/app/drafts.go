@@ -3,7 +3,6 @@ package app
 import (
 	"cmp"
 	"errors"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -59,10 +58,11 @@ func (w *Workbench) draftViews(exclude []int, standalone bool) []draftView {
 			}
 			data.Untitled = tab.untitled
 		} else {
-			if !filepath.IsAbs(tab.path) || (!tab.needsClosePrompt() && w.savingTab(tab) == nil) {
+			style := tab.pathStyle()
+			if !style.IsAbs(tab.path) || (!tab.needsClosePrompt() && w.savingTab(tab) == nil) {
 				continue
 			}
-			path := filepath.Clean(tab.path)
+			path := style.Clean(tab.path)
 			if seenPaths[path] {
 				continue
 			}

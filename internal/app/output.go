@@ -17,6 +17,7 @@ const (
 	outputApp outputChannel = iota
 	outputGit
 	outputLSP
+	outputRemote
 	outputChannelCount
 )
 
@@ -76,6 +77,8 @@ func outputChannelName(ch outputChannel) string {
 		return locales.OutputChannelGit()
 	case outputLSP:
 		return locales.OutputChannelLSP()
+	case outputRemote:
+		return locales.RemoteSSHOutputChannel()
 	default:
 		return locales.OutputChannelApp()
 	}
@@ -112,7 +115,7 @@ func (w *Workbench) outputControls(c *ui.Context, p *theme.Palette) {
 		Self:      ui.AnchorTopStart,
 		MarginTop: theme.Space4,
 	}, func() []menuEntry {
-		chIcons := [outputChannelCount]*ui.SVG{icons.Info, icons.Git, icons.LSPReady}
+		chIcons := [outputChannelCount]*ui.SVG{icons.Info, icons.Git, icons.LSPReady, icons.RemoteSSH}
 		entries := make([]menuEntry, 0, outputChannelCount)
 		for ch := range outputChannelCount {
 			target := ch

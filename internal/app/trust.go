@@ -76,7 +76,7 @@ func (w *Workbench) statusTrust(c *ui.Context, p *theme.Palette) {
 }
 
 func (w *Workbench) manageWorkspaceTrust() {
-	if w.ws == nil || w.trust.changing {
+	if w.ws == nil || w.ws.IsRemote() || w.trust.changing {
 		return
 	}
 	if w.trust.ctx != nil {
@@ -202,7 +202,8 @@ func (w *Workbench) reportTrustError(err error) {
 // trustBannerShown reports whether the restricted mode banner shows: a
 // folder is open, untrusted, and its banner was not closed.
 func (w *Workbench) trustBannerShown() bool {
-	return w.ws != nil && w.trust.ctx == nil && !w.trustBannerClosed[w.ws.Root()]
+	// Wave 5 enables remote workspace trust banner once remote Git/LSP/ACP trust is wired.
+	return w.ws != nil && !w.ws.IsRemote() && w.trust.ctx == nil && !w.trustBannerClosed[w.ws.Root()]
 }
 
 // trustBannerHeight is the height the restricted mode banner takes.

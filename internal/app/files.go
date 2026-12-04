@@ -1,7 +1,6 @@
 package app
 
 import (
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -244,7 +243,8 @@ func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
 	root := w.ws.Root()
 	t.state.List.Selected = &t.selected
 	t.state.Generation = t.gen
-	t.state.List.Label = func(i int) string { return filepath.Base(t.state.Item(i)) }
+	style := w.pathStyle()
+	t.state.List.Label = func(i int) string { return style.Base(t.state.Item(i)) }
 	t.state.List.DragRows = func(rows []int) any {
 		var d treeDrag
 		for _, r := range rows {
@@ -419,7 +419,7 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 	})
 	dir := path
 	if !e.IsDir {
-		dir = filepath.Dir(path)
+		dir = w.pathStyle().Dir(path)
 	}
 	if d, ok := ui.Drop[treeDrag](row); ok {
 		w.dropOn(d, dir, c.Modifiers()&ui.Alt != 0)
@@ -506,7 +506,7 @@ func (w *Workbench) treeInput(c *ui.Context, p *theme.Palette, ed *treeEdit) {
 		ed.selected = true
 		stem := ed.text
 		if ed.kind == editRename && !w.isDir(ed.target) {
-			if ext := filepath.Ext(stem); ext != stem {
+			if ext := w.pathStyle().Ext(stem); ext != stem {
 				stem = strings.TrimSuffix(stem, ext)
 			}
 		}
@@ -541,7 +541,7 @@ func (w *Workbench) treeRowMenuEntries(path string) []menuEntry {
 	if root {
 		return w.treeRootMenuEntries(path)
 	}
-	return []menuEntry{
+	entries := []menuEntry{
 		w.treeGitMenu(path, w.isDir(path)),
 		{Sep: true},
 		w.aiTreeRowMenuEntry(path),
@@ -573,7 +573,7 @@ func (w *Workbench) treeRowMenuEntries(path string) []menuEntry {
 		{Sep: true},
 		{
 			Icon:  icons.Copy,
-			Label: locales.ActionCopyPath(),
+			Label: w.copyPathLabel(),
 			Do:    func() { w.services.WriteClipboard(path) },
 		},
 		{
@@ -582,23 +582,26 @@ func (w *Workbench) treeRowMenuEntries(path string) []menuEntry {
 			Do:    func() { w.services.WriteClipboard(w.relPath(path)) },
 		},
 		{Sep: true},
-		{
+	}
+	if !w.isRemote() {
+		entries = append(entries, menuEntry{
 			Icon:  icons.FolderOpen,
 			Label: w.revealLabel(),
 			Do:    func() { mygo.Shell.ShowItemInFolder(path) },
-		},
-		{
-			Icon:  icons.Terminal,
-			Label: locales.ActionOpenInTerminal(),
-			Do:    func() { w.openInTerminal(path) },
-		},
+		})
 	}
+	entries = append(entries, menuEntry{
+		Icon:  icons.Terminal,
+		Label: w.openInTerminalLabel(),
+		Do:    func() { w.openPathInTerminal(path) },
+	})
+	return entries
 }
 
 // treeRootMenuEntries builds the context menu for the workspace root row and
 // empty space below the file tree.
 func (w *Workbench) treeRootMenuEntries(root string) []menuEntry {
-	return []menuEntry{
+	entries := []menuEntry{
 		w.treeGitMenu(root, true),
 		{Sep: true},
 		w.aiTreeRootMenuEntry(root),
@@ -614,23 +617,60 @@ func (w *Workbench) treeRootMenuEntries(root string) []menuEntry {
 			Do:    func() { w.startCreateAt(root, true) },
 		},
 		{Sep: true},
-		{
+	}
+	if !w.isRemote() {
+		entries = append(entries, menuEntry{
 			Icon:  icons.FolderOpen,
 			Label: w.revealLabel(),
 			Do:    func() { mygo.Shell.ShowItemInFolder(root) },
-		},
-		{
+		})
+	} else {
+		entries = append(entries, menuEntry{
+			Icon:  icons.Copy,
+			Label: locales.ActionCopyRemotePath(),
+			Do:    func() { w.services.WriteClipboard(root) },
+		})
+	}
+	entries = append(entries,
+		menuEntry{
 			Icon:  icons.Terminal,
-			Label: locales.ActionOpenInTerminal(),
-			Do:    func() { w.openInTerminal(root) },
+			Label: w.openInTerminalLabel(),
+			Do:    func() { w.openPathInTerminal(root) },
 		},
-		{Sep: true},
-		{
+		menuEntry{Sep: true},
+		menuEntry{
 			Icon:  icons.CollapseAll,
 			Label: locales.ActionCollapseAll(),
 			Do:    w.collapseAll,
 		},
+	)
+	return entries
+}
+
+func (w *Workbench) copyPathLabel() string {
+	if w.isRemote() {
+		return locales.ActionCopyRemotePath()
 	}
+	return locales.ActionCopyPath()
+}
+
+func (w *Workbench) openInTerminalLabel() string {
+	if w.isRemote() {
+		return locales.ActionOpenInRemoteTerminal()
+	}
+	return locales.ActionOpenInTerminal()
+}
+
+func (w *Workbench) openPathInTerminal(path string) {
+	if w.isRemote() {
+		dir := path
+		if dir != "" && !w.isDir(dir) {
+			dir = w.pathStyle().Dir(dir)
+		}
+		w.openRemoteTerminal(dir)
+		return
+	}
+	w.openInTerminal(path)
 }
 
 // revealLabel names showing a file in the system's file manager.
@@ -742,12 +782,13 @@ func (w *Workbench) revealPath(path string) {
 	if w.ws == nil {
 		return
 	}
+	style := w.pathStyle()
 	root := w.ws.Root()
-	if !inside(path, root) || path == root {
+	if !insideWithStyle(style, path, root) || style.Equal(path, root) {
 		return
 	}
 	w.showView(viewFiles)
-	for d := filepath.Dir(path); d != root && inside(d, root); d = filepath.Dir(d) {
+	for d := style.Dir(path); !style.Equal(d, root) && insideWithStyle(style, d, root); d = style.Dir(d) {
 		w.tree.state.Open.Add(d)
 	}
 	w.tree.reveal = path
@@ -770,13 +811,14 @@ func (w *Workbench) startCreateAt(path string, folder bool) {
 	if w.ws == nil {
 		return
 	}
+	style := w.pathStyle()
 	ed := &treeEdit{kind: editNewFile, dir: path}
 	if folder {
 		ed.kind = editNewFolder
 	}
 	if !w.isDir(path) {
-		ed.dir, ed.after = filepath.Dir(path), path
-	} else if path != w.ws.Root() {
+		ed.dir, ed.after = style.Dir(path), path
+	} else if !style.Equal(path, w.ws.Root()) {
 		w.tree.state.Open.Add(path)
 	}
 	w.showView(viewFiles)
@@ -786,10 +828,11 @@ func (w *Workbench) startCreateAt(path string, folder bool) {
 
 // startRename shows the input of path's new name in its row.
 func (w *Workbench) startRename(path string) {
-	if w.ws == nil || path == "" || path == w.ws.Root() {
+	style := w.pathStyle()
+	if w.ws == nil || path == "" || style.Equal(path, w.ws.Root()) {
 		return
 	}
-	w.tree.edit = &treeEdit{kind: editRename, target: path, text: filepath.Base(path)}
+	w.tree.edit = &treeEdit{kind: editRename, target: path, text: style.Base(path)}
 	w.tree.gen++
 }
 
@@ -807,13 +850,17 @@ func (t *fileTree) changingPath(path string) bool {
 
 // beginFileChange reserves paths until the operation and its UI update finish.
 func (w *Workbench) beginFileChange(paths []string) func() {
+	style := w.pathStyle()
 	for _, path := range paths {
-		busy := w.tree.changingPath(path)
+		busy := false
 		for dir := range w.tree.changing {
-			busy = busy || inside(dir, path)
+			if insideWithStyle(style, path, dir) || insideWithStyle(style, dir, path) {
+				busy = true
+				break
+			}
 		}
 		for _, tab := range w.tabs {
-			busy = busy || tab.saving && inside(tab.path, path)
+			busy = busy || tab.saving && insideWithStyle(style, tab.path, path)
 		}
 		if busy {
 			w.toast(locales.FileOperationBusy())
@@ -843,15 +890,16 @@ func (w *Workbench) commitEdit() {
 	}
 	w.tree.edit = nil
 	w.tree.gen++
+	style := w.pathStyle()
 	name := strings.TrimSpace(ed.text)
-	if w.ws == nil || name == "" || ed.kind == editRename && name == filepath.Base(ed.target) {
+	if w.ws == nil || name == "" || ed.kind == editRename && name == style.Base(ed.target) {
 		return
 	}
 	ws, gen := w.ws, w.wsGen
 	switch ed.kind {
 	case editRename:
 		from := ed.target
-		to := filepath.Join(filepath.Dir(from), filepath.FromSlash(name))
+		to := style.Join(style.Dir(from), style.FromSlash(name))
 		finish := w.beginFileChange([]string{from, to})
 		if finish == nil {
 			return
@@ -868,16 +916,16 @@ func (w *Workbench) commitEdit() {
 					return
 				}
 				w.moved(from, to)
-				w.listDir(filepath.Dir(from))
-				if filepath.Dir(to) != filepath.Dir(from) {
-					w.listDir(filepath.Dir(to))
+				w.listDir(style.Dir(from))
+				if !style.Equal(style.Dir(to), style.Dir(from)) {
+					w.listDir(style.Dir(to))
 				}
 				w.tree.reveal = to
 			})
 		}()
 	default:
 		folder := ed.kind == editNewFolder
-		target := filepath.Join(ed.dir, filepath.FromSlash(name))
+		target := style.Join(ed.dir, style.FromSlash(name))
 		go func() {
 			var err error
 			if folder {
@@ -895,7 +943,7 @@ func (w *Workbench) commitEdit() {
 				}
 				// a/b/c.go made a and b too: open them.
 				w.listDir(ed.dir)
-				for d := filepath.Dir(target); d != ed.dir && inside(d, ed.dir); d = filepath.Dir(d) {
+				for d := style.Dir(target); !style.Equal(d, ed.dir) && insideWithStyle(style, d, ed.dir); d = style.Dir(d) {
 					w.tree.state.Open.Add(d)
 				}
 				w.revealPath(target)
@@ -907,14 +955,20 @@ func (w *Workbench) commitEdit() {
 	}
 }
 
-// trash asks before moving path to the system trash.
+// trash asks before moving path to the system trash (or permanently deleting
+// on remote SSH workspaces).
 func (w *Workbench) trash(path string) {
-	if w.ws == nil || path == "" || path == w.ws.Root() {
+	style := w.pathStyle()
+	if w.ws == nil || path == "" || style.Equal(path, w.ws.Root()) {
+		return
+	}
+	if w.ws.IsRemote() {
+		w.confirmRemotePermanentDelete([]string{path})
 		return
 	}
 	gen := w.wsGen
 	w.ask = &askRequest{
-		title: locales.ConfirmTrashTitle(filepath.Base(path)), body: locales.ConfirmTrashBody(),
+		title: locales.ConfirmTrashTitle(style.Base(path)), body: locales.ConfirmTrashBody(),
 		confirm: locales.ActionDelete(), danger: true, open: true,
 		do: func() {
 			if gen == w.wsGen {
@@ -934,6 +988,7 @@ func (w *Workbench) movePathsToTrash(paths []string) {
 		return
 	}
 	ws, gen := w.ws, w.wsGen
+	style := w.pathStyle()
 	go func() {
 		err := ws.Trash(paths)
 		w.update(func() {
@@ -945,12 +1000,14 @@ func (w *Workbench) movePathsToTrash(paths []string) {
 				w.toast(locales.TrashFailed(opError(err)))
 				return
 			}
-			w.toast(locales.MovedToTrash())
+			if !ws.IsRemote() {
+				w.toast(locales.MovedToTrash())
+			}
 			for _, path := range paths {
 				w.tree.forget(path)
-				w.listDir(filepath.Dir(path))
+				w.listDir(style.Dir(path))
 				for _, t := range w.tabs {
-					if inside(t.path, path) {
+					if insideWithStyle(style, t.path, path) {
 						w.markDiskDeleted(t, true)
 						w.check(t)
 					}
@@ -966,9 +1023,10 @@ func (w *Workbench) dropOn(paths treeDrag, dir string, copying bool) {
 	if w.ws == nil {
 		return
 	}
+	style := w.pathStyle()
 	var srcs []string
 	for _, p := range paths {
-		if copying || filepath.Dir(p) != dir && p != dir {
+		if copying || !style.Equal(style.Dir(p), dir) && !style.Equal(p, dir) {
 			srcs = append(srcs, p)
 		}
 	}
@@ -977,7 +1035,7 @@ func (w *Workbench) dropOn(paths treeDrag, dir string, copying bool) {
 	}
 	var targets []string
 	for _, src := range srcs {
-		targets = append(targets, filepath.Join(dir, filepath.Base(src)))
+		targets = append(targets, style.Join(dir, style.Base(src)))
 	}
 	if !copying {
 		targets = append(targets, srcs...)
@@ -1004,16 +1062,16 @@ func (w *Workbench) dropOn(paths treeDrag, dir string, copying bool) {
 			}
 			if !copying && err == nil {
 				for _, src := range srcs {
-					w.moved(src, filepath.Join(dir, filepath.Base(src)))
+					w.moved(src, style.Join(dir, style.Base(src)))
 				}
 			}
 			for _, src := range srcs {
 				if !copying {
 					w.tree.forget(src)
-					w.listDir(filepath.Dir(src))
+					w.listDir(style.Dir(src))
 				}
 			}
-			if w.ws != nil && dir != w.ws.Root() {
+			if w.ws != nil && !style.Equal(dir, w.ws.Root()) {
 				w.tree.state.Open.Add(dir)
 			}
 			w.listDir(dir)
@@ -1024,12 +1082,14 @@ func (w *Workbench) dropOn(paths treeDrag, dir string, copying bool) {
 // moved follows an entry moved from old to new: the tabs and the places of
 // the history in it, and the folders open in it.
 func (w *Workbench) moved(old, new string) {
+	style := w.pathStyle()
 	for _, t := range w.tabs {
-		if p, ok := movedPath(t.path, old, new); ok {
+		if p, ok := movedPathWithStyle(style, t.path, old, new); ok {
 			if t.scope != nil && t.stamp.WorkspaceTarget != "" {
+				ts := t.scope.Style()
 				base := t.scope.Root()
-				if target, ok := movedPath(filepath.Join(base, t.stamp.WorkspaceTarget), old, new); ok {
-					t.stamp.WorkspaceTarget, _ = filepath.Rel(base, target)
+				if target, ok := movedPathWithStyle(ts, ts.Join(base, t.stamp.WorkspaceTarget), old, new); ok {
+					t.stamp.WorkspaceTarget, _ = ts.Rel(base, target)
 				}
 			}
 			t.path = p
@@ -1039,10 +1099,10 @@ func (w *Workbench) moved(old, new string) {
 			}
 		}
 	}
-	w.nav.Moved(old, new)
+	w.nav.MovedWithStyle(style, old, new)
 	var reopen []string
 	for dir := range w.tree.state.Open.All() {
-		if p, ok := movedPath(dir, old, new); ok {
+		if p, ok := movedPathWithStyle(style, dir, old, new); ok {
 			reopen = append(reopen, dir, p)
 		}
 	}

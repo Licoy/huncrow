@@ -100,7 +100,7 @@ func (w *Workbench) snippetsDir() string {
 // Exposed on Workbench as a stable seam for snippet management features.
 func (w *Workbench) snippetDirs() snippets.Dirs {
 	var root string
-	if w.ws != nil {
+	if w.ws != nil && !w.ws.IsRemote() {
 		root = w.ws.Root()
 	}
 	return snippets.Dirs{
@@ -712,7 +712,7 @@ func (w *Workbench) childWatchBatch(child string, stop, restart func()) func([]w
 }
 
 func (w *Workbench) startProjectSnippetsWatch() {
-	if w.ws == nil || w.ws.Root() == "" || w.shutDown || w.opts.Watcher == nil {
+	if w.ws == nil || w.ws.IsRemote() || w.ws.Root() == "" || w.shutDown || w.opts.Watcher == nil {
 		return
 	}
 	wsRoot, wsGen, wsCtx := w.ws.Root(), w.wsGen, w.wsCtx

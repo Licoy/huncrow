@@ -8,7 +8,6 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/Licoy/huncrow/internal/document"
-	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -104,14 +103,15 @@ func (w *Workbench) tabForInGroup(path string, gi int) *docTab {
 	return nil
 }
 
-// tabForPathInGroup returns the tab matching path (via fsutil.EqualPath) in
+// tabForPathInGroup returns the tab matching path (using w.pathStyle()) in
 // editor group gi, or nil.
 func (w *Workbench) tabForPathInGroup(path string, gi int) *docTab {
 	if path == "" {
 		return nil
 	}
+	style := w.pathStyle()
 	for _, t := range w.tabs {
-		if t.group == gi && t.path != "" && fsutil.EqualPath(t.path, path) {
+		if t.group == gi && t.path != "" && style.Equal(t.path, path) {
 			return t
 		}
 	}

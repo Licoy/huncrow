@@ -62,7 +62,9 @@ type windowWorkbench interface {
 	hasWorkspace() bool
 	hasFolder(string) bool
 	workspaceRoot() string
+	remoteAuthority() string
 	openFolderWithFiles(string, []cli.Target, bool)
+	openRemoteAuthority(string, []cli.Target)
 	openCLIFiles([]cli.Target)
 	showMissingPaths([]string)
 	showSkippedFolders([]string)
@@ -136,17 +138,44 @@ func (a *App) route(req cli.Request) {
 	if !req.NewWindow && (req.ReuseWindow || len(req.Folders) == 0) {
 		target = a.active()
 	}
-	if len(req.Folders) == 0 {
+	switch {
+	case len(req.Folders) > 0:
+		target = a.routeFolders(req, target)
+	case req.RemoteAuthority != "":
+		target = a.routeRemoteAuthority(req, target)
+	default:
 		if target == nil {
 			target = a.addWindow(windowStartup{})
 		}
 		target.wb.openCLIFiles(req.Files)
-	} else {
-		target = a.routeFolders(req, target)
 	}
 	target.wb.showMissingPaths(req.Missing)
 	target.win.Invalidate()
 	a.focus(target)
+}
+
+func (a *App) routeRemoteAuthority(req cli.Request, target *appWindow) *appWindow {
+	if !req.NewWindow && !req.ReuseWindow {
+		if existing := a.findRemoteAuthority(req.RemoteAuthority); existing != nil {
+			target = existing
+		} else if target != nil && (target.wb.hasWorkspace() || target.wb.remoteAuthority() != "") {
+			target = nil
+		}
+	}
+	if target == nil {
+		target = a.addWindow(windowStartup{})
+	}
+	target.wb.openRemoteAuthority(req.RemoteAuthority, req.Files)
+	return target
+}
+
+func (a *App) findRemoteAuthority(authority string) *appWindow {
+	for i := len(a.windows) - 1; i >= 0; i-- {
+		if w := a.windows[i]; sameRemoteAuthority(w.wb.remoteAuthority(), authority) {
+			return w
+		}
+	}
+	return nil
 }
 
 func (a *App) routeFolders(req cli.Request, target *appWindow) *appWindow {

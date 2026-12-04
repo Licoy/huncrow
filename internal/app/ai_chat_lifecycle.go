@@ -126,7 +126,7 @@ func (w *Workbench) aiWorkspace() (agents.Workspace, bool) {
 // aiCanConnect reports whether the workbench preconditions for talking to an
 // agent are met (AI enabled, folder open, workspace trusted).
 func (w *Workbench) aiCanConnect() bool {
-	return w.set.AIEnabled && w.ws != nil && w.trust.ctx != nil && !w.shutDown
+	return w.set.AIEnabled && w.ws != nil && !w.ws.IsRemote() && w.trust.ctx != nil && !w.shutDown
 }
 
 // aiOnAgentsResolved starts the initial conversation if the panel is already

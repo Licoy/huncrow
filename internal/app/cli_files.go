@@ -6,6 +6,7 @@ import (
 
 	"github.com/Licoy/huncrow/internal/cli"
 	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/remoteuri"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -15,6 +16,9 @@ type cliFolder struct {
 }
 
 func canonicalFolder(path string) string {
+	if target, ok := remoteuri.Parse(path); ok {
+		return target.URI()
+	}
 	path = filepath.Clean(path)
 	if absolute, err := fsutil.Abs(path); err == nil {
 		path = absolute
@@ -26,7 +30,7 @@ func canonicalFolder(path string) string {
 }
 
 func (w *Workbench) hasFolder(path string) bool {
-	return sameFolder(w.openingRoot, path) || w.ws != nil && sameFolder(w.ws.Root(), path)
+	return sameFolder(w.openingRoot, path) || w.ws != nil && sameFolder(w.ws.ID(), path)
 }
 
 func (w *Workbench) hasWorkspace() bool { return w.openingRoot != "" || w.ws != nil }
@@ -38,22 +42,30 @@ func (w *Workbench) workspaceRoot() string {
 		return w.openingRoot
 	}
 	if w.ws != nil {
-		return w.ws.Root()
+		return w.ws.ID()
 	}
 	return ""
 }
 
-func sameFolder(root, path string) bool { return root != "" && fsutil.EqualPath(root, path) }
+func sameFolder(root, path string) bool {
+	if root == "" || path == "" {
+		return false
+	}
+	if remoteuri.IsSSH(root) || remoteuri.IsSSH(path) {
+		return remoteuri.Equal(root, path)
+	}
+	return fsutil.EqualPath(root, path)
+}
 
 func (w *Workbench) openFolderWithFiles(dir string, files []cli.Target, switchWorkspace bool) {
 	switch {
 	case sameFolder(w.openingRoot, dir):
 		w.folderFiles = append(w.folderFiles, files...)
-	case len(files) == 0 && w.ws != nil && sameFolder(w.ws.Root(), dir):
+	case len(files) == 0 && w.ws != nil && sameFolder(w.ws.ID(), dir):
 		return
 	case w.openingWorkspace:
 		w.folderQueue = append(w.folderQueue, cliFolder{path: dir, files: slices.Clone(files)})
-	case w.ws != nil && sameFolder(w.ws.Root(), dir):
+	case w.ws != nil && sameFolder(w.ws.ID(), dir):
 		if len(files) > 0 {
 			w.openingRoot, w.openingWorkspace = dir, true
 			w.folderFiles = slices.Clone(files)
@@ -107,7 +119,7 @@ func (w *Workbench) openCLIFilesAfter(files []cli.Target, done func()) {
 		w.showCLIFiles(files, nil, w.wsGen, done)
 		return
 	}
-	root, gen := w.ws.Root(), w.wsGen
+	root, gen := w.ws.ID(), w.wsGen
 	go func() {
 		inside := make(map[string]string)
 		for _, file := range files {
@@ -128,6 +140,19 @@ func (w *Workbench) openCLIFilesAfter(files []cli.Target, done func()) {
 }
 
 func cliWorkspacePath(root, path string) string {
+	if rootTarget, ok := remoteuri.Parse(root); ok {
+		fileTarget, ok := remoteuri.Parse(path)
+		if !ok || !sameRemoteAuthority(rootTarget.Authority, fileTarget.Authority) {
+			return ""
+		}
+		if fsutil.POSIXStyle().Within(rootTarget.Path, fileTarget.Path) {
+			return fileTarget.Path
+		}
+		return ""
+	}
+	if remoteuri.IsSSH(path) {
+		return ""
+	}
 	path = filepath.Join(canonicalFolder(filepath.Dir(path)), filepath.Base(path))
 	if within, err := fsutil.Within(root, path); err != nil || !within {
 		return ""
@@ -157,7 +182,14 @@ func rebaseCLIPath(root, path string) string {
 }
 
 func (w *Workbench) showCLIFiles(files []cli.Target, inside map[string]string, gen uint64, done func()) {
-	if len(inside) < len(files) && !w.ensureStandaloneDrafts(func() {
+	needsStandalone := false
+	for _, file := range files {
+		if inside[file.Path] == "" && !remoteuri.IsSSH(file.Path) {
+			needsStandalone = true
+			break
+		}
+	}
+	if needsStandalone && !w.ensureStandaloneDrafts(func() {
 		if gen == w.wsGen {
 			w.insertCLIFiles(files, inside, true, done)
 		} else if done != nil {
@@ -178,7 +210,15 @@ func (w *Workbench) insertCLIFiles(files []cli.Target, inside map[string]string,
 	for _, file := range files {
 		if path := inside[file.Path]; path != "" {
 			positionCLI(w.openFile(path, false), file)
-		} else if standalone {
+			continue
+		}
+		if target, ok := remoteuri.Parse(file.Path); ok {
+			if w.ws != nil && w.ws.IsRemote() && w.hasRemoteAuthority(target.Authority) {
+				positionCLI(w.openRemoteExternalFile(target.Path, false), file)
+			}
+			continue
+		}
+		if standalone {
 			positionCLI(w.openStandaloneFile(file.Path, false), file)
 		}
 	}

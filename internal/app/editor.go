@@ -188,6 +188,9 @@ func readTabDocument(ctx context.Context, file document.File, o document.LoadOpt
 	case document.Image:
 		result.preview = prepareImagePreview(file.Path, doc)
 	case document.Audio:
+		if file.ExternalRemote || (file.Workspace != nil && file.Workspace.IsRemote()) {
+			return result
+		}
 		path := file.Path
 		if file.Workspace != nil && doc.Stamp.WorkspaceTarget != "" {
 			path = filepath.Join(file.Workspace.Root(), doc.Stamp.WorkspaceTarget)
@@ -1217,9 +1220,10 @@ func (w *Workbench) crumbsFor(c *ui.Context, p *theme.Palette, t *docTab, gs str
 		ui.Text(c, locales.TabWelcome()).TextColor(p.Text).SingleLine()
 		return
 	}
+	style := w.pathStyle()
 	var parts []string
 	base := ""
-	if file := t.file(); w.ws != nil && file != "" && inside(file, w.ws.Root()) {
+	if file := t.file(); w.ws != nil && file != "" && insideWithStyle(style, file, w.ws.Root()) {
 		base = w.ws.Root()
 		parts = append([]string{w.projectName()}, strings.Split(w.relPath(file), "/")...)
 	} else {
@@ -1232,7 +1236,7 @@ func (w *Workbench) crumbsFor(c *ui.Context, p *theme.Palette, t *docTab, gs str
 		last := i == len(parts)-1
 		path := base
 		if base != "" {
-			path = filepath.Join(append([]string{base}, parts[1:i+1]...)...)
+			path = style.Join(append([]string{base}, parts[1:i+1]...)...)
 		}
 		b := ui.ButtonBase(c.Key("crumb-"+gs+"-"+strconv.Itoa(i))).Padding(0, theme.Space3).Radius(theme.RadiusS).
 			MinWidth(0).Shrink(1).Label(part)
@@ -1261,32 +1265,43 @@ func (w *Workbench) fileMenuEntries(t *docTab) []menuEntry {
 		return []menuEntry{w.annotateEntry(t)}
 	}
 	file := t.file()
-	return []menuEntry{
+	style := w.pathStyle()
+	remoteTab := t.isRemoteTab()
+	copyLabel := locales.ActionCopyPath()
+	if remoteTab {
+		copyLabel = locales.ActionCopyRemotePath()
+	}
+	entries := []menuEntry{
 		w.annotateEntry(t),
 		{Sep: true},
 		{
 			Icon:     icons.Focus,
 			Label:    locales.ActionRevealInFiles(),
-			Disabled: w.ws == nil || !inside(file, w.ws.Root()),
+			Disabled: w.ws == nil || !insideWithStyle(style, file, w.ws.Root()),
 			Do:       func() { w.revealPath(file) },
 		},
-		{
+	}
+	if !remoteTab {
+		entries = append(entries, menuEntry{
 			Icon:  icons.FolderOpen,
 			Label: w.revealLabel(),
 			Do:    func() { mygo.Shell.ShowItemInFolder(file) },
-		},
-		{Sep: true},
-		{
+		})
+	}
+	entries = append(entries,
+		menuEntry{Sep: true},
+		menuEntry{
 			Icon:  icons.Copy,
-			Label: locales.ActionCopyPath(),
+			Label: copyLabel,
 			Do:    func() { w.services.WriteClipboard(file) },
 		},
-		{
+		menuEntry{
 			Icon:  icons.Copy,
 			Label: locales.ActionCopyRelativePath(),
 			Do:    func() { w.services.WriteClipboard(w.relPath(file)) },
 		},
-	}
+	)
+	return entries
 }
 
 // openSettings opens settings.json in a tab, writing the settings there

@@ -13,7 +13,7 @@ import (
 func sameSearchQuery(a, b search.Query) bool {
 	sameTrust := a.GitTrust == nil && b.GitTrust == nil ||
 		a.GitTrust != nil && b.GitTrust != nil && *a.GitTrust == *b.GitTrust
-	return a.Workspace == b.Workspace && a.Pattern == b.Pattern &&
+	return a.Workspace == b.Workspace && a.PathStyle == b.PathStyle && (a.Remote != nil) == (b.Remote != nil) && a.Pattern == b.Pattern &&
 		a.Regex == b.Regex && a.CaseSensitive == b.CaseSensitive && a.WholeWord == b.WholeWord &&
 		a.UseIgnoreFiles == b.UseIgnoreFiles && a.WorkspaceOnly == b.WorkspaceOnly &&
 		a.Git == b.Git && sameTrust && slices.Equal(a.Env, b.Env) &&

@@ -3,15 +3,16 @@ package app
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/egoist/mygo"
 
 	"github.com/Licoy/huncrow/internal/document"
-	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/gitx"
 	mdpkg "github.com/Licoy/huncrow/internal/markdown"
+	"github.com/Licoy/huncrow/internal/remotessh"
+	"github.com/Licoy/huncrow/internal/remoteuri"
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
@@ -26,7 +27,7 @@ func (w *Workbench) chooseFolder() {
 	w.opening = true
 	win := w.win
 	defaultPath := ""
-	if w.ws != nil {
+	if w.ws != nil && !w.ws.IsRemote() {
 		defaultPath = w.ws.Root()
 	}
 	go func() {
@@ -63,9 +64,43 @@ type folderResult struct {
 }
 
 func (w *Workbench) loadFolder(dir string) {
-	currentRoot := ""
-	if w.ws != nil {
-		currentRoot = w.ws.Root()
+	currentID := w.workspaceID()
+	if target, ok := remoteuri.Parse(dir); ok {
+		sess := w.remote.session
+		if sess == nil || !sameRemoteAuthority(w.remoteAuthority(), target.Authority) || sess.State() == remotessh.StateDisconnected {
+			hostTarget, err := remotessh.ParseHostInput(target.Authority)
+			if err != nil {
+				w.toast(locales.RemoteSSHConnectFailed(target.Authority, err.Error()))
+				w.finishFolderRequest(false)
+				return
+			}
+			w.openingRoot = dir
+			w.openingWorkspace = true
+			w.connectSSHHost(hostTarget, target.Path)
+			return
+		}
+		w.folderLoad++
+		load := w.folderLoad
+		result := make(chan folderResult, 1)
+		w.folderResult = result
+		w.openingRoot = dir
+		w.openingWorkspace = true
+		stateDir := w.stateDir()
+		fallback := w.fallbackEncoding()
+		exclude := slices.Clone(w.set.FilesExclude)
+		ctx := w.ctx
+		go func() {
+			folder, err := loadRemoteFolder(ctx, sess, target.Path, currentID, stateDir, fallback, exclude)
+			result <- folderResult{folder: folder, err: err}
+			w.update(func() {
+				if w.folderResult == result {
+					w.folderResult = nil
+					got := <-result
+					w.finishFolderLoad(load, got.folder, got.err)
+				}
+			})
+		}()
+		return
 	}
 	w.folderLoad++
 	load := w.folderLoad
@@ -79,7 +114,7 @@ func (w *Workbench) loadFolder(dir string) {
 		Exclude: slices.Clone(w.set.FilesExclude), Trasher: w.opts.Trasher, Quarantine: w.opts.Quarantine, Watcher: w.opts.Watcher,
 	}
 	go func() {
-		folder, err := loadFolder(dir, currentRoot, stateDir, fallback, o)
+		folder, err := loadFolder(dir, currentID, stateDir, fallback, o)
 		result <- folderResult{folder: folder, err: err}
 		w.update(func() {
 			if w.folderResult == result {
@@ -92,24 +127,46 @@ func (w *Workbench) loadFolder(dir string) {
 }
 
 type loadedFolder struct {
-	ws       *workspace.Workspace
-	same     bool
-	drafts   loadedDrafts
-	state    session.State
-	stateErr error
-	trust    gitx.WorkspaceIdentity
-	trusted  bool
-	trustErr error
+	ws            *workspace.Workspace
+	remoteBackend *remotessh.WorkspaceBackend
+	same          bool
+	drafts        loadedDrafts
+	state         session.State
+	stateErr      error
+	trust         gitx.WorkspaceIdentity
+	trusted       bool
+	trustErr      error
 	// readme is the folder's README to open when it restores no tabs.
 	readme string
 }
 
-func loadFolder(dir, currentRoot, stateDir string, fallback document.Encoding, o workspace.Options) (loadedFolder, error) {
+func loadRemoteFolder(ctx context.Context, sess *remotessh.Session, remotePath, currentID, stateDir string, fallback document.Encoding, exclude []string) (loadedFolder, error) {
+	wb, ws, err := sess.OpenWorkspace(ctx, remotePath, remotessh.RemoteWorkspaceOptions{
+		Exclude:    exclude,
+		Restricted: true,
+	})
+	if err != nil {
+		return loadedFolder{}, err
+	}
+	folder := loadedFolder{ws: ws, remoteBackend: wb, same: currentID != "" && sameFolder(ws.ID(), currentID)}
+	if !folder.same && stateDir != "" {
+		folder.drafts = openWorkspaceDrafts(stateDir, ws, fallback)
+		if folder.drafts.err == nil {
+			folder.state, folder.stateErr = session.LoadWorkspaceContext(ctx, stateDir, ws)
+		}
+	}
+	if !folder.same {
+		folder.readme = ws.Readme()
+	}
+	return folder, nil
+}
+
+func loadFolder(dir, currentID, stateDir string, fallback document.Encoding, o workspace.Options) (loadedFolder, error) {
 	ws, err := workspace.Open(dir, o)
 	if err != nil {
 		return loadedFolder{}, err
 	}
-	folder := loadedFolder{ws: ws, same: currentRoot != "" && fsutil.EqualPath(ws.Root(), currentRoot)}
+	folder := loadedFolder{ws: ws, same: currentID != "" && sameFolder(ws.ID(), currentID)}
 	folder.trust, folder.trusted, folder.trustErr = session.LoadWorkspaceTrust(stateDir, ws.Root())
 	if !folder.same && stateDir != "" {
 		folder.drafts = openWorkspaceDrafts(stateDir, ws, fallback)
@@ -149,7 +206,7 @@ func (w *Workbench) finishFolderLoad(load uint64, folder loadedFolder, err error
 		w.finishFolderRequest(false)
 		return
 	}
-	if msg := w.draftOpenError(folder.ws.Root(), folder.drafts); msg != "" {
+	if msg := w.draftOpenError(folder.ws.ID(), folder.drafts); msg != "" {
 		folder.close()
 		w.logf(outputApp, true, msg)
 		w.toast(msg)
@@ -192,7 +249,24 @@ func (w *Workbench) cancelFolderLoad(wait bool) {
 
 func (w *Workbench) activateFolder(folder loadedFolder) {
 	w.wsGen++
+	if !folder.ws.IsRemote() {
+		if w.remote.session != nil || w.remote.authority != "" {
+			w.teardownRemoteSession(false)
+		}
+	} else {
+		if t, ok := remoteuri.Parse(folder.ws.ID()); ok {
+			if w.remote.session != nil && !sameRemoteAuthority(w.remoteAuthority(), t.Authority) {
+				w.teardownRemoteSession(false)
+			}
+			w.remote.authority = t.Authority
+		}
+		w.remote.remoteRoot = folder.ws.Root()
+	}
 	w.closeWorkspace()
+	if folder.ws.IsRemote() {
+		w.remote.wsBackend = folder.remoteBackend
+		w.remote.searchBackend = newRemoteSearchBackend(w.remote.session, folder.remoteBackend)
+	}
 	if !folder.same {
 		w.closeDrafts()
 		w.tree.forgetAll()
@@ -219,7 +293,7 @@ func (w *Workbench) activateFolder(folder loadedFolder) {
 		w.openReadme(folder.readme)
 	}
 	w.rebuildAppMenu()
-	w.noteWorkspaceOpened(folder.ws.Root())
+	w.noteWorkspaceOpened(folder.ws.ID())
 	w.reloadSnippets()
 }
 
@@ -232,7 +306,7 @@ func (w *Workbench) setWorkspace(ws *workspace.Workspace, gen uint64, st session
 	w.tree.reset()
 	if !same {
 		w.restoreSession(st)
-		w.logf(outputApp, false, locales.OutputWorkspaceOpened(ws.Root()))
+		w.logf(outputApp, false, locales.OutputWorkspaceOpened(ws.ID()))
 	}
 	w.sessionReady = true
 	w.lastSession = w.sessionState()
@@ -246,7 +320,7 @@ func (w *Workbench) setWorkspace(ws *workspace.Workspace, gen uint64, st session
 	}
 	w.invalidateProjectSnippetsIfMismatch(ws.Root())
 	w.startProjectSnippetsWatch()
-	if w.opts.Watcher == nil {
+	if w.opts.Watcher == nil && !ws.IsRemote() {
 		return
 	}
 	ctx, stop := context.WithCancel(w.wsCtx)
@@ -286,6 +360,8 @@ func (w *Workbench) closeWorkspace() {
 		w.wsStop()
 		w.wsStop = nil
 	}
+	w.remote.wsBackend = nil
+	w.remote.searchBackend = nil
 	if ws := w.ws; ws != nil {
 		w.ws = nil
 		go ws.Close()
@@ -297,7 +373,7 @@ func (w *Workbench) projectName() string {
 	if w.ws == nil {
 		return ""
 	}
-	return projectBaseName(w.ws.Root())
+	return projectBaseName(w.ws.ID())
 }
 
 // relPath returns path relative to the folder open, with slashes, or path
@@ -306,11 +382,12 @@ func (w *Workbench) relPath(path string) string {
 	if w.ws == nil {
 		return path
 	}
-	rel, err := filepath.Rel(w.ws.Root(), path)
-	if err != nil || rel == ".." || len(rel) > 2 && rel[:3] == ".."+string(filepath.Separator) {
+	style := w.pathStyle()
+	rel, err := style.Rel(w.ws.Root(), path)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(style.Separator())) {
 		return path
 	}
-	return filepath.ToSlash(rel)
+	return style.ToSlash(rel)
 }
 
 // applyChanges follows changes on disk: the folders of the tree they are
@@ -321,6 +398,7 @@ func (w *Workbench) applyChanges(changes []workspace.Change) {
 	if w.shouldReloadProjectSnippetsOnChanges(changes) {
 		w.reloadSnippets()
 	}
+	style := w.pathStyle()
 	dirs := map[string]bool{}
 	files := map[string]bool{}
 	for _, ch := range changes {
@@ -333,7 +411,7 @@ func (w *Workbench) applyChanges(changes []workspace.Change) {
 			continue
 		case workspace.Hint:
 			dirs[ch.Path] = true
-			if w.ws != nil && ch.Path == w.ws.Root() {
+			if w.ws != nil && style.Equal(ch.Path, w.ws.Root()) {
 				// A hint at the root may mean the watch lost track of
 				// changes anywhere, so every folder listed may be stale.
 				for dir := range w.tree.entries {
@@ -341,7 +419,7 @@ func (w *Workbench) applyChanges(changes []workspace.Change) {
 				}
 			}
 			for _, t := range w.tabs {
-				if inside(t.path, ch.Path) {
+				if insideWithStyle(style, t.path, ch.Path) {
 					files[t.path] = true
 				}
 			}
@@ -351,12 +429,12 @@ func (w *Workbench) applyChanges(changes []workspace.Change) {
 			if p == "" {
 				continue
 			}
-			dirs[filepath.Dir(p)] = true
+			dirs[style.Dir(p)] = true
 			if ch.Op == workspace.Removed || ch.Op == workspace.Renamed {
 				w.tree.forget(p)
 			}
 			for _, t := range w.tabs {
-				if inside(t.path, p) {
+				if insideWithStyle(style, t.path, p) {
 					files[t.path] = true
 				}
 			}

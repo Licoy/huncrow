@@ -1016,7 +1016,7 @@ func (aiTestClient) RequestPermission(context.Context, acp.PermissionRequest) (a
 func (aiTestClient) SessionUpdate(acp.SessionNotification) {}
 
 func (w *Workbench) aiTestTarget(parent context.Context) (string, context.Context, func() error, error) {
-	if w.ws != nil && w.trust.ctx != nil {
+	if w.ws != nil && !w.ws.IsRemote() && w.trust.ctx != nil {
 		return w.ws.Root(), w.trust.ctx, w.trustGuard(), nil
 	}
 	if w.opts.HomeDir != "" {

@@ -26,6 +26,7 @@ type windowTestWindow struct {
 	min     bool
 
 	root, opening    string
+	remoteAuth       string
 	missing, skipped []string
 	files            []cli.Target
 	first, restore   bool
@@ -85,6 +86,13 @@ func (w *windowTestWindow) workspaceRoot() string {
 }
 func (w *windowTestWindow) hasFolder(root string) bool {
 	return sameFolder(w.root, root) || sameFolder(w.opening, root)
+}
+
+func (w *windowTestWindow) remoteAuthority() string { return w.remoteAuth }
+
+func (w *windowTestWindow) openRemoteAuthority(authority string, files []cli.Target) {
+	w.remoteAuth = authority
+	w.openCLIFiles(files)
 }
 
 func (w *windowTestWindow) openFolderWithFiles(root string, files []cli.Target, switched bool) {

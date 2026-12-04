@@ -11,6 +11,7 @@ import (
 
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/keymap"
+	"github.com/Licoy/huncrow/internal/remoteuri"
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -225,7 +226,7 @@ func (w *Workbench) syncDockMenu() {
 func dockRecentPaths(entries []session.RecentEntry) []string {
 	var paths []string
 	for _, entry := range entries {
-		if entry.Missing || entry.Path == "" {
+		if entry.Missing || entry.Path == "" || remoteuri.IsSSH(entry.Path) {
 			continue
 		}
 		paths = append(paths, entry.Path)
@@ -305,6 +306,11 @@ func (w *Workbench) nativeFileMenuItems() []*mygo.MenuItem {
 			Label:       locales.ActionOpenFolderEllipsis(),
 			Accelerator: w.nativeMenuAccel("folder.open"),
 			Click:       w.menuClick(w.chooseFolder),
+		},
+		{
+			Label:       actionName(actionRemoteSSHConnect),
+			Accelerator: w.nativeMenuAccel(actionRemoteSSHConnect),
+			Click:       w.menuClick(func() { w.run(actionRemoteSSHConnect) }),
 		},
 		{
 			Label:       locales.GitClone(),
@@ -770,6 +776,11 @@ func (w *Workbench) appFileMenuEntries(allowRecentSubmenu bool) []menuEntry {
 			Label:    locales.ActionOpenFolderEllipsis(),
 			Shortcut: w.shortcut("folder.open").Text,
 			Do:       w.chooseFolder,
+		},
+		{
+			Label:    actionName(actionRemoteSSHConnect),
+			Shortcut: w.shortcut(actionRemoteSSHConnect).Text,
+			Do:       func() { w.run(actionRemoteSSHConnect) },
 		},
 		{Label: locales.GitClone(), Shortcut: w.shortcut("git.clone").Text, Do: func() { w.run("git.clone") }},
 		recentEntry,

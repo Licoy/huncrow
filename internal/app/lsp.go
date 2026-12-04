@@ -311,7 +311,7 @@ func lspEligible(t *docTab) bool {
 // loaded text tabs.
 func (w *Workbench) startLSP() {
 	w.stopLSP()
-	if w.ws == nil || w.trust.ctx == nil || !w.gitReady || !w.set.LSPEnabled {
+	if w.ws == nil || w.ws.IsRemote() || w.trust.ctx == nil || !w.gitReady || !w.set.LSPEnabled {
 		return
 	}
 	specs := w.lspSpecs()
