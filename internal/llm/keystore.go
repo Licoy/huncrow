@@ -188,6 +188,8 @@ func (k *KeyStore) writeKey(providerID string, newKey []byte) (ref, account stri
 }
 
 // DeleteWithCommit deletes the configuration first, then retires the key.
+// If the configuration commit succeeds but removing the key from the secret
+// store fails, it returns an error wrapping ErrKeyCleanupFailed.
 func (k *KeyStore) DeleteWithCommit(ctx context.Context, providerID, oldRef string, commit func() error) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -211,7 +213,10 @@ func (k *KeyStore) commitRemoval(account string, commit func() error) error {
 	if err := commit(); err != nil {
 		return err
 	}
-	k.retireKey(account)
+	if err := k.deleteKey(account); err != nil {
+		slog.Warn("llm: could not remove retired API key from the secret store")
+		return fmt.Errorf("%w: %w", ErrKeyCleanupFailed, err)
+	}
 	return nil
 }
 

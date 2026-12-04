@@ -69,12 +69,16 @@ func marshalSettings(values map[string]json.RawMessage) ([]byte, error) {
 	return json.MarshalIndent(json.RawMessage(append(encoded, '}')), "", "  ")
 }
 
+func isLocallySavedSetting(key string) bool {
+	return key == proxyKey || key == aiProvidersKey || key == aiCommitMessageKey
+}
+
 func nonDefaultValues(settings *Settings) (map[string]json.RawMessage, error) {
 	defaults := Defaults()
 	values := make(map[string]json.RawMessage)
 	var validated Settings
 	for _, field := range fields {
-		if field.key == proxyKey {
+		if isLocallySavedSetting(field.key) {
 			continue
 		}
 		encoded, err := field.encode(settings)
@@ -108,15 +112,12 @@ func (file document) editDocument(values map[string]json.RawMessage) ([]byte, bo
 	for i := range file.properties {
 		property := &file.properties[i]
 		field, known := fieldsByKey[property.key]
-		known = known && property.key != proxyKey
+		known = known && !isLocallySavedSetting(property.key)
 		value := values[property.key]
 		keepDefault := isFormatSetting(property.key) || keepDefaults && !isColorSetting(property.key)
 		if known && value == nil && keepDefault && equivalentValue(property.value, field, defaultJSON(field, &defaults)) {
 			lastRemaining = property
 			continue
-		}
-		if value == nil && property.key == aiCommitMessageKey && hasUnknownAICommitMessageFields(property.value) {
-			value = json.RawMessage("{}")
 		}
 		if known {
 			edit, ok := file.editProperty(*property, field, value)

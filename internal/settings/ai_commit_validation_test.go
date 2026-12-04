@@ -62,7 +62,9 @@ func TestAIProvidersValidation(t *testing.T) {
 			assertCommitSaveError(t, SaveAIProvider(path, tc.id, provider), aiProvidersKey+"."+marshalCommitSetting(t, tc.id)+"."+tc.field)
 			next := Defaults()
 			next.AIProviders[tc.id] = provider
-			assertCommitSaveError(t, Save(path, next), aiProvidersKey)
+			if err := Save(path, next); err != nil {
+				t.Fatalf("full Save should ignore ai.providers: %v", err)
+			}
 			assertLoadedSettings(t, path, Defaults(), nil)
 		})
 	}
@@ -115,9 +117,12 @@ func TestAIProvidersValidation(t *testing.T) {
 			for j := range provider.Models {
 				provider.Models[j] = "model"
 			}
+			if err := SaveAIProvider(path, id, provider); err != nil {
+				t.Fatal(err)
+			}
 			want.AIProviders[id] = provider
 		}
-		if err := Save(path, want); err != nil {
+		if err := Save(path, Defaults()); err != nil {
 			t.Fatal(err)
 		}
 		for _, id := range []string{"c", "d"} {
@@ -159,7 +164,9 @@ func TestAICommitMessageValidation(t *testing.T) {
 			assertCommitSaveError(t, SaveAICommitMessage(path, tc.cfg), aiCommitMessageKey+"."+tc.field)
 			next := Defaults()
 			next.AICommitMessage = tc.cfg
-			assertCommitSaveError(t, Save(path, next), aiCommitMessageKey)
+			if err := Save(path, next); err != nil {
+				t.Fatalf("full Save should ignore ai.commitMessage: %v", err)
+			}
 			assertLoadedSettings(t, path, Defaults(), nil)
 			assertCommitSettingWarning(t, aiCommitMessageKey, marshalCommitSetting(t, tc.cfg), tc.field)
 		})

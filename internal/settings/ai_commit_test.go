@@ -116,17 +116,56 @@ func TestAICommitMessageRoundTrip(t *testing.T) {
 	}
 	assertLoadedSettings(t, path, want, nil)
 	want.AICommitMessage = AICommitMessage{Backend: AICommitBackendACP, Agent: "codex", ThoughtLevel: "agent-defined"}
-	if err := Save(path, want); err != nil {
+	if err := SaveAICommitMessage(path, want.AICommitMessage); err != nil {
 		t.Fatal(err)
 	}
 	assertLoadedSettings(t, path, want, nil)
 
-	want.AICommitMessage = AICommitMessage{}
-	if err := Save(path, want); err != nil {
+	want.AICommitMessage = AICommitMessage{Backend: AICommitBackendACP}
+	if err := SaveAICommitMessage(path, AICommitMessage{}); err != nil {
 		t.Fatal(err)
 	}
 	assertLoadedSettings(t, path, want, nil)
 	assertCommitSettingsText(t, path, "// keep target comment", `"futureTarget": [null, 1]`)
+
+	t.Run("full Save preserves existing ai.providers and ai.commitMessage", func(t *testing.T) {
+		path := writeSettings(t, "{}")
+		windowBStale := Defaults()
+
+		prov := AIProvider{Name: "OpenAI", Format: AIProviderFormatChat, BaseURL: "https://api.openai.com/v1", Model: "gpt-4o-mini", CredentialRef: "aabb"}
+		if err := SaveAIProvider(path, "openai", prov); err != nil {
+			t.Fatal(err)
+		}
+		target := AICommitMessage{Backend: AICommitBackendProvider, Provider: "openai", Model: "gpt-4o-mini", ThoughtLevel: AIEffortLow}
+		if err := SaveAICommitMessage(path, target); err != nil {
+			t.Fatal(err)
+		}
+
+		// Window B saves an unrelated setting using its stale snapshot (missing provider and commit target).
+		windowBStale.EditorWordWrap = true
+		if err := Save(path, windowBStale); err != nil {
+			t.Fatal(err)
+		}
+		want := Defaults()
+		want.EditorWordWrap = true
+		want.AIProviders["openai"] = prov
+		want.AICommitMessage = target
+		assertLoadedSettings(t, path, want, nil)
+
+		// Window B captures a snapshot that includes "openai", then Window A removes "openai".
+		windowBWithOld := want.Clone()
+		if err := RemoveAIProvider(path, "openai"); err != nil {
+			t.Fatal(err)
+		}
+		// Window B saves an unrelated setting using the stale snapshot; removed provider must not resurrect.
+		windowBWithOld.GitSignoff = true
+		if err := Save(path, windowBWithOld); err != nil {
+			t.Fatal(err)
+		}
+		delete(want.AIProviders, "openai")
+		want.GitSignoff = true
+		assertLoadedSettings(t, path, want, nil)
+	})
 
 	t.Run("retain unknown fields when adding another key", func(t *testing.T) {
 		path := writeSettings(t, `{"ai.commitMessage":{"futureTarget":null,"backend":"provider"}}`)
@@ -135,7 +174,7 @@ func TestAICommitMessageRoundTrip(t *testing.T) {
 		if err := Save(path, set); err != nil {
 			t.Fatal(err)
 		}
-		set.AICommitMessage = AICommitMessage{}
+		set.AICommitMessage = AICommitMessage{Backend: AICommitBackendProvider}
 		assertLoadedSettings(t, path, set, nil)
 		assertCommitSettingsText(t, path, `"futureTarget":null`)
 	})

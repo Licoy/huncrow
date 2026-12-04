@@ -80,19 +80,3 @@ func (file document) editAIObject(property property, value json.RawMessage, fiel
 	edited, ok := nested.editMapEntries(entries, equivalentJSON, true)
 	return []textEdit{{property.valueStart, property.end, edited}}, ok
 }
-
-func hasUnknownAICommitMessageFields(value json.RawMessage) bool {
-	if value[0] != '{' {
-		return false
-	}
-	var entries map[string]json.RawMessage
-	if json.Unmarshal(value, &entries) != nil {
-		return false
-	}
-	for key := range entries {
-		if !isAIObjectField(key, aiCommitMessageFields) {
-			return true
-		}
-	}
-	return false
-}

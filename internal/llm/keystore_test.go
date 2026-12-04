@@ -133,6 +133,26 @@ func testKeyCleanupErrors(t *testing.T) {
 	if !errors.Is(err, commitErr) || !errors.Is(err, ErrKeyStoreUnavailable) || !errors.Is(err, fs.ErrPermission) {
 		t.Fatalf("failed commit with rollback failure: %v", err)
 	}
+	var clearedCommitted bool
+	clearedRef, err := k.ReplaceKey(ctx, "provider", second, nil, true, func(ref string) error {
+		clearedCommitted = ref == ""
+		return nil
+	})
+	if !clearedCommitted || clearedRef != "" || !errors.Is(err, ErrKeyCleanupFailed) || !errors.Is(err, ErrKeyStoreUnavailable) || !errors.Is(err, fs.ErrPermission) {
+		t.Fatalf("clear with cleanup failure: committed=%t ref=%q err=%v", clearedCommitted, clearedRef, err)
+	}
+	var deleteCommitted bool
+	err = k.DeleteWithCommit(ctx, "provider", second, func() error {
+		deleteCommitted = true
+		return nil
+	})
+	if !deleteCommitted || !errors.Is(err, ErrKeyCleanupFailed) || !errors.Is(err, ErrKeyStoreUnavailable) || !errors.Is(err, fs.ErrPermission) {
+		t.Fatalf("delete with cleanup failure: committed=%t err=%v", deleteCommitted, err)
+	}
+	store.deleteError = ErrSecretNotFound
+	if err := k.DeleteWithCommit(ctx, "provider", second, func() error { return nil }); err != nil {
+		t.Fatalf("delete with missing secret should succeed, got %v", err)
+	}
 	store.deleteError = nil
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()

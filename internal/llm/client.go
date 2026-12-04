@@ -48,6 +48,7 @@ var (
 	ErrTimeout             = errors.New("llm: response idle timeout")
 	ErrSecretNotFound      = errors.New("llm: secret not found")
 	ErrKeyStoreUnavailable = errors.New("llm: key store unavailable")
+	ErrKeyCleanupFailed    = errors.New("llm: could not remove retired API key")
 )
 
 // Client can be reused concurrently once configured. Keep its fields,
