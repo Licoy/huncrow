@@ -223,3 +223,92 @@ func TestRemoteWatcherLiveEvents(t *testing.T) {
 		t.Fatal("expected error from canceled Next")
 	}
 }
+
+func TestRemoteWatcherAtomicRenameAndSubsequentEdit(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "doc.txt")
+	if err := os.WriteFile(target, []byte("initial"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
+	w, err := newRemoteWatcher(ctx, dir, workspace.WatchOptions{Recursive: true})
+	if err != nil {
+		t.Fatalf("newRemoteWatcher: %v", err)
+	}
+	defer func() { _ = w.Close() }()
+
+	// Atomic save: write temp file and rename over target (replaces inode!).
+	time.Sleep(20 * time.Millisecond)
+	tmp := filepath.Join(dir, "doc.txt.tmp")
+	if err := os.WriteFile(tmp, []byte("atomic-v2-longer"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(tmp, target); err != nil {
+		t.Fatal(err)
+	}
+
+	sawAtomic := false
+	for !sawAtomic {
+		evs, err := w.Next(ctx)
+		if err != nil {
+			t.Fatalf("Next waiting for atomic replace: %v", err)
+		}
+		for _, ev := range evs {
+			if ev.Path == "doc.txt" && (ev.Op == workspace.Modified || ev.Op == workspace.Created) {
+				sawAtomic = true
+			}
+		}
+	}
+
+	// Verify watcher reopened the new inode so an in-place edit still wakes immediately!
+	time.Sleep(20 * time.Millisecond)
+	if err := os.WriteFile(target, []byte("in-place-v3-even-longer"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sawInPlace := false
+	for !sawInPlace {
+		evs, err := w.Next(ctx)
+		if err != nil {
+			t.Fatalf("Next waiting for post-rename in-place write: %v", err)
+		}
+		for _, ev := range evs {
+			if ev.Path == "doc.txt" && ev.Op == workspace.Modified {
+				sawInPlace = true
+			}
+		}
+	}
+}
+
+func TestRemoteWatcherConcurrentCloseAndCancel(t *testing.T) {
+	extDir := t.TempDir()
+	dir := t.TempDir()
+	// Include a symlink to an external dir to verify symlink handling does not fail or follow externally.
+	if err := os.Symlink(extDir, filepath.Join(dir, "extlink")); err != nil {
+		t.Fatalf("symlink: %v", err)
+	}
+
+	for i := 0; i < 25; i++ {
+		ctx, cancel := context.WithCancel(t.Context())
+		w, err := newRemoteWatcher(ctx, dir, workspace.WatchOptions{Recursive: true})
+		if err != nil {
+			cancel()
+			t.Fatalf("iter %d newRemoteWatcher: %v", i, err)
+		}
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			_, _ = w.Next(ctx)
+		}()
+		// Race context cancellation and Close concurrently under -race.
+		go cancel()
+		_ = w.Close()
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+			t.Fatalf("iter %d watcher Next hung on concurrent cancel+Close", i)
+		}
+	}
+}

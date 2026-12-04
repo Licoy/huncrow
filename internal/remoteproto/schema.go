@@ -52,7 +52,7 @@ const (
 	MethodTermResolveLink = "term/resolveLink"
 	MethodEnvResolve      = "env/resolve"
 
-	// Phase-2-ready extension points.
+	// Phase-2-ready extension points (preserved for backward compatibility).
 	MethodGitRun           = "git/run"
 	MethodGitStatus        = "git/status"
 	NotifyGitChanged       = "git/changed"
@@ -61,6 +61,42 @@ const (
 	MethodFormatRun        = "format/run"
 	MethodPortForwardOpen  = "port/forwardOpen"
 	MethodPortForwardClose = "port/forwardClose"
+
+	// Phase 2 & Phase 3 Git RPCs and notifications.
+	MethodGitVersion              = "git/version"
+	MethodGitInspectWorkspace     = "git/inspectWorkspace"
+	MethodGitDiscoverRepositories = "git/discoverRepositories"
+	MethodGitRunCommand           = "git/runCommand"
+	MethodGitReadFile             = "git/readFile"
+	MethodGitStat                 = "git/stat"
+	MethodGitResolvePath          = "git/resolvePath"
+	MethodGitWriteTemp            = "git/writeTemp"
+	MethodGitRemove               = "git/remove"
+	MethodGitWatchStart           = "git/watchStart"
+	MethodGitWatchStop            = "git/watchStop"
+	NotifyGitWatchEvent           = "git/watchEvent"
+
+	// Phase 2 & Phase 3 LSP RPCs and notifications.
+	MethodLSPLookCommand    = "lsp/lookCommand"
+	MethodLSPFindServerRoot = "lsp/findServerRoot"
+	MethodLSPKill           = "lsp/kill"
+	MethodLSPReadTargetFile = "lsp/readTargetFile"
+	NotifyLSPStderr         = "lsp/stderr"
+	NotifyLSPExit           = "lsp/exit"
+
+	// Phase 2 Format RPCs.
+	MethodFormatLook = "format/look"
+
+	// Phase 3 ACP RPCs and notifications.
+	MethodACPLookCommand = "acp/lookCommand"
+	MethodACPStart       = "acp/start"
+	MethodACPKill        = "acp/kill"
+	NotifyACPStderr      = "acp/stderr"
+	NotifyACPExit        = "acp/exit"
+
+	// Phase 3 Port Forwarding RPCs.
+	MethodPortForwardDial          = "portForward/dial"
+	MethodPortForwardListListening = "portForward/listListening"
 )
 
 // SHA256 encodes a 32-byte SHA-256 digest as a compact 64-char hex string in JSON.
@@ -526,6 +562,7 @@ type LSPStartParams struct {
 	Args        []string          `json:"args,omitempty"`
 	Dir         string            `json:"dir,omitempty"`
 	Env         map[string]string `json:"env,omitempty"`
+	EnvList     []string          `json:"envList,omitempty"`
 	StreamID    uint32            `json:"streamId"`
 }
 
@@ -539,18 +576,29 @@ type LSPStopParams struct {
 }
 
 type FormatRunParams struct {
-	WorkspaceID string            `json:"workspaceId"`
-	Command     string            `json:"command"`
-	Args        []string          `json:"args,omitempty"`
-	Dir         string            `json:"dir,omitempty"`
-	Stdin       []byte            `json:"stdin,omitempty"`
-	Env         map[string]string `json:"env,omitempty"`
+	WorkspaceID  string            `json:"workspaceId"`
+	Command      string            `json:"command,omitempty"`
+	Args         []string          `json:"args,omitempty"`
+	Dir          string            `json:"dir,omitempty"`
+	Stdin        []byte            `json:"stdin,omitempty"`
+	Env          map[string]string `json:"env,omitempty"`
+	Name         string            `json:"name,omitempty"`
+	Formatter    *FormatterDTO     `json:"formatter,omitempty"`
+	Path         string            `json:"path,omitempty"`
+	Workspace    string            `json:"workspace,omitempty"`
+	Text         string            `json:"text,omitempty"`
+	TabSize      int               `json:"tabSize,omitempty"`
+	InsertSpaces bool              `json:"insertSpaces,omitempty"`
+	EnvList      []string          `json:"envList,omitempty"`
 }
 
 type FormatRunResult struct {
-	Stdout   []byte `json:"stdout,omitempty"`
-	Stderr   []byte `json:"stderr,omitempty"`
-	ExitCode int    `json:"exitCode"`
+	Stdout      []byte `json:"stdout,omitempty"`
+	Stderr      []byte `json:"stderr,omitempty"`
+	ExitCode    int    `json:"exitCode"`
+	Text        string `json:"text,omitempty"`
+	Error       string `json:"error,omitempty"`
+	EmptyOutput bool   `json:"emptyOutput,omitempty"`
 }
 
 type PortForwardOpenParams struct {
@@ -565,4 +613,287 @@ type PortForwardOpenResult struct {
 
 type PortForwardCloseParams struct {
 	ForwardID string `json:"forwardId"`
+}
+
+// --- Phase 2 & 3 Git DTOs ---
+
+type GitVersionParams struct {
+	WorkspaceID string `json:"workspaceId,omitempty"`
+}
+
+type GitVersionResult struct {
+	Version string `json:"version"`
+	Path    string `json:"path,omitempty"`
+}
+
+type GitDirectoryIdentityDTO struct {
+	Path string    `json:"path"`
+	File [2]uint64 `json:"file"`
+}
+
+type GitWorkspaceIdentityDTO struct {
+	Workspace       GitDirectoryIdentityDTO `json:"workspace"`
+	Worktree        GitDirectoryIdentityDTO `json:"worktree"`
+	GitDir          GitDirectoryIdentityDTO `json:"gitDir"`
+	CommonDir       GitDirectoryIdentityDTO `json:"commonDir"`
+	RemoteAuthority string                  `json:"remoteAuthority,omitempty"`
+}
+
+type GitInspectWorkspaceParams struct {
+	WorkspaceID string `json:"workspaceId,omitempty"`
+	Path        string `json:"path"`
+}
+
+type GitInspectWorkspaceResult struct {
+	Identity GitWorkspaceIdentityDTO `json:"identity"`
+}
+
+type GitDiscoverOptionsDTO struct {
+	MaxDepth   int      `json:"maxDepth,omitempty"`
+	Submodules bool     `json:"submodules,omitempty"`
+	Ignored    []string `json:"ignored,omitempty"`
+	Limit      int      `json:"limit,omitempty"`
+}
+
+type GitDiscoveredRepoDTO struct {
+	Kind         int                     `json:"kind"`
+	Root         string                  `json:"root"`
+	Rel          string                  `json:"rel"`
+	Parent       string                  `json:"parent,omitempty"`
+	Name         string                  `json:"name,omitempty"`
+	Initialized  bool                    `json:"initialized,omitempty"`
+	NeedsConsent bool                    `json:"needsConsent,omitempty"`
+	Identity     GitWorkspaceIdentityDTO `json:"identity"`
+}
+
+type GitDiscoverRepositoriesParams struct {
+	WorkspaceID string                  `json:"workspaceId,omitempty"`
+	Trusted     GitWorkspaceIdentityDTO `json:"trusted"`
+	Options     GitDiscoverOptionsDTO   `json:"options,omitempty"`
+}
+
+type GitDiscoverRepositoriesResult struct {
+	Repos     []GitDiscoveredRepoDTO `json:"repos"`
+	Truncated bool                   `json:"truncated,omitempty"`
+}
+
+type GitRunCommandParams struct {
+	WorkspaceID string   `json:"workspaceId,omitempty"`
+	Dir         string   `json:"dir"`
+	Args        []string `json:"args"`
+	Env         []string `json:"env,omitempty"`
+	Stdin       []byte   `json:"stdin,omitempty"`
+}
+
+type GitRunCommandResult struct {
+	Stdout   []byte `json:"stdout,omitempty"`
+	Stderr   []byte `json:"stderr,omitempty"`
+	ExitCode int    `json:"exitCode"`
+}
+
+type GitReadFileParams struct {
+	WorkspaceID string `json:"workspaceId,omitempty"`
+	Path        string `json:"path"`
+	MaxSize     int64  `json:"maxSize,omitempty"`
+}
+
+type GitReadFileResult struct {
+	Data []byte `json:"data,omitempty"`
+}
+
+type GitStatParams struct {
+	WorkspaceID string `json:"workspaceId,omitempty"`
+	Path        string `json:"path"`
+}
+
+type GitStatResult struct {
+	Exists    bool  `json:"exists"`
+	IsDir     bool  `json:"isDir,omitempty"`
+	IsRegular bool  `json:"isRegular,omitempty"`
+	Size      int64 `json:"size,omitempty"`
+}
+
+type GitResolvePathParams struct {
+	WorkspaceID string `json:"workspaceId,omitempty"`
+	Path        string `json:"path"`
+}
+
+type GitResolvePathResult struct {
+	Path string `json:"path"`
+}
+
+type GitWriteTempParams struct {
+	WorkspaceID string `json:"workspaceId,omitempty"`
+	Dir         string `json:"dir,omitempty"`
+	Pattern     string `json:"pattern,omitempty"`
+	Data        []byte `json:"data,omitempty"`
+}
+
+type GitWriteTempResult struct {
+	Path string `json:"path"`
+}
+
+type GitRemoveParams struct {
+	WorkspaceID string `json:"workspaceId,omitempty"`
+	Path        string `json:"path"`
+}
+
+type GitWatchStartParams struct {
+	WorkspaceID string `json:"workspaceId,omitempty"`
+	GitDir      string `json:"gitDir"`
+	WatchID     string `json:"watchId,omitempty"`
+}
+
+type GitWatchStartResult struct {
+	WatchID string `json:"watchId"`
+}
+
+type GitWatchStopParams struct {
+	WatchID string `json:"watchId"`
+}
+
+type GitWatchEventNotification struct {
+	WorkspaceID string   `json:"workspaceId,omitempty"`
+	WatchID     string   `json:"watchId"`
+	GitDir      string   `json:"gitDir"`
+	Paths       []string `json:"paths,omitempty"`
+}
+
+// --- Phase 2 & 3 LSP DTOs ---
+
+type LSPLookCommandParams struct {
+	WorkspaceID string   `json:"workspaceId,omitempty"`
+	Command     string   `json:"command"`
+	Env         []string `json:"env,omitempty"`
+}
+
+type LSPLookCommandResult struct {
+	Path string `json:"path"`
+}
+
+type LSPFindServerRootParams struct {
+	WorkspaceID   string   `json:"workspaceId,omitempty"`
+	WorkspaceRoot string   `json:"workspaceRoot"`
+	FilePath      string   `json:"filePath,omitempty"`
+	Markers       []string `json:"markers,omitempty"`
+}
+
+type LSPFindServerRootResult struct {
+	Root string `json:"root"`
+}
+
+type LSPKillParams struct {
+	ServerID string `json:"serverId"`
+}
+
+type LSPReadTargetFileParams struct {
+	WorkspaceID string `json:"workspaceId,omitempty"`
+	Path        string `json:"path"`
+	MaxSize     int64  `json:"maxSize,omitempty"`
+}
+
+type LSPReadTargetFileResult struct {
+	Data []byte `json:"data,omitempty"`
+}
+
+type LSPStderrNotification struct {
+	ServerID string `json:"serverId"`
+	Data     string `json:"data"`
+}
+
+type LSPExitNotification struct {
+	ServerID string `json:"serverId"`
+	ExitCode int    `json:"exitCode"`
+	Signal   string `json:"signal,omitempty"`
+	Error    string `json:"error,omitempty"`
+}
+
+// --- Phase 2 Format DTOs ---
+
+type FormatterDTO struct {
+	Command   []string          `json:"command"`
+	Languages []string          `json:"languages,omitempty"`
+	FileTypes []string          `json:"fileTypes,omitempty"`
+	Env       map[string]string `json:"env,omitempty"`
+	Input     string            `json:"input,omitempty"`
+	Disabled  bool              `json:"disabled,omitempty"`
+}
+
+type FormatLookParams struct {
+	WorkspaceID string       `json:"workspaceId,omitempty"`
+	Workspace   string       `json:"workspace,omitempty"`
+	Formatter   FormatterDTO `json:"formatter"`
+	Env         []string     `json:"env,omitempty"`
+}
+
+type FormatLookResult struct {
+	Path string `json:"path"`
+}
+
+// --- Phase 3 ACP DTOs ---
+
+type ACPLookCommandParams struct {
+	WorkspaceID string   `json:"workspaceId,omitempty"`
+	Command     string   `json:"command"`
+	Env         []string `json:"env,omitempty"`
+}
+
+type ACPLookCommandResult struct {
+	Path string `json:"path"`
+}
+
+type ACPStartParams struct {
+	WorkspaceID string            `json:"workspaceId,omitempty"`
+	Command     string            `json:"command"`
+	Args        []string          `json:"args,omitempty"`
+	Dir         string            `json:"dir,omitempty"`
+	Env         []string          `json:"env,omitempty"`
+	EnvMap      map[string]string `json:"envMap,omitempty"`
+	StreamID    uint32            `json:"streamId"`
+}
+
+type ACPStartResult struct {
+	ProcessID string `json:"processId"`
+	PID       int    `json:"pid"`
+}
+
+type ACPKillParams struct {
+	ProcessID string `json:"processId"`
+}
+
+type ACPStderrNotification struct {
+	ProcessID string `json:"processId"`
+	Data      string `json:"data"`
+}
+
+type ACPExitNotification struct {
+	ProcessID string `json:"processId"`
+	ExitCode  int    `json:"exitCode"`
+	Signal    string `json:"signal,omitempty"`
+	Error     string `json:"error,omitempty"`
+}
+
+// --- Phase 3 Port Forwarding DTOs ---
+
+type PortForwardDialParams struct {
+	Host     string `json:"host,omitempty"`
+	Port     uint16 `json:"port"`
+	StreamID uint32 `json:"streamId"`
+}
+
+type PortForwardDialResult struct {
+	ForwardID  string `json:"forwardId"`
+	RemoteAddr string `json:"remoteAddr"`
+}
+
+type PortForwardListListeningParams struct{}
+
+type ListeningPortDTO struct {
+	Host     string `json:"host"`
+	Port     uint16 `json:"port"`
+	Protocol string `json:"protocol"`
+}
+
+type PortForwardListListeningResult struct {
+	Ports []ListeningPortDTO `json:"ports"`
 }

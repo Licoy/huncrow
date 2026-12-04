@@ -285,3 +285,55 @@ func TestSHA256JSONRoundTrip(t *testing.T) {
 		t.Fatalf("mismatch: got %x want %x", decoded, orig)
 	}
 }
+
+func TestDeferredRPCConnRegistersHandlersBeforeReading(t *testing.T) {
+	// Pre-send "hello" before the server registers its handler and calls Start,
+	// reproducing the fast Unix-socket reconnect race.
+	for i := 0; i < 50; i++ {
+		c1, c2 := net.Pipe()
+		clientMux := NewMux(c1, false)
+		serverMux := NewMux(c2, true)
+		clientRPC := NewRPCConnFromMux(clientMux)
+		serverRPC := NewDeferredRPCConnFromMux(serverMux)
+
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		callErrCh := make(chan error, 1)
+		var out HelloResult
+		go func() {
+			callErrCh <- clientRPC.Call(ctx, MethodHello, HelloParams{ProtocolVersion: ProtocolVersion}, &out)
+		}()
+
+		// Give client time to flush the hello frame into serverMux Stream 0 buffer.
+		time.Sleep(time.Millisecond)
+		serverRPC.Handle(MethodHello, func(_ context.Context, _ json.RawMessage) (any, error) {
+			return HelloResult{ProtocolVersion: ProtocolVersion, DaemonID: "ok"}, nil
+		})
+		serverRPC.Start()
+
+		if err := <-callErrCh; err != nil {
+			cancel()
+			_ = clientRPC.Close()
+			_ = serverRPC.Close()
+			_ = clientMux.Close()
+			_ = serverMux.Close()
+			t.Fatalf("iter %d hello failed: %v", i, err)
+		}
+		if out.DaemonID != "ok" {
+			t.Fatalf("iter %d unexpected result: %+v", i, out)
+		}
+		cancel()
+		_ = clientRPC.Close()
+		_ = serverRPC.Close()
+		_ = clientMux.Close()
+		_ = serverMux.Close()
+	}
+
+	// Closing a deferred RPCConn before Start must return cleanly and make Start a no-op.
+	c1, c2 := net.Pipe()
+	defer func() { _ = c1.Close() }()
+	deferred := NewDeferredRPCConn(c2)
+	if err := deferred.Close(); err != nil {
+		t.Fatalf("Close before Start: %v", err)
+	}
+	deferred.Start()
+}

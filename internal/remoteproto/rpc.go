@@ -83,6 +83,10 @@ type RPCConn struct {
 	notifQ  []queuedNotification
 	notifCh chan struct{}
 
+	startMu sync.Mutex
+	started bool
+	closed  bool
+
 	closeOnce sync.Once
 	done      chan struct{}
 	errMu     sync.Mutex
@@ -91,11 +95,14 @@ type RPCConn struct {
 	wg sync.WaitGroup
 }
 
-// NewRPCConn wraps rwc in a bidirectional JSON-RPC connection and starts its
-// reader and notification dispatch goroutines.
-func NewRPCConn(rwc io.ReadWriteCloser) *RPCConn {
+// NewDeferredRPCConn wraps rwc in a bidirectional JSON-RPC connection without
+// starting its reader or notification goroutines. Callers should register all
+// request and notification handlers via Handle / HandleNotification and then
+// invoke Start so inbound requests arriving immediately on the transport cannot
+// race handler registration.
+func NewDeferredRPCConn(rwc io.ReadWriteCloser) *RPCConn {
 	ctx, cancel := context.WithCancel(context.Background())
-	c := &RPCConn{
+	return &RPCConn{
 		rwc:          rwc,
 		ctx:          ctx,
 		cancel:       cancel,
@@ -106,9 +113,34 @@ func NewRPCConn(rwc io.ReadWriteCloser) *RPCConn {
 		notifCh:      make(chan struct{}, 1),
 		done:         make(chan struct{}),
 	}
+}
+
+// NewDeferredRPCConnFromMux creates a deferred RPCConn over m.ControlStream().
+// Callers must invoke Start after registering handlers.
+func NewDeferredRPCConnFromMux(m *Mux) *RPCConn {
+	return NewDeferredRPCConn(m.ControlStream())
+}
+
+// Start launches the connection's reader and notification dispatch goroutines.
+// It is idempotent and safe to call concurrently with Close.
+func (c *RPCConn) Start() {
+	c.startMu.Lock()
+	if c.started || c.closed {
+		c.startMu.Unlock()
+		return
+	}
+	c.started = true
 	c.wg.Add(2)
+	c.startMu.Unlock()
 	go c.readLoop()
 	go c.notifyLoop()
+}
+
+// NewRPCConn wraps rwc in a bidirectional JSON-RPC connection and starts its
+// reader and notification dispatch goroutines.
+func NewRPCConn(rwc io.ReadWriteCloser) *RPCConn {
+	c := NewDeferredRPCConn(rwc)
+	c.Start()
 	return c
 }
 
@@ -154,6 +186,10 @@ func (c *RPCConn) Close() error {
 
 func (c *RPCConn) shutdown(cause error, closeErrOut *error) {
 	c.closeOnce.Do(func() {
+		c.startMu.Lock()
+		c.closed = true
+		c.startMu.Unlock()
+
 		c.errMu.Lock()
 		if c.closeErr == nil {
 			c.closeErr = cause

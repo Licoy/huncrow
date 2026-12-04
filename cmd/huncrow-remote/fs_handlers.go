@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 
 	"github.com/Licoy/huncrow/internal/document"
@@ -35,16 +36,22 @@ func (cs *clientSession) handleWorkspaceOpen(_ context.Context, raw json.RawMess
 		return nil, remoteproto.NewRPCError(remoteproto.CodeInvalidParams, "root path is required")
 	}
 	rootPath := expandTilde(p.Root, cs.server.homeDir)
+	watchReady := make(chan struct{})
+	var watchReadyOnce sync.Once
 	ws, err := workspace.Open(rootPath, workspace.Options{
 		Exclude: p.Exclude,
-		Watcher: newRemoteWatcher,
+		Watcher: func(ctx context.Context, dir string, o workspace.WatchOptions) (workspace.Watcher, error) {
+			w, wErr := newRemoteWatcher(ctx, dir, o)
+			watchReadyOnce.Do(func() { close(watchReady) })
+			return w, wErr
+		},
 	})
 	if err != nil {
 		return nil, mapFSError(err)
 	}
 
 	id := cs.server.nextID("ws")
-	sess := newWorkspaceSession(id, ws, p.Restricted)
+	sess := newWorkspaceSession(id, ws, p.Restricted, watchReady)
 	cs.server.mu.Lock()
 	if cs.server.closed {
 		cs.server.mu.Unlock()
@@ -811,7 +818,7 @@ func (cs *clientSession) handleFSReadme(_ context.Context, raw json.RawMessage) 
 	return remoteproto.ReadmeResult{Path: sess.ws.Readme()}, nil
 }
 
-func (cs *clientSession) handleWatchStart(_ context.Context, raw json.RawMessage) (any, error) {
+func (cs *clientSession) handleWatchStart(ctx context.Context, raw json.RawMessage) (any, error) {
 	var p remoteproto.WatchStartParams
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return nil, remoteproto.NewRPCErrorf(remoteproto.CodeInvalidParams, "decode watch/start: %v", err)
@@ -845,6 +852,14 @@ func (cs *clientSession) handleWatchStart(_ context.Context, raw json.RawMessage
 			sess.watchMu.Unlock()
 			return nil, mapFSError(err)
 		}
+	}
+
+	// Wait until the underlying OS watcher (inotify/kqueue) is armed so file
+	// writes made immediately after watch/start returns are never missed.
+	select {
+	case <-sess.watchReady:
+	case <-sess.watchCtx.Done():
+	case <-ctx.Done():
 	}
 
 	cs.stateMu.Lock()

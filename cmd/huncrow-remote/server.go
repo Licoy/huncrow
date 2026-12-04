@@ -10,11 +10,13 @@ import (
 	"io"
 	"os"
 	"runtime"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/Licoy/huncrow/internal/remoteproto"
+	"github.com/Licoy/huncrow/internal/shellenv"
 	"github.com/Licoy/huncrow/internal/workspace"
 )
 
@@ -32,7 +34,11 @@ type Server struct {
 	mu         sync.Mutex
 	workspaces map[string]*workspaceSession
 	ptys       map[string]*remotePTY
+	tempFiles  map[string]struct{}
 	closed     bool
+
+	envOnce   sync.Once
+	cachedEnv []string
 
 	seq atomic.Uint64
 }
@@ -64,7 +70,24 @@ func newServer(opts serverOptions) *Server {
 		onShutdown: opts.OnShutdown,
 		workspaces: make(map[string]*workspaceSession),
 		ptys:       make(map[string]*remotePTY),
+		tempFiles:  make(map[string]struct{}),
 	}
+}
+
+func (s *Server) loginEnv(ctx context.Context) []string {
+	s.envOnce.Do(func() {
+		resolveCtx := ctx
+		if resolveCtx == nil || resolveCtx.Err() != nil {
+			resolveCtx = context.Background()
+		}
+		env, err := shellenv.Resolve(resolveCtx, 5*time.Second)
+		if err == nil && len(env) > 0 {
+			s.cachedEnv = env
+		} else {
+			s.cachedEnv = os.Environ()
+		}
+	})
+	return slices.Clone(s.cachedEnv)
 }
 
 func (s *Server) nextID(prefix string) string {
@@ -76,7 +99,7 @@ func (s *Server) nextID(prefix string) string {
 // disconnects or ctx is canceled.
 func (s *Server) ServeConn(ctx context.Context, rwc io.ReadWriteCloser) error {
 	mux := remoteproto.NewMux(rwc, true)
-	rpc := remoteproto.NewRPCConnFromMux(mux)
+	rpc := remoteproto.NewDeferredRPCConnFromMux(mux)
 
 	sessCtx, cancel := context.WithCancel(ctx)
 	cs := &clientSession{
@@ -89,12 +112,17 @@ func (s *Server) ServeConn(ctx context.Context, rwc io.ReadWriteCloser) error {
 		streamWaiters:  make(map[uint32]chan *remoteproto.Stream),
 		watches:        make(map[string]*workspaceSession),
 		attachedPTYs:   make(map[string]*remoteproto.Stream),
+		gitWatches:     make(map[string]*gitWatchEntry),
+		lspProcs:       make(map[string]*streamProcess),
+		acpProcs:       make(map[string]*streamProcess),
+		forwards:       make(map[string]*portForwardTunnel),
 	}
 	if s.token == "" {
 		cs.authenticated.Store(true)
 	}
 
 	cs.registerHandlers()
+	rpc.Start()
 
 	acceptDone := make(chan struct{})
 	go func() {
@@ -139,6 +167,12 @@ func (s *Server) Close() error {
 		ptys = append(ptys, p)
 	}
 	s.ptys = make(map[string]*remotePTY)
+
+	tempFiles := make([]string, 0, len(s.tempFiles))
+	for p := range s.tempFiles {
+		tempFiles = append(tempFiles, p)
+	}
+	s.tempFiles = make(map[string]struct{})
 	s.mu.Unlock()
 
 	var errs []error
@@ -151,6 +185,9 @@ func (s *Server) Close() error {
 		if err := p.Close(); err != nil {
 			errs = append(errs, err)
 		}
+	}
+	for _, p := range tempFiles {
+		_ = os.Remove(p)
 	}
 	return errors.Join(errs...)
 }
@@ -191,6 +228,7 @@ type workspaceSession struct {
 	watchCtx     context.Context
 	watchCancel  context.CancelFunc
 	watchStarted bool
+	watchReady   chan struct{}
 	subscribers  map[string]*watchSubscriber
 }
 
@@ -199,14 +237,18 @@ type watchSubscriber struct {
 	client  *clientSession
 }
 
-func newWorkspaceSession(id string, ws *workspace.Workspace, restricted bool) *workspaceSession {
+func newWorkspaceSession(id string, ws *workspace.Workspace, restricted bool, watchReady chan struct{}) *workspaceSession {
 	ctx, cancel := context.WithCancel(context.Background())
+	if watchReady == nil {
+		watchReady = make(chan struct{})
+	}
 	return &workspaceSession{
 		id:          id,
 		ws:          ws,
 		restricted:  restricted,
 		watchCtx:    ctx,
 		watchCancel: cancel,
+		watchReady:  watchReady,
 		subscribers: make(map[string]*watchSubscriber),
 	}
 }
@@ -235,6 +277,10 @@ type clientSession struct {
 	stateMu      sync.Mutex
 	watches      map[string]*workspaceSession
 	attachedPTYs map[string]*remoteproto.Stream
+	gitWatches   map[string]*gitWatchEntry
+	lspProcs     map[string]*streamProcess
+	acpProcs     map[string]*streamProcess
+	forwards     map[string]*portForwardTunnel
 }
 
 func (cs *clientSession) registerHandlers() {
@@ -273,14 +319,43 @@ func (cs *clientSession) registerHandlers() {
 	cs.rpc.Handle(remoteproto.MethodTermResolveLink, cs.requireAuth(cs.handleResolveLink))
 	cs.rpc.Handle(remoteproto.MethodEnvResolve, cs.requireAuth(cs.handleEnvResolve))
 
-	// Phase-2 extension stubs (still enforce restricted mode first).
-	cs.rpc.Handle(remoteproto.MethodGitRun, cs.requireAuth(cs.handlePhase2Exec))
+	// Phase 2 & 3 Git handlers.
+	cs.rpc.Handle(remoteproto.MethodGitVersion, cs.requireAuth(cs.handleGitVersion))
+	cs.rpc.Handle(remoteproto.MethodGitInspectWorkspace, cs.requireAuth(cs.handleGitInspectWorkspace))
+	cs.rpc.Handle(remoteproto.MethodGitDiscoverRepositories, cs.requireAuth(cs.handleGitDiscoverRepositories))
+	cs.rpc.Handle(remoteproto.MethodGitRunCommand, cs.requireAuth(cs.handleGitRunCommand))
+	cs.rpc.Handle(remoteproto.MethodGitRun, cs.requireAuth(cs.handleGitRunLegacy))
+	cs.rpc.Handle(remoteproto.MethodGitReadFile, cs.requireAuth(cs.handleGitReadFile))
+	cs.rpc.Handle(remoteproto.MethodGitStat, cs.requireAuth(cs.handleGitStat))
+	cs.rpc.Handle(remoteproto.MethodGitResolvePath, cs.requireAuth(cs.handleGitResolvePath))
+	cs.rpc.Handle(remoteproto.MethodGitWriteTemp, cs.requireAuth(cs.handleGitWriteTemp))
+	cs.rpc.Handle(remoteproto.MethodGitRemove, cs.requireAuth(cs.handleGitRemove))
+	cs.rpc.Handle(remoteproto.MethodGitWatchStart, cs.requireAuth(cs.handleGitWatchStart))
+	cs.rpc.Handle(remoteproto.MethodGitWatchStop, cs.requireAuth(cs.handleGitWatchStop))
 	cs.rpc.Handle(remoteproto.MethodGitStatus, cs.requireAuth(cs.handlePhase2Exec))
-	cs.rpc.Handle(remoteproto.MethodLSPStart, cs.requireAuth(cs.handlePhase2Exec))
-	cs.rpc.Handle(remoteproto.MethodLSPStop, cs.requireAuth(cs.handlePhase2Unavailable))
-	cs.rpc.Handle(remoteproto.MethodFormatRun, cs.requireAuth(cs.handlePhase2Exec))
-	cs.rpc.Handle(remoteproto.MethodPortForwardOpen, cs.requireAuth(cs.handlePhase2Unavailable))
-	cs.rpc.Handle(remoteproto.MethodPortForwardClose, cs.requireAuth(cs.handlePhase2Unavailable))
+
+	// Phase 2 & 3 LSP handlers.
+	cs.rpc.Handle(remoteproto.MethodLSPLookCommand, cs.requireAuth(cs.handleLSPLookCommand))
+	cs.rpc.Handle(remoteproto.MethodLSPFindServerRoot, cs.requireAuth(cs.handleLSPFindServerRoot))
+	cs.rpc.Handle(remoteproto.MethodLSPStart, cs.requireAuth(cs.handleLSPStart))
+	cs.rpc.Handle(remoteproto.MethodLSPKill, cs.requireAuth(cs.handleLSPKill))
+	cs.rpc.Handle(remoteproto.MethodLSPStop, cs.requireAuth(cs.handleLSPKill))
+	cs.rpc.Handle(remoteproto.MethodLSPReadTargetFile, cs.requireAuth(cs.handleLSPReadTargetFile))
+
+	// Phase 2 Format handlers.
+	cs.rpc.Handle(remoteproto.MethodFormatLook, cs.requireAuth(cs.handleFormatLook))
+	cs.rpc.Handle(remoteproto.MethodFormatRun, cs.requireAuth(cs.handleFormatRun))
+
+	// Phase 3 ACP handlers.
+	cs.rpc.Handle(remoteproto.MethodACPLookCommand, cs.requireAuth(cs.handleACPLookCommand))
+	cs.rpc.Handle(remoteproto.MethodACPStart, cs.requireAuth(cs.handleACPStart))
+	cs.rpc.Handle(remoteproto.MethodACPKill, cs.requireAuth(cs.handleACPKill))
+
+	// Phase 3 Port Forwarding handlers.
+	cs.rpc.Handle(remoteproto.MethodPortForwardDial, cs.requireAuth(cs.handlePortForwardDial))
+	cs.rpc.Handle(remoteproto.MethodPortForwardOpen, cs.requireAuth(cs.handlePortForwardOpenLegacy))
+	cs.rpc.Handle(remoteproto.MethodPortForwardClose, cs.requireAuth(cs.handlePortForwardClose))
+	cs.rpc.Handle(remoteproto.MethodPortForwardListListening, cs.requireAuth(cs.handlePortForwardListListening))
 }
 
 func (cs *clientSession) requireAuth(h remoteproto.RPCHandler) remoteproto.RPCHandler {
@@ -337,10 +412,6 @@ func (cs *clientSession) handlePhase2Exec(_ context.Context, raw json.RawMessage
 	if err := cs.server.checkWorkspaceRestricted(target.WorkspaceID); err != nil {
 		return nil, err
 	}
-	return nil, remoteproto.NewRPCError(remoteproto.CodeUnavailable, "feature is not yet implemented in this server version")
-}
-
-func (cs *clientSession) handlePhase2Unavailable(_ context.Context, _ json.RawMessage) (any, error) {
 	return nil, remoteproto.NewRPCError(remoteproto.CodeUnavailable, "feature is not yet implemented in this server version")
 }
 
@@ -421,12 +492,40 @@ func (cs *clientSession) cleanup() {
 	cs.watches = nil
 	attached := cs.attachedPTYs
 	cs.attachedPTYs = nil
+	gitWatches := cs.gitWatches
+	cs.gitWatches = nil
+	lspProcs := cs.lspProcs
+	cs.lspProcs = nil
+	acpProcs := cs.acpProcs
+	cs.acpProcs = nil
+	forwards := cs.forwards
+	cs.forwards = nil
 	cs.stateMu.Unlock()
 
 	for watchID, ws := range watches {
 		ws.watchMu.Lock()
 		delete(ws.subscribers, watchID)
 		ws.watchMu.Unlock()
+	}
+
+	for _, gw := range gitWatches {
+		gw.stop()
+	}
+
+	for _, proc := range lspProcs {
+		proc.Kill()
+	}
+	for _, proc := range acpProcs {
+		proc.Kill()
+	}
+	for _, proc := range lspProcs {
+		proc.Wait()
+	}
+	for _, proc := range acpProcs {
+		proc.Wait()
+	}
+	for _, fw := range forwards {
+		fw.close()
 	}
 
 	for ptyID, stream := range attached {
