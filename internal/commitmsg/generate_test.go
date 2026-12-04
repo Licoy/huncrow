@@ -36,6 +36,9 @@ func newDraftRepo(t *testing.T, name string) *gitx.Repo {
 		t.Fatal(err)
 	}
 	runDraftGit(t, git.Path, env, root, "init", "-q", "--template=")
+	// Long fixture names exceed MAX_PATH on Windows runners; Git for Windows
+	// needs core.longpaths to stat them. Other platforms ignore it.
+	runDraftGit(t, git.Path, env, root, "config", "core.longpaths", "true")
 	repo, err := git.Open(root)
 	if err != nil {
 		t.Fatal(err)
