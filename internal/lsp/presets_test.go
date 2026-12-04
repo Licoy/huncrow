@@ -15,13 +15,15 @@ import (
 )
 
 func TestPresets(t *testing.T) {
-	wantLanguages := map[string]string{
-		"Astro": "astro", "Bash": "shellscript", "C#": "csharp", "CSS": "css", "Dart": "dart",
-		"Dockerfile": "dockerfile", "Elixir": "elixir", "HTML": "html", "Haskell": "haskell",
-		"JSON": "json", "Java": "java", "Kotlin": "kotlin", "Lua": "lua",
-		"Markdown": "markdown", "OCaml": "ocaml", "PHP": "php", "Ruby": "ruby",
-		"Scala": "scala", "Svelte": "svelte", "Swift": "swift", "TOML": "toml",
-		"Terraform": "terraform", "Vue": "vue", "YAML": "yaml", "Zig": "zig",
+	wantLanguages := map[string][]string{
+		"Astro": {"astro"}, "Bash": {"shellscript"}, "C#": {"csharp"}, "CSS": {"css"}, "Dart": {"dart"},
+		"Dockerfile": {"dockerfile"}, "Elixir": {"elixir"}, "HTML": {"html"}, "Haskell": {"haskell"},
+		"JSON": {"json"}, "Java": {"java"}, "Kotlin": {"kotlin"}, "Lua": {"lua"},
+		"Markdown": {"markdown"}, "OCaml": {"ocaml"}, "PHP": {"php"}, "Ruby": {"ruby"},
+		"Scala": {"scala"}, "Svelte": {"svelte"}, "Swift": {"swift"}, "TOML": {"toml"},
+		"Terraform":    {"terraform"},
+		"TypeScript 7": {"typescript", "typescriptreact", "javascript", "javascriptreact"},
+		"Vue":          {"vue"}, "YAML": {"yaml"}, "Zig": {"zig"},
 	}
 	for _, goos := range []string{"darwin", "linux", "windows"} {
 		t.Run(goos, func(t *testing.T) {
@@ -42,7 +44,7 @@ func TestPresets(t *testing.T) {
 						t.Errorf("duplicate display language %q", preset.Language)
 					}
 					seenLanguages[preset.Language] = true
-					if want, ok := wantLanguages[preset.Language]; ok && !slices.Equal(preset.Languages, []string{want}) {
+					if want, ok := wantLanguages[preset.Language]; ok && !slices.Equal(preset.Languages, want) {
 						t.Errorf("%s language IDs = %q; want %q", preset.Language, preset.Languages, want)
 					}
 					entries[preset.Name] = checkPreset(t, preset, entries)
@@ -63,9 +65,12 @@ func checkPreset(t *testing.T, preset Preset, entries map[string]settings.LSPSer
 	if err != nil || homepage.Scheme != "https" || homepage.Hostname() == "" {
 		t.Errorf("invalid HTTPS homepage %q", preset.Homepage)
 	}
-	for _, language := range preset.Languages {
-		if isBuiltinLanguage(language) {
-			t.Errorf("%q duplicates a built-in language", language)
+	// tsgo is an alternative server for built-in TypeScript/JavaScript languages.
+	if preset.ID != "tsgo" {
+		for _, language := range preset.Languages {
+			if isBuiltinLanguage(language) {
+				t.Errorf("%q duplicates a built-in language", language)
+			}
 		}
 	}
 	command, err := shellenv.SplitCommandLine(shellenv.JoinCommandLine(preset.Command))
@@ -100,11 +105,14 @@ func TestPresetsPlatformCommands(t *testing.T) {
 		{"darwin", "jdtls", "brew install jdtls", []string{"jdtls"}},
 		{"darwin", "astro-language-server", "npm install -g @astrojs/language-server", []string{"astro-ls", "--stdio"}},
 		{"darwin", "sourcekit-lsp", "xcode-select --install", []string{"xcrun", "sourcekit-lsp"}},
+		{"darwin", "tsgo", "npm install -g @typescript/native-preview", []string{"tsgo", "--lsp", "--stdio"}},
 		{"linux", "kotlin-lsp", "", []string{"kotlin-lsp", "--stdio"}},
 		{"linux", "terraform-ls", "sudo apt install terraform-ls", []string{"terraform-ls", "serve"}},
 		{"linux", "taplo", "cargo install taplo-cli --locked --features lsp", []string{"taplo", "lsp", "stdio"}},
+		{"linux", "tsgo", "npm install -g @typescript/native-preview", []string{"tsgo", "--lsp", "--stdio"}},
 		{"windows", "kotlin-lsp", "scoop install kotlin-lsp", []string{"kotlin-lsp", "--stdio"}},
 		{"windows", "astro-language-server", "npm install -g @astrojs/language-server", []string{"cmd.exe", "/d", "/v:off", "/c", "set", "NoDefaultCurrentDirectoryInExePath=1&astro-ls.cmd", "--stdio"}},
+		{"windows", "tsgo", "npm install -g @typescript/native-preview", []string{"cmd.exe", "/d", "/v:off", "/c", "set", "NoDefaultCurrentDirectoryInExePath=1&tsgo.cmd", "--lsp", "--stdio"}},
 		{"windows", "yaml-language-server", "npm install -g yaml-language-server", []string{"cmd.exe", "/d", "/v:off", "/c", "set", "NoDefaultCurrentDirectoryInExePath=1&yaml-language-server.cmd", "--stdio"}},
 		{"windows", "elixir-ls", "", []string{"cmd.exe", "/d", "/v:off", "/c", "set", "NoDefaultCurrentDirectoryInExePath=1&language_server.bat"}},
 		{"windows", "taplo", "scoop install taplo", []string{"taplo", "lsp", "stdio"}},
@@ -157,6 +165,28 @@ func TestAstroPresetInitialization(t *testing.T) {
 	}
 	if got := configurationSection(settings, "typescript.validate.enable"); got != true {
 		t.Errorf("typescript.validate.enable = %v, want true", got)
+	}
+}
+
+func TestPresetTsgoMetadata(t *testing.T) {
+	presets := Presets("linux")
+	i := slices.IndexFunc(presets, func(p Preset) bool { return p.ID == "tsgo" })
+	if i < 0 {
+		t.Fatal("missing tsgo preset")
+	}
+	preset := presets[i]
+	wantFileTypes := map[string]string{
+		".ts": "typescript", ".mts": "typescript", ".cts": "typescript",
+		".tsx": "typescriptreact",
+		".js":  "javascript", ".mjs": "javascript", ".cjs": "javascript",
+		".jsx": "javascriptreact",
+	}
+	if preset.Name != "tsgo" || preset.Language != "TypeScript 7" ||
+		!slices.Equal(preset.Languages, []string{"typescript", "typescriptreact", "javascript", "javascriptreact"}) ||
+		!maps.Equal(preset.FileTypes, wantFileTypes) ||
+		!slices.Equal(preset.RootMarkers, []string{"tsconfig.json", "jsconfig.json", "package.json"}) ||
+		preset.Homepage != "https://github.com/microsoft/typescript-go" {
+		t.Errorf("unexpected tsgo preset: %+v", preset)
 	}
 }
 

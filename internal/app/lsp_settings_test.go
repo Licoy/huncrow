@@ -617,17 +617,16 @@ func TestLSPProbeTextMappings(t *testing.T) {
 		}
 	}
 
-	allFeatures := []string{
-		"completion", "hover", "definition", "references", "rename",
-		"formatting", "codeAction", "signatureHelp", "documentSymbol",
-		"semanticTokens", "inlayHint", "diagnostics",
+	supportedFeatures := []string{
+		"codeAction", "completion", "definition", "diagnostics",
+		"documentSymbol", "formatting", "hover",
 	}
-	for _, id := range allFeatures {
-		if label := lspProbeFeatureLabel(id); label == "" {
-			t.Errorf("feature %q returned empty label", id)
+	for _, id := range supportedFeatures {
+		if label := lspProbeFeatureLabel(id); label == "" || label == id {
+			t.Errorf("feature %q returned unmapped label %q", id, label)
 		}
 	}
-	if text := lspProbeFeaturesText(allFeatures); text == "" {
+	if text := lspProbeFeaturesText(supportedFeatures); text == "" {
 		t.Error("lspProbeFeaturesText returned empty text")
 	}
 	if text := lspProbeSuccessText(lsp.ProbeResult{ServerName: "gopls", Version: "v0.16.0", Elapsed: 250 * time.Millisecond}); text == "" {

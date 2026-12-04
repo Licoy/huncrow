@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/shellenv"
@@ -54,7 +55,8 @@ var builtinSpecs = [...]ServerSpec{
 		Command: []string{"typescript-language-server", "--stdio"}, RootMarkers: []string{"package.json", "tsconfig.json"},
 		InstallHint: "npm install -g typescript@6 typescript-language-server", Builtin: true,
 		FileTypes: map[string]string{
-			".ts": "typescript", ".tsx": "typescriptreact", ".jsx": "javascriptreact",
+			".ts": "typescript", ".mts": "typescript", ".cts": "typescript",
+			".tsx": "typescriptreact", ".jsx": "javascriptreact",
 			".js": "javascript", ".mjs": "javascript", ".cjs": "javascript",
 		},
 	},
@@ -192,11 +194,50 @@ func applyServerSettings(spec ServerSpec, entry settings.LSPServer) ServerSpec {
 			if strings.HasPrefix(name, ".") {
 				name = strings.ToLower(name)
 			}
-			spec.FileTypes[name] = spec.Languages[0]
+			spec.FileTypes[name] = configuredFileTypeLanguage(spec, name)
 			spec.configuredFileTypes[name] = struct{}{}
 		}
 	}
 	return spec
+}
+
+var presetKnownFileTypes = sync.OnceValue(func() map[string][]string {
+	entries := presetCatalog()
+	result := make(map[string][]string, len(entries)*2)
+	for _, entry := range entries {
+		for fileType, lang := range entry.FileTypes {
+			if !slices.Contains(result[fileType], lang) {
+				result[fileType] = append(result[fileType], lang)
+			}
+		}
+	}
+	return result
+})
+
+func configuredFileTypeLanguage(spec ServerSpec, name string) string {
+	if len(spec.Languages) > 1 {
+		if lang := spec.FileTypes[name]; lang != "" && slices.Contains(spec.Languages, lang) {
+			return lang
+		}
+		if lang := knownFileTypeLanguage(name, spec.Languages); lang != "" {
+			return lang
+		}
+	}
+	return spec.Languages[0]
+}
+
+func knownFileTypeLanguage(name string, languages []string) string {
+	for _, builtin := range builtinSpecs {
+		if lang := builtin.FileTypes[name]; lang != "" && slices.Contains(languages, lang) {
+			return lang
+		}
+	}
+	for _, lang := range presetKnownFileTypes()[name] {
+		if slices.Contains(languages, lang) {
+			return lang
+		}
+	}
+	return ""
 }
 
 // LanguageFor returns the language ID for path under specs. Exact base names

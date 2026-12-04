@@ -229,14 +229,9 @@ func probeFeatures(capabilities map[string]json.RawMessage) []string {
 		"completion":     "completionProvider",
 		"hover":          "hoverProvider",
 		"definition":     "definitionProvider",
-		"references":     "referencesProvider",
-		"rename":         "renameProvider",
 		"formatting":     "documentFormattingProvider",
 		"codeAction":     "codeActionProvider",
-		"signatureHelp":  "signatureHelpProvider",
 		"documentSymbol": "documentSymbolProvider",
-		"semanticTokens": "semanticTokensProvider",
-		"inlayHint":      "inlayHintProvider",
 		"diagnostics":    "diagnosticProvider",
 	} {
 		if value := capabilities[field]; len(value) != 0 && (value[0] == '{' || string(value) == "true") {

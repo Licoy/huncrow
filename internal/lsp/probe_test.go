@@ -44,8 +44,7 @@ func TestProbeHandshake(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"codeAction", "completion", "definition", "diagnostics", "documentSymbol", "formatting",
-		"hover", "inlayHint", "references", "rename", "semanticTokens", "signatureHelp"}
+	want := []string{"codeAction", "completion", "definition", "diagnostics", "documentSymbol", "formatting", "hover"}
 	if got.Executable != spec.Command[0] || got.ServerName != "test" || got.Version != "1.2.3" ||
 		got.Elapsed <= 0 || !slices.Equal(got.Features, want) {
 		t.Fatalf("Probe result = %+v, want features %v", got, want)
@@ -167,9 +166,14 @@ func TestProbeForcesUnresponsiveShutdown(t *testing.T) {
 
 func TestProbeFeaturesOmitUnadvertised(t *testing.T) {
 	features := probeFeatures(map[string]json.RawMessage{
-		"completionProvider": json.RawMessage("null"),
-		"definitionProvider": json.RawMessage("false"),
-		"hoverProvider":      json.RawMessage("true"),
+		"completionProvider":     json.RawMessage("null"),
+		"definitionProvider":     json.RawMessage("false"),
+		"hoverProvider":          json.RawMessage("true"),
+		"referencesProvider":     json.RawMessage("true"),
+		"renameProvider":         json.RawMessage("{}"),
+		"signatureHelpProvider":  json.RawMessage("{}"),
+		"semanticTokensProvider": json.RawMessage("{}"),
+		"inlayHintProvider":      json.RawMessage("true"),
 	})
 	if !slices.Equal(features, []string{"hover"}) {
 		t.Errorf("features = %v, want [hover]", features)

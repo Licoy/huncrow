@@ -89,7 +89,7 @@ func TestSpecsOverridesAndCustomServers(t *testing.T) {
 	goServer := specs[0]
 	if !goServer.Builtin || !goServer.Overridden || !goServer.Disabled || goServer.Source != SourceUser || !slices.Equal(goServer.Command, []string{"custom-go", "serve"}) ||
 		!slices.Equal(goServer.Languages, []string{"custom-go", "go"}) || !slices.Equal(goServer.RootMarkers, []string{"workspace"}) ||
-		!maps.Equal(goServer.FileTypes, map[string]string{".go": "custom-go", ".gsh": "custom-go"}) ||
+		!maps.Equal(goServer.FileTypes, map[string]string{".go": "go", ".gsh": "custom-go"}) ||
 		!slices.Equal(goServer.Env, []string{"A=first", "Z=last"}) ||
 		string(goServer.InitOptions) != `{"init":true}` || string(goServer.Settings) != `{"go":null}` {
 		t.Errorf("unexpected gopls override: %+v", goServer)
@@ -165,13 +165,97 @@ func TestLanguageForConfiguredMappings(t *testing.T) {
 
 func TestLanguageForPath(t *testing.T) {
 	for ext, want := range map[string]string{
-		".go": "go", ".ts": "typescript", ".tsx": "typescriptreact", ".js": "javascript", ".jsx": "javascriptreact",
+		".go": "go", ".ts": "typescript", ".mts": "typescript", ".cts": "typescript",
+		".tsx": "typescriptreact", ".js": "javascript", ".jsx": "javascriptreact",
 		".mjs": "javascript", ".cjs": "javascript", ".py": "python", ".rs": "rust", ".c": "c", ".h": "c",
 		".cc": "cpp", ".cpp": "cpp", ".cxx": "cpp", ".hpp": "cpp", ".hh": "cpp", ".CPP": "cpp",
 		".unhandled": "", "": "",
 	} {
 		if got := LanguageForPath(filepath.Join("nested", "example"+ext)); got != want {
 			t.Errorf("extension %q: got %q, want %q", ext, got, want)
+		}
+	}
+}
+
+func TestSpecsMultiLanguageFileTypes(t *testing.T) {
+	specs := Specs(map[string]settings.LSPServer{
+		"typescript-language-server": {Disabled: true},
+		"tsgo": {
+			Command:   []string{"tsgo", "--lsp", "--stdio"},
+			Languages: []string{"typescript", "typescriptreact", "javascript", "javascriptreact"},
+			FileTypes: []string{".ts", ".mts", ".cts", ".TSX", ".js", ".mjs", ".cjs", ".JSX", ".es"},
+		},
+		"custom-cpp": {
+			Command:   []string{"my-clangd"},
+			Languages: []string{"cpp", "c"},
+			FileTypes: []string{".c", ".h", ".cpp", ".ino"},
+		},
+		"web": {
+			Command:   []string{"web-ls"},
+			Languages: []string{"html", "css"},
+			FileTypes: []string{".html", ".htm", ".css", ".tpl"},
+		},
+		"gopls": {
+			Languages: []string{"custom-go"},
+			FileTypes: []string{".go"},
+		},
+	})
+	byName := make(map[string]ServerSpec, len(specs))
+	for _, spec := range specs {
+		byName[spec.Name] = spec
+	}
+
+	wantTsgo := map[string]string{
+		".ts": "typescript", ".mts": "typescript", ".cts": "typescript",
+		".tsx": "typescriptreact",
+		".js":  "javascript", ".mjs": "javascript", ".cjs": "javascript",
+		".jsx": "javascriptreact",
+		".es":  "typescript",
+	}
+	if got := byName["tsgo"].FileTypes; !maps.Equal(got, wantTsgo) {
+		t.Errorf("tsgo FileTypes = %v, want %v", got, wantTsgo)
+	}
+	for file, want := range map[string]string{
+		"index.ts": "typescript", "mod.mts": "typescript", "cjs.cts": "typescript",
+		"App.tsx": "typescriptreact", "index.js": "javascript", "mod.mjs": "javascript",
+		"cjs.cjs": "javascript", "App.jsx": "javascriptreact", "legacy.es": "typescript",
+	} {
+		if got := LanguageFor(specs, filepath.Join("src", file)); got != want {
+			t.Errorf("LanguageFor(%q) = %q, want %q", file, got, want)
+		}
+	}
+
+	wantCPP := map[string]string{".c": "c", ".h": "c", ".cpp": "cpp", ".ino": "cpp"}
+	if got := byName["custom-cpp"].FileTypes; !maps.Equal(got, wantCPP) {
+		t.Errorf("custom-cpp FileTypes = %v, want %v", got, wantCPP)
+	}
+
+	wantWeb := map[string]string{".html": "html", ".htm": "html", ".css": "css", ".tpl": "html"}
+	if got := byName["web"].FileTypes; !maps.Equal(got, wantWeb) {
+		t.Errorf("web FileTypes = %v, want %v", got, wantWeb)
+	}
+
+	// Single-language override must still remap known extensions to that language.
+	if got := byName["gopls"].FileTypes[".go"]; got != "custom-go" {
+		t.Errorf("single-language gopls .go = %q, want custom-go", got)
+	}
+
+	// Overriding FileTypes on a multi-language built-in server preserves existing language mappings.
+	builtinOverride := Specs(map[string]settings.LSPServer{
+		"typescript-language-server": {
+			FileTypes: []string{".ts", ".tsx", ".js", ".jsx", ".es"},
+		},
+	})
+	tsSpec := builtinOverride[slices.IndexFunc(builtinOverride, func(s ServerSpec) bool {
+		return s.Name == "typescript-language-server"
+	})]
+	for ext, want := range map[string]string{
+		".ts": "typescript", ".tsx": "typescriptreact",
+		".js": "javascript", ".jsx": "javascriptreact",
+		".es": "typescript",
+	} {
+		if got := tsSpec.FileTypes[ext]; got != want {
+			t.Errorf("builtin override FileTypes[%q] = %q, want %q", ext, got, want)
 		}
 	}
 }

@@ -71,6 +71,7 @@ func presetCatalog() []presetEntry {
 		vscodeBrew = "brew install vscode-langservers-extracted"
 		vscodeNPM  = "npm install -g vscode-langservers-extracted"
 		csharpTool = "dotnet tool install --global csharp-ls"
+		tsgoNPM    = "npm install -g @typescript/native-preview"
 	)
 	return []presetEntry{
 		{
@@ -305,6 +306,23 @@ func presetCatalog() []presetEntry {
 				Homepage:    "https://github.com/hashicorp/terraform-ls/blob/main/docs/installation.md",
 			},
 			macOS: "brew install hashicorp/tap/terraform-ls", linux: "sudo apt install terraform-ls", windows: "scoop install terraform-ls",
+		},
+		{
+			Preset: Preset{
+				ID: "tsgo", Language: "TypeScript 7",
+				Command:   []string{"tsgo", "--lsp", "--stdio"},
+				Languages: []string{"typescript", "typescriptreact", "javascript", "javascriptreact"},
+				FileTypes: map[string]string{
+					".ts": "typescript", ".mts": "typescript", ".cts": "typescript",
+					".tsx": "typescriptreact",
+					".js":  "javascript", ".mjs": "javascript", ".cjs": "javascript",
+					".jsx": "javascriptreact",
+				},
+				RootMarkers: []string{"tsconfig.json", "jsconfig.json", "package.json"},
+				Homepage:    "https://github.com/microsoft/typescript-go",
+			},
+			macOS: tsgoNPM, linux: tsgoNPM, windows: tsgoNPM,
+			windowsCommand: presetBatchCommand("tsgo.cmd", "--lsp", "--stdio"),
 		},
 		{
 			Preset: Preset{
