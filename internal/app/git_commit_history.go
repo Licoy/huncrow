@@ -93,8 +93,10 @@ func (g *gitState) cycleCommitMessage(step int) {
 	if row < 0 {
 		g.msg, s.edited = nav.draft, nav.edited
 		s.cycle = nil
+		s.ai.noteDraftEdited()
 		return
 	}
 	nav.row = min(row, len(nav.messages)-1)
 	g.msg, s.edited = nav.messages[nav.row], true
+	s.ai.noteDraftEdited()
 }

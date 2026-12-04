@@ -475,6 +475,7 @@ func (w *Workbench) applyDiscovery(disc gitx.Discovery) {
 			g.rebuildStatusView()
 			w.loadGitLineCounts()
 		}
+		w.reconcileCommitAIScope()
 		return
 	}
 	if !plan.hasNextActive {
@@ -494,6 +495,7 @@ func (w *Workbench) applyDiscovery(disc gitx.Discovery) {
 		g.rebuildStatusView()
 		w.loadGitLineCounts()
 	}
+	w.reconcileCommitAIScope()
 }
 
 func (w *Workbench) toggleRepoPickerFromRow() {

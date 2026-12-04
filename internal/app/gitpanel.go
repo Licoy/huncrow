@@ -1,6 +1,7 @@
 package app
 
 import (
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -373,10 +374,13 @@ func (w *Workbench) gitSections(c *ui.Context, p *theme.Palette) {
 			if availH <= 0 && !g.graphSplitInit {
 				g.graphSplitInit = true
 				c.Services().Invalidate()
+			} else if availH > 0 && absFloat32(availH-g.commitEditor.ai.lastGraphAvailH) > 0.5 {
+				g.commitEditor.ai.lastGraphAvailH = availH
+				c.Services().Invalidate()
 			}
 		}
 
-		ui.Column(c.Key("git-sections-area")).Bind(&g.graphArea).Grow(1).MinHeight(0).AlignItems(ui.Stretch).
+		ui.Column(c.Key("git-sections-area")).Bind(&g.graphArea).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Clip().
 			Children(func() {
 				switch {
 				case changesOpen && graphOpen:
@@ -429,10 +433,13 @@ func (w *Workbench) gitChangesArea(c *ui.Context, p *theme.Palette, trackedOpen,
 		if availH <= 0 && !g.splitInit {
 			g.splitInit = true
 			c.Services().Invalidate()
+		} else if availH > 0 && absFloat32(availH-g.commitEditor.ai.lastSplitAvailH) > 0.5 {
+			g.commitEditor.ai.lastSplitAvailH = availH
+			c.Services().Invalidate()
 		}
 	}
 
-	ui.Column(c.Key("git-split-area")).Bind(&g.splitArea).Grow(1).MinHeight(0).AlignItems(ui.Stretch).
+	ui.Column(c.Key("git-split-area")).Bind(&g.splitArea).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Clip().
 		Children(func() {
 			switch {
 			case trackedOpen && untrackedOpen:
@@ -484,7 +491,7 @@ func (w *Workbench) gitChangePane(c *ui.Context, p *theme.Palette, title string,
 		section = 2
 	}
 	count := g.sectionFileCount(section)
-	pane := ui.Column(c).AlignItems(ui.Stretch).MinHeight(0)
+	pane := ui.Column(c).AlignItems(ui.Stretch).MinHeight(0).Clip()
 	if grow {
 		pane.Grow(1)
 	} else {
@@ -546,7 +553,7 @@ func (w *Workbench) commitBox(c *ui.Context, p *theme.Palette) {
 		w.loadCommitEditor()
 		w.gitIdentityNotice(c, p)
 		box := ui.Column(c).MinHeight(theme.CommitBoxMin).MaxHeight(theme.CommitBoxMax).AlignItems(ui.Stretch).
-			Padding(theme.Space8, theme.Space2, theme.Space8, theme.Space10).Radius(theme.RadiusL).Background(p.Elev).Border(theme.Hairline, p.Line)
+			Padding(theme.Space8, theme.Space2, theme.Space4, theme.Space10).Radius(theme.RadiusL).Background(p.Elev).Border(theme.Hairline, p.Line)
 		box.Children(func() {
 			keys := ""
 			if s := w.shortcut("git.commit"); !s.IsZero() {
@@ -558,14 +565,24 @@ func (w *Workbench) commitBox(c *ui.Context, p *theme.Palette) {
 				msg, label, placeholder = &g.opMsg, locales.GitOpMessage(operationName(op)), locales.GitOpMessagePlaceholder()
 				ui.Text(c, label).FontSize(theme.FontCaption).TextColor(p.Text2).SingleLine()
 			}
-			in := ui.TextAreaBase(c.Key("commit-msg"), msg).Bind(&g.msgInput).Grow(1).
+			beforeSync := g.msg
+			in := ui.TextAreaBase(c.Key("commit-msg"), msg).Bind(&g.msgInput).Grow(1).MinHeight(theme.ButtonHeight).
 				Padding(0, theme.ScrollbarGutter, 0, 0).
 				FontSize(theme.FontUI).TextColor(p.Text).Placeholder(placeholder).
 				PlaceholderColor(p.Text3).Label(label)
 			if msg == &g.msg {
-				commitEditorChanged(in, g)
+				if in.Changed() || g.msg != beforeSync {
+					g.commitEditor.noteUserDraftEdited()
+				}
+				if in.Composing() {
+					g.commitEditor.ai.noteDraftEdited()
+				}
+				if w.flushPendingCommitAI() {
+					in.ReplaceText(0, math.MaxInt, g.msg)
+				}
 				in.OnTextKey(w.commitHistoryTextKey)
 			} else {
+				w.flushPendingCommitAI()
 				in.OnTextKey(nil)
 			}
 			if in.Focused() {
@@ -574,11 +591,16 @@ func (w *Workbench) commitBox(c *ui.Context, p *theme.Palette) {
 			for _, k := range w.keyIdx.commit {
 				g.msgInput.OnShortcut(c, k.mods, k.key, func() { w.pressCommit(k.km) })
 			}
+			if g.commitEditor.ai.running && len(w.pending) == 0 && !w.hasCommitAIEscBlocker() {
+				g.msgInput.OnShortcut(c, 0, ui.KeyEscape, w.cancelCommitAIGeneration)
+			}
+			w.commitAIBar(c, p)
 		})
 		if g.focusMsg {
 			g.focusMsg = false
 			g.msgInput.Focus()
 		}
+		w.commitAIBanner(c, p)
 		w.commitAuthorBadge(c, p)
 		ui.Row(c).Gap(theme.Space6).Children(func() {
 			w.commitButton(c, p)
@@ -668,8 +690,14 @@ func (w *Workbench) commitMenuEntries() []menuEntry {
 	if preflight != "" {
 		pushTooltip = preflight
 	}
+	aiAvail := w.commitAIAvailability()
+	aiTooltip := ""
+	if !aiAvail.ok {
+		aiTooltip = aiAvail.reason
+	}
 	return []menuEntry{
 		{Icon: icons.Push, Label: locales.GitCommitAndPush(), Disabled: pushDisabled, Tooltip: pushTooltip, Do: func() { w.commit(commitAndPush) }},
+		{Icon: icons.AIGenerate, Label: locales.GitCommitAIGenerate(), Shortcut: w.shortcut("git.generateCommitMessage").Text, Action: "git.generateCommitMessage", Disabled: !aiAvail.ok, Tooltip: aiTooltip, Do: func() { w.run("git.generateCommitMessage") }},
 		w.gitMenuAction("git.commitMessageHistory", locales.GitCommitHistory(), icons.Recent),
 		w.gitMenuAction("git.commitMessagePrev", locales.GitCommitMessagePrev(), icons.ChevronUp),
 		w.gitMenuAction("git.commitMessageNext", locales.GitCommitMessageNext(), icons.ChevronDown),

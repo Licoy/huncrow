@@ -7,8 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/settings"
@@ -34,15 +32,24 @@ type commitEditorState struct {
 	amendReading            bool
 	amendTried              bool
 	amendSeq                uint64
+	ai                      commitAIState
 }
 
 func (s *commitEditorState) closeRepo() {
-	*s = commitEditorState{edited: s.edited, local: s.local, amendDraft: s.amendDraft, amendTried: s.amendTried}
+	s.ai.invalidate()
+	ai := commitAIState{
+		scopeSeq:   s.ai.scopeSeq,
+		draftRev:   s.ai.draftRev,
+		generateFn: s.ai.generateFn,
+		keyStoreFn: s.ai.keyStoreFn,
+	}
+	*s = commitEditorState{edited: s.edited, local: s.local, amendDraft: s.amendDraft, amendTried: s.amendTried, ai: ai}
 }
 
 func (g *gitState) commitAttemptStarted() {
 	g.commitOptions.NoVerify = false
 	g.commitEditor.optionsOpen, g.commitEditor.messagePicker = false, nil
+	g.commitEditor.ai.invalidate()
 }
 
 func commitPreference(choice session.GitCommitChoice, fallback bool) bool {
@@ -178,6 +185,7 @@ func (g *gitState) setCommitMessage(msg string) {
 	g.msg = msg
 	g.commitEditor.edited = true
 	g.commitEditor.cycle = nil
+	g.commitEditor.ai.noteDraftEdited()
 }
 
 func (w *Workbench) setCommitAmend(enabled bool) {
@@ -186,6 +194,8 @@ func (w *Workbench) setCommitAmend(enabled bool) {
 		return
 	}
 	g.commitOptions.Amend = enabled
+	editor.ai.noteDraftEdited()
+	editor.ai.invalidate()
 	editor.amendSeq++
 	editor.amendReading, editor.amendTried = false, false
 	editor.cycle = nil
@@ -255,11 +265,10 @@ func commitAuthorRule(value *string) formRule {
 	}}
 }
 
-func commitEditorChanged(in ui.Element, g *gitState) {
-	in.OnChange(func() {
-		g.commitEditor.edited = true
-		g.commitEditor.cycle = nil
-		g.commitEditor.amendSeq++
-		g.commitEditor.amendReading, g.commitEditor.amendTried = false, true
-	})
+func (s *commitEditorState) noteUserDraftEdited() {
+	s.edited = true
+	s.cycle = nil
+	s.amendSeq++
+	s.amendReading, s.amendTried = false, true
+	s.ai.noteDraftEdited()
 }

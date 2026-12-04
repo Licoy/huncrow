@@ -134,8 +134,9 @@ type statusResult struct {
 // run on the main thread.
 type gitState struct {
 	*repoState
-	repos   map[string]*repoState
-	nextGen uint64
+	repos           map[string]*repoState
+	nextGen         uint64
+	commitAINextReq uint64
 
 	// File-to-repository lookup cache (main thread only), invalidated whenever
 	// the open repository set, discovery results, or ignored list changes.
@@ -777,6 +778,7 @@ func (w *Workbench) applyStatus(rs *repoState, res statusResult) {
 			} else {
 				w.closeRepoState(rs)
 				g.rebuildMergedChangesView()
+				w.reconcileCommitAIScope()
 				w.loadGitLineCounts()
 			}
 		default:
@@ -836,6 +838,7 @@ func (w *Workbench) applyStatus(rs *repoState, res statusResult) {
 	}
 	if !active {
 		g.rebuildMergedChangesView()
+		w.reconcileCommitAIScope()
 		if d := g.conflictDialog; d != nil && w.conflictDialogRepo(d) == rs {
 			w.refreshConflictDialog(d)
 		}
@@ -853,6 +856,7 @@ func (w *Workbench) applyStatus(rs *repoState, res statusResult) {
 	}
 	w.fillAmendMessage()
 	g.rebuildStatusView()
+	w.reconcileCommitAIScope()
 	if d := g.conflictDialog; d != nil && w.conflictDialogRepo(d) == rs {
 		w.refreshConflictDialog(d)
 	}
@@ -1170,6 +1174,7 @@ func (w *Workbench) gitWriteStatusFor(rs *repoState, op gitMutation, done func(e
 	if rs == nil || rs.repo == nil {
 		return
 	}
+	w.bumpCommitAIScope()
 	repo, gen, ctx := rs.repo, rs.gen, rs.ctx
 	resume := rs.autoFetch.pauseWrite()
 	go func() {
@@ -1177,6 +1182,9 @@ func (w *Workbench) gitWriteStatusFor(rs *repoState, op gitMutation, done func(e
 		err := op(ctx, repo)
 		res := rs.read(ctx, repo)
 		w.updateRepo(rs, gen, func() {
+			if err == nil {
+				w.bumpCommitAIScope()
+			}
 			done(err, res)
 		})
 	}()
@@ -1451,6 +1459,7 @@ func (w *Workbench) discardMultiRepo(targets []gitRepoDiscard) {
 		}
 		total += len(paths)
 		rs.busy = true
+		w.bumpCommitAIScope()
 		gen, repo, ctx := rs.gen, rs.repo, rs.ctx
 		w.logf(outputGit, false, locales.OutputGitDiscard(strings.Join(paths, ", ")))
 		resume := rs.autoFetch.pauseWrite()
@@ -1461,6 +1470,9 @@ func (w *Workbench) discardMultiRepo(targets []gitRepoDiscard) {
 			w.update(func() {
 				if w.git.repoValid(rs, gen) {
 					rs.busy = false
+					if err == nil {
+						w.bumpCommitAIScope()
+					}
 					for _, f := range paths {
 						if tab := w.tabFor(rs.absPath(f)); tab != nil {
 							w.check(tab)
@@ -1555,6 +1567,7 @@ func (w *Workbench) restoreFor(rs *repoState, undo gitx.Undo) {
 	if rs == nil {
 		return
 	}
+	w.bumpCommitAIScope()
 	gen, ctx := rs.gen, rs.ctx
 	go func() {
 		err := undo.RestoreContext(ctx)
@@ -1563,6 +1576,7 @@ func (w *Workbench) restoreFor(rs *repoState, undo gitx.Undo) {
 				w.logf(outputGit, true, locales.OutputGitCommandFailed("restore", gitMessage(err)))
 				w.toastAction(locales.GitRestoreFailed(shortMessage(err)), locales.GitRecoveryTitle(), w.gitRecoveryAction())
 			} else {
+				w.bumpCommitAIScope()
 				w.logf(outputGit, false, locales.OutputGitCommand("restore"))
 				w.toast(locales.GitRestored())
 			}
@@ -1587,6 +1601,7 @@ const (
 // commit commits the staged changes across involved repositories with the
 // message typed, or every tracked change when no repository has staged files.
 func (w *Workbench) commit(mode commitMode) {
+	w.invalidateCommitAI()
 	g := &w.git
 	if len(g.openRepoStates()) == 0 && g.repo == nil {
 		w.showView(viewGit)

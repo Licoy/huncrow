@@ -92,6 +92,7 @@ var actionNames = map[string]func() string{
 	"git.commitMessageHistory":  func() string { return gitActionLabel(locales.GitCommitHistory()) },
 	"git.commitMessagePrev":     func() string { return gitActionLabel(locales.GitCommitMessagePrev()) },
 	"git.commitMessageNext":     func() string { return gitActionLabel(locales.GitCommitMessageNext()) },
+	"git.generateCommitMessage": func() string { return gitActionLabel(locales.GitCommitAIGenerate()) },
 	"git.setIdentity":           func() string { return gitActionLabel(locales.GitIdentityTitle()) },
 	"git.openCommitOnHosting":   func() string { return gitActionLabel(locales.GitOpenCommitOnHosting()) },
 	"git.createPullRequest":     func() string { return gitActionLabel(locales.GitCreatePullRequest()) },

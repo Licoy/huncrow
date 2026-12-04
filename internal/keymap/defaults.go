@@ -84,6 +84,7 @@ var actionDefaults = [...]struct {
 	{"git.commitMessageHistory", platformKeys{}, platformKeys{nil, {"ctrl+m"}}, "", false},
 	{"git.commitMessagePrev", platformKeys{{"alt+up"}, {"alt+up"}}, platformKeys{{"alt+up"}, {"alt+up"}}, "gitCommitFocus", false},
 	{"git.commitMessageNext", platformKeys{{"alt+down"}, {"alt+down"}}, platformKeys{{"alt+down"}, {"alt+down"}}, "gitCommitFocus", false},
+	{"git.generateCommitMessage", platformKeys{}, platformKeys{}, "", false},
 	{"git.setIdentity", platformKeys{}, platformKeys{}, "", false},
 	{"git.switchRepo", platformKeys{}, platformKeys{}, "", false},
 	{"git.updateSubmodules", platformKeys{}, platformKeys{}, "", false},

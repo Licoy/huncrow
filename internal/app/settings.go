@@ -484,6 +484,7 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 	if s.AIEnabled != old.AIEnabled || !aiAgentLaunchesEqual(s.AIAgents, old.AIAgents) {
 		if !s.AIEnabled {
 			w.closeActiveAIChat()
+			w.invalidateCommitAI()
 		}
 		if !s.AIEnabled || !aiAgentLaunchesEqual(s.AIAgents, old.AIAgents) {
 			w.resetAITextAgent()

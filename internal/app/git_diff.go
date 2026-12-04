@@ -309,6 +309,7 @@ func (w *Workbench) applyGitLinesFor(rs *repoState, req gitLineRequest, current 
 	if !ok || rs.repo == nil || rs.busy || rs.pending[rel] {
 		return
 	}
+	w.bumpCommitAIScope()
 	rs.busy = true
 	gen := rs.gen
 	start := func(saved bool) {

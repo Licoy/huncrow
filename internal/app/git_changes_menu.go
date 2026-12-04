@@ -243,6 +243,7 @@ func (w *Workbench) stageChangeItems(items []gitChangeItem, unstage bool) {
 		})
 		return
 	}
+	w.bumpCommitAIScope()
 	remaining := len(jobs)
 	var failed []string
 	for _, job := range jobs {
@@ -262,6 +263,9 @@ func (w *Workbench) stageChangeItems(items []gitChangeItem, unstage bool) {
 			w.update(func() {
 				if w.git.repoValid(rs, gen) {
 					rs.busy = false
+					if err == nil {
+						w.bumpCommitAIScope()
+					}
 					w.applyStatus(rs, res)
 				}
 				if err != nil && !errors.Is(err, context.Canceled) {

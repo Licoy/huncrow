@@ -290,3 +290,84 @@ func TestDiffEditSourceBindings(t *testing.T) {
 		}
 	}
 }
+
+func TestDefaultActions(t *testing.T) {
+	actions := Actions()
+	if !slices.Contains(actions, "git.generateCommitMessage") {
+		t.Fatal("Actions() missing git.generateCommitMessage")
+	}
+	seen := make(map[string]bool, len(actions))
+	for _, action := range actions {
+		if action == "" {
+			t.Fatal("Actions() contains empty action ID")
+		}
+		if seen[action] {
+			t.Errorf("duplicate default action %q", action)
+		}
+		seen[action] = true
+		if known, _ := actionProperties(action); !known {
+			t.Errorf("actionProperties(%q) = false, want true", action)
+		}
+	}
+}
+
+func TestActionCoverage(t *testing.T) {
+	actions := Actions()
+	for _, preset := range Presets() {
+		for _, goos := range []string{"darwin", "linux", "windows"} {
+			t.Run(string(preset)+"/"+goos, func(t *testing.T) {
+				bindings := PresetDefaults(preset, goos)
+				present := make(map[string]bool, len(actions))
+				for _, b := range bindings {
+					present[b.Action] = true
+				}
+				for _, action := range actions {
+					if !present[action] {
+						t.Errorf("PresetDefaults(%q, %q) missing action %q", preset, goos, action)
+					}
+				}
+				km := New(goos, bindings, nil)
+				if warnings := km.Warnings(); len(warnings) != 0 {
+					t.Errorf("PresetDefaults(%q, %q) warnings = %v", preset, goos, warnings)
+				}
+				if conflicts := km.Conflicts(); !onlyLogFindConflict(conflicts) {
+					t.Errorf("PresetDefaults(%q, %q) unexpected conflicts = %v", preset, goos, conflicts)
+				}
+			})
+		}
+	}
+}
+
+func TestGitCommitBindings(t *testing.T) {
+	const actionID = "git.generateCommitMessage"
+	for _, preset := range Presets() {
+		for _, goos := range []string{"darwin", "linux", "windows"} {
+			t.Run(string(preset)+"/"+goos, func(t *testing.T) {
+				defaults := PresetDefaults(preset, goos)
+				wantBlank := Binding{Action: actionID, Keys: "", When: ""}
+				if !slices.Contains(defaults, wantBlank) {
+					t.Fatalf("PresetDefaults(%q, %q) missing global unbound %+v", preset, goos, wantBlank)
+				}
+				km := New(goos, defaults, nil)
+				if keys := km.KeysFor(actionID); len(keys) != 0 {
+					t.Fatalf("KeysFor(%q) = %v, want unbound by default", actionID, keys)
+				}
+				if known, pass := actionProperties(actionID); !known || pass {
+					t.Fatalf("actionProperties(%q) = (%v, %v), want (true, false)", actionID, known, pass)
+				}
+				userBindings := []Binding{{Action: actionID, Keys: "mod+alt+g"}}
+				custom := New(goos, defaults, userBindings)
+				if warnings := custom.Warnings(); len(warnings) != 0 {
+					t.Fatalf("custom binding warnings = %v", warnings)
+				}
+				chord := mustParse(t, "mod+alt+g", goos)
+				if got, pending := custom.Resolve(chord, nil); got != actionID || pending {
+					t.Fatalf("Resolve(mod+alt+g, nil) = (%q, %v), want (%q, false)", got, pending, actionID)
+				}
+				if custom.PassToApp(chord) {
+					t.Fatal("custom git.generateCommitMessage binding should not pass through terminal")
+				}
+			})
+		}
+	}
+}

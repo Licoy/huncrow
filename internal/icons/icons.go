@@ -166,6 +166,7 @@ var (
 	MergeApplyOurs   = load("chevrons-right")
 	MergeApplyTheirs = load("chevrons-left")
 	MergeMagic       = load("wand-sparkles")
+	AIGenerate       = MergeMagic
 	Skip             = load("skip-forward")
 )
 
