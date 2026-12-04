@@ -29,6 +29,14 @@ const (
 	pyrightVersion      = "1.1.414"
 	tsServerVersion     = "6.1.0"
 	typescriptVersion   = "6.0.3"
+	vscodeLSPVersion    = "4.10.0"
+	yamlLSPVersion      = "2.0.0"
+	vueLSPVersion       = "3.3.14"
+	astroLSPVersion     = "2.17.3"
+	bashLSPVersion      = "5.8.1"
+	dockerLSPVersion    = "0.15.0"
+	intelephenseVersion = "1.18.5"
+	svelteLSPVersion    = "0.18.8"
 	claudeACPVersion    = "0.114.0"
 	codexACPVersion     = "2.13.0"
 )
@@ -74,6 +82,86 @@ var manifest = map[string]packageSpec{
 		packages: []string{"typescript-language-server@" + tsServerVersion, "typescript@" + typescriptVersion},
 		entry:    "node_modules/typescript-language-server/lib/cli.mjs",
 		minNode:  "22.22.2",
+		args:     []string{"--stdio"},
+	},
+	"vscode-json-language-server": {
+		version:  vscodeLSPVersion,
+		kind:     kindNPM,
+		packages: []string{"vscode-langservers-extracted@" + vscodeLSPVersion},
+		entry:    "node_modules/vscode-langservers-extracted/bin/vscode-json-language-server",
+		minNode:  "20.0.0",
+		args:     []string{"--stdio"},
+	},
+	"vscode-css-language-server": {
+		version:  vscodeLSPVersion,
+		kind:     kindNPM,
+		packages: []string{"vscode-langservers-extracted@" + vscodeLSPVersion},
+		entry:    "node_modules/vscode-langservers-extracted/bin/vscode-css-language-server",
+		minNode:  "20.0.0",
+		args:     []string{"--stdio"},
+	},
+	"vscode-html-language-server": {
+		version:  vscodeLSPVersion,
+		kind:     kindNPM,
+		packages: []string{"vscode-langservers-extracted@" + vscodeLSPVersion},
+		entry:    "node_modules/vscode-langservers-extracted/bin/vscode-html-language-server",
+		minNode:  "20.0.0",
+		args:     []string{"--stdio"},
+	},
+	"yaml-language-server": {
+		version:  yamlLSPVersion,
+		kind:     kindNPM,
+		packages: []string{"yaml-language-server@" + yamlLSPVersion},
+		entry:    "node_modules/yaml-language-server/bin/yaml-language-server",
+		minNode:  "22.13.0",
+		args:     []string{"--stdio"},
+	},
+	"vue-language-server": {
+		version:  vueLSPVersion,
+		kind:     kindNPM,
+		packages: []string{"@vue/language-server@" + vueLSPVersion, "typescript@" + typescriptVersion},
+		entry:    "node_modules/@vue/language-server/bin/vue-language-server.js",
+		minNode:  "20.0.0",
+		args:     []string{"--stdio"},
+	},
+	"astro-language-server": {
+		version:  astroLSPVersion,
+		kind:     kindNPM,
+		packages: []string{"@astrojs/language-server@" + astroLSPVersion},
+		entry:    "node_modules/@astrojs/language-server/bin/nodeServer.js",
+		minNode:  "20.0.0",
+		args:     []string{"--stdio"},
+	},
+	"bash-language-server": {
+		version:  bashLSPVersion,
+		kind:     kindNPM,
+		packages: []string{"bash-language-server@" + bashLSPVersion},
+		entry:    "node_modules/bash-language-server/out/cli.js",
+		minNode:  "20.0.0",
+		args:     []string{"start"},
+	},
+	"docker-langserver": {
+		version:  dockerLSPVersion,
+		kind:     kindNPM,
+		packages: []string{"dockerfile-language-server-nodejs@" + dockerLSPVersion},
+		entry:    "node_modules/dockerfile-language-server-nodejs/bin/docker-langserver",
+		minNode:  "20.0.0",
+		args:     []string{"--stdio"},
+	},
+	"intelephense": {
+		version:  intelephenseVersion,
+		kind:     kindNPM,
+		packages: []string{"intelephense@" + intelephenseVersion},
+		entry:    "node_modules/intelephense/lib/intelephense.js",
+		minNode:  "20.0.0",
+		args:     []string{"--stdio"},
+	},
+	"svelte-language-server": {
+		version:  svelteLSPVersion,
+		kind:     kindNPM,
+		packages: []string{"svelte-language-server@" + svelteLSPVersion, "typescript@" + typescriptVersion},
+		entry:    "node_modules/svelte-language-server/bin/server.js",
+		minNode:  "18.0.0",
 		args:     []string{"--stdio"},
 	},
 	"gopls": {

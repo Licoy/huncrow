@@ -279,6 +279,7 @@ func TestLSPServerStatusFor(t *testing.T) {
 	disabled.Disabled = true
 	customNoCmd := lsp.ServerSpec{Name: "lua-ls"}
 	needsGo := lspInstallServer{available: lspinstall.Availability{Reason: lspinstall.ReasonNeedsGo}}
+	needsNode := lspInstallServer{available: lspinstall.Availability{Reason: lspinstall.ReasonNeedsNode}}
 
 	for _, tc := range []struct {
 		name     string
@@ -348,6 +349,15 @@ func TestLSPServerStatusFor(t *testing.T) {
 			active:   true,
 			wantKind: lspStatusMissing,
 			wantTip:  locales.LspInstallNeedsGo(),
+		},
+		{
+			name:     "missing preset uses install reason tooltip",
+			spec:     lsp.ServerSpec{Name: "vue-language-server", Source: lsp.SourceUser, PresetDefault: true, Command: []string{"vue-language-server", "--stdio"}},
+			server:   needsNode,
+			statuses: []lsp.ServerStatus{{Name: "vue-language-server", State: lsp.Missing, Err: "not found"}},
+			active:   true,
+			wantKind: lspStatusMissing,
+			wantTip:  locales.LspInstallNeedsNode(),
 		},
 		{
 			name:     "crashed uses error tooltip",
@@ -448,6 +458,29 @@ func TestLSPServerMenuItems(t *testing.T) {
 			},
 		},
 		{
+			name:   "managed preset with update",
+			spec:   lsp.ServerSpec{Name: "vue-language-server", Source: lsp.SourceInstalled, PresetDefault: true},
+			server: installedUpdate,
+			want: []lspServerMenuItem{
+				{action: lspMenuEdit},
+				{action: lspMenuUpdate},
+				{action: lspMenuOutput},
+				{action: lspMenuSep},
+				{action: lspMenuUninstall, danger: true},
+				{action: lspMenuDelete, danger: true},
+			},
+		},
+		{
+			name: "preset default not installed",
+			spec: lsp.ServerSpec{Name: "vue-language-server", Source: lsp.SourceUser, PresetDefault: true},
+			want: []lspServerMenuItem{
+				{action: lspMenuEdit},
+				{action: lspMenuOutput},
+				{action: lspMenuSep},
+				{action: lspMenuDelete, danger: true},
+			},
+		},
+		{
 			name:   "busy disables write actions only",
 			spec:   lsp.ServerSpec{Name: "clangd", Builtin: true, Overridden: true, Source: lsp.SourceInstalled},
 			server: installedUpdate,
@@ -468,6 +501,16 @@ func TestLSPServerMenuItems(t *testing.T) {
 				t.Errorf("menu items = %+v, want %+v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestLSPServerTagManagedPreset(t *testing.T) {
+	managed := lspInstallServer{installed: lspinstall.Installed{Version: "3.3.14"}}
+	if got := lspServerTag(lsp.ServerSpec{Name: "vue-language-server", Source: lsp.SourceInstalled, PresetDefault: true}, managed); got != locales.LspInstallManaged("3.3.14") {
+		t.Errorf("managed preset tag = %q", got)
+	}
+	if got := lspServerTag(lsp.ServerSpec{Name: "vue-language-server", Source: lsp.SourceUser, PresetDefault: true}, lspInstallServer{}); got != locales.LspServerCustom() {
+		t.Errorf("unmanaged preset tag = %q", got)
 	}
 }
 

@@ -579,7 +579,7 @@ func (w *Workbench) settingMatches(key string, matches func(...string) bool) boo
 	case "network.proxy":
 		return proxySettingsMatch(matches)
 	case "lsp.servers":
-		return lspServersMatch(w.set.LSPServers, matches)
+		return lspServersMatch(w.set.LSPServers, w.goos, matches)
 	case "format.formatters":
 		return formattersMatch(w.set.FormatFormatters, matches)
 	case "format.default":

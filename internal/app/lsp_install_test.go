@@ -5,14 +5,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 
 	"github.com/Licoy/huncrow/internal/lsp"
 	"github.com/Licoy/huncrow/internal/lspinstall"
 	"github.com/Licoy/huncrow/internal/settings"
+	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -204,6 +207,12 @@ func TestLSPInstallActions(t *testing.T) {
 		{"unsupported update", lsp.ServerSpec{Builtin: true, Source: lsp.SourceInstalled}, unsupported, lspInstallJob{}, lspInstallRemove},
 		{"user command", lsp.ServerSpec{Builtin: true, Source: lsp.SourceUser}, available, lspInstallJob{}, 0},
 		{"custom", lsp.ServerSpec{}, available, lspInstallJob{}, 0},
+		{"preset default", lsp.ServerSpec{PresetDefault: true, Source: lsp.SourceUser}, available, lspInstallJob{}, lspInstallRun},
+		{"preset default on path", lsp.ServerSpec{PresetDefault: true, Source: lsp.SourceUser}, availableOnPath, lspInstallJob{}, 0},
+		{"preset installed", lsp.ServerSpec{PresetDefault: true, Source: lsp.SourceInstalled}, available, lspInstallJob{}, lspInstallRemove},
+		{"preset update", lsp.ServerSpec{PresetDefault: true, Source: lsp.SourceInstalled}, update, lspInstallJob{}, lspInstallUpdate | lspInstallRemove},
+		{"preset modified command", lsp.ServerSpec{Source: lsp.SourceUser}, available, lspInstallJob{}, 0},
+		{"preset unsupported", lsp.ServerSpec{PresetDefault: true, Source: lsp.SourceUser}, unsupported, lspInstallJob{}, 0},
 		{"installing", lsp.ServerSpec{Builtin: true}, available, lspInstallJob{action: lspInstallRun}, lspInstallCancel},
 		{"updating", lsp.ServerSpec{Builtin: true, Source: lsp.SourceInstalled}, update, lspInstallJob{action: lspInstallUpdate}, lspInstallCancel},
 		{"uninstalling", lsp.ServerSpec{Builtin: true, Source: lsp.SourceInstalled}, update, lspInstallJob{action: lspInstallRemove}, 0},
@@ -237,6 +246,96 @@ func TestLSPInstallSnapshotOnPath(t *testing.T) {
 	}
 	if snapshot.servers["clangd"].onPath {
 		t.Fatal("missing clangd was marked as onPath")
+	}
+}
+
+func TestLSPInstallSnapshotIncludesManagedPresets(t *testing.T) {
+	binDir := t.TempDir()
+	probe := "vue-language-server.cmd"
+	if err := os.WriteFile(filepath.Join(binDir, probe), []byte("fixture"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	env := []string{"PATH=" + binDir}
+	installer := lspinstall.New(lspinstall.Options{
+		Root: t.TempDir(), Env: env,
+		Platform: lspinstall.Platform{GOOS: "darwin", GOARCH: "arm64"},
+	})
+	snapshot := readLSPInstallSnapshot(t.Context(), installer, env, []lsp.ServerSpec{
+		{
+			Name: "vue-language-server", Source: lsp.SourceUser, PresetDefault: true,
+			Command: []string{"missing-wrapper", "--stdio"}, ProbeCommand: []string{probe, "--stdio"},
+		},
+		{Name: "lua-language-server", Source: lsp.SourceUser, PresetDefault: true, Command: []string{"lua-language-server"}},
+		{Name: "custom", Source: lsp.SourceUser, Command: []string{"custom-server"}},
+	})
+	vue, ok := snapshot.servers["vue-language-server"]
+	if !ok {
+		t.Fatal("managed preset was not included in the snapshot")
+	}
+	if !vue.onPath || !vue.available.Supported || vue.available.Size != 0 {
+		t.Fatalf("managed preset snapshot = %+v", vue)
+	}
+	if _, ok := snapshot.servers["lua-language-server"]; ok {
+		t.Error("a preset without a manifest entry was included in the snapshot")
+	}
+	if _, ok := snapshot.servers["custom"]; ok {
+		t.Error("a custom server was included in the snapshot")
+	}
+}
+
+func TestLSPInstallPresetCommandSources(t *testing.T) {
+	presets := lsp.Presets(runtime.GOOS)
+	i := slices.IndexFunc(presets, func(preset lsp.Preset) bool { return preset.ID == "vue-language-server" })
+	if i < 0 {
+		t.Fatal("missing vue preset")
+	}
+	preset := presets[i]
+	entry := settings.LSPServer{
+		Command: preset.Command, Languages: preset.Languages,
+		FileTypes: slices.Sorted(maps.Keys(preset.FileTypes)),
+	}
+	managed := []string{"/managed/node", "/managed/vue-language-server.js", "--stdio"}
+	w := &Workbench{set: settings.Defaults(), goos: runtime.GOOS}
+	w.set.LSPServers = map[string]settings.LSPServer{preset.Name: entry}
+	w.lsp.install = &lspInstallState{snapshot: lspInstallSnapshot{
+		commands: map[string][]string{preset.Name: managed},
+	}}
+	spec := testAppSpec(t, w.lspSpecs(), preset.Name)
+	if spec.Source != lsp.SourceInstalled || !spec.PresetDefault || !slices.Equal(spec.Command, managed) {
+		t.Fatalf("managed preset spec = %+v", spec)
+	}
+
+	entry.Command = []string{"custom-vue", "--stdio"}
+	w.set.LSPServers = map[string]settings.LSPServer{preset.Name: entry}
+	spec = testAppSpec(t, w.lspSpecs(), preset.Name)
+	if spec.Source != lsp.SourceUser || spec.PresetDefault || !slices.Equal(spec.Command, entry.Command) {
+		t.Fatalf("modified preset spec = %+v", spec)
+	}
+}
+
+func testAppSpec(t *testing.T, specs []lsp.ServerSpec, name string) lsp.ServerSpec {
+	t.Helper()
+	i := slices.IndexFunc(specs, func(spec lsp.ServerSpec) bool { return spec.Name == name })
+	if i < 0 {
+		t.Fatalf("missing %q spec", name)
+	}
+	return specs[i]
+}
+
+func TestLSPInstallSnapshotFollowsServerSettings(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	state := &lspInstallState{epoch: &lspInstallEpoch{env: []string{"PATH="}, ctx: ctx, cancel: cancel}, refreshGen: 1}
+	w := &Workbench{ws: &workspace.Workspace{}, set: settings.Defaults(), lsp: lspState{install: state}}
+	w.set.LSPEnabled = false
+	old := cloneSettings(w.set)
+	w.set.LSPServers = map[string]settings.LSPServer{
+		"vue-language-server": {Command: []string{"vue-language-server", "--stdio"}},
+	}
+	w.settingsChanged(old, w.set)
+	state.epoch.workers.Wait()
+	if state.refreshGen != 2 {
+		t.Fatalf("server settings change did not refresh the install snapshot: generation=%d", state.refreshGen)
 	}
 }
 

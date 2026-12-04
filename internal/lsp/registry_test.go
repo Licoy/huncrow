@@ -78,7 +78,7 @@ func TestSpecsOverridesAndCustomServers(t *testing.T) {
 		"zulu":       {Languages: []string{"custom-zulu"}, FileTypes: []string{"ZuluFile"}},
 		"alpha":      {Command: []string{"alpha-server"}, FileTypes: []string{".alpha"}},
 	}
-	specs := Specs(user)
+	specs := Specs(user, "linux")
 	var names []string
 	for _, spec := range specs {
 		names = append(names, spec.Name)
@@ -122,7 +122,7 @@ func TestUseInstalled(t *testing.T) {
 	specs := Specs(map[string]settings.LSPServer{
 		"gopls":         {Command: []string{"custom-go", "serve"}},
 		"rust-analyzer": {FileTypes: []string{".ron"}},
-	})
+	}, "linux")
 	installed := map[string][]string{
 		"gopls":         {"/managed/gopls"},
 		"rust-analyzer": {"/managed/rust-analyzer", "--arg"},
@@ -152,7 +152,7 @@ func TestLanguageForConfiguredMappings(t *testing.T) {
 		"pyright": {FileTypes: []string{".GO"}},
 		"alpha":   {FileTypes: []string{".lua", "Dockerfile", ".rs"}, Disabled: true},
 		"zulu":    {FileTypes: []string{".LUA", "Build.Lua", ".md"}},
-	})
+	}, "linux")
 	for path, want := range map[string]string{
 		"Dockerfile": "alpha", "dockerfile": "", "example.LUA": "alpha", "Build.Lua": "zulu", "build.lua": "alpha",
 		"example.go": "python", "example.rs": "alpha", "example.md": "zulu", "example.test.ts": "typescript", "example": "",
@@ -199,7 +199,7 @@ func TestSpecsMultiLanguageFileTypes(t *testing.T) {
 			Languages: []string{"custom-go"},
 			FileTypes: []string{".go"},
 		},
-	})
+	}, "linux")
 	byName := make(map[string]ServerSpec, len(specs))
 	for _, spec := range specs {
 		byName[spec.Name] = spec
@@ -245,7 +245,7 @@ func TestSpecsMultiLanguageFileTypes(t *testing.T) {
 		"typescript-language-server": {
 			FileTypes: []string{".ts", ".tsx", ".js", ".jsx", ".es"},
 		},
-	})
+	}, "linux")
 	tsSpec := builtinOverride[slices.IndexFunc(builtinOverride, func(s ServerSpec) bool {
 		return s.Name == "typescript-language-server"
 	})]

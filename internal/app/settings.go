@@ -518,6 +518,11 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 		}
 	}
 	if s.LSPEnabled != old.LSPEnabled || !reflect.DeepEqual(s.LSPServers, old.LSPServers) {
+		// Added or edited custom servers change which installations the
+		// snapshot covers, so its install buttons must follow the new settings.
+		if w.lsp.install != nil && w.lsp.install.epoch != nil {
+			w.refreshLSPInstall(nil)
+		}
 		if s.LSPEnabled {
 			w.startLSP()
 		} else {

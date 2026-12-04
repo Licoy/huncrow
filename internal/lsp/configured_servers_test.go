@@ -62,7 +62,7 @@ func TestManagerConfiguredServers(t *testing.T) {
 			Command: []string{command}, FileTypes: []string{".other"},
 			Env: map[string]string{fakeServerEnv: otherEnv, pathKey: dir},
 		},
-	})
+	}, runtime.GOOS)
 	base := append(os.Environ(), "PATH="+t.TempDir(), inherited+"=manager", changed+"=manager", fakeServerEnv+"=invalid")
 	lua := specs[slices.IndexFunc(specs, func(spec ServerSpec) bool { return spec.Name == "lua" })]
 	if got, err := LookCommand(base, lua); err != nil || got != executable {

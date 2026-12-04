@@ -13,10 +13,25 @@ import (
 	"github.com/Licoy/huncrow/internal/lsp"
 )
 
+// managedPresetIDs lists the presets installed from npm by Huncrow. Keep it
+// in sync with the npm entries in manifest.
+var managedPresetIDs = []string{
+	"astro-language-server",
+	"bash-language-server",
+	"docker-langserver",
+	"intelephense",
+	"svelte-language-server",
+	"vscode-css-language-server",
+	"vscode-html-language-server",
+	"vscode-json-language-server",
+	"vue-language-server",
+	"yaml-language-server",
+}
+
 func TestManifest(t *testing.T) {
 	node, ok := manifest["node"]
-	if len(manifest) != len(lsp.Builtin())+3 || !ok || node.kind != kindArchive {
-		t.Fatal("manifest must include each built-in LSP, Node and the two ACP adapters")
+	if len(manifest) != len(lsp.Builtin())+3+len(managedPresetIDs) || !ok || node.kind != kindArchive {
+		t.Fatal("manifest must include each built-in LSP, Node, the two ACP adapters and the managed presets")
 	}
 	for _, server := range lsp.Builtin() {
 		if _, ok := manifest[server.Name]; !ok {
@@ -50,6 +65,72 @@ func TestManifest(t *testing.T) {
 				t.Errorf("unexpected install kind %d", spec.kind)
 			}
 		})
+	}
+}
+
+func TestManifestManagedPresets(t *testing.T) {
+	presets := make(map[string]lsp.Preset)
+	for _, preset := range lsp.Presets("linux") {
+		presets[preset.ID] = preset
+	}
+	managed := make(map[string]bool, len(managedPresetIDs))
+	for _, id := range managedPresetIDs {
+		managed[id] = true
+		preset, ok := presets[id]
+		if !ok {
+			t.Errorf("managed server %q is not a preset", id)
+			continue
+		}
+		spec, ok := manifest[id]
+		if !ok {
+			t.Errorf("missing manifest entry for managed preset %q", id)
+			continue
+		}
+		if spec.kind != kindNPM || len(spec.packages) == 0 || spec.minNode == "" {
+			t.Errorf("%s must be a complete npm entry: %+v", id, spec)
+		}
+		if !slices.Equal(spec.args, preset.Command[1:]) {
+			t.Errorf("%s args = %q, want the preset's %q", id, spec.args, preset.Command[1:])
+		}
+		if !strings.HasPrefix(spec.entry, "node_modules/") || strings.Contains(spec.entry, `\`) ||
+			!filepath.IsLocal(filepath.FromSlash(spec.entry)) {
+			t.Errorf("%s has an invalid entry %q", id, spec.entry)
+		}
+		found := false
+		for _, pkg := range spec.packages {
+			name := pkg[:strings.LastIndexByte(pkg, '@')]
+			if strings.HasPrefix(spec.entry, "node_modules/"+name+"/") {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%s entry %q is outside its npm packages %q", id, spec.entry, spec.packages)
+		}
+	}
+	for name, spec := range manifest {
+		if spec.kind != kindNPM || managed[name] || isBuiltinManagedNPM(name) || name == "node" {
+			continue
+		}
+		t.Errorf("%s is an npm entry without a managed preset", name)
+	}
+}
+
+func isBuiltinManagedNPM(name string) bool {
+	return name == "pyright" || name == "typescript-language-server" || name == "codex-acp"
+}
+
+func TestInstallerManagedQueries(t *testing.T) {
+	in := New(Options{Root: t.TempDir()})
+	for _, name := range managedPresetIDs {
+		if !in.Handles(name) || !in.NPM(name) {
+			t.Errorf("%s is not reported as an npm package", name)
+		}
+	}
+	if in.Handles("lua-language-server") || in.NPM("lua-language-server") {
+		t.Error("a preset without a manifest entry is reported as managed")
+	}
+	if !in.Handles("gopls") || in.NPM("gopls") {
+		t.Error("gopls must be managed without being an npm package")
 	}
 }
 

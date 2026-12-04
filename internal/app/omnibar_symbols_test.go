@@ -261,7 +261,7 @@ func TestOmnibarSymbolStatesEnclosingAndJump(t *testing.T) {
 
 	// Simulate in-flight loading followed by LSP result notification.
 	w.lsp.mgr = lsp.NewManager(t.TempDir(), nil, nil)
-	w.lsp.specs = lsp.Specs(nil)
+	w.lsp.specs = lsp.Specs(nil, "")
 	t.Cleanup(func() { _ = w.lsp.mgr.Shutdown(t.Context()) })
 	w.lsp.settingsLoaded = true
 	w.lsp.statuses = []lsp.ServerStatus{{Name: "gopls", Languages: []string{"go"}, State: lsp.Ready}}

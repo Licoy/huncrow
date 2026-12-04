@@ -59,7 +59,7 @@ func TestLSPSpecsOverrides(t *testing.T) {
 		"go":      {Command: []string{"/custom/gopls", "-remote=auto"}},
 		"pyright": {Command: []string{"/custom/pyright-langserver", "--stdio"}},
 		"zig":     {Command: []string{"zls"}},
-	})
+	}, "linux")
 	byName := make(map[string]lsp.ServerSpec, len(specs))
 	for _, s := range specs {
 		byName[s.Name] = s

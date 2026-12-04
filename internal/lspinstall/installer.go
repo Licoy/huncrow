@@ -112,6 +112,19 @@ func New(opts Options) *Installer {
 	}
 }
 
+// Handles reports whether the installer has a recipe for name.
+func (in *Installer) Handles(name string) bool {
+	_, ok := in.packages[name]
+	return ok
+}
+
+// NPM reports whether name is installed from npm. Its availability size then
+// only counts a possible portable Node download.
+func (in *Installer) NPM(name string) bool {
+	spec, ok := in.packages[name]
+	return ok && spec.kind == kindNPM
+}
+
 // Available reports support and known download size. npm availability may
 // briefly run Node to check its version.
 func (in *Installer) Available(name string) Availability {

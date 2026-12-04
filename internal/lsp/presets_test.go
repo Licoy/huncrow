@@ -47,7 +47,7 @@ func TestPresets(t *testing.T) {
 					if want, ok := wantLanguages[preset.Language]; ok && !slices.Equal(preset.Languages, want) {
 						t.Errorf("%s language IDs = %q; want %q", preset.Language, preset.Languages, want)
 					}
-					entries[preset.Name] = checkPreset(t, preset, entries)
+					entries[preset.Name] = checkPreset(t, goos, preset, entries)
 				})
 			}
 			for language := range wantLanguages {
@@ -59,7 +59,7 @@ func TestPresets(t *testing.T) {
 	}
 }
 
-func checkPreset(t *testing.T, preset Preset, entries map[string]settings.LSPServer) settings.LSPServer {
+func checkPreset(t *testing.T, goos string, preset Preset, entries map[string]settings.LSPServer) settings.LSPServer {
 	t.Helper()
 	homepage, err := url.Parse(preset.Homepage)
 	if err != nil || homepage.Scheme != "https" || homepage.Hostname() == "" {
@@ -84,7 +84,7 @@ func checkPreset(t *testing.T, preset Preset, entries map[string]settings.LSPSer
 	if status := ValidateServer(preset.Name, "", entry, entries); status != ValidOK {
 		t.Errorf("ValidateServer(%q) = %v; want ValidOK", preset.Name, status)
 	}
-	specs := Specs(map[string]settings.LSPServer{preset.Name: entry})
+	specs := Specs(map[string]settings.LSPServer{preset.Name: entry}, goos)
 	for fileType, want := range preset.FileTypes {
 		file := fileType
 		if strings.HasPrefix(fileType, ".") && fileType != ".bashrc" && fileType != ".bash_profile" {

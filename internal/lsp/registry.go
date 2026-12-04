@@ -40,6 +40,12 @@ type ServerSpec struct {
 	Disabled   bool
 	Builtin    bool // Defined by Builtin.
 	Overridden bool // A built-in server changed by the user's settings.
+	// PresetDefault reports that Command still equals the preset catalog's
+	// command for this platform, so Huncrow may use its managed installation.
+	PresetDefault bool
+	// ProbeCommand detects availability on PATH when Command is a wrapper,
+	// such as a Windows cmd.exe batch shim. Empty means Command.
+	ProbeCommand []string
 
 	configuredFileTypes map[string]struct{}
 }
@@ -100,18 +106,24 @@ func (s ServerSpec) clone() ServerSpec {
 	s.FileTypes = maps.Clone(s.FileTypes)
 	s.Settings = slices.Clone(s.Settings)
 	s.Env = slices.Clone(s.Env)
+	s.ProbeCommand = slices.Clone(s.ProbeCommand)
 	s.configuredFileTypes = maps.Clone(s.configuredFileTypes)
 	return s
 }
 
 // Builtin returns independent copies of the default language server specifications.
 func Builtin() []ServerSpec {
-	return Specs(nil)
+	return Specs(nil, runtime.GOOS)
 }
 
 // Specs returns the built-in servers with user overrides, followed by custom
-// servers in name order. Disabled and incomplete servers are included.
-func Specs(user map[string]settings.LSPServer) []ServerSpec {
+// servers in name order. Disabled and incomplete servers are included. Custom
+// servers whose command equals the preset default for goos are marked
+// PresetDefault; an empty goos uses the current platform.
+func Specs(user map[string]settings.LSPServer, goos string) []ServerSpec {
+	if goos == "" {
+		goos = runtime.GOOS
+	}
 	specs := make([]ServerSpec, len(builtinSpecs))
 	for i, spec := range builtinSpecs {
 		if entry, ok := builtinOverride(spec, user); ok {
@@ -124,19 +136,33 @@ func Specs(user map[string]settings.LSPServer) []ServerSpec {
 	for _, name := range slices.Sorted(maps.Keys(user)) {
 		if !isBuiltinKey(name) {
 			spec := ServerSpec{Name: name, Languages: []string{name}}
-			specs = append(specs, applyServerSettings(spec, user[name]))
+			spec = applyServerSettings(spec, user[name])
+			applyPresetDefaults(&spec, goos)
+			specs = append(specs, spec)
 		}
 	}
 	return specs
 }
 
-// UseInstalled copies specs and applies installed commands to specs that
-// still use the default command from PATH.
+// applyPresetDefaults recognizes a custom server that still uses the preset
+// catalog's command verbatim. Modified commands keep the user's settings.
+func applyPresetDefaults(spec *ServerSpec, goos string) {
+	preset, probe, ok := presetByName(spec.Name, goos)
+	if !ok || spec.Source != SourceUser || !slices.Equal(spec.Command, preset.Command) {
+		return
+	}
+	spec.PresetDefault = true
+	spec.InstallHint = preset.InstallHint
+	spec.ProbeCommand = probe
+}
+
+// UseInstalled copies specs and applies installed commands to specs that use
+// the default command from PATH or an unchanged preset default.
 func UseInstalled(specs []ServerSpec, installed map[string][]string) []ServerSpec {
 	result := slices.Clone(specs)
 	for i, spec := range result {
 		spec = spec.clone()
-		if command := installed[spec.Name]; spec.Source == SourcePath && len(command) != 0 {
+		if command := installed[spec.Name]; len(command) != 0 && (spec.Source == SourcePath || spec.PresetDefault) {
 			spec.Command = slices.Clone(command)
 			spec.Source = SourceInstalled
 		}

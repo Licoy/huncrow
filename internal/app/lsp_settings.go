@@ -53,8 +53,8 @@ type lspServerMenuItem struct {
 	danger   bool
 }
 
-func lspServersMatch(user map[string]settings.LSPServer, matches func(...string) bool) bool {
-	for _, spec := range lsp.Specs(user) {
+func lspServersMatch(user map[string]settings.LSPServer, goos string, matches func(...string) bool) bool {
+	for _, spec := range lsp.Specs(user, goos) {
 		if matches(spec.Name) || matches(spec.Languages...) || matches(slices.Collect(maps.Keys(spec.FileTypes))...) {
 			return true
 		}
@@ -232,12 +232,11 @@ func lspServerIcon(spec lsp.ServerSpec) *ui.SVG {
 }
 
 func lspServerTag(spec lsp.ServerSpec, server lspInstallServer) string {
-	if !spec.Builtin {
-		return locales.LspServerCustom()
-	}
 	var parts []string
 	if spec.Source == lsp.SourceInstalled && server.installed.Version != "" {
 		parts = append(parts, locales.LspInstallManaged(server.installed.Version))
+	} else if !spec.Builtin {
+		return locales.LspServerCustom()
 	}
 	if spec.Overridden {
 		parts = append(parts, locales.LspServerModified())
@@ -292,7 +291,7 @@ func lspServerStatusFor(spec lsp.ServerSpec, server lspInstallServer, job lspIns
 		return lspServerStatusInfo{kind: lspStatusStarting, text: locales.LspServerStarting(), spinner: true}
 	case lsp.Missing:
 		tip := st.Err
-		if spec.Builtin && spec.Source != lsp.SourceUser {
+		if spec.Builtin && spec.Source != lsp.SourceUser || spec.PresetDefault {
 			if reason := lspInstallReasonText(server.available.Reason); reason != "" {
 				tip = reason
 			}
@@ -370,10 +369,11 @@ func lspStatusColor(p *theme.Palette, kind lspStatusKind) ui.Color {
 
 func lspServerMenuItems(spec lsp.ServerSpec, server lspInstallServer, job lspInstallJob) []lspServerMenuItem {
 	busy := job.action != 0
+	managed := spec.Builtin || spec.PresetDefault
 	items := []lspServerMenuItem{
 		{action: lspMenuEdit, disabled: busy},
 	}
-	if spec.Builtin && spec.Source == lsp.SourceInstalled && server.available.Supported && server.update {
+	if managed && spec.Source == lsp.SourceInstalled && server.available.Supported && server.update {
 		items = append(items, lspServerMenuItem{action: lspMenuUpdate, disabled: busy})
 	}
 	if spec.Builtin && spec.Overridden {
@@ -382,7 +382,7 @@ func lspServerMenuItems(spec lsp.ServerSpec, server lspInstallServer, job lspIns
 	items = append(items, lspServerMenuItem{action: lspMenuOutput})
 
 	var danger []lspServerMenuItem
-	if spec.Builtin && spec.Source == lsp.SourceInstalled {
+	if managed && spec.Source == lsp.SourceInstalled {
 		danger = append(danger, lspServerMenuItem{action: lspMenuUninstall, disabled: busy, danger: true})
 	}
 	if !spec.Builtin {

@@ -107,7 +107,7 @@ func (s *lspInstallState) applySnapshot(gen uint64, snapshot lspInstallSnapshot)
 }
 
 func lspInstallActionsFor(spec lsp.ServerSpec, server lspInstallServer, job lspInstallJob) lspInstallAction {
-	if !spec.Builtin {
+	if !spec.Builtin && !spec.PresetDefault {
 		return 0
 	}
 	if job.action != 0 {
@@ -116,7 +116,7 @@ func lspInstallActionsFor(spec lsp.ServerSpec, server lspInstallServer, job lspI
 		}
 		return 0
 	}
-	if spec.Source == lsp.SourceUser {
+	if spec.Source == lsp.SourceUser && !spec.PresetDefault {
 		return 0
 	}
 	if spec.Source == lsp.SourceInstalled {

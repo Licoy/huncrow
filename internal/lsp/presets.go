@@ -3,6 +3,7 @@ package lsp
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 )
 
 // Preset describes a non-builtin language server that the user can install
@@ -35,33 +36,80 @@ func Presets(goos string) []Preset {
 	entries := presetCatalog()
 	presets := make([]Preset, 0, len(entries))
 	for _, entry := range entries {
-		preset := entry.Preset
-		preset.Name = preset.ID
+		preset := entry.forGOOS(goos)
 		preset.InitOptions = slices.Clone(preset.InitOptions)
 		preset.Settings = slices.Clone(preset.Settings)
-		switch goos {
-		case "darwin":
-			preset.InstallHint = entry.macOS
-			if len(entry.macOSCommand) != 0 {
-				preset.Command = entry.macOSCommand
-			}
-		case "linux":
-			preset.InstallHint = entry.linux
-		case "windows":
-			preset.InstallHint = entry.windows
-			if len(entry.windowsCommand) != 0 {
-				preset.Command = entry.windowsCommand
-			}
-		}
 		presets = append(presets, preset)
 	}
 	return presets
 }
 
+func (entry presetEntry) forGOOS(goos string) Preset {
+	preset := entry.Preset
+	preset.Name = preset.ID
+	switch goos {
+	case "darwin":
+		preset.InstallHint = entry.macOS
+		if len(entry.macOSCommand) != 0 {
+			preset.Command = entry.macOSCommand
+		}
+	case "linux":
+		preset.InstallHint = entry.linux
+	case "windows":
+		preset.InstallHint = entry.windows
+		if len(entry.windowsCommand) != 0 {
+			preset.Command = entry.windowsCommand
+		}
+	}
+	return preset
+}
+
+const presetBatchShellPrefix = "NoDefaultCurrentDirectoryInExePath=1&"
+
 // cmd.exe can run batch shims. Set its executable lookup to PATH only so
 // a workspace file cannot shadow the installed launcher.
 func presetBatchCommand(launcher string, args ...string) []string {
-	return append([]string{"cmd.exe", "/d", "/v:off", "/c", "set", "NoDefaultCurrentDirectoryInExePath=1&" + launcher}, args...)
+	return append([]string{"cmd.exe", "/d", "/v:off", "/c", "set", presetBatchShellPrefix + launcher}, args...)
+}
+
+// presetBatchLauncher returns the command inside a presetBatchCommand
+// wrapper. cmd.exe itself always resolves on Windows, so availability must
+// probe the wrapped launcher instead.
+func presetBatchLauncher(command []string) []string {
+	if len(command) < 6 || command[0] != "cmd.exe" || command[4] != "set" {
+		return nil
+	}
+	launcher, ok := strings.CutPrefix(command[5], presetBatchShellPrefix)
+	if !ok || launcher == "" {
+		return nil
+	}
+	return append([]string{launcher}, command[6:]...)
+}
+
+// presetIndex looks presets up by ID without cloning the catalog. Its values
+// share catalog storage and must not be mutated.
+var presetIndex = func() map[string]presetEntry {
+	entries := presetCatalog()
+	index := make(map[string]presetEntry, len(entries))
+	for _, entry := range entries {
+		index[entry.ID] = entry
+	}
+	return index
+}()
+
+// presetByName returns the preset for goos and the command to probe for its
+// availability, which differs from Command on Windows batch wrappers. The
+// preset shares catalog storage and must not be mutated.
+func presetByName(name, goos string) (Preset, []string, bool) {
+	entry, ok := presetIndex[name]
+	if !ok {
+		return Preset{}, nil, false
+	}
+	var probe []string
+	if goos == "windows" && len(entry.windowsCommand) != 0 {
+		probe = presetBatchLauncher(entry.windowsCommand)
+	}
+	return entry.forGOOS(goos), probe, true
 }
 
 // Keep the catalog in Language order. Each call owns all slices and maps.
