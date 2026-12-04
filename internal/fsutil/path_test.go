@@ -2,11 +2,13 @@ package fsutil
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -156,5 +158,44 @@ func assertWithin(t *testing.T, root, path string, want bool) {
 	err := CheckWithin(root, path)
 	if want && err != nil || !want && !errors.Is(err, ErrOutside) {
 		t.Errorf("CheckWithin(%q, %q) = %v, want within = %v", root, path, err, want)
+	}
+}
+
+func TestWithinConcurrentFileCreate(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 200 {
+		target := filepath.Join(root, fmt.Sprintf("item-%d", i))
+		var done atomic.Bool
+		started := make(chan struct{})
+		errCh := make(chan error, 1)
+		go func() {
+			defer close(errCh)
+			within, err := Within(root, target)
+			close(started)
+			if err != nil || !within {
+				errCh <- fmt.Errorf("iteration %d: Within(%q, %q) = (%v, %v), want (true, nil)", i, root, target, within, err)
+				return
+			}
+			for !done.Load() {
+				within, err := Within(root, target)
+				if err != nil || !within {
+					errCh <- fmt.Errorf("iteration %d: Within(%q, %q) = (%v, %v), want (true, nil)", i, root, target, within, err)
+					return
+				}
+			}
+		}()
+		<-started
+		writeErr := os.WriteFile(target, []byte("data"), 0o600)
+		done.Store(true)
+		checkErr := <-errCh
+		if writeErr != nil {
+			t.Fatal(writeErr)
+		}
+		if checkErr != nil {
+			t.Fatal(checkErr)
+		}
 	}
 }

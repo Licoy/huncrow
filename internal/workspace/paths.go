@@ -204,16 +204,29 @@ func resolveExisting(path string) (string, error) {
 		return "", err
 	}
 	candidate := filepath.Join(resolvedParent, name)
-	resolved, err = filepath.EvalSymlinks(candidate)
-	if !errors.Is(err, fs.ErrNotExist) {
-		return resolved, err
+	for range 8 {
+		resolved, err = filepath.EvalSymlinks(candidate)
+		if !errors.Is(err, fs.ErrNotExist) {
+			return resolved, err
+		}
+		info, statErr := os.Lstat(candidate)
+		if errors.Is(statErr, fs.ErrNotExist) {
+			return candidate, nil
+		}
+		if statErr != nil {
+			return "", statErr
+		}
+		if info.Mode()&fs.ModeSymlink != 0 {
+			// Verify the link is genuinely dangling rather than concurrently
+			// created between EvalSymlinks and Lstat.
+			resolved, err = filepath.EvalSymlinks(candidate)
+			if !errors.Is(err, fs.ErrNotExist) {
+				return resolved, err
+			}
+			return "", err
+		}
 	}
-	if _, statErr := os.Lstat(candidate); errors.Is(statErr, fs.ErrNotExist) {
-		return candidate, nil
-	} else if statErr != nil {
-		return "", statErr
-	}
-	return "", err
+	return filepath.EvalSymlinks(candidate)
 }
 
 func resolveTarget(entry string) (string, error) {

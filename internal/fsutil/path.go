@@ -127,17 +127,29 @@ func resolveExistingAncestor(path string) (string, error) {
 	}
 	// A parent traversal can return to the existing part of the tree, where the
 	// next component may be a symlink or a file that cannot act as a directory.
-	resolved, err = filepath.EvalSymlinks(lookup)
-	if !errors.Is(err, fs.ErrNotExist) {
-		return resolved, err
+	for range 8 {
+		resolved, err = filepath.EvalSymlinks(lookup)
+		if !errors.Is(err, fs.ErrNotExist) {
+			return resolved, err
+		}
+		info, statErr := os.Lstat(candidate)
+		if errors.Is(statErr, fs.ErrNotExist) {
+			return candidate, nil
+		}
+		if statErr != nil {
+			return "", statErr
+		}
+		if info.Mode()&fs.ModeSymlink != 0 {
+			// A dangling link is an existing directory entry with an unresolved target.
+			// Re-evaluate once in case the link was created concurrently after EvalSymlinks.
+			resolved, err = filepath.EvalSymlinks(lookup)
+			if !errors.Is(err, fs.ErrNotExist) {
+				return resolved, err
+			}
+			return "", err
+		}
 	}
-	if _, statErr := os.Lstat(candidate); statErr == nil {
-		// A dangling link is an existing directory entry with an unresolved target.
-		return "", err
-	} else if !errors.Is(statErr, fs.ErrNotExist) {
-		return "", statErr
-	}
-	return candidate, nil
+	return filepath.EvalSymlinks(lookup)
 }
 
 // Keep the original component order so a symlink followed by .. is resolved

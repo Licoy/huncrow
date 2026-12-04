@@ -1,7 +1,11 @@
 package workspace
 
 import (
+	"fmt"
+	"os"
+	"path/filepath"
 	"runtime"
+	"sync/atomic"
 	"testing"
 )
 
@@ -38,6 +42,59 @@ func TestInvalidWindowsPathVolumes(t *testing.T) {
 	for _, path := range []string{`C:\work\COM0.txt`, `\\.\NUL`, `\\?\AUX.log`, `\??\NUL:stream`, `\\aux\COM0\AUX.log`, `\\?\UNC\aux\COM0\file:stream`} {
 		if !invalidWindowsPath(path) {
 			t.Errorf("allowed %q", path)
+		}
+	}
+}
+
+func TestCheckedPathsConcurrentFileCreate(t *testing.T) {
+	w, err := Open(t.TempDir(), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.CreateDir("target"); err != nil {
+		t.Fatal(err)
+	}
+	targetDir := filepath.Join(w.Root(), "target")
+	for i := range 200 {
+		name := fmt.Sprintf("item-%d", i)
+		rel := filepath.Join("target", name)
+		want := filepath.Join(targetDir, name)
+		var done atomic.Bool
+		started := make(chan struct{})
+		errCh := make(chan error, 1)
+		go func() {
+			defer close(errCh)
+			entry, target, err := w.checkedPaths(rel)
+			close(started)
+			if err != nil {
+				errCh <- fmt.Errorf("iteration %d: checkedPaths(%q) error = %v", i, rel, err)
+				return
+			}
+			if entry != want || target != want {
+				errCh <- fmt.Errorf("iteration %d: checkedPaths(%q) = (%q, %q), want (%q, %q)", i, rel, entry, target, want, want)
+				return
+			}
+			for !done.Load() {
+				entry, target, err := w.checkedPaths(rel)
+				if err != nil {
+					errCh <- fmt.Errorf("iteration %d: checkedPaths(%q) error = %v", i, rel, err)
+					return
+				}
+				if entry != want || target != want {
+					errCh <- fmt.Errorf("iteration %d: checkedPaths(%q) = (%q, %q), want (%q, %q)", i, rel, entry, target, want, want)
+					return
+				}
+			}
+		}()
+		<-started
+		writeErr := os.WriteFile(want, []byte("data"), 0o600)
+		done.Store(true)
+		checkErr := <-errCh
+		if writeErr != nil {
+			t.Fatal(writeErr)
+		}
+		if checkErr != nil {
+			t.Fatal(checkErr)
 		}
 	}
 }
