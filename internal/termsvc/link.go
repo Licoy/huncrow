@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/wsl"
 )
 
@@ -34,26 +35,36 @@ func IsLinkURL(link string) bool {
 	return strings.HasPrefix(rest, "//") && linkScheme.MatchString(scheme)
 }
 
-// ResolveLink resolves a terminal link to an existing file or directory.
+// ResolveLink resolves a terminal link to an existing local file or directory.
 // Relative paths are tried from cwd first, then from each workspace root.
 func ResolveLink(link, cwd, home string, roots []string) (LinkTarget, bool) {
-	if link == "" || IsLinkURL(link) {
+	return ResolveLinkWithStat(link, cwd, home, roots, fsutil.LocalStyle(), localLinkStat)
+}
+
+// ResolveLinkWithStat resolves a terminal link using the provided PathStyle and
+// stat callback without directly touching the local filesystem. Relative paths
+// are tried from cwd first, then from each workspace root.
+func ResolveLinkWithStat(link, cwd, home string, roots []string, style fsutil.PathStyle, stat func(path string) (isDir, exists bool)) (LinkTarget, bool) {
+	if link == "" || stat == nil || IsLinkURL(link) {
 		return LinkTarget{}, false
 	}
-	target := splitLinkLocation(link)
-	name := wslLinkPath(target.Path, cwd)
-	if len(name) >= 2 && name[0] == '~' && os.IsPathSeparator(name[1]) {
+	target := splitLinkLocationWithStyle(link, style)
+	name := target.Path
+	if !style.IsPOSIX() {
+		name = wslLinkPath(name, cwd)
+	}
+	if hasHomePrefix(name, style) {
 		if home == "" {
 			return LinkTarget{}, false
 		}
-		return statLinkTarget(target, filepath.Join(home, name[2:]))
+		return statLinkTargetWithStyle(target, style.Join(home, name[2:]), style, stat)
 	}
-	if filepath.IsAbs(name) {
-		return statLinkTarget(target, name)
+	if style.IsAbs(name) {
+		return statLinkTargetWithStyle(target, name, style, stat)
 	}
 	for _, base := range append([]string{cwd}, roots...) {
 		if base != "" {
-			if found, ok := statLinkTarget(target, filepath.Join(base, name)); ok {
+			if found, ok := statLinkTargetWithStyle(target, style.Join(base, name), style, stat); ok {
 				return found, true
 			}
 		}
@@ -61,15 +72,29 @@ func ResolveLink(link, cwd, home string, roots []string) (LinkTarget, bool) {
 	return LinkTarget{}, false
 }
 
+func hasHomePrefix(name string, style fsutil.PathStyle) bool {
+	if len(name) < 2 || name[0] != '~' {
+		return false
+	}
+	if style.IsPOSIX() {
+		return name[1] == '/'
+	}
+	return os.IsPathSeparator(name[1])
+}
+
 var linkLocation = regexp.MustCompile(`:([0-9]+)(?::([0-9]+))?$`)
 
 func splitLinkLocation(link string) LinkTarget {
+	return splitLinkLocationWithStyle(link, fsutil.LocalStyle())
+}
+
+func splitLinkLocationWithStyle(link string, style fsutil.PathStyle) LinkTarget {
 	loc := linkLocation.FindStringSubmatch(link)
 	if loc == nil {
 		return LinkTarget{Path: link}
 	}
 	end := len(link) - len(loc[0])
-	if end == 0 || end < len(filepath.VolumeName(link)) {
+	if end == 0 || (!style.IsPOSIX() && end < len(filepath.VolumeName(link))) {
 		return LinkTarget{Path: link}
 	}
 	line, err := strconv.Atoi(loc[1])
@@ -96,14 +121,31 @@ func wslLinkPath(name, cwd string) string {
 	return name
 }
 
-func statLinkTarget(target LinkTarget, name string) (LinkTarget, bool) {
-	absolute, err := filepath.Abs(name)
-	if err != nil {
-		return LinkTarget{}, false
-	}
-	info, err := os.Stat(absolute)
+func localLinkStat(path string) (isDir, exists bool) {
+	info, err := os.Stat(path)
 	if err != nil || (!info.IsDir() && !info.Mode().IsRegular()) {
+		return false, false
+	}
+	return info.IsDir(), true
+}
+
+func statLinkTargetWithStyle(target LinkTarget, name string, style fsutil.PathStyle, stat func(path string) (isDir, exists bool)) (LinkTarget, bool) {
+	var absolute string
+	if style.IsPOSIX() {
+		if !style.IsAbs(name) {
+			return LinkTarget{}, false
+		}
+		absolute = style.Clean(name)
+	} else {
+		var err error
+		absolute, err = filepath.Abs(name)
+		if err != nil {
+			return LinkTarget{}, false
+		}
+	}
+	isDir, exists := stat(absolute)
+	if !exists {
 		return LinkTarget{}, false
 	}
-	return LinkTarget{Path: absolute, Line: target.Line, Column: target.Column, IsDir: info.IsDir()}, true
+	return LinkTarget{Path: absolute, Line: target.Line, Column: target.Column, IsDir: isDir}, true
 }

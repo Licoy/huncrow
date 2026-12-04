@@ -2,6 +2,7 @@
 package session
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -15,6 +16,7 @@ import (
 	"syscall"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/remoteuri"
 	"github.com/Licoy/huncrow/internal/workspace"
 )
 
@@ -129,26 +131,61 @@ type GitLog struct {
 // Load reads a workspace snapshot, dropping tabs whose files have disappeared.
 // Missing and corrupt snapshots return an empty state for root.
 func Load(dir, root string) (State, error) {
-	return loadState(dir, root, func(t Tab) bool { return pathMissing(t.Path) })
+	if remoteuri.IsSSH(root) {
+		return loadState(dir, root, func([]Tab) func(Tab) bool {
+			return func(Tab) bool { return false }
+		})
+	}
+	return loadState(dir, root, func([]Tab) func(Tab) bool {
+		return func(t Tab) bool { return pathMissing(t.Path) }
+	})
 }
 
 // LoadWorkspace checks restored paths only within the original workspace scope.
 func LoadWorkspace(dir string, ws *workspace.Workspace) (State, error) {
-	return loadState(dir, ws.Root(), func(t Tab) bool {
-		if t.External {
-			return pathMissing(t.Path)
+	return LoadWorkspaceContext(context.Background(), dir, ws)
+}
+
+// LoadWorkspaceContext checks restored paths within the workspace scope using
+// StatBatch (and StatExternal for remote external tabs) without calling FileRoot.
+func LoadWorkspaceContext(ctx context.Context, dir string, ws *workspace.Workspace) (State, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return loadState(dir, ws.ID(), func(tabs []Tab) func(Tab) bool {
+		var wsPaths []string
+		for _, t := range tabs {
+			if !t.External {
+				wsPaths = append(wsPaths, t.Path)
+			}
 		}
-		files, name, err := ws.FileRoot(t.Path)
-		if err != nil {
-			return true
+		var stats map[string]workspace.FileStat
+		var batchErr error
+		if len(wsPaths) > 0 {
+			stats, batchErr = ws.StatBatch(ctx, wsPaths)
 		}
-		defer files.Close()
-		info, err := files.Stat(name)
-		return err != nil || !info.Mode().IsRegular()
+		style := ws.Style()
+		return func(t Tab) bool {
+			if t.External {
+				if ws.IsRemote() {
+					if !style.IsAbs(t.Path) {
+						return true
+					}
+					st, err := ws.StatExternal(ctx, t.Path)
+					return err != nil || !st.Exists || !st.IsRegular
+				}
+				return pathMissing(t.Path)
+			}
+			if batchErr != nil {
+				return true
+			}
+			st, ok := stats[t.Path]
+			return !ok || !st.Exists || !st.IsRegular
+		}
 	})
 }
 
-func loadState(dir, root string, missing func(Tab) bool) (State, error) {
+func loadState(dir, root string, missingFor func([]Tab) func(Tab) bool) (State, error) {
 	empty := State{Root: root, Version: stateVersion, Active: [2]int{-1, -1}}
 	path, err := stateFilePath(dir, root, runtime.GOOS)
 	if err != nil {
@@ -169,7 +206,7 @@ func loadState(dir, root string, missing func(Tab) bool) (State, error) {
 	if loaded == nil {
 		return empty, fmt.Errorf("%w: %s: expected a JSON object", ErrCorrupt, path)
 	}
-	state.dropMissingTabs(missing)
+	state.dropMissingTabs(missingFor(state.Tabs))
 	state.deduplicateExpanded()
 	return state, nil
 }
@@ -193,6 +230,13 @@ func Delete(dir, root string) error {
 }
 
 func stateFilePath(dir, root, goos string) (string, error) {
+	if target, ok := remoteuri.Parse(root); ok {
+		sum := sha256.Sum256([]byte(target.URI()))
+		return filepath.Join(dir, "workspaces", hex.EncodeToString(sum[:8])+".json"), nil
+	}
+	if strings.HasPrefix(strings.ToLower(root), "ssh://") {
+		return "", fmt.Errorf("session: invalid SSH workspace URI %q", root)
+	}
 	root, err := fsutil.Abs(root)
 	if err != nil {
 		return "", err

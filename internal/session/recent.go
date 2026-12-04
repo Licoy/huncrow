@@ -8,11 +8,30 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/remoteuri"
 )
+
+func normalizeWorkspaceRoot(root string) (string, error) {
+	if target, ok := remoteuri.Parse(root); ok {
+		return target.URI(), nil
+	}
+	if strings.HasPrefix(strings.ToLower(root), "ssh://") {
+		return "", fmt.Errorf("session: invalid SSH workspace URI %q", root)
+	}
+	return fsutil.Abs(root)
+}
+
+func equalWorkspaceRoot(a, b string) bool {
+	if remoteuri.IsSSH(a) || remoteuri.IsSSH(b) {
+		return remoteuri.Equal(a, b)
+	}
+	return fsutil.EqualPath(a, b)
+}
 
 // RecentLimit is the maximum number of workspaces kept in the recent list.
 const RecentLimit = 20
@@ -36,6 +55,10 @@ func Recent(dir string) []RecentEntry {
 		return nil
 	}
 	for i := range entries {
+		if remoteuri.IsSSH(entries[i].Path) {
+			entries[i].Missing = false
+			continue
+		}
 		entries[i].Missing = pathMissing(entries[i].Path)
 	}
 	return entries
@@ -43,7 +66,7 @@ func Recent(dir string) []RecentEntry {
 
 // AddRecent moves a workspace to the front of the recent list.
 func AddRecent(dir, root string) error {
-	path, err := fsutil.Abs(root)
+	path, err := normalizeWorkspaceRoot(root)
 	if err != nil {
 		return err
 	}
@@ -101,7 +124,7 @@ func MergeRecent(dir string, entries []RecentEntry) (int, error) {
 		if candidates[i].Path == "" {
 			return 0, errors.New("session: recent entry has no path")
 		}
-		absolute, err := fsutil.Abs(candidates[i].Path)
+		absolute, err := normalizeWorkspaceRoot(candidates[i].Path)
 		if err != nil {
 			return 0, err
 		}
@@ -133,13 +156,13 @@ func MergeRecent(dir string, entries []RecentEntry) (int, error) {
 
 func containsRecent(entries []RecentEntry, path string) bool {
 	return slices.ContainsFunc(entries, func(entry RecentEntry) bool {
-		return fsutil.EqualPath(entry.Path, path)
+		return equalWorkspaceRoot(entry.Path, path)
 	})
 }
 
 // RemoveRecent removes a workspace from the recent list if it is present.
 func RemoveRecent(dir, root string) error {
-	path, err := fsutil.Abs(root)
+	path, err := normalizeWorkspaceRoot(root)
 	if err != nil {
 		return err
 	}
@@ -192,6 +215,6 @@ func readRecent(dir string) ([]RecentEntry, error) {
 
 func withoutRecent(entries []RecentEntry, absolutePath string) []RecentEntry {
 	return slices.DeleteFunc(entries, func(entry RecentEntry) bool {
-		return fsutil.EqualPath(entry.Path, absolutePath)
+		return equalWorkspaceRoot(entry.Path, absolutePath)
 	})
 }

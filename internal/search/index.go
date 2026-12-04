@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/workspace"
 )
@@ -19,6 +20,8 @@ var errIndexFull = errors.New("search: file index is full")
 
 type IndexOptions struct {
 	Workspace      *workspace.Workspace
+	PathStyle      fsutil.PathStyle // Optional lexical path style; zero falls back to Workspace.Style() or LocalStyle().
+	Remote         RemoteBackend    // Optional remote backend; bypasses local os.OpenRoot when set.
 	Exclude        []string
 	UseIgnoreFiles bool
 	Git            string
@@ -37,10 +40,13 @@ type FileMatch struct {
 
 // Index is a concurrent-safe workspace file index.
 type Index struct {
-	root    string
-	list    listOptions
-	max     int
-	initErr error
+	root       string
+	style      fsutil.PathStyle
+	remote     RemoteBackend
+	remoteOpts IndexOptions
+	list       listOptions
+	max        int
+	initErr    error
 
 	write    sync.Mutex // Serializes a refresh with workspace change batches.
 	resolved string
@@ -53,7 +59,21 @@ type Index struct {
 }
 
 func NewIndex(root string, o IndexOptions) *Index {
-	absolute, rootErr := filepath.Abs(root)
+	style := resolvePathStyle(o.PathStyle, o.Workspace)
+	var absolute string
+	var rootErr error
+	if o.Remote != nil || (o.Workspace != nil && o.Workspace.IsRemote()) || style.IsPOSIX() {
+		if root == "" && o.Workspace != nil {
+			root = o.Workspace.Root()
+		}
+		if root == "" || !style.IsAbs(root) {
+			rootErr = fmt.Errorf("search: remote index root %q must be absolute", root)
+		} else {
+			absolute = style.Clean(root)
+		}
+	} else {
+		absolute, rootErr = filepath.Abs(root)
+	}
 	exclude, globErr := compileGlobs(o.Exclude)
 	maxFiles := o.MaxFiles
 	var limitErr error
@@ -63,10 +83,21 @@ func NewIndex(root string, o IndexOptions) *Index {
 	if maxFiles == 0 {
 		maxFiles = defaultMaxFiles
 	}
+	optsCopy := o
+	optsCopy.PathStyle = style
+	optsCopy.Exclude = slices.Clone(o.Exclude)
+	optsCopy.Env = slices.Clone(o.Env)
+	optsCopy.MaxFiles = maxFiles
 	return &Index{
-		root: absolute, max: maxFiles, initErr: errors.Join(rootErr, globErr, limitErr),
-		list:  listOptions{exclude: exclude, useIgnoreFiles: o.UseIgnoreFiles, git: o.Git, gitBin: o.GitBin, trust: o.GitTrust, workspaceOnly: o.WorkspaceOnly, workspace: o.Workspace, env: slices.Clone(o.Env)},
-		files: make(map[string]int), dirty: true,
+		root:       absolute,
+		style:      style,
+		remote:     o.Remote,
+		remoteOpts: optsCopy,
+		max:        maxFiles,
+		initErr:    errors.Join(rootErr, globErr, limitErr),
+		list:       listOptions{exclude: exclude, useIgnoreFiles: o.UseIgnoreFiles, git: o.Git, gitBin: o.GitBin, trust: o.GitTrust, workspaceOnly: o.WorkspaceOnly, workspace: o.Workspace, env: slices.Clone(o.Env)},
+		files:      make(map[string]int),
+		dirty:      true,
 	}
 }
 
@@ -79,6 +110,30 @@ func (ix *Index) Refresh(ctx context.Context) error {
 	}
 	if ix.initErr != nil {
 		return ix.initErr
+	}
+	if ix.remote != nil {
+		paths, truncated, err := ix.remote.IndexSnapshot(ctx, ix.root, ix.remoteOpts)
+		if err != nil {
+			return err
+		}
+		files := make(map[string]int, min(len(paths), ix.max))
+		for _, rel := range paths {
+			if !validListedPathForStyle(rel, ix.style) || ix.list.exclude.matchesPath(rel, false) {
+				continue
+			}
+			if err := addIndexedFile(files, rel, ix.max); errors.Is(err, errIndexFull) {
+				truncated = true
+				break
+			}
+		}
+		ix.mu.Lock()
+		defer ix.mu.Unlock()
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		ix.resolved = ix.root
+		ix.files, ix.dirty, ix.truncated = files, false, truncated
+		return nil
 	}
 	ws, err := searchWorkspace(ix.root, ix.list.workspace)
 	if err != nil {

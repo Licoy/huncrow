@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Licoy/huncrow/internal/document"
+	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/workspace"
 )
@@ -25,6 +26,8 @@ const (
 
 type Query struct {
 	Workspace                       *workspace.Workspace // Optional open workspace identity.
+	PathStyle                       fsutil.PathStyle     // Optional lexical path style; zero falls back to Workspace.Style() or LocalStyle().
+	Remote                          RemoteBackend        // Optional remote search backend; bypasses local filesystem walking when set.
 	Pattern                         string
 	Regex, CaseSensitive, WholeWord bool
 	Include, Exclude                []string
@@ -85,6 +88,19 @@ func Run(ctx context.Context, root string, q Query, emit func(FileResult)) (Summ
 	if err != nil {
 		return Summary{}, err
 	}
+	if q.Remote != nil {
+		targetRoot := root
+		if q.Workspace != nil && q.Workspace.Root() != "" {
+			targetRoot = q.Workspace.Root()
+		} else if targetRoot != "" {
+			targetRoot = resolvePathStyle(q.PathStyle, q.Workspace).Clean(targetRoot)
+		}
+		summary, err := q.Remote.Run(ctx, targetRoot, q, emit)
+		if summary.Duration == 0 {
+			summary.Duration = time.Since(start)
+		}
+		return summary, err
+	}
 	o.workspace, err = searchWorkspace(root, q.Workspace)
 	if err != nil {
 		return Summary{}, err
@@ -134,10 +150,11 @@ func searchConfig(q Query) (searchOptions, error) {
 	if limit == 0 {
 		limit = defaultMaxResults
 	}
+	style := resolvePathStyle(q.PathStyle, q.Workspace)
 	return searchOptions{
 		matcher: m, include: include, filter: len(q.Include) > 0,
 		list: listOptions{exclude: exclude, useIgnoreFiles: q.UseIgnoreFiles, git: q.Git, gitBin: q.GitBin, trust: q.GitTrust, workspaceOnly: q.WorkspaceOnly, env: q.Env},
-		load: load, limit: limit, overlay: newOverlayIndex(q.Overlay),
+		load: load, limit: limit, overlay: newOverlayIndex(q.Overlay, style),
 	}, nil
 }
 
