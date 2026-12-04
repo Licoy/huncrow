@@ -303,12 +303,12 @@ func (g *gitState) orderedOpenRepos() []*repoState {
 	return ordered
 }
 
-// read reads the status and the last commit of repo. It runs in the
-// background.
+// read reads the status (including ignored paths for the file tree) and the
+// last commit of repo. It runs in the background.
 func (rs *repoState) read(ctx context.Context, repo *gitx.Repo) statusResult {
 	rs.refreshPending.Store(false)
 	r := statusResult{seq: rs.seq.Add(1)}
-	r.st, r.err = repo.Status(ctx)
+	r.st, r.err = repo.StatusWithOptions(ctx, gitx.StatusOptions{IncludeIgnored: true})
 	if r.err == nil {
 		r.last, r.lastErr = repo.LastCommit(ctx)
 		if op := r.st.Operation; op.Kind == gitx.OpRebase && op.Onto != "" {
@@ -823,20 +823,22 @@ func (rs *repoState) indexStatusData() {
 	}
 }
 
-// rebuildTreeMarks merges file and directory marks across all open
-// repositories for the file tree view. For an open submodule, the parent
-// repository's submodule entry only marks the submodule directory when its
-// recorded commit changed (or conflicted); working-tree edits inside the
-// submodule bubble up from the submodule's own status.
+// rebuildTreeMarks merges file marks, directory marks, and Git-ignored paths
+// across all open repositories for the file tree view. For an open submodule,
+// the parent repository's submodule entry only marks the submodule directory
+// when its recorded commit changed (or conflicted); working-tree edits inside
+// the submodule bubble up from the submodule's own status.
 func (g *gitState) rebuildTreeMarks() {
 	open := g.openRepoStates()
 	repos := open
-	if len(repos) == 0 && g.repoState != nil && len(g.repoState.status.Files) > 0 {
+	if len(repos) == 0 && g.repoState != nil && (len(g.repoState.status.Files) > 0 || len(g.repoState.status.Ignored) > 0) {
 		repos = []*repoState{g.repoState}
 	}
 	if len(repos) == 0 {
 		g.treeMarks = nil
 		g.treeDirs = nil
+		g.treeIgnored = nil
+		g.treeRepoRoots = nil
 		return
 	}
 	openRoots := make(map[string]bool, len(open)*2)
@@ -853,8 +855,27 @@ func (g *gitState) rebuildTreeMarks() {
 			}
 		}
 	}
+	repoOwners := make(map[string]*repoState, len(repos)*2)
+	repoRoots := make(map[string]bool, len(repos)*2)
+	recordRepoRoot := func(root string, rs *repoState) {
+		if k := repoStateKey(root); k != "" {
+			repoOwners[k] = rs
+			repoRoots[k] = true
+		}
+	}
+	for _, rs := range repos {
+		if wsBase, repoBase := rs.pathAnchor(); wsBase != "" && repoBase == "." {
+			recordRepoRoot(wsBase, rs)
+		}
+		recordRepoRoot(rs.real, rs)
+		recordRepoRoot(rs.target.Root, rs)
+		if rs.repo != nil {
+			recordRepoRoot(rs.repo.Root(), rs)
+		}
+	}
 	marks := map[string]gitMark{}
 	dirs := map[string]markKind{}
+	ignored := map[string]bool{}
 	for _, rs := range repos {
 		wsRoot := ""
 		if rs.wsRoot != "" {
@@ -886,9 +907,61 @@ func (g *gitState) rebuildTreeMarks() {
 			marks[abs] = m
 			bubbleDirMark(dirs, filepath.Dir(abs), wsRoot, m.kind)
 		}
+		for _, raw := range rs.status.Ignored {
+			rel := strings.TrimSuffix(raw, "/")
+			if rel == "" || rel == "." {
+				continue
+			}
+			var abs string
+			if wsRoot != "" && rs.sub != "" && rs.sub != "." {
+				if _, ok := cutRelPrefix(rs.sub, rel); ok {
+					abs = wsRoot
+				} else {
+					abs = rs.absPath(rel)
+					if _, ok := relWithin(wsRoot, abs); !ok {
+						continue
+					}
+				}
+			} else {
+				abs = rs.absPath(rel)
+				if wsRoot != "" {
+					if _, ok := relWithin(wsRoot, abs); !ok {
+						continue
+					}
+				}
+			}
+			if claimedByOtherRepo(abs, rs, repoOwners) {
+				continue
+			}
+			if k := repoStateKey(abs); k != "" {
+				ignored[k] = true
+			}
+		}
 	}
 	g.treeMarks = marks
 	g.treeDirs = dirs
+	if len(ignored) > 0 {
+		g.treeIgnored = ignored
+	} else {
+		g.treeIgnored = nil
+	}
+	g.treeRepoRoots = repoRoots
+}
+
+func claimedByOtherRepo(abs string, owner *repoState, repoOwners map[string]*repoState) bool {
+	if abs == "" || len(repoOwners) == 0 {
+		return false
+	}
+	for d := filepath.Clean(abs); ; {
+		if found, ok := repoOwners[repoStateKey(d)]; ok {
+			return found != owner
+		}
+		parent := filepath.Dir(d)
+		if parent == d {
+			return false
+		}
+		d = parent
+	}
 }
 
 func (g *gitState) treeFileMark(path string) gitMark {
@@ -903,6 +976,30 @@ func (g *gitState) treeDirMark(path string) markKind {
 		return g.treeDirs[path]
 	}
 	return g.dirs[path]
+}
+
+// treeIsIgnored reports whether path or any ancestor directory within its
+// owning open repository is matched by Git ignore rules. Ancestor lookup stops
+// at open repository roots so a parent repository's ignore rule never bleeds
+// into an open nested repository or dims that nested repository's root.
+func (g *gitState) treeIsIgnored(path string) bool {
+	if path == "" || len(g.treeIgnored) == 0 {
+		return false
+	}
+	for cur := filepath.Clean(path); ; {
+		key := repoStateKey(cur)
+		if g.treeRepoRoots[key] {
+			return false
+		}
+		if g.treeIgnored[key] {
+			return true
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return false
+		}
+		cur = parent
+	}
 }
 
 // rebuildActiveRows rebuilds the active repository's flat row list.

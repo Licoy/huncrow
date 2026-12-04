@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -188,4 +189,186 @@ func readGitStatus(t *testing.T, repo *Repo) Status {
 		t.Fatal(err)
 	}
 	return status
+}
+
+func TestParseStatusRecordsSeparateIgnored(t *testing.T) {
+	input := strings.Join([]string{
+		"# branch.head main",
+		"1 .M N... 100644 100644 100644 abc def tracked.go",
+		"? fresh.txt",
+		"! dist/",
+		"! app.log",
+		"! /",
+		"",
+	}, "\x00")
+	got, err := parseStatusRecords([]byte(input), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantFiles := []FileStatus{
+		{Path: "tracked.go", Index: '.', Worktree: 'M'},
+		{Path: "fresh.txt", Index: '?', Worktree: '?'},
+	}
+	wantIgnored := []string{"dist", "app.log"}
+	if !reflect.DeepEqual(got.Files, wantFiles) {
+		t.Fatalf("Files = %+v; want %+v", got.Files, wantFiles)
+	}
+	if !reflect.DeepEqual(got.Ignored, wantIgnored) {
+		t.Fatalf("Ignored = %+v; want %+v", got.Ignored, wantIgnored)
+	}
+}
+
+func TestStatusWithOptionsIgnored(t *testing.T) {
+	repo := newTestRepo(t)
+	writeFile := func(rel, content string) {
+		t.Helper()
+		full := filepath.Join(repo.Root(), filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	makeDir := func(rel string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(repo.Root(), filepath.FromSlash(rel)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	writeFile(".gitignore", strings.Join([]string{
+		"dist/",
+		"build",
+		"empty_ign/",
+		"*.log",
+		"forced_dir/",
+		"partial/*",
+		"!partial/keep.txt",
+		"*.d/",
+		"!keep.d/",
+		"中文目录/sub_ign/",
+		"",
+	}, "\n"))
+	writeFile("dist/sub/bundle.js", "console.log(1)\n")
+	writeFile("build/out/app.o", "bin\n")
+	makeDir("empty_ign")
+	writeFile("logs_only/app.log", "log\n")
+	writeFile("forced_dir/tracked.txt", "v1\n")
+	writeFile("forced_dir/ignored.txt", "ign\n")
+	writeFile("forced_dir/nested/deep.txt", "deep\n")
+	writeFile("partial/keep.txt", "keep\n")
+	writeFile("partial/drop.txt", "drop\n")
+	makeDir("drop.d")
+	writeFile("keep.d/ok.txt", "ok\n")
+	writeFile("sub/.gitignore", "local_ign/\n*.tmp\n")
+	writeFile("sub/local_ign/cache.dat", "c\n")
+	writeFile("sub/a.tmp", "t\n")
+	writeFile("tracked_ign.log", "v1\n")
+	writeFile("normal.txt", "n\n")
+	writeFile("中文 空格 [1].log", "zh\n")
+	writeFile("中文目录/sub_ign/a.txt", "zh\n")
+
+	infoDir := filepath.Join(repo.CommonDir(), "info")
+	if err := os.MkdirAll(infoDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(infoDir, "exclude"), []byte("excluded_by_info.txt\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	writeFile("excluded_by_info.txt", "e\n")
+
+	repoGit(t, repo, "add", ".gitignore", "normal.txt", "sub/.gitignore", "partial/keep.txt")
+	repoGit(t, repo, "add", "-f", "tracked_ign.log", "forced_dir/tracked.txt")
+	repoGit(t, repo, "commit", "-q", "-m", "initial")
+
+	// Modify force-tracked ignored files to verify they stay in Files and out of Ignored.
+	writeFile("tracked_ign.log", "v2\n")
+	writeFile("forced_dir/tracked.txt", "v2\n")
+
+	defaultStatus := readGitStatus(t, repo)
+	if len(defaultStatus.Ignored) != 0 {
+		t.Fatalf("Status().Ignored = %v; want empty", defaultStatus.Ignored)
+	}
+	for _, f := range defaultStatus.Files {
+		if f.Index == '!' || f.Worktree == '!' {
+			t.Fatalf("Status().Files unexpectedly contains ignored entry %+v", f)
+		}
+	}
+
+	got, err := repo.StatusWithOptions(t.Context(), StatusOptions{IncludeIgnored: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got.Files, defaultStatus.Files) {
+		t.Fatalf("StatusWithOptions Files = %+v; want %+v", got.Files, defaultStatus.Files)
+	}
+	for _, f := range got.Files {
+		if f.Index == '!' || f.Worktree == '!' {
+			t.Fatalf("StatusWithOptions Files must not include ignored entry %+v", f)
+		}
+	}
+
+	gotIgnored := slices.Clone(got.Ignored)
+	slices.Sort(gotIgnored)
+	wantIgnored := []string{
+		"build",
+		"dist",
+		"drop.d",
+		"empty_ign",
+		"excluded_by_info.txt",
+		"forced_dir/ignored.txt",
+		"forced_dir/nested",
+		"logs_only/app.log",
+		"partial/drop.txt",
+		"sub/a.tmp",
+		"sub/local_ign",
+		"中文 空格 [1].log",
+		"中文目录/sub_ign",
+	}
+	slices.Sort(wantIgnored)
+	if !reflect.DeepEqual(gotIgnored, wantIgnored) {
+		t.Fatalf("StatusWithOptions Ignored =\n  %q\nwant\n  %q", gotIgnored, wantIgnored)
+	}
+}
+
+func TestStatusWithOptionsIgnoredUnbornHead(t *testing.T) {
+	repo := newTestRepo(t)
+	writeFile := func(rel, content string) {
+		t.Helper()
+		full := filepath.Join(repo.Root(), filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFile(".gitignore", "sub_ign/\n*.tmp\n")
+	writeFile("untracked_parent/sub_ign/deep.txt", "1\n")
+	writeFile("notes.tmp", "2\n")
+	writeFile("readme.md", "hello\n")
+
+	got, err := repo.StatusWithOptions(t.Context(), StatusOptions{IncludeIgnored: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Head != "" {
+		t.Fatalf("unborn Head = %q; want empty", got.Head)
+	}
+	gotIgnored := slices.Clone(got.Ignored)
+	slices.Sort(gotIgnored)
+	wantIgnored := []string{"notes.tmp", "untracked_parent/sub_ign"}
+	if !reflect.DeepEqual(gotIgnored, wantIgnored) {
+		t.Fatalf("unborn Ignored = %q; want %q", gotIgnored, wantIgnored)
+	}
+	var filePaths []string
+	for _, f := range got.Files {
+		filePaths = append(filePaths, f.Path)
+	}
+	slices.Sort(filePaths)
+	wantFiles := []string{".gitignore", "readme.md"}
+	if !reflect.DeepEqual(filePaths, wantFiles) {
+		t.Fatalf("unborn Files = %q; want %q", filePaths, wantFiles)
+	}
 }

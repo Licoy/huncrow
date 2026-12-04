@@ -147,9 +147,11 @@ type gitState struct {
 	repoForCacheActiveRepo *gitx.Repo
 	ignoredRepos           []string
 
-	// Merged file-tree marks across all open repositories (main thread only).
-	treeMarks map[string]gitMark
-	treeDirs  map[string]markKind
+	// Merged file-tree marks and ignored paths across all open repositories (main thread only).
+	treeMarks     map[string]gitMark
+	treeDirs      map[string]markKind
+	treeIgnored   map[string]bool
+	treeRepoRoots map[string]bool
 
 	// Synchronized branch divergence state across participating repositories (main thread only).
 	branchSync branchSyncSummary
@@ -589,8 +591,8 @@ func (w *Workbench) closeRepo() {
 
 // watchGitDir refreshes the status as the Git directory changes: HEAD,
 // the index and the other files at the top of the worktree's own (GitDir),
-// and the refs and packed-refs of the shared one (CommonDir), which differ
-// in a linked worktree.
+// the refs, packed-refs, and info/exclude of the shared one (CommonDir), which
+// differ in a linked worktree.
 func (w *Workbench) watchGitDir(rs *repoState) {
 	watch := w.opts.Watcher
 	if watch == nil || rs == nil || rs.repo == nil || rs.sched == nil || rs.repo.GitDir() == "" {
@@ -600,10 +602,17 @@ func (w *Workbench) watchGitDir(rs *repoState) {
 	type dirWatch struct {
 		dir       string
 		recursive bool
+		history   bool
 	}
-	dirs := []dirWatch{{repo.GitDir(), false}, {filepath.Join(repo.CommonDir(), "refs"), true}}
-	if repo.CommonDir() != repo.GitDir() {
-		dirs = append(dirs, dirWatch{repo.CommonDir(), false})
+	dirs := []dirWatch{{repo.GitDir(), false, true}}
+	if common := repo.CommonDir(); common != "" {
+		dirs = append(dirs,
+			dirWatch{filepath.Join(common, "refs"), true, true},
+			dirWatch{filepath.Join(common, "info"), false, false},
+		)
+		if common != repo.GitDir() {
+			dirs = append(dirs, dirWatch{common, false, true})
+		}
 	}
 	for _, o := range dirs {
 		go func() {
@@ -620,7 +629,7 @@ func (w *Workbench) watchGitDir(rs *repoState) {
 				if slices.ContainsFunc(events, func(e workspace.WatchEvent) bool {
 					return !strings.HasSuffix(e.Path, ".lock")
 				}) {
-					if slices.ContainsFunc(events, func(e workspace.WatchEvent) bool {
+					if o.history && slices.ContainsFunc(events, func(e workspace.WatchEvent) bool {
 						if strings.HasSuffix(e.Path, ".lock") {
 							return false
 						}

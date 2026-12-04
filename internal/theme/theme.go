@@ -499,7 +499,9 @@ const (
 	// ScrimAlpha dims the window behind a dialog, in the shadow color.
 	ScrimAlpha float32 = 0.28
 	// TreeDotAlpha fades the dot of a folder of the tree with changes.
-	TreeDotAlpha            float32 = 0.6
+	TreeDotAlpha float32 = 0.6
+	// TreeIgnoredIconAlpha dims file and folder icons for Git-ignored entries in the file tree.
+	TreeIgnoredIconAlpha    float32 = 0.55
 	DialogWidth             float32 = 420
 	GitWideDialogWidth      float32 = 760
 	GitPushListHeight       float32 = 200
@@ -920,6 +922,10 @@ func hex(c ui.Color) string { return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
 
 // BlameAgeAlpha grades annotation backgrounds from newest to oldest.
 var BlameAgeAlpha = [...]float32{0.14, 0.09, 0.05}
+
+// TreeIgnored returns the muted text color for Git-ignored files and folders
+// in the file tree.
+func (p *Palette) TreeIgnored() ui.Color { return p.Text3 }
 
 // MinimapSlider returns the resting viewport slider color for minimap and diff overview.
 func (p *Palette) MinimapSlider() ui.Color { return p.Text3.Alpha(MinimapSliderAlpha) }

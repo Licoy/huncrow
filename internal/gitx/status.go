@@ -33,25 +33,48 @@ type FileStatus struct {
 	SubmoduleState      SubmoduleState // Valid when Submodule is true.
 }
 
-// Status is a working-tree snapshot. Treat Files as immutable while sharing it.
+// Status is a working-tree snapshot. Treat Files and Ignored as immutable while
+// sharing it.
 type Status struct {
-	Branch, Upstream  string
-	Head              string
-	Ahead, Behind     int
-	Detached          bool
-	Files             []FileStatus
+	Branch, Upstream string
+	Head             string
+	Ahead, Behind    int
+	Detached         bool
+	Files            []FileStatus
+	// Ignored holds repository-relative slash paths matched by Git ignore rules
+	// (with any trailing directory slash trimmed). It is populated only when
+	// requested via StatusWithOptions.
+	Ignored           []string
 	Merging, Rebasing bool
 	Operation         Operation
 }
 
+// StatusOptions configures how Repo.StatusWithOptions queries Git.
+// It can be shared by value between goroutines.
+type StatusOptions struct {
+	// IncludeIgnored asks Git to report ignored files and collapsed ignored
+	// directories in Status.Ignored using --ignored=matching.
+	IncludeIgnored bool
+}
+
 // Status reports branch state and working-tree changes without updating the index.
 func (r *Repo) Status(ctx context.Context) (Status, error) {
+	return r.StatusWithOptions(ctx, StatusOptions{})
+}
+
+// StatusWithOptions reports branch state and working-tree changes without
+// updating the index, optionally including ignored paths in Status.Ignored.
+func (r *Repo) StatusWithOptions(ctx context.Context, opts StatusOptions) (Status, error) {
 	options := commandOptions{env: []string{"GIT_OPTIONAL_LOCKS=0"}}
-	out, err := r.runWith(ctx, options, "status", "--porcelain=v2", "-z", "--branch", "--ahead-behind", "--untracked-files=all")
+	args := []string{"status", "--porcelain=v2", "-z", "--branch", "--ahead-behind", "--untracked-files=all"}
+	if opts.IncludeIgnored {
+		args = append(args, "--ignored=matching")
+	}
+	out, err := r.runWith(ctx, options, args...)
 	if err != nil {
 		return Status{}, err
 	}
-	status, err := parseStatus(out)
+	status, err := parseStatusRecords(out, opts.IncludeIgnored)
 	if err != nil {
 		return Status{}, err
 	}
@@ -70,6 +93,10 @@ func (r *Repo) Status(ctx context.Context) (Status, error) {
 }
 
 func parseStatus(out []byte) (Status, error) {
+	return parseStatusRecords(out, false)
+}
+
+func parseStatusRecords(out []byte, separateIgnored bool) (Status, error) {
 	var status Status
 	rest := string(out)
 	for rest != "" {
@@ -87,6 +114,12 @@ func parseStatus(out []byte) (Status, error) {
 		file, err := parseFileStatus(entry)
 		if err != nil {
 			return Status{}, err
+		}
+		if entry[0] == '!' && separateIgnored {
+			if ignored := strings.TrimSuffix(file.Path, "/"); ignored != "" {
+				status.Ignored = append(status.Ignored, ignored)
+			}
+			continue
 		}
 		if entry[0] == '2' {
 			file.OrigPath, rest, ok = strings.Cut(rest, "\x00")

@@ -383,22 +383,28 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 	}
 	row.Cursor(ui.CursorPointer)
 	row.Children(func() {
-		ui.Image(c, fileicons.Lookup(e.Name, e.IsDir, open)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
-		name := ui.Text(c, e.Name).SingleLine().MinWidth(0).Shrink(1)
 		mark, kind := w.git.treeFileMark(path), markNone
 		if e.IsDir {
 			kind = w.git.treeDirMark(path)
 		} else {
 			kind = mark.kind
 		}
-		if kind != markNone && !e.IsDir {
-			name.TextColor(markColor(p, kind))
+		rowKind := kind
+		if e.IsDir && rowKind == markNone {
+			rowKind = mark.kind
 		}
-		if w.selectedPath() == path {
-			name.TextColor(p.AccentText).FontWeight(theme.WeightSemibold)
-		}
+		dirty := false
 		if tab := w.tabFor(path); tab != nil && tab.dirty() {
-			name.TextColor(p.AccentText)
+			dirty = true
+		}
+		style := resolveTreeRowStyle(p, e.IsDir, rowKind, w.git.treeIsIgnored(path), w.selectedPath() == path, dirty)
+		img := ui.Image(c, fileicons.Lookup(e.Name, e.IsDir, open)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+		if style.dimIcon {
+			img.Opacity(theme.TreeIgnoredIconAlpha)
+		}
+		name := ui.Text(c, e.Name).SingleLine().MinWidth(0).Shrink(1).TextColor(style.textColor)
+		if style.bold {
+			name.FontWeight(theme.WeightSemibold)
 		}
 		switch {
 		case e.IsDir && kind != markNone:
@@ -452,6 +458,42 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 	}
 	itemPath := path
 	w.contextMenu(row, func() []menuEntry { return w.liveTreeRowMenu(itemPath) })
+}
+
+type treeRowStyle struct {
+	textColor ui.Color
+	bold      bool
+	dimIcon   bool
+}
+
+// resolveTreeRowStyle computes a file-tree row's text color, weight, and icon
+// dimming with clear, non-conflicting precedence (lowest to highest):
+//  1. Default text (p.Text) and full-opacity icon.
+//  2. Git-ignored (ignored && kind == markNone): muted text (p.TreeIgnored())
+//     and dimmed icon.
+//  3. Git status (kind != markNone): overrides ignored; files take their Git
+//     status color, directories keep p.Text (with a trailing status dot), and
+//     icons stay full opacity.
+//  4. Selected row: p.AccentText + semibold; icon stays dimmed when ignored
+//     without a Git status mark.
+//  5. Dirty unsaved editor tab: p.AccentText.
+func resolveTreeRowStyle(p *theme.Palette, isDir bool, kind markKind, ignored, selected, dirty bool) treeRowStyle {
+	st := treeRowStyle{textColor: p.Text}
+	if ignored && kind == markNone {
+		st.textColor = p.TreeIgnored()
+		st.dimIcon = true
+	}
+	if kind != markNone && !isDir {
+		st.textColor = markColor(p, kind)
+	}
+	if selected {
+		st.textColor = p.AccentText
+		st.bold = true
+	}
+	if dirty {
+		st.textColor = p.AccentText
+	}
+	return st
 }
 
 // treeInput is the input of a name typed in a row: Enter, or leaving it,
