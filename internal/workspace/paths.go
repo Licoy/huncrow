@@ -14,7 +14,7 @@ import (
 
 // checkedPaths validates both the directory entry and its resolved target.
 // Keeping the entry lets callers rename, copy, or trash an in-root link itself.
-func (w *Workspace) checkedPaths(path string) (entry, target string, err error) {
+func (w *localBackend) checkedPaths(path string) (entry, target string, err error) {
 	absolute, err := w.absolute(path)
 	if err != nil {
 		return "", "", err
@@ -46,12 +46,12 @@ func (w *Workspace) checkedPaths(path string) (entry, target string, err error) 
 	return entry, target, nil
 }
 
-func (w *Workspace) checkedPath(path string) (string, error) {
+func (w *localBackend) checkedPath(path string) (string, error) {
 	entry, _, err := w.checkedPaths(path)
 	return entry, err
 }
 
-func (w *Workspace) checkedRelative(path string) (string, error) {
+func (w *localBackend) checkedRelative(path string) (string, error) {
 	entry, err := w.checkedPath(path)
 	if err != nil {
 		return "", err
@@ -59,7 +59,7 @@ func (w *Workspace) checkedRelative(path string) (string, error) {
 	return filepath.Rel(w.root, entry)
 }
 
-func (w *Workspace) absolute(path string) (string, error) {
+func (w *localBackend) absolute(path string) (string, error) {
 	// Check the original components before any path resolution can remove them.
 	if invalidWindowsPath(path) {
 		return "", outsidePath(path)
@@ -137,7 +137,7 @@ func outsidePath(path string) error {
 
 // inside uses filesystem identity when an ancestor only matches by case.
 // EqualPath alone also folds case on case-sensitive macOS and Windows volumes.
-func (w *Workspace) inside(path string) (string, error) {
+func (w *localBackend) inside(path string) (string, error) {
 	for current := path; ; current = filepath.Dir(current) {
 		if current == w.root {
 			return w.rebasePath(current, path)
@@ -157,7 +157,7 @@ func (w *Workspace) inside(path string) (string, error) {
 	}
 }
 
-func (w *Workspace) rebasePath(ancestor, path string) (string, error) {
+func (w *localBackend) rebasePath(ancestor, path string) (string, error) {
 	rel, err := filepath.Rel(ancestor, path)
 	if err != nil {
 		return "", err

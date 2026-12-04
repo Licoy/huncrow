@@ -225,6 +225,10 @@ func checkWriteAccess(destination string, readOnly bool, err error) error {
 	return nil
 }
 
+func lockSaveDirectory(dir *os.File) (func() error, error) {
+	return fsutil.LockDirectory(dir)
+}
+
 func resolveSaveParent(path string) (string, error) {
 	parent, name := filepath.Split(path)
 	if name == "" {

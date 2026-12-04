@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
@@ -13,7 +14,10 @@ import (
 )
 
 // Rename moves one entry to an unoccupied name.
-func (w *Workspace) Rename(from, to string) error {
+func (w *localBackend) Rename(ctx context.Context, from, to string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
@@ -44,7 +48,7 @@ func (w *Workspace) Rename(from, to string) error {
 	return w.renameEntry(files, source, target)
 }
 
-func (w *Workspace) renameEntry(files *os.Root, from, to string) error {
+func (w *localBackend) renameEntry(files *os.Root, from, to string) error {
 	target, err := files.Lstat(to)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -165,16 +169,19 @@ func requireVacant(files *os.Root, path string) error {
 }
 
 // Move relocates entries into dstDir. Successful paths retain input order.
-func (w *Workspace) Move(srcs []string, dstDir string) ([]string, error) {
-	return w.transfer(srcs, dstDir, false)
+func (w *localBackend) Move(ctx context.Context, srcs []string, dstDir string) ([]string, error) {
+	return w.transfer(ctx, srcs, dstDir, false)
 }
 
 // Copy copies entries into dstDir, adding copy suffixes on name conflicts.
-func (w *Workspace) Copy(srcs []string, dstDir string) ([]string, error) {
-	return w.transfer(srcs, dstDir, true)
+func (w *localBackend) Copy(ctx context.Context, srcs []string, dstDir string) ([]string, error) {
+	return w.transfer(ctx, srcs, dstDir, true)
 }
 
-func (w *Workspace) transfer(srcs []string, dstDir string, copyFiles bool) ([]string, error) {
+func (w *localBackend) transfer(ctx context.Context, srcs []string, dstDir string, copyFiles bool) ([]string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
@@ -212,7 +219,7 @@ func (w *Workspace) transfer(srcs []string, dstDir string, copyFiles bool) ([]st
 	return paths, errors.Join(errs...)
 }
 
-func (w *Workspace) transferOne(files *os.Root, path, dst string, copyFiles bool) (string, error) {
+func (w *localBackend) transferOne(files *os.Root, path, dst string, copyFiles bool) (string, error) {
 	source, err := w.checkedRelative(path)
 	if err != nil {
 		return "", err

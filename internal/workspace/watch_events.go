@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-func (w *Workspace) watchChanges(dir string, events []WatchEvent, hintsOnly bool) []Change {
+func (w *localBackend) watchChanges(dir string, events []WatchEvent, hintsOnly bool) []Change {
 	changes := make([]Change, 0, len(events))
 	seen := make(map[string]struct{}, len(events))
 	for i := len(events) - 1; i >= 0; i-- {
@@ -27,7 +27,7 @@ func (w *Workspace) watchChanges(dir string, events []WatchEvent, hintsOnly bool
 	return changes
 }
 
-func (w *Workspace) watchChange(dir string, event WatchEvent) (Change, bool) {
+func (w *localBackend) watchChange(dir string, event WatchEvent) (Change, bool) {
 	if event.Op < Created || event.Op > Hint {
 		return Change{}, false
 	}
@@ -55,7 +55,7 @@ func (w *Workspace) watchChange(dir string, event WatchEvent) (Change, bool) {
 	return change, true
 }
 
-func (w *Workspace) watchEventPath(dir, rel string, isDir bool) (string, bool, bool) {
+func (w *localBackend) watchEventPath(dir, rel string, isDir bool) (string, bool, bool) {
 	if !localWatchPath(rel) {
 		return "", false, false
 	}
@@ -64,7 +64,7 @@ func (w *Workspace) watchEventPath(dir, rel string, isDir bool) (string, bool, b
 	return abs, ignored, err == nil
 }
 
-func (w *Workspace) ignoreWatchPath(dir, rel string, isDir bool) bool {
+func (w *localBackend) ignoreWatchPath(dir, rel string, isDir bool) bool {
 	if !localWatchPath(rel) {
 		return true
 	}
@@ -87,7 +87,7 @@ func localWatchPath(rel string) bool {
 	return !strings.HasPrefix(rel, "\\") && (len(rel) < 2 || rel[1] != ':')
 }
 
-func (w *Workspace) watchEntry(input string, isDir bool) (string, bool, error) {
+func (w *localBackend) watchEntry(input string, isDir bool) (string, bool, error) {
 	absolute, err := w.absolute(input)
 	if err != nil {
 		return "", false, err
@@ -110,7 +110,7 @@ func (w *Workspace) watchEntry(input string, isDir bool) (string, bool, error) {
 	return entry, ignored, nil
 }
 
-func (w *Workspace) watchIgnored(abs string, isDir bool) bool {
+func (w *localBackend) watchIgnored(abs string, isDir bool) bool {
 	rel, err := filepath.Rel(w.root, abs)
 	rel = filepath.ToSlash(rel)
 	return err != nil || rel == ".." || strings.HasPrefix(rel, "../") ||

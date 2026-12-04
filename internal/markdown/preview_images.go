@@ -11,7 +11,6 @@ import (
 	_ "image/png"
 	"io"
 	"math"
-	"path/filepath"
 	"strings"
 	"sync"
 
@@ -19,7 +18,6 @@ import (
 	_ "golang.org/x/image/webp"
 	"golang.org/x/text/encoding/charmap"
 
-	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/workspace"
 )
 
@@ -91,7 +89,7 @@ func (p *PreviewImages) Load(source string, use func(image.Image)) error {
 	if err := p.ctx.Err(); err != nil {
 		return err
 	}
-	data, err := readPreviewImage(p.ws, path)
+	data, err := readPreviewImage(p.ctx, p.ws, path)
 	if err != nil {
 		return err
 	}
@@ -110,7 +108,7 @@ func (p *PreviewImages) Load(source string, use func(image.Image)) error {
 }
 
 func (p *PreviewImages) decode(path string, data []byte) (image.Image, error) {
-	if strings.EqualFold(filepath.Ext(path), ".svg") {
+	if strings.EqualFold(p.ws.Style().Ext(path), ".svg") {
 		if p.parseSVG == nil {
 			return nil, errors.New("markdown: no SVG preview parser")
 		}
@@ -215,23 +213,13 @@ func (p *PreviewImages) reserve(requests, bytes, pixels int) error {
 	return nil
 }
 
-func readPreviewImage(ws *workspace.Workspace, path string) (_ []byte, err error) {
-	root, name, err := ws.FileRoot(path)
+func readPreviewImage(ctx context.Context, ws *workspace.Workspace, path string) ([]byte, error) {
+	res, err := ws.ReadFile(ctx, path, workspace.ReadFileOptions{MaxSize: previewImageBytes})
 	if err != nil {
 		return nil, err
 	}
-	defer func() { err = errors.Join(err, root.Close()) }()
-	file, info, err := fsutil.OpenRegular(root, name)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { err = errors.Join(err, file.Close()) }()
-	if info.Size() > previewImageBytes {
+	if res.TooLarge {
 		return nil, ErrPreviewImageLimit
 	}
-	data, err := io.ReadAll(io.LimitReader(file, previewImageBytes+1))
-	if len(data) > previewImageBytes {
-		return nil, ErrPreviewImageLimit
-	}
-	return data, err
+	return res.Data, nil
 }

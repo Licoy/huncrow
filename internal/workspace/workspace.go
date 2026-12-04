@@ -1,16 +1,14 @@
-// Package workspace provides file operations scoped to a workspace directory.
+// Package workspace provides file operations scoped to a local or remote workspace directory.
 package workspace
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
-	"runtime"
 	"slices"
-	"sync"
-	"syscall"
+	"strings"
 	"time"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
@@ -54,262 +52,454 @@ type Options struct {
 	Watcher    WatchFunc
 }
 
-// Workspace represents an existing directory. Its methods are safe for
-// concurrent use.
+// Workspace represents an open local or remote workspace directory.
+// Its methods are safe for concurrent use.
 type Workspace struct {
-	root       string
-	info       fs.FileInfo
-	globs      []excludeGlob
-	trasher    Trasher
-	quarantine recovery.QuarantineFunc
-	watcher    WatchFunc
+	id      string
+	root    string
+	remote  bool
+	style   fsutil.PathStyle
+	globs   []excludeGlob
+	backend Backend
+	local   *localBackend // Non-nil only for local workspaces.
 
-	mu    sync.RWMutex
-	watch watchState
+	remoteWatch remoteWatchState
 }
 
-// Open initializes a workspace rooted at an existing directory.
+// Open initializes a local workspace rooted at an existing directory.
 func Open(root string, o Options) (*Workspace, error) {
-	if invalidWindowsPath(root) {
-		return nil, outsidePath(root)
-	}
-	absolute, err := fsutil.Abs(root)
+	local, err := openLocalBackend(root, o)
 	if err != nil {
 		return nil, err
 	}
-	resolved, err := filepath.EvalSymlinks(absolute)
-	if err != nil {
-		return nil, err
+	return &Workspace{
+		id:      local.root,
+		root:    local.root,
+		remote:  false,
+		style:   fsutil.LocalStyle(),
+		globs:   local.globs,
+		backend: local,
+		local:   local,
+	}, nil
+}
+
+// OpenRemote initializes a remote workspace backed by backend using the given
+// canonical workspace identifier, remote root path, and path style.
+func OpenRemote(id, remoteRoot string, style fsutil.PathStyle, backend Backend, o Options) (*Workspace, error) {
+	if id == "" {
+		return nil, errors.New("workspace: remote workspace requires an id")
 	}
-	if invalidWindowsPath(resolved) {
-		return nil, outsidePath(resolved)
+	if remoteRoot == "" {
+		return nil, errors.New("workspace: remote workspace requires a root path")
 	}
-	info, err := statWorkspaceRoot(resolved)
-	if err != nil {
-		return nil, err
+	if strings.IndexByte(remoteRoot, 0) >= 0 || !style.IsAbs(remoteRoot) {
+		return nil, fmt.Errorf("workspace: remote root %q must be an absolute path", remoteRoot)
 	}
-	if !info.IsDir() {
-		return nil, &fs.PathError{Op: "open workspace", Path: resolved, Err: syscall.ENOTDIR}
+	if backend == nil {
+		return nil, errors.New("workspace: remote workspace requires a backend")
 	}
 	globs, err := compileExcludes(o.Exclude)
 	if err != nil {
 		return nil, err
 	}
-	quarantine := o.Quarantine
-	if quarantine == nil && recovery.Enabled {
-		quarantine = recovery.Quarantine
-	}
-	return &Workspace{root: resolved, info: info, globs: globs, trasher: o.Trasher,
-		quarantine: quarantine, watcher: o.Watcher}, nil
+	cleanRoot := style.Clean(remoteRoot)
+	return &Workspace{
+		id:      id,
+		root:    cleanRoot,
+		remote:  true,
+		style:   style,
+		globs:   globs,
+		backend: backend,
+	}, nil
 }
 
-func statWorkspaceRoot(path string) (fs.FileInfo, error) {
-	if runtime.GOOS != "windows" {
-		return os.Stat(path)
-	}
-	// Windows os.Stat can defer reading the file ID until os.SameFile.
-	// Read it from the open handle now so replacing the path cannot change it.
-	file, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	info, err := file.Stat()
-	return info, errors.Join(err, file.Close())
-}
+// ID returns the workspace identifier: Root() for local workspaces, or the
+// canonical remote identifier (e.g. ssh://<authority>/<path>) for remote ones.
+func (w *Workspace) ID() string { return w.id }
 
-// Root returns the resolved absolute workspace root.
+// Root returns the resolved absolute workspace root path in the workspace's PathStyle.
 func (w *Workspace) Root() string { return w.root }
 
-func (w *Workspace) openRoot() (*os.Root, error) {
-	files, err := os.OpenRoot(w.root)
-	if err != nil {
-		return nil, err
+// IsRemote reports whether w is backed by a remote backend.
+func (w *Workspace) IsRemote() bool { return w.remote }
+
+// Style returns the lexical path style used by w.
+func (w *Workspace) Style() fsutil.PathStyle { return w.style }
+
+// FileRoot resolves a local workspace path without following links outside the root.
+// The caller closes the returned root. name is the relative resolved target.
+// On remote workspaces, FileRoot returns an error wrapping errors.ErrUnsupported.
+func (w *Workspace) FileRoot(path string) (*os.Root, string, error) {
+	if w.local == nil {
+		return nil, "", fmt.Errorf("workspace: FileRoot is unavailable on remote workspace %q: %w", w.id, errors.ErrUnsupported)
 	}
-	info, err := files.Stat(".")
-	if err == nil && !os.SameFile(w.info, info) {
-		err = outsidePath(w.root)
-	}
-	if err != nil {
-		return nil, errors.Join(err, files.Close())
-	}
-	return files, nil
+	return w.local.fileRoot(path)
 }
 
 // List returns the visible entries in a directory, sorted with directories first.
 func (w *Workspace) List(dir string) ([]Entry, error) {
-	w.mu.RLock()
-	defer w.mu.RUnlock()
-
-	entryRel, err := w.fileRelative(dir)
+	if !w.remote {
+		return w.backend.List(context.Background(), dir)
+	}
+	absDir, relDir, err := w.remoteResolvePath(dir)
 	if err != nil {
 		return nil, err
 	}
-	entryRel = filepath.Clean(entryRel)
-	files, targetRel, err := w.FileRoot(dir)
+	entries, err := w.backend.List(context.Background(), absDir)
 	if err != nil {
 		return nil, err
 	}
-	defer files.Close()
-	if w.excludedInput(dir, true) || w.excluded(filepath.ToSlash(entryRel), true) || w.excluded(filepath.ToSlash(targetRel), true) {
-		if err := requireDirectory(files, targetRel); err != nil {
-			return nil, err
-		}
+	relSlash := w.style.ToSlash(relDir)
+	if excludedByGlobs(w.globs, relSlash, true) {
 		return []Entry{}, nil
 	}
-	return w.listEntries(files, entryRel, targetRel)
-}
-
-func (w *Workspace) listEntries(files *os.Root, entryRel, targetRel string) ([]Entry, error) {
-	entries, err := fs.ReadDir(files.FS(), filepath.ToSlash(targetRel))
-	if err != nil {
-		return nil, err
-	}
 	result := make([]Entry, 0, len(entries))
-	for _, child := range entries {
-		name := child.Name()
-		if w.excludedChild(entryRel, targetRel, name, child.IsDir()) {
+	for _, entry := range entries {
+		childRel := entry.Name
+		if relSlash != "." && relSlash != "" {
+			childRel = relSlash + "/" + entry.Name
+		}
+		if excludedByGlobs(w.globs, childRel, entry.IsDir) {
 			continue
 		}
-		entry, err := w.listEntry(files, entryRel, targetRel, name)
-		if err != nil {
-			return nil, err
+		if entry.Path == "" {
+			entry.Path = w.style.Join(absDir, entry.Name)
 		}
-		if !entry.IsSymlink || !entry.IsDir || !w.excludedChild(entryRel, targetRel, name, true) {
-			result = append(result, entry)
-		}
+		result = append(result, entry)
 	}
 	slices.SortFunc(result, compareEntries)
 	return result, nil
 }
 
-func (w *Workspace) listEntry(files *os.Root, entryRel, targetRel, name string) (Entry, error) {
-	rel := filepath.Join(targetRel, name)
-	info, err := files.Lstat(rel)
-	if err != nil {
-		return Entry{}, err
-	}
-	entry := Entry{
-		Name: name, Path: filepath.Join(w.root, entryRel, name),
-		IsDir: info.IsDir(), IsSymlink: info.Mode()&fs.ModeSymlink != 0,
-		Size: info.Size(), ModTime: info.ModTime(),
-	}
-	if entry.IsSymlink {
-		target, err := w.resolveFile(files, rel)
-		if err == nil {
-			var targetInfo fs.FileInfo
-			targetInfo, err = files.Stat(target)
-			if err == nil {
-				entry.IsDir = targetInfo.IsDir()
-			}
-		}
-		switch {
-		case err == nil:
-		case errors.Is(err, ErrOutsideWorkspace):
-			entry.Outside = true
-		case !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, syscall.ENOTDIR):
-			return Entry{}, err
-		}
-	}
-	return entry, nil
-}
-
 // CreateFile creates an empty file and any missing parent directories.
 func (w *Workspace) CreateFile(path string) error {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-
-	rel, err := w.checkedRelative(path)
+	if !w.remote {
+		return w.backend.CreateFile(context.Background(), path)
+	}
+	abs, _, err := w.remoteResolvePath(path)
 	if err != nil {
 		return err
 	}
-	files, err := w.openRoot()
-	if err != nil {
-		return err
-	}
-	defer files.Close()
-	if err := files.MkdirAll(filepath.Dir(rel), 0o777); err != nil {
-		return err
-	}
-	if err := requireVacant(files, rel); err != nil {
-		return err
-	}
-
-	file, err := files.OpenFile(rel, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
-	if err != nil {
-		return existingError(err)
-	}
-	return file.Close()
+	return w.backend.CreateFile(context.Background(), abs)
 }
 
 // CreateDir creates a directory and any missing parents.
 func (w *Workspace) CreateDir(path string) error {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-
-	rel, err := w.checkedRelative(path)
+	if !w.remote {
+		return w.backend.CreateDir(context.Background(), path)
+	}
+	abs, _, err := w.remoteResolvePath(path)
 	if err != nil {
 		return err
 	}
-	files, err := w.openRoot()
-	if err != nil {
-		return err
-	}
-	defer files.Close()
-	if err := files.MkdirAll(filepath.Dir(rel), 0o777); err != nil {
-		return err
-	}
-	if err := requireVacant(files, rel); err != nil {
-		return err
-	}
-	return existingError(files.Mkdir(rel, 0o777))
+	return w.backend.CreateDir(context.Background(), abs)
 }
 
-// Trash moves each valid path to Windows recovery or the configured trasher.
-func (w *Workspace) Trash(paths []string) error {
-	w.mu.Lock()
-	defer w.mu.Unlock()
+// Rename moves one entry to an unoccupied name.
+func (w *Workspace) Rename(from, to string) error {
+	if !w.remote {
+		return w.backend.Rename(context.Background(), from, to)
+	}
+	absFrom, _, err := w.remoteResolvePath(from)
+	if err != nil {
+		return err
+	}
+	absTo, _, err := w.remoteResolvePath(to)
+	if err != nil {
+		return err
+	}
+	return w.backend.Rename(context.Background(), absFrom, absTo)
+}
 
+// Move relocates entries into dstDir. Successful paths retain input order.
+func (w *Workspace) Move(srcs []string, dstDir string) ([]string, error) {
+	if !w.remote {
+		return w.backend.Move(context.Background(), srcs, dstDir)
+	}
+	return w.remoteTransfer(srcs, dstDir, false)
+}
+
+// Copy copies entries into dstDir, adding copy suffixes on name conflicts.
+func (w *Workspace) Copy(srcs []string, dstDir string) ([]string, error) {
+	if !w.remote {
+		return w.backend.Copy(context.Background(), srcs, dstDir)
+	}
+	return w.remoteTransfer(srcs, dstDir, true)
+}
+
+func (w *Workspace) remoteTransfer(srcs []string, dstDir string, copyFiles bool) ([]string, error) {
+	action := "move"
+	if copyFiles {
+		action = "copy"
+	}
+	absDst, _, err := w.remoteResolvePath(dstDir)
+	if err != nil {
+		return nil, fmt.Errorf("%s to %q: %w", action, dstDir, err)
+	}
+	valid := make([]string, 0, len(srcs))
 	var errs []error
-	var recoveryDir string
-	for _, path := range paths {
-		item, err := w.trashOne(path)
-		if item.ID != "" {
-			recoveryDir = filepath.Dir(filepath.Dir(item.Payload))
+	for _, src := range srcs {
+		absSrc, _, serr := w.remoteResolvePath(src)
+		if serr != nil {
+			errs = append(errs, fmt.Errorf("%s %q: %w", action, src, serr))
+			continue
 		}
-		if err != nil {
-			errs = append(errs, fmt.Errorf("trash %q: %w", path, err))
+		valid = append(valid, absSrc)
+	}
+	var moved []string
+	if len(valid) > 0 {
+		var berr error
+		if copyFiles {
+			moved, berr = w.backend.Copy(context.Background(), valid, absDst)
+		} else {
+			moved, berr = w.backend.Move(context.Background(), valid, absDst)
+		}
+		if berr != nil {
+			errs = append(errs, berr)
 		}
 	}
-	if len(errs) > 0 && recoveryDir != "" {
-		errs = append(errs, fmt.Errorf("workspace: moved entries are recoverable in %s", recoveryDir))
+	return moved, errors.Join(errs...)
+}
+
+// Trash moves each valid path to trash (or permanently deletes on remote backends).
+func (w *Workspace) Trash(paths []string) error {
+	if !w.remote {
+		return w.backend.Trash(context.Background(), paths)
+	}
+	valid := make([]string, 0, len(paths))
+	var errs []error
+	for _, p := range paths {
+		abs, _, err := w.remoteResolvePath(p)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("trash %q: %w", p, err))
+			continue
+		}
+		valid = append(valid, abs)
+	}
+	if len(valid) > 0 {
+		if err := w.backend.Trash(context.Background(), valid); err != nil {
+			errs = append(errs, err)
+		}
 	}
 	return errors.Join(errs...)
 }
 
-func (w *Workspace) trashOne(path string) (_ recovery.Item, err error) {
-	rel, err := w.checkedRelative(path)
+// Readme returns the path of the README file at the workspace root, in any
+// case of its name, or "" when it has none.
+func (w *Workspace) Readme() string {
+	return w.backend.Readme(context.Background())
+}
+
+// ReadFile reads a regular file inside the workspace with size, media, and
+// read-only probing performed on the backend.
+func (w *Workspace) ReadFile(ctx context.Context, path string, opts ReadFileOptions) (FileReadResult, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return FileReadResult{}, err
+	}
+	opts, err := normalizeReadFileOptions(opts)
 	if err != nil {
-		return recovery.Item{}, err
+		return FileReadResult{}, err
 	}
-	if w.quarantine == nil && w.trasher == nil {
-		return recovery.Item{}, errors.New("workspace: trash is unavailable")
+	if !w.remote {
+		return w.backend.ReadFile(ctx, path, opts)
 	}
-	files, err := w.openRoot()
+	abs, _, err := w.remoteResolvePath(path)
 	if err != nil {
-		return recovery.Item{}, err
+		return FileReadResult{}, err
 	}
-	info, statErr := files.Lstat(rel)
-	if w.quarantine != nil {
-		defer func() { err = errors.Join(err, files.Close()) }()
-		if statErr != nil {
-			return recovery.Item{}, statErr
+	return w.backend.ReadFile(ctx, abs, opts)
+}
+
+// StatFile returns metadata for a file or directory inside the workspace.
+func (w *Workspace) StatFile(ctx context.Context, path string) (FileStat, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return FileStat{}, err
+	}
+	if !w.remote {
+		return w.backend.StatFile(ctx, path)
+	}
+	abs, _, err := w.remoteResolvePath(path)
+	if err != nil {
+		return FileStat{}, err
+	}
+	return w.backend.StatFile(ctx, abs)
+}
+
+// StatBatch returns metadata for multiple paths in one backend operation.
+// Keys in the returned map correspond to the requested input paths.
+// Missing or out-of-workspace paths are returned with Exists == false.
+func (w *Workspace) StatBatch(ctx context.Context, paths []string) (map[string]FileStat, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if !w.remote {
+		return w.backend.StatBatch(ctx, paths)
+	}
+	result := make(map[string]FileStat, len(paths))
+	if len(paths) == 0 {
+		return result, nil
+	}
+	query := make([]string, 0, len(paths))
+	// Map each normalized query path back to all original caller inputs.
+	byAbs := make(map[string][]string, len(paths))
+	for _, p := range paths {
+		abs, _, err := w.remoteResolvePath(p)
+		if err != nil {
+			result[p] = FileStat{Path: p}
+			continue
 		}
-		return w.quarantine(files, rel, info)
+		if _, seen := byAbs[abs]; !seen {
+			query = append(query, abs)
+		}
+		byAbs[abs] = append(byAbs[abs], p)
 	}
-	if err := errors.Join(statErr, files.Close()); err != nil {
-		return recovery.Item{}, err
+	if len(query) == 0 {
+		return result, nil
 	}
-	return recovery.Item{}, w.trasher.Trash(filepath.Join(w.root, rel))
+	stats, err := w.backend.StatBatch(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	for abs, originals := range byAbs {
+		st := stats[abs]
+		for _, orig := range originals {
+			if !st.Exists {
+				result[orig] = FileStat{Path: orig}
+			} else {
+				result[orig] = st
+			}
+		}
+	}
+	return result, nil
+}
+
+// CheckFile compares a workspace file against expect on the backend (computing
+// SHA-256 remotely when needed without transferring file contents).
+func (w *Workspace) CheckFile(ctx context.Context, path string, expect FileStamp) (FileCheckResult, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return FileCheckResult{State: FileModified}, err
+	}
+	if !w.remote {
+		return w.backend.CheckFile(ctx, path, expect)
+	}
+	abs, _, err := w.remoteResolvePath(path)
+	if err != nil {
+		return FileCheckResult{State: FileModified}, err
+	}
+	return w.backend.CheckFile(ctx, abs, expect)
+}
+
+// WriteFile atomically writes data to a workspace file with conflict and
+// permission checks performed on the backend.
+func (w *Workspace) WriteFile(ctx context.Context, path string, data []byte, expect *FileStamp, opts WriteFileOptions) (FileStamp, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return FileStamp{}, err
+	}
+	if !w.remote {
+		return w.backend.WriteFile(ctx, path, data, expect, opts)
+	}
+	abs, _, err := w.remoteResolvePath(path)
+	if err != nil {
+		return FileStamp{}, err
+	}
+	return w.backend.WriteFile(ctx, abs, data, expect, opts)
+}
+
+// ReadExternal reads a read-only file outside the workspace root when the
+// backend implements ExternalBackend (e.g. remote standard library files).
+func (w *Workspace) ReadExternal(ctx context.Context, path string, opts ReadFileOptions) (FileReadResult, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return FileReadResult{}, err
+	}
+	ext, ok := w.backend.(ExternalBackend)
+	if !ok {
+		return FileReadResult{}, fmt.Errorf("workspace: external file access unavailable: %w", errors.ErrUnsupported)
+	}
+	if path == "" || strings.IndexByte(path, 0) >= 0 || !w.style.IsAbs(path) {
+		return FileReadResult{}, fmt.Errorf("workspace: external path %q must be absolute: %w", path, fs.ErrInvalid)
+	}
+	opts, err := normalizeReadFileOptions(opts)
+	if err != nil {
+		return FileReadResult{}, err
+	}
+	res, err := ext.ReadExternal(ctx, w.style.Clean(path), opts)
+	if err != nil {
+		return FileReadResult{}, err
+	}
+	res.ReadOnly = true
+	res.Target = ""
+	return res, nil
+}
+
+// StatExternal returns read-only metadata for a file outside the workspace root
+// when the backend implements ExternalBackend.
+func (w *Workspace) StatExternal(ctx context.Context, path string) (FileStat, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return FileStat{}, err
+	}
+	ext, ok := w.backend.(ExternalBackend)
+	if !ok {
+		return FileStat{}, fmt.Errorf("workspace: external file access unavailable: %w", errors.ErrUnsupported)
+	}
+	if path == "" || strings.IndexByte(path, 0) >= 0 || !w.style.IsAbs(path) {
+		return FileStat{}, fmt.Errorf("workspace: external path %q must be absolute: %w", path, fs.ErrInvalid)
+	}
+	st, err := ext.StatExternal(ctx, w.style.Clean(path))
+	if err != nil {
+		return FileStat{}, err
+	}
+	st.ReadOnly = true
+	st.Target = ""
+	return st, nil
+}
+
+// Watch starts a background subscription that delivers batches serially.
+// Only one call can be active at a time.
+func (w *Workspace) Watch(ctx context.Context, fn func([]Change)) error {
+	if !w.remote {
+		return w.backend.Watch(ctx, fn)
+	}
+	return w.remoteWatchStart(ctx, fn)
+}
+
+// WatchDirs replaces the directory set used when recursive watching degrades.
+func (w *Workspace) WatchDirs(dirs []string) {
+	if !w.remote {
+		w.backend.WatchDirs(dirs)
+		return
+	}
+	w.remoteWatchDirs(dirs)
+}
+
+// Close stops watching and releases backend resources.
+// It can be called from a callback. A callback already in progress may finish
+// after Close returns.
+func (w *Workspace) Close() error {
+	if !w.remote {
+		return w.backend.Close()
+	}
+	return w.remoteClose()
 }
 
 func existingError(err error) error {

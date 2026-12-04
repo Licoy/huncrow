@@ -3,6 +3,7 @@ package document
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -10,9 +11,10 @@ import (
 	"io/fs"
 	"math"
 	"os"
-	"path/filepath"
 	"strings"
 	"syscall"
+
+	"github.com/Licoy/huncrow/internal/fsutil"
 )
 
 const (
@@ -80,10 +82,11 @@ type Doc struct {
 
 // LoadOptions controls text decoding and size limits for documents.
 type LoadOptions struct {
-	Encoding     Encoding // Empty to detect the encoding automatically.
-	Fallback     Encoding // Used if there is no BOM and the bytes are invalid UTF-8.
-	MaxSize      int64    // Zero uses the 256 MiB default. Recognized disk media bypass this limit.
-	ReadOnlyOver int64    // Zero uses the 20 MiB default.
+	Context      context.Context // Optional cancellation context for workspace-scoped loads.
+	Encoding     Encoding        // Empty to detect the encoding automatically.
+	Fallback     Encoding        // Used if there is no BOM and the bytes are invalid UTF-8.
+	MaxSize      int64           // Zero uses the 256 MiB default. Recognized disk media bypass this limit.
+	ReadOnlyOver int64           // Zero uses the 20 MiB default.
 }
 
 var (
@@ -174,8 +177,12 @@ func normalizeLoadOptions(o LoadOptions) (LoadOptions, error) {
 }
 
 func decodeDocument(name string, data []byte, o LoadOptions) (*Doc, error) {
-	doc := &Doc{Kind: detectKind(name, data)}
-	ext := strings.ToLower(filepath.Ext(name))
+	return decodeDocumentWithStyle(name, data, o, fsutil.LocalStyle())
+}
+
+func decodeDocumentWithStyle(name string, data []byte, o LoadOptions, style fsutil.PathStyle) (*Doc, error) {
+	doc := &Doc{Kind: detectKindWithStyle(name, data, style)}
+	ext := strings.ToLower(style.Ext(name))
 	if doc.Kind == Text || (doc.Kind == Image && ext == ".svg") {
 		decoded, encoding, lossy, err := decodeText(data, o.Encoding, o.Fallback)
 		if err != nil {

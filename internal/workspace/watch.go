@@ -67,7 +67,7 @@ type watchState struct {
 }
 
 type watchRun struct {
-	w             *Workspace
+	w             *localBackend
 	ctx           context.Context
 	cancel        context.CancelFunc
 	dirsChanged   chan struct{}
@@ -84,7 +84,7 @@ type watchBatch struct {
 
 // Watch starts a background subscription that delivers batches serially.
 // Only one call can be active at a time.
-func (w *Workspace) Watch(ctx context.Context, fn func([]Change)) error {
+func (w *localBackend) Watch(ctx context.Context, fn func([]Change)) error {
 	if w.watcher == nil || fn == nil {
 		return errors.New("workspace: Watch requires an adapter and callback")
 	}
@@ -121,7 +121,7 @@ func (w *Workspace) Watch(ctx context.Context, fn func([]Change)) error {
 }
 
 // WatchDirs replaces the directory set used when recursive watching degrades.
-func (w *Workspace) WatchDirs(dirs []string) {
+func (w *localBackend) WatchDirs(dirs []string) {
 	next := make(map[string]struct{}, len(dirs))
 	for _, dir := range dirs {
 		abs, ignored, err := w.watchEntry(dir, true)
@@ -146,7 +146,7 @@ func (w *Workspace) WatchDirs(dirs []string) {
 // Close stops watching and waits for the adapter subscriptions to close.
 // It can be called from a callback. A callback already in progress may finish
 // after Close returns.
-func (w *Workspace) Close() error {
+func (w *localBackend) Close() error {
 	w.watch.mu.Lock()
 	w.watch.closed = true
 	run := w.watch.run
