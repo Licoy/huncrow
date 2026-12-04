@@ -275,6 +275,11 @@ func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
 		outline = ui.Outline(c, &t.state, children, w.treeChildren, func(path string) {
 			w.treeRow(c, p, path)
 		}).Grow(1).Padding(0, theme.ScrollbarGutter, theme.Space6, theme.Space6).Label(locales.ViewFiles())
+		if w.isRemote() {
+			if paths := outline.DroppedFiles(); len(paths) > 0 {
+				w.uploadDroppedLocalPaths(paths, root)
+			}
+		}
 		w.contextMenuWith(outline, t.selectRoot, func() []menuEntry {
 			return w.treeRootMenuEntries(root)
 		})
@@ -312,6 +317,15 @@ func (w *Workbench) treeRootRow(c *ui.Context, p *theme.Palette, root string) {
 	}
 	if d, ok := ui.Drop[treeDrag](row); ok {
 		w.dropOn(d, root, c.Modifiers()&ui.Alt != 0)
+	}
+	if w.isRemote() {
+		if row.FileDragOver() {
+			row.Background(p.Select)
+			color = p.AccentText
+		}
+		if paths := row.DroppedFiles(); len(paths) > 0 {
+			w.uploadDroppedLocalPaths(paths, root)
+		}
 	}
 	row.Children(func() {
 		ui.Image(c, fileicons.Lookup(name, true, true)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
@@ -439,6 +453,26 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 			}
 		}
 	}
+	if w.isRemote() {
+		if row.FileDragOver() {
+			row.Background(p.Select)
+			if e.IsDir && !open {
+				t.springSeen = true
+				if t.spring != path {
+					t.spring, t.springAt = path, time.Now()
+				}
+				if wait := springDelay - time.Since(t.springAt); wait > 0 {
+					c.After(wait)
+				} else {
+					t.state.Open.Add(path)
+					t.spring = ""
+				}
+			}
+		}
+		if paths := row.DroppedFiles(); len(paths) > 0 {
+			w.uploadDroppedLocalPaths(paths, dir)
+		}
+	}
 	switch {
 	case row.RowDoubleClicked():
 		t.doubled = true
@@ -556,33 +590,50 @@ func (w *Workbench) treeRowMenuEntries(path string) []menuEntry {
 			Label: locales.ActionNewFolder(),
 			Do:    func() { w.startCreateAt(path, true) },
 		},
-		{Sep: true},
-		{
+	}
+	if w.isRemote() {
+		if w.isDir(path) {
+			entries = append(entries, menuEntry{
+				Icon:  icons.RemoteUpload,
+				Label: locales.ActionUploadLocalFile(),
+				Do:    func() { w.pickUploadLocalFiles(path) },
+			})
+		} else {
+			entries = append(entries, menuEntry{
+				Icon:  icons.Pull,
+				Label: locales.ActionDownloadRemoteFile(),
+				Do:    func() { w.downloadRemoteFile(path) },
+			})
+		}
+	}
+	entries = append(entries,
+		menuEntry{Sep: true},
+		menuEntry{
 			Icon:     icons.Edit,
 			Label:    locales.ActionRename(),
 			Shortcut: w.shortcut("tree.rename").Text,
 			Do:       func() { w.startRename(path) },
 		},
-		{
+		menuEntry{
 			Icon:     icons.Delete,
 			Label:    locales.ActionDelete(),
 			Shortcut: w.shortcut("tree.delete").Text,
 			Danger:   true,
 			Do:       func() { w.trash(path) },
 		},
-		{Sep: true},
-		{
+		menuEntry{Sep: true},
+		menuEntry{
 			Icon:  icons.Copy,
 			Label: w.copyPathLabel(),
 			Do:    func() { w.services.WriteClipboard(path) },
 		},
-		{
+		menuEntry{
 			Icon:  icons.Copy,
 			Label: locales.ActionCopyRelativePath(),
 			Do:    func() { w.services.WriteClipboard(w.relPath(path)) },
 		},
-		{Sep: true},
-	}
+		menuEntry{Sep: true},
+	)
 	if !w.isRemote() {
 		entries = append(entries, menuEntry{
 			Icon:  icons.FolderOpen,
@@ -616,8 +667,15 @@ func (w *Workbench) treeRootMenuEntries(root string) []menuEntry {
 			Label: locales.ActionNewFolder(),
 			Do:    func() { w.startCreateAt(root, true) },
 		},
-		{Sep: true},
 	}
+	if w.isRemote() {
+		entries = append(entries, menuEntry{
+			Icon:  icons.RemoteUpload,
+			Label: locales.ActionUploadLocalFile(),
+			Do:    func() { w.pickUploadLocalFiles(root) },
+		})
+	}
+	entries = append(entries, menuEntry{Sep: true})
 	if !w.isRemote() {
 		entries = append(entries, menuEntry{
 			Icon:  icons.FolderOpen,

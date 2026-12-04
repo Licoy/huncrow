@@ -38939,3 +38939,407 @@ func RemoteSSHErrCanceled() string { return In(i18n.Locale()).RemoteSSHErrCancel
 func (msgs Messages) RemoteSSHErrCanceled() string {
 	return Catalog.Format(msgs.locale, "remoteSSHErrCanceled", nil)
 }
+
+// RemotePortForwardRemotePort says "Remote Port"
+// in the language the app shows.
+//
+// Input label for the remote TCP port number in the port forwarding dialog.
+func RemotePortForwardRemotePort() string { return In(i18n.Locale()).RemotePortForwardRemotePort() }
+
+// RemotePortForwardRemotePort says "Remote Port"
+// in the language of msgs.
+//
+// Input label for the remote TCP port number in the port forwarding dialog.
+func (msgs Messages) RemotePortForwardRemotePort() string {
+	return Catalog.Format(msgs.locale, "remotePortForwardRemotePort", nil)
+}
+
+// RemotePortForwardRemoteHost says "Remote Host"
+// in the language the app shows.
+//
+// Input label for the optional remote target host in the port forwarding
+// dialog.
+func RemotePortForwardRemoteHost() string { return In(i18n.Locale()).RemotePortForwardRemoteHost() }
+
+// RemotePortForwardRemoteHost says "Remote Host"
+// in the language of msgs.
+//
+// Input label for the optional remote target host in the port forwarding
+// dialog.
+func (msgs Messages) RemotePortForwardRemoteHost() string {
+	return Catalog.Format(msgs.locale, "remotePortForwardRemoteHost", nil)
+}
+
+// RemotePortForwardRemotePortPlaceholder says "e.g. 3000"
+// in the language the app shows.
+//
+// Placeholder text for the remote port number input in the port forwarding
+// dialog.
+func RemotePortForwardRemotePortPlaceholder() string {
+	return In(i18n.Locale()).RemotePortForwardRemotePortPlaceholder()
+}
+
+// RemotePortForwardRemotePortPlaceholder says "e.g. 3000"
+// in the language of msgs.
+//
+// Placeholder text for the remote port number input in the port forwarding
+// dialog.
+func (msgs Messages) RemotePortForwardRemotePortPlaceholder() string {
+	return Catalog.Format(msgs.locale, "remotePortForwardRemotePortPlaceholder", nil)
+}
+
+// RemotePortForwardCopyAddr says "Copy Local Address"
+// in the language the app shows.
+//
+// Icon button label and tooltip to copy a forwarded port's local address to
+// the clipboard.
+func RemotePortForwardCopyAddr() string { return In(i18n.Locale()).RemotePortForwardCopyAddr() }
+
+// RemotePortForwardCopyAddr says "Copy Local Address"
+// in the language of msgs.
+//
+// Icon button label and tooltip to copy a forwarded port's local address to
+// the clipboard.
+func (msgs Messages) RemotePortForwardCopyAddr() string {
+	return Catalog.Format(msgs.locale, "remotePortForwardCopyAddr", nil)
+}
+
+// RemotePortForwardCopied says "Copied {addr}"
+// in the language the app shows.
+//
+// Toast shown after copying a forwarded port's local address to the
+// clipboard.
+func RemotePortForwardCopied(addr string) string {
+	return In(i18n.Locale()).RemotePortForwardCopied(addr)
+}
+
+// RemotePortForwardCopied says "Copied {addr}"
+// in the language of msgs.
+//
+// Toast shown after copying a forwarded port's local address to the
+// clipboard.
+func (msgs Messages) RemotePortForwardCopied(addr string) string {
+	return Catalog.Format(msgs.locale, "remotePortForwardCopied", map[string]any{"addr": addr})
+}
+
+// RemotePortForwardListeningTitle says "Remote Listening Ports"
+// in the language the app shows.
+//
+// Section header listing TCP ports currently listening on the remote SSH
+// host.
+func RemotePortForwardListeningTitle() string {
+	return In(i18n.Locale()).RemotePortForwardListeningTitle()
+}
+
+// RemotePortForwardListeningTitle says "Remote Listening Ports"
+// in the language of msgs.
+//
+// Section header listing TCP ports currently listening on the remote SSH
+// host.
+func (msgs Messages) RemotePortForwardListeningTitle() string {
+	return Catalog.Format(msgs.locale, "remotePortForwardListeningTitle", nil)
+}
+
+// RemotePortForwardListeningRefresh says "Refresh Listening Ports"
+// in the language the app shows.
+//
+// Icon button label and tooltip to refresh the remote listening ports list.
+func RemotePortForwardListeningRefresh() string {
+	return In(i18n.Locale()).RemotePortForwardListeningRefresh()
+}
+
+// RemotePortForwardListeningRefresh says "Refresh Listening Ports"
+// in the language of msgs.
+//
+// Icon button label and tooltip to refresh the remote listening ports list.
+func (msgs Messages) RemotePortForwardListeningRefresh() string {
+	return Catalog.Format(msgs.locale, "remotePortForwardListeningRefresh", nil)
+}
+
+// RemotePortForwardListeningEmpty says "No listening TCP ports detected on remote host"
+// in the language the app shows.
+//
+// Empty state shown when no listening TCP ports are reported on the remote
+// host.
+func RemotePortForwardListeningEmpty() string {
+	return In(i18n.Locale()).RemotePortForwardListeningEmpty()
+}
+
+// RemotePortForwardListeningEmpty says "No listening TCP ports detected on remote host"
+// in the language of msgs.
+//
+// Empty state shown when no listening TCP ports are reported on the remote
+// host.
+func (msgs Messages) RemotePortForwardListeningEmpty() string {
+	return Catalog.Format(msgs.locale, "remotePortForwardListeningEmpty", nil)
+}
+
+// RemotePortForwardListeningLoading says "Scanning remote listening ports…"
+// in the language the app shows.
+//
+// Loading placeholder while querying listening TCP ports on the remote
+// host.
+func RemotePortForwardListeningLoading() string {
+	return In(i18n.Locale()).RemotePortForwardListeningLoading()
+}
+
+// RemotePortForwardListeningLoading says "Scanning remote listening ports…"
+// in the language of msgs.
+//
+// Loading placeholder while querying listening TCP ports on the remote
+// host.
+func (msgs Messages) RemotePortForwardListeningLoading() string {
+	return Catalog.Format(msgs.locale, "remotePortForwardListeningLoading", nil)
+}
+
+// RemotePortForwardListeningFailed says "Could not list remote listening ports: {error}"
+// in the language the app shows.
+//
+// Error message shown when querying remote listening ports fails.
+func RemotePortForwardListeningFailed(error string) string {
+	return In(i18n.Locale()).RemotePortForwardListeningFailed(error)
+}
+
+// RemotePortForwardListeningFailed says "Could not list remote listening ports: {error}"
+// in the language of msgs.
+//
+// Error message shown when querying remote listening ports fails.
+func (msgs Messages) RemotePortForwardListeningFailed(error string) string {
+	return Catalog.Format(msgs.locale, "remotePortForwardListeningFailed", map[string]any{"error": error})
+}
+
+// RemotePortForwardForwarded says "Forwarded"
+// in the language the app shows.
+//
+// Status badge shown on a remote listening port row that is already
+// forwarded.
+func RemotePortForwardForwarded() string { return In(i18n.Locale()).RemotePortForwardForwarded() }
+
+// RemotePortForwardForwarded says "Forwarded"
+// in the language of msgs.
+//
+// Status badge shown on a remote listening port row that is already
+// forwarded.
+func (msgs Messages) RemotePortForwardForwarded() string {
+	return Catalog.Format(msgs.locale, "remotePortForwardForwarded", nil)
+}
+
+// RemotePortForwardCountBadge says "{count, plural, one {# port} other {# ports}}"
+// in the language the app shows.
+//
+// Compact active forwarded port count shown in the SSH status bar tooltip
+// and badge.
+func RemotePortForwardCountBadge(count int) string {
+	return In(i18n.Locale()).RemotePortForwardCountBadge(count)
+}
+
+// RemotePortForwardCountBadge says "{count, plural, one {# port} other {# ports}}"
+// in the language of msgs.
+//
+// Compact active forwarded port count shown in the SSH status bar tooltip
+// and badge.
+func (msgs Messages) RemotePortForwardCountBadge(count int) string {
+	return Catalog.Format(msgs.locale, "remotePortForwardCountBadge", map[string]any{"count": count})
+}
+
+// ActionUploadLocalFile says "Upload Local File…"
+// in the language the app shows.
+//
+// Context menu item on a remote folder to upload one or more local files
+// into it.
+func ActionUploadLocalFile() string { return In(i18n.Locale()).ActionUploadLocalFile() }
+
+// ActionUploadLocalFile says "Upload Local File…"
+// in the language of msgs.
+//
+// Context menu item on a remote folder to upload one or more local files
+// into it.
+func (msgs Messages) ActionUploadLocalFile() string {
+	return Catalog.Format(msgs.locale, "actionUploadLocalFile", nil)
+}
+
+// ActionDownloadRemoteFile says "Download File…"
+// in the language the app shows.
+//
+// Context menu item on a remote file to download it to the local machine.
+func ActionDownloadRemoteFile() string { return In(i18n.Locale()).ActionDownloadRemoteFile() }
+
+// ActionDownloadRemoteFile says "Download File…"
+// in the language of msgs.
+//
+// Context menu item on a remote file to download it to the local machine.
+func (msgs Messages) ActionDownloadRemoteFile() string {
+	return Catalog.Format(msgs.locale, "actionDownloadRemoteFile", nil)
+}
+
+// RemoteUploadDialogTitle says "Upload Local File to {dir}"
+// in the language the app shows.
+//
+// Open file dialog title when choosing local files to upload to a remote
+// directory.
+func RemoteUploadDialogTitle(dir string) string {
+	return In(i18n.Locale()).RemoteUploadDialogTitle(dir)
+}
+
+// RemoteUploadDialogTitle says "Upload Local File to {dir}"
+// in the language of msgs.
+//
+// Open file dialog title when choosing local files to upload to a remote
+// directory.
+func (msgs Messages) RemoteUploadDialogTitle(dir string) string {
+	return Catalog.Format(msgs.locale, "remoteUploadDialogTitle", map[string]any{"dir": dir})
+}
+
+// RemoteUploadSuccess says "{count, plural, one {Uploaded # file to {dir}} other {Uploaded # files to {dir}}}"
+// in the language the app shows.
+//
+// Toast shown after uploading one or more local files to a remote
+// directory.
+func RemoteUploadSuccess(count int, dir string) string {
+	return In(i18n.Locale()).RemoteUploadSuccess(count, dir)
+}
+
+// RemoteUploadSuccess says "{count, plural, one {Uploaded # file to {dir}} other {Uploaded # files to {dir}}}"
+// in the language of msgs.
+//
+// Toast shown after uploading one or more local files to a remote
+// directory.
+func (msgs Messages) RemoteUploadSuccess(count int, dir string) string {
+	return Catalog.Format(msgs.locale, "remoteUploadSuccess", map[string]any{"count": count, "dir": dir})
+}
+
+// RemoteUploadFailed says "Could not upload {name}: {error}"
+// in the language the app shows.
+//
+// Error toast and log shown when uploading a local file to a remote
+// directory fails.
+func RemoteUploadFailed(name string, error string) string {
+	return In(i18n.Locale()).RemoteUploadFailed(name, error)
+}
+
+// RemoteUploadFailed says "Could not upload {name}: {error}"
+// in the language of msgs.
+//
+// Error toast and log shown when uploading a local file to a remote
+// directory fails.
+func (msgs Messages) RemoteUploadFailed(name string, error string) string {
+	return Catalog.Format(msgs.locale, "remoteUploadFailed", map[string]any{"name": name, "error": error})
+}
+
+// RemoteUploadTooLarge says "{name} exceeds the maximum upload size ({limit})"
+// in the language the app shows.
+//
+// Error toast and log when a local file selected for upload exceeds the
+// size limit.
+func RemoteUploadTooLarge(name string, limit string) string {
+	return In(i18n.Locale()).RemoteUploadTooLarge(name, limit)
+}
+
+// RemoteUploadTooLarge says "{name} exceeds the maximum upload size ({limit})"
+// in the language of msgs.
+//
+// Error toast and log when a local file selected for upload exceeds the
+// size limit.
+func (msgs Messages) RemoteUploadTooLarge(name string, limit string) string {
+	return Catalog.Format(msgs.locale, "remoteUploadTooLarge", map[string]any{"name": name, "limit": limit})
+}
+
+// RemoteUploadSkippedDirs says "{count, plural, one {Skipped # folder (only files can be uploaded)} other {Skipped # folders (only files can be uploa…"
+// in the language the app shows.
+//
+// Toast shown when dropped directories are skipped during remote file
+// upload.
+func RemoteUploadSkippedDirs(count int) string {
+	return In(i18n.Locale()).RemoteUploadSkippedDirs(count)
+}
+
+// RemoteUploadSkippedDirs says "{count, plural, one {Skipped # folder (only files can be uploaded)} other {Skipped # folders (only files can be uploa…"
+// in the language of msgs.
+//
+// Toast shown when dropped directories are skipped during remote file
+// upload.
+func (msgs Messages) RemoteUploadSkippedDirs(count int) string {
+	return Catalog.Format(msgs.locale, "remoteUploadSkippedDirs", map[string]any{"count": count})
+}
+
+// RemoteDownloadDialogTitle says "Download {name}"
+// in the language the app shows.
+//
+// Save file dialog title when choosing a local destination for downloading
+// a remote file.
+func RemoteDownloadDialogTitle(name string) string {
+	return In(i18n.Locale()).RemoteDownloadDialogTitle(name)
+}
+
+// RemoteDownloadDialogTitle says "Download {name}"
+// in the language of msgs.
+//
+// Save file dialog title when choosing a local destination for downloading
+// a remote file.
+func (msgs Messages) RemoteDownloadDialogTitle(name string) string {
+	return Catalog.Format(msgs.locale, "remoteDownloadDialogTitle", map[string]any{"name": name})
+}
+
+// RemoteDownloadSuccess says "Downloaded {name} to {path}"
+// in the language the app shows.
+//
+// Toast shown after downloading a remote file to a local path.
+func RemoteDownloadSuccess(name string, path string) string {
+	return In(i18n.Locale()).RemoteDownloadSuccess(name, path)
+}
+
+// RemoteDownloadSuccess says "Downloaded {name} to {path}"
+// in the language of msgs.
+//
+// Toast shown after downloading a remote file to a local path.
+func (msgs Messages) RemoteDownloadSuccess(name string, path string) string {
+	return Catalog.Format(msgs.locale, "remoteDownloadSuccess", map[string]any{"name": name, "path": path})
+}
+
+// RemoteDownloadFailed says "Could not download {name}: {error}"
+// in the language the app shows.
+//
+// Error toast and log shown when downloading a remote file fails.
+func RemoteDownloadFailed(name string, error string) string {
+	return In(i18n.Locale()).RemoteDownloadFailed(name, error)
+}
+
+// RemoteDownloadFailed says "Could not download {name}: {error}"
+// in the language of msgs.
+//
+// Error toast and log shown when downloading a remote file fails.
+func (msgs Messages) RemoteDownloadFailed(name string, error string) string {
+	return Catalog.Format(msgs.locale, "remoteDownloadFailed", map[string]any{"name": name, "error": error})
+}
+
+// RemoteSSHAutoReconnectAttempt says "Reconnecting to {host} (attempt {attempt}/{max})…"
+// in the language the app shows.
+//
+// Banner and progress status shown during automatic SSH reconnect backoff.
+func RemoteSSHAutoReconnectAttempt(host string, attempt int, max int) string {
+	return In(i18n.Locale()).RemoteSSHAutoReconnectAttempt(host, attempt, max)
+}
+
+// RemoteSSHAutoReconnectAttempt says "Reconnecting to {host} (attempt {attempt}/{max})…"
+// in the language of msgs.
+//
+// Banner and progress status shown during automatic SSH reconnect backoff.
+func (msgs Messages) RemoteSSHAutoReconnectAttempt(host string, attempt int, max int) string {
+	return Catalog.Format(msgs.locale, "remoteSSHAutoReconnectAttempt", map[string]any{"host": host, "attempt": attempt, "max": max})
+}
+
+// RemoteSSHAutoReconnectCancel says "Cancel Reconnect"
+// in the language the app shows.
+//
+// Button label on the reconnecting banner to cancel automatic SSH reconnect
+// attempts.
+func RemoteSSHAutoReconnectCancel() string { return In(i18n.Locale()).RemoteSSHAutoReconnectCancel() }
+
+// RemoteSSHAutoReconnectCancel says "Cancel Reconnect"
+// in the language of msgs.
+//
+// Button label on the reconnecting banner to cancel automatic SSH reconnect
+// attempts.
+func (msgs Messages) RemoteSSHAutoReconnectCancel() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAutoReconnectCancel", nil)
+}

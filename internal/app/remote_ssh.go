@@ -5,8 +5,11 @@ import (
 	"errors"
 	"io/fs"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Licoy/huncrow/internal/cli"
@@ -33,25 +36,37 @@ const (
 // remoteSSHState tracks the active SSH-Remote session, connection lifecycle,
 // and interactive dialogs for one Workbench window.
 type remoteSSHState struct {
-	session       *remotessh.Session
-	wsBackend     *remotessh.WorkspaceBackend
-	searchBackend search.RemoteBackend
-	authority     string
-	remoteRoot    string
-	connecting    bool
-	stage         remotessh.BootstrapStage
-	progressMsg   string
-	connectCancel context.CancelFunc
-	connectGen    uint64
-	disconnected  bool
-	unsubState    func()
-	unsubDisc     func()
-	pendingFiles  []cli.Target
-	connectFn     func(context.Context, remotessh.ConnectOptions) (*remotessh.Session, error)
-	askPass       *remoteAskPassModal
-	picker        remotePathPickerState
-	hostPicker    remoteHostPickerState
-	addHost       *remoteAddHostDialog
+	session            *remotessh.Session
+	wsBackend          *remotessh.WorkspaceBackend
+	searchBackend      search.RemoteBackend
+	authority          string
+	remoteRoot         string
+	connecting         bool
+	stage              remotessh.BootstrapStage
+	progressMsg        string
+	connectCancel      context.CancelFunc
+	connectGen         uint64
+	disconnected       bool
+	manualClose        bool
+	reconnecting       bool
+	autoReconnecting   bool
+	reconnectAttempt   int
+	reconnectMax       int
+	reconnectBackoffs  []time.Duration
+	reconnectCancel    context.CancelFunc
+	reconnectGen       uint64
+	unsubState         func()
+	unsubDisc          func()
+	pendingFiles       []cli.Target
+	connectFn          func(context.Context, remotessh.ConnectOptions) (*remotessh.Session, error)
+	pickUploadFilesFn  func(mygo.OpenDialogOptions) ([]string, error)
+	pickDownloadSaveFn func(mygo.SaveDialogOptions) (string, error)
+	acpEnv             []string
+	askPass            *remoteAskPassModal
+	picker             remotePathPickerState
+	hostPicker         remoteHostPickerState
+	addHost            *remoteAddHostDialog
+	ports              remotePortForwardState
 }
 
 // isRemote reports whether this window is connected to or targeting a remote
@@ -225,11 +240,10 @@ func (w *Workbench) remoteSSHNewTerminal() {
 }
 
 func (w *Workbench) remoteSSHPortForward() {
-	if !w.isRemote() {
+	if !w.isRemote() || w.remote.session == nil {
 		return
 	}
-	// Live port forwarding dialog is wired in Slice 3C.
-	w.comingSoon()
+	w.openRemotePortForwardDialog()
 }
 
 // openRemoteSSHOutput switches the bottom panel to the Remote SSH output log.
@@ -297,6 +311,7 @@ func (w *Workbench) remoteSSHEditConfig() {
 func (w *Workbench) statusRemote(c *ui.Context, p *theme.Palette) {
 	if w.isRemote() {
 		w.statusRemoteSSH(c, p)
+		w.statusRemotePorts(c, p)
 		return
 	}
 	if _, ok := w.currentWSLTarget(); ok {
@@ -373,10 +388,13 @@ func (w *Workbench) remoteStatusVisual(p *theme.Palette) (kind remoteStatusKind,
 			tip = locales.RemoteSSHProgressTitle(host)
 		}
 		bg, fg = p.Select, p.AccentText
-	case state == remotessh.StateReconnecting:
+	case w.remote.reconnecting || state == remotessh.StateReconnecting:
 		kind = remoteStatusReconnecting
 		label = locales.RemoteSSHStatusReconnecting(host)
-		tip = locales.RemoteSSHStatusDisconnectedTooltip(host)
+		tip = w.remote.progressMsg
+		if tip == "" {
+			tip = locales.RemoteSSHStatusReconnecting(host)
+		}
 		bg, fg = p.WarnSoft, p.Warning
 	case w.remote.disconnected || state == remotessh.StateDisconnected:
 		kind = remoteStatusDisconnected
@@ -407,10 +425,35 @@ func (w *Workbench) remoteSSHTooltip(host string) string {
 			latencyMs = max(int(d.Milliseconds()), 1)
 		}
 	}
+	var base string
 	if latencyMs > 0 {
-		return locales.RemoteSSHStatusTooltipLatency(host, platform, latencyMs)
+		base = locales.RemoteSSHStatusTooltipLatency(host, platform, latencyMs)
+	} else {
+		base = locales.RemoteSSHStatusTooltip(host, platform)
 	}
-	return locales.RemoteSSHStatusTooltip(host, platform)
+	if count := w.remoteSSHPortForwardCount(); count > 0 {
+		return base + " · " + locales.RemotePortForwardCountBadge(count)
+	}
+	return base
+}
+
+func (w *Workbench) statusRemotePorts(c *ui.Context, p *theme.Palette) {
+	count := w.remoteSSHPortForwardCount()
+	if count <= 0 {
+		return
+	}
+	badge := locales.RemotePortForwardCountBadge(count)
+	tip := locales.RemotePortForwardTitle() + " · " + badge
+	btn := statusButton(c.Key("status-remote-ports"), p, tip, tip, func() {
+		ui.Icon(c, icons.PortForward).FontSize(theme.IconSmall).TextColor(p.AccentText)
+		ui.Text(c, strconv.Itoa(count)).TextColor(p.AccentText)
+	})
+	if btn.Hovered() || btn.Pressed() {
+		btn.Background(p.Hover.Over(p.Select)).TextColor(p.AccentText)
+	} else {
+		btn.Background(p.Select).TextColor(p.AccentText)
+	}
+	btn.OnClick(w.remoteSSHPortForward)
 }
 
 func (w *Workbench) statusRemoteSSH(c *ui.Context, p *theme.Palette) {

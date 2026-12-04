@@ -21,6 +21,7 @@ import (
 	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/icons"
+	"github.com/Licoy/huncrow/internal/remotessh"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -307,10 +308,13 @@ func (c *aiChatSession) finishOptionError(optionID string, seq uint64, failedVal
 
 // aiChatState holds all AI chat state owned by a Workbench.
 type aiChatState struct {
-	service         *agents.Service
-	chat            *aiChatSession
-	gen             uint64
-	selectedAgentID string
+	service              *agents.Service
+	serviceRemoteSession *remotessh.Session
+	serviceRemoteHandle  string
+	serviceRemoteBackend *remotessh.WorkspaceBackend
+	chat                 *aiChatSession
+	gen                  uint64
+	selectedAgentID      string
 
 	// pending buffers updates and permissions that arrive before Open/Resume
 	// delivers ChatInfo to the UI thread.
@@ -1218,21 +1222,25 @@ func aiApprovalRawInputSummary(raw json.RawMessage) (command, path, reason strin
 // aiPartitionWorkspaceRefs converts resolved directory and file paths into
 // deduplicated workspace references, counting paths outside root as rejected.
 func aiPartitionWorkspaceRefs(dirs, files []string, root string) (refs []agents.Ref, outsideCount int) {
+	return aiPartitionWorkspaceRefsWithStyle(fsutil.LocalStyle(), dirs, files, root)
+}
+
+func aiPartitionWorkspaceRefsWithStyle(style fsutil.PathStyle, dirs, files []string, root string) (refs []agents.Ref, outsideCount int) {
 	if root == "" {
 		return nil, len(dirs) + len(files)
 	}
-	cleanRoot := filepath.Clean(root)
+	cleanRoot := style.Clean(root)
 	var out []agents.Ref
 	for _, d := range dirs {
 		if d == "" {
 			continue
 		}
-		clean := filepath.Clean(d)
-		if !inside(clean, cleanRoot) {
+		clean := style.Clean(d)
+		if !insideWithStyle(style, clean, cleanRoot) {
 			outsideCount++
 			continue
 		}
-		if fsutil.EqualPath(clean, cleanRoot) {
+		if style.Equal(clean, cleanRoot) {
 			out = append(out, agents.Ref{Kind: agents.RefProject, Path: cleanRoot})
 		} else {
 			out = append(out, agents.Ref{Kind: agents.RefDir, Path: clean})
@@ -1242,8 +1250,8 @@ func aiPartitionWorkspaceRefs(dirs, files []string, root string) (refs []agents.
 		if f == "" {
 			continue
 		}
-		clean := filepath.Clean(f)
-		if !inside(clean, cleanRoot) {
+		clean := style.Clean(f)
+		if !insideWithStyle(style, clean, cleanRoot) {
 			outsideCount++
 			continue
 		}

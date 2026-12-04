@@ -103,6 +103,11 @@ func (w *Workbench) connectSSHHost(target remotessh.HostTarget, remotePath strin
 	w.remote.remoteRoot = remotePath
 	w.remote.connecting = true
 	w.remote.disconnected = false
+	w.remote.manualClose = false
+	w.remote.reconnecting = false
+	w.remote.autoReconnecting = false
+	w.remote.reconnectAttempt = 0
+	w.remote.reconnectMax = 0
 	w.remote.stage = remotessh.StageConnecting
 	w.remote.progressMsg = remoteStageLabel(remotessh.StageConnecting)
 
@@ -273,6 +278,11 @@ func (w *Workbench) attachRemoteSession(sess *remotessh.Session, authority, remo
 	w.remote.authority = authority
 	w.remote.remoteRoot = remotePath
 	w.remote.connecting = false
+	w.remote.manualClose = false
+	w.remote.reconnecting = false
+	w.remote.autoReconnecting = false
+	w.remote.reconnectAttempt = 0
+	w.remote.reconnectMax = 0
 	w.remote.disconnected = sess.State() == remotessh.StateDisconnected
 	w.remote.stage = remotessh.StageReady
 	w.remote.progressMsg = locales.RemoteSSHStageReady()
@@ -284,21 +294,24 @@ func (w *Workbench) attachRemoteSession(sess *remotessh.Session, authority, remo
 			}
 			switch state {
 			case remotessh.StateConnected:
-				wasDisconnected := w.remote.disconnected
-				w.remote.disconnected = false
-				w.remote.connecting = false
-				w.remote.stage = remotessh.StageReady
-				w.remote.progressMsg = locales.RemoteSSHStageReady()
-				if wasDisconnected {
-					w.logf(outputRemote, false, locales.RemoteSSHReconnectedToast(authority))
-					w.toast(locales.RemoteSSHReconnectedToast(authority))
+				if w.remote.disconnected || w.remote.reconnecting {
+					w.finishRemoteReconnectSuccess(sess, authority)
+				} else {
+					w.remote.connecting = false
+					w.remote.stage = remotessh.StageReady
+					w.remote.progressMsg = locales.RemoteSSHStageReady()
 				}
 			case remotessh.StateReconnecting:
 				w.remote.disconnected = false
-				w.remote.progressMsg = locales.RemoteSSHStatusReconnecting(authority)
-				w.logf(outputRemote, false, locales.RemoteSSHStatusReconnecting(authority))
+				w.remote.reconnecting = true
+				if w.remote.progressMsg == "" || w.remote.progressMsg == locales.RemoteSSHStageReady() {
+					w.remote.progressMsg = locales.RemoteSSHStatusReconnecting(authority)
+				}
 			case remotessh.StateDisconnected:
-				w.handleRemoteDisconnected(sess, authority, err)
+				if !w.remote.reconnecting && !w.remote.manualClose {
+					w.remote.disconnected = true
+					w.remote.connecting = false
+				}
 			}
 		})
 	})
@@ -338,19 +351,195 @@ func (w *Workbench) attachRemoteSession(sess *remotessh.Session, authority, remo
 	}, nil)
 }
 
+var defaultRemoteReconnectBackoffs = []time.Duration{
+	1 * time.Second,
+	3 * time.Second,
+}
+
 func (w *Workbench) handleRemoteDisconnected(sess *remotessh.Session, authority string, err error) {
-	if w.remote.session != sess || w.remote.disconnected {
+	if w.remote.session != sess || w.remote.manualClose || w.shutDown {
 		return
 	}
-	w.remote.disconnected = true
-	w.remote.connecting = false
 	msg := locales.RemoteSSHDisconnectedToast(authority)
 	if err != nil {
 		w.logf(outputRemote, true, msg+": "+remoteSSHErrorText(err))
 	} else {
 		w.logf(outputRemote, true, msg)
 	}
+	if w.remote.reconnecting || w.remote.connecting {
+		return
+	}
+	w.startAutoReconnect(sess, authority)
+}
+
+// startAutoReconnect runs bounded automatic reconnect backoff (1s then 3s by
+// default) after an unexpected transport drop on a reconnectable session.
+func (w *Workbench) startAutoReconnect(sess *remotessh.Session, authority string) {
+	if w.shutDown || w.remote.manualClose || w.remote.session != sess || w.remote.reconnecting || w.remote.connecting {
+		return
+	}
+	w.stopRemoteReconnectTask()
+	backoffs := w.remote.reconnectBackoffs
+	if len(backoffs) == 0 {
+		backoffs = defaultRemoteReconnectBackoffs
+	}
+	backoffs = slices.Clone(backoffs)
+
+	parent := w.ctx
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := context.WithCancel(parent)
+	w.remote.reconnectGen++
+	gen := w.remote.reconnectGen
+	w.remote.reconnectCancel = cancel
+	w.remote.reconnecting = true
+	w.remote.autoReconnecting = true
+	w.remote.disconnected = false
+	w.remote.reconnectAttempt = 1
+	w.remote.reconnectMax = len(backoffs)
+	w.remote.progressMsg = locales.RemoteSSHAutoReconnectAttempt(authority, 1, len(backoffs))
+	w.logf(outputRemote, false, w.remote.progressMsg)
+
+	go func() {
+		defer cancel()
+		var lastErr error
+		for i, delay := range backoffs {
+			attempt := i + 1
+			if attempt > 1 {
+				w.updateLive(func() {
+					if gen != w.remote.reconnectGen || w.remote.session != sess {
+						return
+					}
+					w.remote.reconnectAttempt = attempt
+					w.remote.progressMsg = locales.RemoteSSHAutoReconnectAttempt(authority, attempt, len(backoffs))
+					w.logf(outputRemote, false, w.remote.progressMsg)
+				})
+			}
+			if delay > 0 {
+				timer := time.NewTimer(delay)
+				select {
+				case <-ctx.Done():
+					timer.Stop()
+					return
+				case <-sess.Done():
+					timer.Stop()
+					return
+				case <-timer.C:
+				}
+			}
+			if ctx.Err() != nil {
+				return
+			}
+			err := sess.Reconnect(ctx)
+			if err == nil {
+				w.updateLive(func() {
+					if gen != w.remote.reconnectGen || w.remote.session != sess {
+						return
+					}
+					w.finishRemoteReconnectSuccess(sess, authority)
+				})
+				return
+			}
+			lastErr = err
+			if errors.Is(err, remotessh.ErrReconnectUnsupported) || errors.Is(err, remotessh.ErrSessionClosed) || ctx.Err() != nil {
+				break
+			}
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		w.updateLive(func() {
+			if gen != w.remote.reconnectGen || w.remote.session != sess {
+				return
+			}
+			w.finishRemoteReconnectFailure(sess, authority, lastErr)
+		})
+	}()
+}
+
+func (w *Workbench) stopRemoteReconnectTask() {
+	if w.remote.reconnectCancel != nil {
+		w.remote.reconnectCancel()
+		w.remote.reconnectCancel = nil
+	}
+	w.remote.reconnectGen++
+	w.remote.reconnecting = false
+	w.remote.autoReconnecting = false
+	w.remote.reconnectAttempt = 0
+	w.remote.reconnectMax = 0
+}
+
+// cancelRemoteAutoReconnect aborts any in-flight automatic or manual reconnect
+// attempt and leaves the window cleanly in the Disconnected state with the
+// Reconnect banner action available.
+func (w *Workbench) cancelRemoteAutoReconnect() {
+	wasReconnecting := w.remote.reconnecting
+	w.stopRemoteReconnectTask()
+	if w.remote.session != nil && w.remote.session.State() != remotessh.StateConnected {
+		w.remote.disconnected = true
+		w.remote.progressMsg = ""
+	}
+	if wasReconnecting {
+		w.logf(outputRemote, false, locales.RemoteSSHErrCanceled())
+	}
+}
+
+func (w *Workbench) finishRemoteReconnectSuccess(sess *remotessh.Session, authority string) {
+	if w.remote.session != sess {
+		return
+	}
+	w.stopRemoteReconnectTask()
+	w.remote.connecting = false
+	w.remote.disconnected = false
+	w.remote.stage = remotessh.StageReady
+	w.remote.progressMsg = locales.RemoteSSHStageReady()
+
+	w.refreshRemoteAfterReconnect()
+	w.logf(outputRemote, false, locales.RemoteSSHReconnectedToast(authority))
+	w.toast(locales.RemoteSSHReconnectedToast(authority))
+}
+
+func (w *Workbench) finishRemoteReconnectFailure(sess *remotessh.Session, authority string, err error) {
+	if w.remote.session != sess {
+		return
+	}
+	w.stopRemoteReconnectTask()
+	w.remote.connecting = false
+	w.remote.disconnected = true
+	w.remote.progressMsg = ""
+	msg := locales.RemoteSSHDisconnectedToast(authority)
+	if err != nil && !errors.Is(err, remotessh.ErrReconnectUnsupported) {
+		reason := remoteSSHErrorText(err)
+		w.logf(outputRemote, true, locales.RemoteSSHConnectFailed(authority, reason))
+		if !errors.Is(err, context.Canceled) {
+			w.toastAction(msg, locales.RemoteSSHReconnectAction(), w.remoteSSHReconnect)
+		}
+		return
+	}
 	w.toastAction(msg, locales.RemoteSSHReconnectAction(), w.remoteSSHReconnect)
+}
+
+func (w *Workbench) refreshRemoteAfterReconnect() {
+	if w.ws != nil && w.ws.IsRemote() {
+		if root := w.ws.Root(); root != "" {
+			w.listDir(root)
+			for dir := range w.tree.state.Open.All() {
+				w.listDir(dir)
+			}
+		}
+		for _, t := range w.tabs {
+			if t.path != "" {
+				w.check(t)
+			}
+		}
+		if w.trust.ctx != nil {
+			w.refreshGit()
+		}
+	}
+	if w.remote.ports.open {
+		w.refreshRemoteListeningPorts()
+	}
 }
 
 // remoteSSHReconnect attempts to re-establish the active SSH session (or
@@ -370,41 +559,34 @@ func (w *Workbench) remoteSSHReconnect() {
 		}
 		return
 	}
-	if w.remote.connectCancel != nil {
-		w.remote.connectCancel()
-		w.remote.connectCancel = nil
+	w.stopRemoteReconnectTask()
+	parent := w.ctx
+	if parent == nil {
+		parent = context.Background()
 	}
-	w.remote.connectGen++
-	gen := w.remote.connectGen
-	ctx, cancel := context.WithCancel(w.ctx)
-	w.remote.connectCancel = cancel
-	w.remote.connecting = true
+	ctx, cancel := context.WithCancel(parent)
+	w.remote.reconnectGen++
+	gen := w.remote.reconnectGen
+	w.remote.reconnectCancel = cancel
+	w.remote.reconnecting = true
+	w.remote.autoReconnecting = false
+	w.remote.disconnected = false
 	w.remote.stage = remotessh.StageConnecting
 	w.remote.progressMsg = locales.RemoteSSHStatusReconnecting(host)
 	w.logf(outputRemote, false, w.remote.progressMsg)
 
 	go func() {
+		defer cancel()
 		err := sess.Reconnect(ctx)
 		w.updateLive(func() {
-			if gen != w.remote.connectGen || w.remote.session != sess {
+			if gen != w.remote.reconnectGen || w.remote.session != sess {
 				return
 			}
-			w.remote.connecting = false
-			w.remote.connectCancel = nil
 			if err != nil {
-				w.remote.disconnected = true
-				reason := remoteSSHErrorText(err)
-				w.logf(outputRemote, true, locales.RemoteSSHConnectFailed(host, reason))
-				if !errors.Is(err, context.Canceled) {
-					w.toastAction(locales.RemoteSSHConnectFailed(host, reason), locales.RemoteSSHShowLog(), w.openRemoteSSHOutput)
-				}
+				w.finishRemoteReconnectFailure(sess, host, err)
 				return
 			}
-			w.remote.disconnected = false
-			w.remote.stage = remotessh.StageReady
-			w.remote.progressMsg = locales.RemoteSSHStageReady()
-			w.logf(outputRemote, false, locales.RemoteSSHReconnectedToast(host))
-			w.toast(locales.RemoteSSHReconnectedToast(host))
+			w.finishRemoteReconnectSuccess(sess, host)
 		})
 	}()
 }
@@ -425,17 +607,21 @@ func (w *Workbench) unsubscribeRemoteSession() {
 // When syncClose is true (during window shutdown), sess.Close runs
 // synchronously so resources and goroutines exit cleanly before return.
 func (w *Workbench) teardownRemoteSession(syncClose bool) {
+	w.remote.manualClose = true
 	if w.remote.connectCancel != nil {
 		w.remote.connectCancel()
 		w.remote.connectCancel = nil
 	}
 	w.remote.connectGen++
+	w.stopRemoteReconnectTask()
 	w.unsubscribeRemoteSession()
 	w.dismissAskPassForCancel()
 	w.closeRemotePathPicker(false)
+	w.closeRemotePortForwardDialog()
 	w.remote.addHost = nil
 	w.remote.pendingFiles = nil
 
+	w.resetRemoteAIRuntime()
 	w.closeRemoteSessions()
 	sess := w.remote.session
 	w.remote.session = nil
@@ -458,7 +644,7 @@ func (w *Workbench) teardownRemoteSession(syncClose bool) {
 }
 
 // remoteBanner renders a non-blocking banner beneath the title bar while an
-// SSH connection is establishing or after a remote session disconnects.
+// SSH connection is establishing, reconnecting, or after a remote session disconnects.
 func (w *Workbench) remoteBanner(c *ui.Context, p *theme.Palette) {
 	host := w.remoteAuthority()
 	if host == "" {
@@ -482,6 +668,26 @@ func (w *Workbench) remoteBanner(c *ui.Context, p *theme.Palette) {
 				OnClick(w.openRemoteSSHOutput)
 			textButton(c.Key("remote-progress-cancel"), p, locales.RemoteSSHProgressCancel(), buttonSmall).
 				OnClick(w.cancelRemoteSSHConnect)
+		})
+		return
+	}
+	if w.remote.reconnecting || (w.remote.session != nil && w.remote.session.State() == remotessh.StateReconnecting) {
+		msg := w.remote.progressMsg
+		if msg == "" {
+			msg = locales.RemoteSSHStatusReconnecting(host)
+		}
+		ui.Row(c.Key("remote-reconnecting-banner")).Height(theme.BannerHeight).Shrink(0).
+			Padding(0, theme.Space12).Gap(theme.Space8).Background(p.WarnSoft).
+			BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).
+			Role(ui.RoleStatus).Label(msg).Children(func() {
+			ui.Spinner(c).FontSize(theme.IconSmall).TextColor(p.Warning).Label(msg)
+			ui.Text(c, msg).FontSize(theme.FontUI).FontWeight(theme.WeightMedium).
+				TextColor(p.Text).SingleLine().MinWidth(0).Shrink(1)
+			ui.Spacer(c)
+			textButton(c.Key("remote-reconnecting-log"), p, locales.RemoteSSHShowLog(), buttonSmall).
+				OnClick(w.openRemoteSSHOutput)
+			textButton(c.Key("remote-reconnecting-cancel"), p, locales.RemoteSSHAutoReconnectCancel(), buttonSmall).
+				OnClick(w.cancelRemoteAutoReconnect)
 		})
 		return
 	}

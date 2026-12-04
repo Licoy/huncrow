@@ -202,6 +202,7 @@ func (w *Workbench) remoteSSHDialogsView(c *ui.Context, p *theme.Palette) {
 	w.remotePathPickerView(c, p)
 	w.remoteAddHostDialogView(c, p)
 	w.remoteAskPassDialogView(c, p)
+	w.remotePortForwardDialogView(c, p)
 }
 
 // confirmRemotePermanentDelete presents a Danger alert dialog warning that

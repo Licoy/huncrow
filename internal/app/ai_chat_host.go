@@ -2,13 +2,11 @@ package app
 
 import (
 	"errors"
-	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"time"
 
 	"github.com/Licoy/huncrow/internal/agents"
-	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -152,13 +150,14 @@ func (w *Workbench) aiFindOpenTextTab(path string) *docTab {
 	if path == "" {
 		return nil
 	}
-	clean := filepath.Clean(path)
+	style := w.pathStyle()
+	clean := style.Clean(path)
 	if t := w.tabForPath(clean); t != nil && t.kind == kindText && t.st != nil && t.st.Buffer != nil {
 		return t
 	}
 	for _, t := range w.tabs {
 		if t.kind == kindText && t.st != nil && t.st.Buffer != nil && t.path != "" &&
-			fsutil.EqualPath(filepath.Clean(t.path), clean) {
+			style.Equal(style.Clean(t.path), clean) {
 			return t
 		}
 	}

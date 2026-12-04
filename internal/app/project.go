@@ -286,6 +286,9 @@ func (w *Workbench) activateFolder(folder loadedFolder) {
 	if folder.ws.IsRemote() {
 		w.remote.wsBackend = folder.remoteBackend
 		w.remote.searchBackend = newRemoteSearchBackend(w.remote.session, folder.remoteBackend)
+		w.resetRemoteAIRuntime()
+	} else if w.aiAgents.remoteScope != "" {
+		w.resetRemoteAIRuntime()
 	}
 	if !folder.same {
 		w.closeDrafts()
@@ -374,6 +377,7 @@ func (w *Workbench) closeWorkspace() {
 	}
 	w.stopWorkspaceTrust()
 	w.stopLSP()
+	w.stopRemoteReconnectTask()
 	w.resetAIChatOnWorkspaceChange()
 	w.resetStructureOnWorkspaceChange()
 	w.stopIndex()

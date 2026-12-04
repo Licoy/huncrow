@@ -216,8 +216,13 @@ func (w *Workbench) saveWorkspaceTrust(id gitx.WorkspaceIdentity) {
 			w.startIndex()
 			w.reloadSnippets()
 			w.dropResults()
+			if isRemote {
+				w.resetAIAgentsCache()
+			}
 			if w.aiOpen {
 				w.aiMaybeAutoConnect()
+			} else if isRemote && w.settingsTabVisible() {
+				w.detectAIAgents()
 			}
 		})
 	}()
@@ -253,7 +258,11 @@ func (w *Workbench) revokeWorkspaceTrust() {
 	}
 	w.stopWorkspaceTrust()
 	w.stopLSP()
-	w.resetAIChatOnWorkspaceChange()
+	if isRemote {
+		w.resetRemoteAIRuntime()
+	} else {
+		w.resetAIChatOnWorkspaceChange()
+	}
 	w.stopRepoDiscovery()
 	w.closeAllRepos()
 	for _, term := range slices.Clone(w.term.sessions) {
