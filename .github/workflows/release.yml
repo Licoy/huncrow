@@ -227,9 +227,49 @@ jobs:
           compression-level: 0
           overwrite: true
 
+  build-remote:
+    needs: [preflight, release-notes, ci-gate]
+    if: >-
+      !cancelled() && needs.preflight.result == 'success' &&
+      needs.release-notes.result == 'success' &&
+      (needs.ci-gate.result == 'success' ||
+       (needs.preflight.outputs.dry_run == 'true' && needs.ci-gate.result == 'skipped'))
+    name: Build huncrow-remote (linux and darwin, amd64 and arm64)
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.preflight.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Cross-build and package huncrow-remote archives
+        run: |
+          mkdir -p dist-remote
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+            os="${target%/*}"
+            arch="${target#*/}"
+            stage="stage-remote-${os}-${arch}"
+            mkdir -p "$stage"
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
+              -ldflags "-s -w -X main.Version=${VERSION}" \
+              -o "$stage/huncrow-remote" ./cmd/huncrow-remote
+            chmod 0755 "$stage/huncrow-remote"
+            tar -C "$stage" -czf "dist-remote/huncrow-remote-${VERSION}-${os}-${arch}.tar.gz" huncrow-remote
+            rm -rf "$stage"
+          done
+          ls -la dist-remote/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: assets-remote
+          path: dist-remote/
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
   assemble:
-    needs: [preflight, build]
-    if: ${{ !cancelled() && needs.preflight.result == 'success' && needs.build.result == 'success' }}
+    needs: [preflight, build, build-remote]
+    if: ${{ !cancelled() && needs.preflight.result == 'success' && needs.build.result == 'success' && needs.build-remote.result == 'success' }}
     runs-on: ubuntu-latest
     env:
       TAG: ${{ needs.preflight.outputs.tag }}
@@ -255,10 +295,19 @@ jobs:
               cp "$file" release/dist/
             done
           done
-          sums="$(cd release/dist && sha256sum -- *)"
-          printf '%s\n' "$sums" > release/dist/SHA256SUMS
+          : > release/dist/SHA256SUMS
           cp release-notes/release-notes.md release/release-notes.md
           bash .github/release-download-notes.sh release/dist "$TAG" "$GITHUB_REPOSITORY" >> release/release-notes.md
+          rm -f release/dist/SHA256SUMS
+          for file in collected/assets-remote/*; do
+            if [[ -e "release/dist/${file##*/}" ]]; then
+              echo "::error::Duplicate release asset ${file##*/}"
+              exit 1
+            fi
+            cp "$file" release/dist/
+          done
+          sums="$(cd release/dist && sha256sum -- *)"
+          printf '%s\n' "$sums" > release/dist/SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ needs.preflight.outputs.dry_run == 'true' && format('release-{0}-dry-run', needs.preflight.outputs.tag) || 'release-assets' }}

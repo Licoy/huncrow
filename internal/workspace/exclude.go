@@ -56,12 +56,12 @@ func expandBraces(pattern string) []string {
 	return []string{pattern}
 }
 
-func (w *Workspace) excluded(rel string, isDir bool) bool {
-	if rel == "." || rel == "" || len(w.globs) == 0 {
+func excludedByGlobs(globs []excludeGlob, rel string, isDir bool) bool {
+	if rel == "." || rel == "" || len(globs) == 0 {
 		return false
 	}
 	parts := strings.Split(rel, "/")
-	for _, glob := range w.globs {
+	for _, glob := range globs {
 		if glob.matchesPrefix(parts, isDir) {
 			return true
 		}
@@ -69,7 +69,11 @@ func (w *Workspace) excluded(rel string, isDir bool) bool {
 	return false
 }
 
-func (w *Workspace) excludedInput(input string, isDir bool) bool {
+func (w *localBackend) excluded(rel string, isDir bool) bool {
+	return excludedByGlobs(w.globs, rel, isDir)
+}
+
+func (w *localBackend) excludedInput(input string, isDir bool) bool {
 	abs, err := w.absolute(input)
 	if err != nil {
 		return false
@@ -78,7 +82,7 @@ func (w *Workspace) excludedInput(input string, isDir bool) bool {
 	return err == nil && filepath.IsLocal(rel) && w.excluded(filepath.ToSlash(rel), isDir)
 }
 
-func (w *Workspace) excludedChild(entry, target, name string, isDir bool) bool {
+func (w *localBackend) excludedChild(entry, target, name string, isDir bool) bool {
 	return w.excluded(filepath.ToSlash(filepath.Join(entry, name)), isDir) ||
 		(entry != target && w.excluded(filepath.ToSlash(filepath.Join(target, name)), isDir))
 }

@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/Licoy/huncrow/internal/completion"
+	"github.com/Licoy/huncrow/internal/workspace"
 )
 
 // Library is an immutable snippet snapshot and is safe for concurrent use.
@@ -40,6 +41,9 @@ func Load(ctx context.Context, d Dirs) (*Library, []Problem) {
 }
 
 func loadDirectory(ctx context.Context, d Dirs, level Level) (entries []Snippet, problems []Problem) {
+	if level == LevelProject && d.isRemoteProject() {
+		return loadRemoteProjectDirectory(ctx, d.Workspace, d.ProjectDir())
+	}
 	dir, err := snippetDirectory(d, level)
 	if err != nil {
 		return nil, []Problem{{File: d.LevelDir(level), Err: err}}
@@ -79,6 +83,43 @@ func loadSnippetFile(ctx context.Context, root *os.Root, name string, level Leve
 	if err != nil {
 		return nil, []Problem{{File: path, Err: err}}
 	}
+	return decodeSnippetFileData(ctx, data, level, path)
+}
+
+func loadRemoteProjectDirectory(ctx context.Context, ws *workspace.Workspace, dir string) ([]Snippet, []Problem) {
+	items, err := ws.List(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, []Problem{{File: dir, Err: err}}
+	}
+	var entries []Snippet
+	var problems []Problem
+	for _, item := range items {
+		if ctx.Err() != nil {
+			break
+		}
+		if item.IsDir || snippetExtension(item.Name) == "" {
+			continue
+		}
+		res, err := ws.ReadFile(ctx, item.Path, workspace.ReadFileOptions{MaxSize: maxRemoteSnippetFileSize})
+		if err != nil {
+			problems = append(problems, Problem{File: item.Path, Err: err})
+			continue
+		}
+		if res.TooLarge {
+			problems = append(problems, Problem{File: item.Path, Err: errors.New("snippet file too large")})
+			continue
+		}
+		loaded, failed := decodeSnippetFileData(ctx, res.Data, LevelProject, item.Path)
+		entries = append(entries, loaded...)
+		problems = append(problems, failed...)
+	}
+	return entries, problems
+}
+
+func decodeSnippetFileData(ctx context.Context, data []byte, level Level, path string) ([]Snippet, []Problem) {
 	if ctx.Err() != nil {
 		return nil, nil
 	}

@@ -89,6 +89,27 @@ func (g Git) DiscoverRepositories(ctx context.Context, trusted WorkspaceIdentity
 	if err := ctx.Err(); err != nil {
 		return Discovery{}, err
 	}
+	if g.IsRemote() {
+		if err := g.ValidateIdentity(ctx, trusted); err != nil {
+			return Discovery{}, err
+		}
+		res, err := g.remote.DiscoverRepositories(ctx, trusted, o)
+		if err != nil {
+			return Discovery{}, err
+		}
+		for i := range res.Repos {
+			if (res.Repos[i].Initialized || res.Repos[i].Identity.Workspace.Path != "") && res.Repos[i].Identity.RemoteAuthority == "" {
+				res.Repos[i].Identity.RemoteAuthority = g.remoteAuthority
+			}
+		}
+		if err := ctx.Err(); err != nil {
+			return Discovery{}, err
+		}
+		if err := g.ValidateIdentity(ctx, trusted); err != nil {
+			return Discovery{}, err
+		}
+		return res, nil
+	}
 	if err := trusted.Validate(); err != nil {
 		return Discovery{}, err
 	}

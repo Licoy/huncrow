@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"slices"
 	"sync"
 
@@ -15,19 +14,20 @@ import (
 )
 
 type serviceConn struct {
-	service *Service
-	agentID string
-	root    string
-	extra   []string
-	ctx     context.Context
-	cancel  context.CancelFunc
-	ready   chan struct{}
-	done    chan struct{}
-	conn    *acp.Conn // conn and err are published by closing ready
-	err     error
-	roots   []*os.Root
-	routes  map[string]*serviceChat // guarded by service.mu
-	waiters int                     // guarded by service.mu
+	service     *Service
+	agentID     string
+	root        string
+	extra       []string
+	ctx         context.Context
+	cancel      context.CancelFunc
+	ready       chan struct{}
+	done        chan struct{}
+	conn        *acp.Conn // conn and err are published by closing ready
+	err         error
+	roots       []*os.Root
+	remoteRoots []string
+	routes      map[string]*serviceChat // guarded by service.mu
+	waiters     int                     // guarded by service.mu
 
 	// The reader and the caller receiving session/new both publish updates.
 	// Hold this lock across delivery to preserve wire order in that handoff.
@@ -50,7 +50,8 @@ func (s *Service) connection(ctx context.Context, agent Agent, ws Workspace) (*s
 		s.mu.Unlock()
 		return nil, fmt.Errorf("agents: agent %q is not ready (status %d)", agent.ID, agent.Status)
 	}
-	if !filepath.IsAbs(ws.Root) || slices.ContainsFunc(ws.Extra, func(path string) bool { return !filepath.IsAbs(path) }) {
+	style := s.pathStyle()
+	if !style.IsAbs(ws.Root) || slices.ContainsFunc(ws.Extra, func(path string) bool { return !style.IsAbs(path) }) {
 		s.mu.Unlock()
 		return nil, errors.New("agents: workspace roots must be absolute")
 	}
@@ -163,6 +164,22 @@ func (c *serviceConn) launch(spec acp.LaunchSpec) (*acp.Conn, error) {
 		return nil, acp.ErrClosed
 	}
 	roots := append([]string{c.root}, c.extra...)
+	if c.service.isRemote() {
+		style := c.service.pathStyle()
+		c.remoteRoots = make([]string, len(roots))
+		for i, r := range roots {
+			c.remoteRoots[i] = style.Clean(r)
+		}
+		opts := []acp.Option{
+			acp.WithRoots(c.remoteRoots),
+			acp.WithRemotePathStyle(style),
+			acp.WithProxy(c.service.opts.Proxy),
+		}
+		if c.service.opts.RemoteStarter != nil {
+			opts = append(opts, acp.WithProcessStarter(c.service.opts.RemoteStarter))
+		}
+		return acp.Start(c.ctx, spec, c.service.opts.Client, c, opts...)
+	}
 	if err := c.openRoots(roots); err != nil {
 		return nil, errors.Join(err, c.closeRoots())
 	}

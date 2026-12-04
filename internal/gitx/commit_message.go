@@ -21,15 +21,26 @@ func (r *Repo) CommitTemplate(ctx context.Context) (string, error) {
 	if err != nil || name == "" {
 		return "", err
 	}
-	if r.git.WSLDistro == "" {
-		name = nativePointerPath(r.root, filepath.FromSlash(name))
-	} else {
-		name, err = wslPointerPath(r.git.WSLDistro, r.root, name)
-		if err != nil {
-			return "", err
+	var data []byte
+	if r.IsRemote() {
+		style := r.Style()
+		if !style.IsAbs(name) {
+			name = style.Join(r.root, name)
+		} else {
+			name = style.Clean(name)
 		}
+		data, err = r.git.remote.ReadFile(ctx, name)
+	} else {
+		if r.git.WSLDistro == "" {
+			name = nativePointerPath(r.root, filepath.FromSlash(name))
+		} else {
+			name, err = wslPointerPath(r.git.WSLDistro, r.root, name)
+			if err != nil {
+				return "", err
+			}
+		}
+		data, err = readCommitTemplate(name)
 	}
-	data, err := readCommitTemplate(name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
 	}

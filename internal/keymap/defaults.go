@@ -205,6 +205,14 @@ var actionDefaults = [...]struct {
 	{"editor.toggleVimMode", platformKeys{}, platformKeys{}, "", false},
 	{"editor.quickFix", platformKeys{{"mod+."}, {"ctrl+."}}, platformKeys{{"alt+enter"}, {"alt+enter"}}, editorFocus, false},
 	{"editor.organizeImports", platformKeys{}, platformKeys{}, editorFocus, false},
+
+	{"remote.ssh.connect", platformKeys{}, platformKeys{}, "", false},
+	{"remote.ssh.openFolder", platformKeys{}, platformKeys{}, "", false},
+	{"remote.ssh.close", platformKeys{}, platformKeys{}, "", false},
+	{"remote.ssh.reconnect", platformKeys{}, platformKeys{}, "", false},
+	{"remote.ssh.newTerminal", platformKeys{}, platformKeys{}, "", false},
+	{"remote.ssh.editConfig", platformKeys{}, platformKeys{}, "", false},
+	{"remote.ssh.portForward", platformKeys{}, platformKeys{}, "", false},
 }
 
 // Presets returns the built-in shortcut layouts in display order.

@@ -2,14 +2,13 @@ package app
 
 import (
 	"context"
-	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/gitmulti"
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/workspace"
@@ -99,17 +98,59 @@ type repoState struct {
 	refreshPending atomic.Bool
 }
 
-// repoStateKey normalizes a repository root path according to fsutil.EqualPath
-// semantics so repos map keys match case-insensitively on macOS and Windows.
-func repoStateKey(root string) string {
+// repoStateKeyWithStyle normalizes a repository root path according to style
+// (POSIX case-sensitive for remote hosts; local OS semantics otherwise).
+func repoStateKeyWithStyle(style fsutil.PathStyle, root string) string {
 	if root == "" {
 		return ""
 	}
-	clean := filepath.Clean(root)
-	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+	clean := style.Clean(root)
+	if !style.CaseSensitive() {
 		return strings.ToLower(clean)
 	}
 	return clean
+}
+
+// repoStateKey normalizes a repository root path according to fsutil.EqualPath
+// semantics so repos map keys match case-insensitively on macOS and Windows.
+func repoStateKey(root string) string {
+	return repoStateKeyWithStyle(fsutil.LocalStyle(), root)
+}
+
+func (rs *repoState) pathStyle() fsutil.PathStyle {
+	if rs != nil && rs.repo != nil {
+		return rs.repo.Style()
+	}
+	if rs != nil && rs.target.Identity.IsRemote() {
+		return fsutil.POSIXStyle()
+	}
+	return fsutil.LocalStyle()
+}
+
+func (g *gitState) pathStyle() fsutil.PathStyle {
+	if g == nil {
+		return fsutil.LocalStyle()
+	}
+	if g.remoteWorkspace {
+		return fsutil.POSIXStyle()
+	}
+	if g.repoState != nil && ((g.repoState.repo != nil && g.repoState.repo.IsRemote()) || g.repoState.target.Identity.IsRemote()) {
+		return fsutil.POSIXStyle()
+	}
+	if g.hasActiveRepo && g.activeRepo.Identity.IsRemote() {
+		return fsutil.POSIXStyle()
+	}
+	for _, r := range g.discovery.Repos {
+		if r.Identity.IsRemote() {
+			return fsutil.POSIXStyle()
+		}
+	}
+	for _, rs := range g.repos {
+		if rs != nil && !rs.closed && rs.pathStyle().IsPOSIX() {
+			return fsutil.POSIXStyle()
+		}
+	}
+	return fsutil.LocalStyle()
 }
 
 func newPlaceholderRepoState(gen, submodulesGen uint64) *repoState {
@@ -176,7 +217,7 @@ func (rs *repoState) key() string {
 	if root == "" {
 		root = rs.target.Root
 	}
-	return repoStateKey(root)
+	return repoStateKeyWithStyle(rs.pathStyle(), root)
 }
 
 func (rs *repoState) displayName() string {
@@ -186,17 +227,18 @@ func (rs *repoState) displayName() string {
 	if name := repoDisplayName(rs.target); name != "" {
 		return name
 	}
+	style := rs.pathStyle()
 	if rs.real != "" {
-		return filepath.Base(rs.real)
+		return style.Base(rs.real)
 	}
 	if rs.repo != nil && rs.repo.Root() != "" {
-		return filepath.Base(rs.repo.Root())
+		return style.Base(rs.repo.Root())
 	}
 	return ""
 }
 
 func (g *gitState) openRepoForTarget(r gitx.DiscoveredRepo) *repoState {
-	key := repoStateKey(r.Root)
+	key := repoStateKeyWithStyle(g.pathStyle(), r.Root)
 	if key == "" {
 		return nil
 	}
@@ -254,10 +296,11 @@ func (g *gitState) orderedOpenRepos() []*repoState {
 			unkeyed = append(unkeyed, rs)
 		}
 	}
+	style := g.pathStyle()
 	ordered := make([]*repoState, 0, len(open))
 	seen := make(map[*repoState]bool, len(open))
 	for _, it := range orderRepoPickerItems(g.discovery.Repos, "") {
-		if rs := byKey[repoStateKey(it.repo.Root)]; rs != nil && !seen[rs] {
+		if rs := byKey[repoStateKeyWithStyle(style, it.repo.Root)]; rs != nil && !seen[rs] {
 			seen[rs] = true
 			ordered = append(ordered, rs)
 		}
@@ -283,12 +326,12 @@ func (g *gitState) orderedOpenRepos() []*repoState {
 				t.Root = rs.real
 			}
 			targets[i] = t
-			if k := repoStateKey(t.Root); k != "" {
+			if k := repoStateKeyWithStyle(style, t.Root); k != "" {
 				extraByKey[k] = rs
 			}
 		}
 		for _, it := range orderRepoPickerItems(targets, "") {
-			if rs := extraByKey[repoStateKey(it.repo.Root)]; rs != nil && !seen[rs] {
+			if rs := extraByKey[repoStateKeyWithStyle(style, it.repo.Root)]; rs != nil && !seen[rs] {
 				seen[rs] = true
 				ordered = append(ordered, rs)
 			}
@@ -328,8 +371,9 @@ func (rs *repoState) pathAnchor() (wsBase, repoBase string) {
 	if rs.wsRoot == "" {
 		return "", "."
 	}
+	style := rs.pathStyle()
 	if rs.repoRel != "" && rs.repoRel != "." {
-		return filepath.Join(rs.wsRoot, filepath.FromSlash(rs.repoRel)), "."
+		return style.Join(rs.wsRoot, style.FromSlash(rs.repoRel)), "."
 	}
 	sub := rs.sub
 	if sub == "" {
@@ -348,6 +392,7 @@ func (rs *repoState) forEachDiscoveredChildRepo(discovered []gitx.DiscoveredRepo
 	if len(discovered) == 0 {
 		return
 	}
+	style := rs.pathStyle()
 	currentRel := rs.repoRel
 	sub := rs.sub
 	if sub == "" {
@@ -365,7 +410,7 @@ func (rs *repoState) forEachDiscoveredChildRepo(discovered []gitx.DiscoveredRepo
 				relInCurrent = sub + "/" + r.Rel
 			}
 		} else {
-			rest, ok := cutRelPrefix(r.Rel, currentRel)
+			rest, ok := cutRelPrefixWithStyle(style, r.Rel, currentRel)
 			if !ok || rest == "." {
 				continue
 			}
@@ -373,7 +418,7 @@ func (rs *repoState) forEachDiscoveredChildRepo(discovered []gitx.DiscoveredRepo
 		}
 		childWS := ""
 		if rs.wsRoot != "" {
-			childWS = filepath.Join(rs.wsRoot, filepath.FromSlash(r.Rel))
+			childWS = style.Join(rs.wsRoot, style.FromSlash(r.Rel))
 		}
 		if !fn(childWS, r.Root, relInCurrent) {
 			return
@@ -382,13 +427,14 @@ func (rs *repoState) forEachDiscoveredChildRepo(discovered []gitx.DiscoveredRepo
 }
 
 func (rs *repoState) inChildRepo(discovered []gitx.DiscoveredRepo, path string, includeRoot bool) bool {
+	style := rs.pathStyle()
 	matched := false
 	rs.forEachChildRepo(discovered, func(childWS, childReal, _ string) bool {
-		if rel, ok := relWithin(childWS, path); ok && (includeRoot || rel != ".") {
+		if rel, ok := relWithinWithStyle(style, childWS, path); ok && (includeRoot || rel != ".") {
 			matched = true
 			return false
 		}
-		if rel, ok := relWithin(childReal, path); ok && (includeRoot || rel != ".") {
+		if rel, ok := relWithinWithStyle(style, childReal, path); ok && (includeRoot || rel != ".") {
 			matched = true
 			return false
 		}
@@ -398,9 +444,10 @@ func (rs *repoState) inChildRepo(discovered []gitx.DiscoveredRepo, path string, 
 }
 
 func (rs *repoState) relInChildRepo(discovered []gitx.DiscoveredRepo, rel string, includeRoot bool) bool {
+	style := rs.pathStyle()
 	matched := false
 	rs.forEachChildRepo(discovered, func(_, _, childRel string) bool {
-		if rest, ok := cutRelPrefix(rel, childRel); ok && (includeRoot || rest != ".") {
+		if rest, ok := cutRelPrefixWithStyle(style, rel, childRel); ok && (includeRoot || rest != ".") {
 			matched = true
 			return false
 		}
@@ -412,13 +459,14 @@ func (rs *repoState) relInChildRepo(discovered []gitx.DiscoveredRepo, rel string
 // absPath is the path of rel, a path in the repository, as the workbench
 // names it: in the folder open when it is in it, else in the repository.
 func (rs *repoState) absPath(rel string) string {
+	style := rs.pathStyle()
 	wsBase, repoBase := rs.pathAnchor()
 	if wsBase != "" {
-		if rest, ok := cutRelPrefix(rel, repoBase); ok {
+		if rest, ok := cutRelPrefixWithStyle(style, rel, repoBase); ok {
 			if rest == "." || rest == "" {
 				return wsBase
 			}
-			return filepath.Join(wsBase, filepath.FromSlash(rest))
+			return style.Join(wsBase, style.FromSlash(rest))
 		}
 	}
 	if rs.repo != nil {
@@ -426,7 +474,7 @@ func (rs *repoState) absPath(rel string) string {
 			return abs
 		}
 	}
-	return filepath.Join(rs.real, filepath.FromSlash(rel))
+	return style.Join(rs.real, style.FromSlash(rel))
 }
 
 // relPath is the path in rs of path, which the workbench names; false for one
@@ -438,8 +486,9 @@ func (rs *repoState) relPath(discovered []gitx.DiscoveredRepo, path string) (str
 	if rs.inChildRepo(discovered, path, false) {
 		return "", false
 	}
+	style := rs.pathStyle()
 	wsBase, repoBase := rs.pathAnchor()
-	if rel, ok := relWithin(wsBase, path); ok {
+	if rel, ok := relWithinWithStyle(style, wsBase, path); ok {
 		if repoBase == "." {
 			return rel, true
 		}
@@ -455,7 +504,7 @@ func (rs *repoState) relPath(discovered []gitx.DiscoveredRepo, path string) (str
 		return rel, true
 	}
 	if rs.repo.Root() == "" && rs.real != "" {
-		if rel, ok := relWithin(rs.real, path); ok && rel != "." {
+		if rel, ok := relWithinWithStyle(style, rs.real, path); ok && rel != "." {
 			if rs.relInChildRepo(discovered, rel, false) {
 				return "", false
 			}
@@ -483,18 +532,19 @@ func (g *gitState) invalidateRepoForCache() {
 }
 
 func (rs *repoState) inUninitializedChildRepo(discovered []gitx.DiscoveredRepo, path, rel string) bool {
+	style := rs.pathStyle()
 	matched := false
 	rs.forEachDiscoveredChildRepo(discovered, true, func(childWS, childReal, childRel string) bool {
-		if r, ok := relWithin(childWS, path); ok && r != "." {
+		if r, ok := relWithinWithStyle(style, childWS, path); ok && r != "." {
 			matched = true
 			return false
 		}
-		if r, ok := relWithin(childReal, path); ok && r != "." {
+		if r, ok := relWithinWithStyle(style, childReal, path); ok && r != "." {
 			matched = true
 			return false
 		}
 		if rel != "" {
-			if rest, ok := cutRelPrefix(rel, childRel); ok && rest != "." {
+			if rest, ok := cutRelPrefixWithStyle(style, rel, childRel); ok && rest != "." {
 				matched = true
 				return false
 			}
@@ -508,23 +558,24 @@ func (rs *repoState) inIgnoredChildRepo(ignored []string, path string) bool {
 	if len(ignored) == 0 {
 		return false
 	}
+	style := rs.pathStyle()
 	wsBase, repoBase := rs.pathAnchor()
 	for _, raw := range ignored {
 		ign := strings.TrimSpace(raw)
 		if ign == "" {
 			continue
 		}
-		ignPath := filepath.FromSlash(ign)
-		if !filepath.IsAbs(ignPath) {
+		ignPath := style.FromSlash(ign)
+		if !style.IsAbs(ignPath) {
 			if rs.wsRoot == "" {
 				continue
 			}
-			ignPath = filepath.Join(rs.wsRoot, ignPath)
+			ignPath = style.Join(rs.wsRoot, ignPath)
 		}
-		ignPath = filepath.Clean(ignPath)
+		ignPath = style.Clean(ignPath)
 		childRel := ""
 		isChild := false
-		if r, ok := relWithin(wsBase, ignPath); ok && r != "." {
+		if r, ok := relWithinWithStyle(style, wsBase, ignPath); ok && r != "." {
 			isChild = true
 			if repoBase == "." {
 				childRel = r
@@ -533,7 +584,7 @@ func (rs *repoState) inIgnoredChildRepo(ignored []string, path string) bool {
 			}
 		}
 		if !isChild && rs.real != "" {
-			if r, ok := relWithin(rs.real, ignPath); ok && r != "." {
+			if r, ok := relWithinWithStyle(style, rs.real, ignPath); ok && r != "." {
 				isChild = true
 				childRel = r
 			}
@@ -541,12 +592,12 @@ func (rs *repoState) inIgnoredChildRepo(ignored []string, path string) bool {
 		if !isChild {
 			continue
 		}
-		if r, ok := relWithin(ignPath, path); ok && r != "." {
+		if r, ok := relWithinWithStyle(style, ignPath, path); ok && r != "." {
 			return true
 		}
 		if rs.real != "" && childRel != "" {
-			realIgn := filepath.Join(rs.real, filepath.FromSlash(childRel))
-			if r, ok := relWithin(realIgn, path); ok && r != "." {
+			realIgn := style.Join(rs.real, style.FromSlash(childRel))
+			if r, ok := relWithinWithStyle(style, realIgn, path); ok && r != "." {
 				return true
 			}
 		}
@@ -572,7 +623,7 @@ func (rs *repoState) matchPath(discovered []gitx.DiscoveredRepo, ignored []strin
 	if root == "" {
 		root, _ = rs.pathAnchor()
 	}
-	return rel, len(filepath.Clean(root)), true
+	return rel, len(rs.pathStyle().Clean(root)), true
 }
 
 // repoFor returns the open repository that owns path, choosing the innermost
@@ -583,7 +634,7 @@ func (g *gitState) repoFor(path string) *repoState {
 	if g == nil || path == "" {
 		return nil
 	}
-	key := repoStateKey(path)
+	key := repoStateKeyWithStyle(g.pathStyle(), path)
 	if key == "" {
 		return nil
 	}
@@ -629,10 +680,11 @@ func (g *gitState) repoFor(path string) *repoState {
 }
 
 func (rs *repoState) changesAffectRepo(discovered []gitx.DiscoveredRepo, changes []workspace.Change) bool {
+	style := rs.pathStyle()
 	gitDir := rs.absPath(".git")
 	if rs.repo != nil {
-		if rel, err := filepath.Rel(rs.real, rs.repo.GitDir()); err == nil && filepath.IsLocal(rel) {
-			gitDir = rs.absPath(filepath.ToSlash(rel))
+		if rel, err := style.Rel(rs.real, rs.repo.GitDir()); err == nil && style.IsLocal(rel) {
+			gitDir = rs.absPath(style.ToSlash(rel))
 		}
 	}
 	wsBase, _ := rs.pathAnchor()
@@ -663,15 +715,16 @@ func (g *gitState) changesAffectRepo(changes []workspace.Change) bool {
 }
 
 func (rs *repoState) pathChangeAffectsRepo(discovered []gitx.DiscoveredRepo, p, wsBase, gitDir string) bool {
-	if _, inGit := relWithin(gitDir, p); inGit {
+	style := rs.pathStyle()
+	if _, inGit := relWithinWithStyle(style, gitDir, p); inGit {
 		return false
 	}
 	inCurrent := false
 	if wsBase != "" {
-		_, inCurrent = relWithin(wsBase, p)
+		_, inCurrent = relWithinWithStyle(style, wsBase, p)
 	}
 	if !inCurrent && rs.real != "" {
-		_, inCurrent = relWithin(rs.real, p)
+		_, inCurrent = relWithinWithStyle(style, rs.real, p)
 	}
 	if !inCurrent {
 		return false
@@ -683,17 +736,18 @@ func (rs *repoState) hintAffectsRepo(discovered []gitx.DiscoveredRepo, dir, wsBa
 	if dir == "" {
 		return false
 	}
-	if _, inGit := relWithin(gitDir, dir); inGit {
+	style := rs.pathStyle()
+	if _, inGit := relWithinWithStyle(style, gitDir, dir); inGit {
 		return false
 	}
 	for _, base := range []string{wsBase, rs.real} {
 		if base == "" {
 			continue
 		}
-		if _, anc := relWithin(dir, base); anc {
+		if _, anc := relWithinWithStyle(style, dir, base); anc {
 			return true
 		}
-		if _, sub := relWithin(base, dir); sub {
+		if _, sub := relWithinWithStyle(style, base, dir); sub {
 			return !rs.inChildRepo(discovered, dir, true)
 		}
 	}
@@ -704,9 +758,10 @@ func (rs *repoState) changesAffectGitmodules(discovered []gitx.DiscoveredRepo, c
 	if rs.repo == nil {
 		return false
 	}
+	style := rs.pathStyle()
 	gitDir := rs.absPath(".git")
-	if rel, err := filepath.Rel(rs.real, rs.repo.GitDir()); err == nil && filepath.IsLocal(rel) {
-		gitDir = rs.absPath(filepath.ToSlash(rel))
+	if rel, err := style.Rel(rs.real, rs.repo.GitDir()); err == nil && style.IsLocal(rel) {
+		gitDir = rs.absPath(style.ToSlash(rel))
 	}
 	wsBase, _ := rs.pathAnchor()
 	for _, ch := range changes {
@@ -714,7 +769,7 @@ func (rs *repoState) changesAffectGitmodules(discovered []gitx.DiscoveredRepo, c
 			continue
 		}
 		for _, p := range []string{ch.Path, ch.OldPath} {
-			if p != "" && filepath.Base(p) == ".gitmodules" && rs.pathChangeAffectsRepo(discovered, p, wsBase, gitDir) {
+			if p != "" && style.Base(p) == ".gitmodules" && rs.pathChangeAffectsRepo(discovered, p, wsBase, gitDir) {
 				return true
 			}
 		}
@@ -770,14 +825,14 @@ func mergeDirMark(old markKind, hasOld bool, next markKind) markKind {
 	}
 }
 
-func bubbleDirMark(dirs map[string]markKind, startDir, wsRoot string, kind markKind) {
+func bubbleDirMarkWithStyle(style fsutil.PathStyle, dirs map[string]markKind, startDir, wsRoot string, kind markKind) {
 	if wsRoot == "" || kind == markNone {
 		return
 	}
-	for d := startDir; inside(d, wsRoot) && d != wsRoot; {
+	for d := startDir; insideWithStyle(style, d, wsRoot) && !style.Equal(d, wsRoot); {
 		old, ok := dirs[d]
 		dirs[d] = mergeDirMark(old, ok, kind)
-		parent := filepath.Dir(d)
+		parent := style.Dir(d)
 		if parent == d {
 			break
 		}
@@ -788,6 +843,7 @@ func bubbleDirMark(dirs map[string]markKind, startDir, wsRoot string, kind markK
 // indexStatusData updates rs's marks, directory marks, lookup table, counts,
 // and categorized file slices from rs.status.Files.
 func (rs *repoState) indexStatusData() {
+	style := rs.pathStyle()
 	files := slices.Clone(rs.status.Files)
 	slices.SortFunc(files, func(a, b gitx.FileStatus) int { return strings.Compare(a.Path, b.Path) })
 	rs.marks = make(map[string]gitMark, len(files))
@@ -799,14 +855,14 @@ func (rs *repoState) indexStatusData() {
 	rs.untrackedFiles = rs.untrackedFiles[:0]
 	wsRoot := ""
 	if rs.wsRoot != "" {
-		wsRoot = filepath.Clean(rs.wsRoot)
+		wsRoot = style.Clean(rs.wsRoot)
 	}
 	for _, f := range files {
 		m := markOf(f)
 		abs := rs.absPath(f.Path)
 		rs.marks[abs] = m
 		rs.byRel[f.Path] = f
-		bubbleDirMark(rs.dirs, filepath.Dir(abs), wsRoot, m.kind)
+		bubbleDirMarkWithStyle(style, rs.dirs, style.Dir(abs), wsRoot, m.kind)
 		switch {
 		case f.Conflict:
 			rs.conflicts++
@@ -841,16 +897,17 @@ func (g *gitState) rebuildTreeMarks() {
 		g.treeRepoRoots = nil
 		return
 	}
+	style := g.pathStyle()
 	openRoots := make(map[string]bool, len(open)*2)
 	for _, rs := range open {
 		wsBase, _ := rs.pathAnchor()
 		for _, root := range []string{wsBase, rs.real, rs.target.Root} {
-			if k := repoStateKey(root); k != "" {
+			if k := repoStateKeyWithStyle(style, root); k != "" {
 				openRoots[k] = true
 			}
 		}
 		if rs.repo != nil {
-			if k := repoStateKey(rs.repo.Root()); k != "" {
+			if k := repoStateKeyWithStyle(style, rs.repo.Root()); k != "" {
 				openRoots[k] = true
 			}
 		}
@@ -858,7 +915,7 @@ func (g *gitState) rebuildTreeMarks() {
 	repoOwners := make(map[string]*repoState, len(repos)*2)
 	repoRoots := make(map[string]bool, len(repos)*2)
 	recordRepoRoot := func(root string, rs *repoState) {
-		if k := repoStateKey(root); k != "" {
+		if k := repoStateKeyWithStyle(style, root); k != "" {
 			repoOwners[k] = rs
 			repoRoots[k] = true
 		}
@@ -877,18 +934,19 @@ func (g *gitState) rebuildTreeMarks() {
 	dirs := map[string]markKind{}
 	ignored := map[string]bool{}
 	for _, rs := range repos {
+		rsStyle := rs.pathStyle()
 		wsRoot := ""
 		if rs.wsRoot != "" {
-			wsRoot = filepath.Clean(rs.wsRoot)
+			wsRoot = rsStyle.Clean(rs.wsRoot)
 		}
 		for _, f := range rs.status.Files {
 			abs := rs.absPath(f.Path)
 			m := markOf(f)
 			if f.Submodule {
-				subOpen := openRoots[repoStateKey(abs)]
+				subOpen := openRoots[repoStateKeyWithStyle(style, abs)]
 				if !subOpen && rs.repo != nil {
 					if realAbs, err := rs.repo.Abs(f.Path); err == nil {
-						subOpen = openRoots[repoStateKey(realAbs)]
+						subOpen = openRoots[repoStateKeyWithStyle(style, realAbs)]
 					}
 				}
 				if subOpen {
@@ -896,16 +954,16 @@ func (g *gitState) rebuildTreeMarks() {
 						continue
 					}
 					marks[abs] = m
-					if wsRoot != "" && inside(abs, wsRoot) && abs != wsRoot {
+					if wsRoot != "" && insideWithStyle(rsStyle, abs, wsRoot) && !rsStyle.Equal(abs, wsRoot) {
 						old, ok := dirs[abs]
 						dirs[abs] = mergeDirMark(old, ok, m.kind)
 					}
-					bubbleDirMark(dirs, filepath.Dir(abs), wsRoot, m.kind)
+					bubbleDirMarkWithStyle(rsStyle, dirs, rsStyle.Dir(abs), wsRoot, m.kind)
 					continue
 				}
 			}
 			marks[abs] = m
-			bubbleDirMark(dirs, filepath.Dir(abs), wsRoot, m.kind)
+			bubbleDirMarkWithStyle(rsStyle, dirs, rsStyle.Dir(abs), wsRoot, m.kind)
 		}
 		for _, raw := range rs.status.Ignored {
 			rel := strings.TrimSuffix(raw, "/")
@@ -914,26 +972,26 @@ func (g *gitState) rebuildTreeMarks() {
 			}
 			var abs string
 			if wsRoot != "" && rs.sub != "" && rs.sub != "." {
-				if _, ok := cutRelPrefix(rs.sub, rel); ok {
+				if _, ok := cutRelPrefixWithStyle(rsStyle, rs.sub, rel); ok {
 					abs = wsRoot
 				} else {
 					abs = rs.absPath(rel)
-					if _, ok := relWithin(wsRoot, abs); !ok {
+					if _, ok := relWithinWithStyle(rsStyle, wsRoot, abs); !ok {
 						continue
 					}
 				}
 			} else {
 				abs = rs.absPath(rel)
 				if wsRoot != "" {
-					if _, ok := relWithin(wsRoot, abs); !ok {
+					if _, ok := relWithinWithStyle(rsStyle, wsRoot, abs); !ok {
 						continue
 					}
 				}
 			}
-			if claimedByOtherRepo(abs, rs, repoOwners) {
+			if claimedByOtherRepoWithStyle(style, abs, rs, repoOwners) {
 				continue
 			}
-			if k := repoStateKey(abs); k != "" {
+			if k := repoStateKeyWithStyle(style, abs); k != "" {
 				ignored[k] = true
 			}
 		}
@@ -948,15 +1006,15 @@ func (g *gitState) rebuildTreeMarks() {
 	g.treeRepoRoots = repoRoots
 }
 
-func claimedByOtherRepo(abs string, owner *repoState, repoOwners map[string]*repoState) bool {
+func claimedByOtherRepoWithStyle(style fsutil.PathStyle, abs string, owner *repoState, repoOwners map[string]*repoState) bool {
 	if abs == "" || len(repoOwners) == 0 {
 		return false
 	}
-	for d := filepath.Clean(abs); ; {
-		if found, ok := repoOwners[repoStateKey(d)]; ok {
+	for d := style.Clean(abs); ; {
+		if found, ok := repoOwners[repoStateKeyWithStyle(style, d)]; ok {
 			return found != owner
 		}
-		parent := filepath.Dir(d)
+		parent := style.Dir(d)
 		if parent == d {
 			return false
 		}
@@ -986,15 +1044,16 @@ func (g *gitState) treeIsIgnored(path string) bool {
 	if path == "" || len(g.treeIgnored) == 0 {
 		return false
 	}
-	for cur := filepath.Clean(path); ; {
-		key := repoStateKey(cur)
+	style := g.pathStyle()
+	for cur := style.Clean(path); ; {
+		key := repoStateKeyWithStyle(style, cur)
 		if g.treeRepoRoots[key] {
 			return false
 		}
 		if g.treeIgnored[key] {
 			return true
 		}
-		parent := filepath.Dir(cur)
+		parent := style.Dir(cur)
 		if parent == cur {
 			return false
 		}

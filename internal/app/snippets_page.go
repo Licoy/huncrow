@@ -1738,7 +1738,7 @@ func (w *Workbench) openSnippetSourceFile(path string) {
 	if path == "" {
 		return
 	}
-	if w.ws != nil && inside(path, w.ws.Root()) {
+	if w.ws != nil && insideWithStyle(w.pathStyle(), path, w.ws.Root()) {
 		w.openFile(path, false)
 		return
 	}
@@ -1844,6 +1844,18 @@ func expectedSnippetSaveFile(dirs snippets.Dirs, prev *snippets.Snippet, next sn
 	dir := dirs.LevelDir(next.Level)
 	if dir == "" {
 		return ""
+	}
+	if next.Level == snippets.LevelProject && dirs.Workspace != nil && dirs.Workspace.IsRemote() {
+		style := dirs.Workspace.Style()
+		dir = style.Clean(dir)
+		target := style.Join(dir, "default.code-snippets")
+		if prev != nil && prev.File != "" && next.Level == prev.Level {
+			ext := style.Ext(prev.File)
+			if ext == ".code-snippets" || (ext == ".json" && slices.Equal(next.Languages, prev.Languages)) {
+				target = style.Clean(prev.File)
+			}
+		}
+		return target
 	}
 	if abs, err := filepath.Abs(dir); err == nil {
 		dir = abs
@@ -2680,6 +2692,7 @@ func (w *Workbench) snippetPreviewResult() (string, error) {
 	vars := snippets.Vars{
 		FilePath:      effFilePath,
 		WorkspaceRoot: effWSRoot,
+		PathStyle:     w.pathStyle(),
 		CurrentLine:   effLine,
 		CurrentWord:   effWord,
 		LineIndex:     lineIdx,

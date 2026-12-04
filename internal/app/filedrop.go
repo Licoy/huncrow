@@ -20,13 +20,20 @@ func (w *Workbench) watchFileDrops(win *mygo.Window) {
 }
 
 // openDropped opens the first dropped folder as the workspace, which may ask
-// to close the open tabs; with no folder among them, it opens the files.
+// to close the open tabs; with no folder among them, it opens the files locally
+// or uploads them into the open remote SSH workspace root.
 func (w *Workbench) openDropped(dirs, files []string) {
 	if w.shutDown {
 		return
 	}
 	if len(dirs) > 0 {
 		w.openFolder(dirs[0])
+		return
+	}
+	if w.isRemote() && w.ws != nil && w.ws.IsRemote() {
+		if len(files) > 0 {
+			w.uploadLocalFilesToRemoteDir(files, w.ws.Root())
+		}
 		return
 	}
 	for _, path := range files {

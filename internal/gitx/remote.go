@@ -220,11 +220,19 @@ func (r *Repo) readPushConfig(ctx context.Context, remote string) (pushConfig, e
 	}
 	// Git also accepts Push: +<refspec> in the old remotes directory.
 	if !config.explicitRefspec && remote != "." && filepath.IsLocal(remote) && filepath.Base(remote) == remote {
-		_, err := os.Lstat(filepath.Join(r.commonDir, "remotes", remote))
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return pushConfig{}, fmt.Errorf("gitx: inspect legacy remote %q: %w", remote, err)
+		if r.IsRemote() {
+			st, err := r.git.remote.Stat(ctx, r.Style().Join(r.commonDir, "remotes", remote))
+			if err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return pushConfig{}, fmt.Errorf("gitx: inspect legacy remote %q: %w", remote, err)
+			}
+			config.explicitRefspec = err == nil && st.Exists
+		} else {
+			_, err := os.Lstat(filepath.Join(r.commonDir, "remotes", remote))
+			if err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return pushConfig{}, fmt.Errorf("gitx: inspect legacy remote %q: %w", remote, err)
+			}
+			config.explicitRefspec = err == nil
 		}
-		config.explicitRefspec = err == nil
 	}
 	return config, nil
 }

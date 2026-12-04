@@ -193,6 +193,8 @@ func (w *Workbench) welcome(c *ui.Context, p *theme.Palette) {
 			}
 			branchMenuButton(c.Key("welcome-clone"), p, menuEntry{Label: locales.GitClone(), Icon: icons.Pull}).
 				OnClick(func() { w.run("git.clone") })
+			branchMenuButton(c.Key("welcome-connect-ssh"), p, menuEntry{Label: locales.WelcomeConnectSSH(), Icon: icons.RemoteSSH}).
+				OnClick(func() { w.run(actionRemoteSSHConnect) })
 			if w.isWindows() {
 				branchMenuButton(c.Key("welcome-open-wsl"), p, menuEntry{Label: actionName(actionWSLOpenFolder), Icon: icons.Terminal}).
 					OnClick(func() { w.run(actionWSLOpenFolder) })

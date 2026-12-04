@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"regexp/syntax"
 	"slices"
 	"strconv"
@@ -80,15 +79,23 @@ type searchRow struct{ file, match int }
 // folders and files the settings exclude.
 func (w *Workbench) searchQuery() search.Query {
 	s := &w.search
-	git, gitBin, env, trust := w.searchGit()
-	return search.Query{
-		Workspace: w.ws,
-		Pattern:   s.query, Regex: s.re, CaseSensitive: s.caseSens, WholeWord: s.word,
+	q := search.Query{
+		Workspace:      w.ws,
+		PathStyle:      w.pathStyle(),
+		Remote:         w.remoteSearchBackend(),
+		Pattern:        s.query,
+		Regex:          s.re,
+		CaseSensitive:  s.caseSens,
+		WholeWord:      s.word,
 		Include:        globs(s.include),
 		Exclude:        slices.Concat(w.set.SearchExclude, globs(s.exclude)),
 		UseIgnoreFiles: w.set.SearchUseIgnore,
-		Git:            git, GitBin: gitBin, Env: env, GitTrust: trust, WorkspaceOnly: true,
+		WorkspaceOnly:  true,
 	}
+	if q.Remote == nil {
+		q.Git, q.GitBin, q.Env, q.GitTrust = w.searchGit()
+	}
+	return q
 }
 
 // globs splits a list of globs separated by commas.
@@ -285,9 +292,10 @@ func (w *Workbench) clearSearch() {
 // addResults adds files found to the results.
 func (w *Workbench) addResults(found []search.FileResult) {
 	s := &w.search
+	style := w.pathStyle()
 	for _, r := range found {
 		rel := w.relPath(r.Path)
-		f := &searchFile{res: r, name: filepath.Base(r.Path)}
+		f := &searchFile{res: r, name: style.Base(r.Path)}
 		if i := strings.LastIndexByte(rel, '/'); i >= 0 {
 			f.dir = rel[:i]
 		}

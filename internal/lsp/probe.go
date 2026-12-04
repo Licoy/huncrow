@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"runtime"
 	"slices"
 	"time"
@@ -56,10 +55,11 @@ const (
 // ProbeOptions specifies a trial launch. The caller must keep Env and Spec
 // unchanged during ProbeWithOptions.
 type ProbeOptions struct {
-	Env   []string
-	Spec  ServerSpec
-	Root  string
-	Proxy *netproxy.Service
+	Env     []string
+	Spec    ServerSpec
+	Root    string
+	Proxy   *netproxy.Service
+	Runtime Runtime
 }
 
 // Probe runs a trial handshake with the supplied environment and server spec.
@@ -79,13 +79,16 @@ func ProbeWithOptions(ctx context.Context, options ProbeOptions) (res ProbeResul
 	if env == nil {
 		env = os.Environ()
 	}
+	rt := options.Runtime
 	var rootErr error
 	if root != "" {
-		root, rootErr = filepath.Abs(root)
+		root, rootErr = resolveManagerRoot(root, rt)
 	}
-	host := serverRuntimeFor(runtime.GOOS, root, env)
+	if rt == nil {
+		rt = serverRuntimeFor(runtime.GOOS, root, env)
+	}
 	env = serverEnv(env, spec.Env)
-	executable, err := host.lookSpec(ctx, env, spec)
+	executable, err := runtimeLookSpec(ctx, rt, env, spec)
 	if err != nil {
 		return ProbeResult{}, probeError(ProbeNotFound, err)
 	}
@@ -103,6 +106,9 @@ func ProbeWithOptions(ctx context.Context, options ProbeOptions) (res ProbeResul
 		return ProbeResult{}, probeError(ProbeStartFailed, rootErr)
 	}
 	if root == "" {
+		if rt.IsRemote() {
+			return ProbeResult{}, probeError(ProbeStartFailed, errors.New("remote probe requires a workspace root"))
+		}
 		root, err = os.MkdirTemp("", "huncrow-lsp-probe-")
 		if err != nil {
 			return ProbeResult{}, probeError(ProbeStartFailed, err)
@@ -116,21 +122,37 @@ func ProbeWithOptions(ctx context.Context, options ProbeOptions) (res ProbeResul
 	if err := ctx.Err(); err != nil {
 		return ProbeResult{}, probeError(ProbeTimeout, err)
 	}
-	params, err := initializeParamsFor(host.wslDistro, root, spec.InitOptions)
+	params, err := initializeParamsForRuntime(rt, root, spec.InitOptions)
 	if err != nil {
 		return ProbeResult{}, probeError(ProbeStartFailed, err)
 	}
-	cmd, redact, err := host.prepareCommand(ctx, serverLaunch{
-		root: root, executable: executable, env: env, spec: spec, proxy: options.Proxy,
-	})
+	var p *serverProcess
+	if local, ok := rt.(serverRuntime); ok {
+		cmd, redact, prepErr := local.prepareCommand(ctx, serverLaunch{
+			root: root, executable: executable, env: env, spec: spec, proxy: options.Proxy,
+		})
+		if prepErr != nil {
+			if ctxErr := ctx.Err(); ctxErr != nil && errors.Is(prepErr, ctxErr) {
+				return ProbeResult{}, probeError(ProbeTimeout, prepErr)
+			}
+			return ProbeResult{}, probeError(ProbeStartFailed, prepErr)
+		}
+		p, err = startProcess(cmd, nil, redact)
+	} else {
+		launchSpec := spec.clone()
+		if len(launchSpec.Command) > 0 && executable != "" {
+			launchSpec.Command[0] = executable
+		}
+		var conn ProcessConn
+		conn, err = rt.StartProcess(ctx, launchSpec, root, env, options.Proxy)
+		if err == nil {
+			p = startProcessFromConn(conn, nil)
+		}
+	}
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil && errors.Is(err, ctxErr) {
 			return ProbeResult{}, probeError(ProbeTimeout, err)
 		}
-		return ProbeResult{}, probeError(ProbeStartFailed, err)
-	}
-	p, err := startProcess(cmd, nil, redact)
-	if err != nil {
 		return ProbeResult{}, probeError(ProbeStartFailed, err)
 	}
 	res, err = p.probe(ctx, params, settings)
@@ -147,7 +169,7 @@ func (p *serverProcess) probe(ctx context.Context, params, settings map[string]a
 	defer func() {
 		failure, _ := err.(*ProbeError)
 		if failure != nil && p.exited.Err() != nil {
-			failure.ExitCode = p.cmd.ProcessState.ExitCode()
+			failure.ExitCode = p.exitCode()
 		}
 		closeErr := p.close(context.Background())
 		rpc.workers.Wait()

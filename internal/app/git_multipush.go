@@ -10,7 +10,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/gitmulti"
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/icons"
@@ -312,9 +311,10 @@ func submoduleParentRoot(rs *repoState, discovered []gitx.DiscoveredRepo) (isSub
 		parentRoot = rs.target.Parent
 	}
 	root := repoRootPath(rs)
+	style := rs.pathStyle()
 	if (!isSubmodule || parentRoot == "") && root != "" {
 		for _, d := range discovered {
-			if d.Kind == gitx.RepoSubmodule && fsutil.EqualPath(d.Root, root) {
+			if d.Kind == gitx.RepoSubmodule && style.Equal(d.Root, root) {
 				isSubmodule = true
 				if parentRoot == "" {
 					parentRoot = d.Parent
@@ -331,10 +331,11 @@ func submodulePathInParent(parent, child *repoState) (string, bool) {
 	if parent == nil || child == nil {
 		return "", false
 	}
+	style := parent.pathStyle()
 	parentRoot := repoRootPath(parent)
 	childRoot := repoRootPath(child)
 	if parentRoot != "" && childRoot != "" {
-		if rel, ok := relWithin(parentRoot, childRoot); ok && rel != "" && rel != "." {
+		if rel, ok := relWithinWithStyle(style, parentRoot, childRoot); ok && rel != "" && rel != "." {
 			return rel, true
 		}
 	}
@@ -350,7 +351,7 @@ func submodulePathInParent(parent, child *repoState) (string, bool) {
 			}
 			return parent.sub + "/" + child.target.Rel, true
 		}
-		if rest, ok := cutRelPrefix(child.target.Rel, parent.target.Rel); ok && rest != "" && rest != "." {
+		if rest, ok := cutRelPrefixWithStyle(style, child.target.Rel, parent.target.Rel); ok && rest != "" && rest != "." {
 			return rest, true
 		}
 	}
@@ -388,9 +389,10 @@ func buildMultiPushRows(repos []*repoState, discovered []gitx.DiscoveredRepo) []
 			continue
 		}
 		pIdx := -1
+		style := rs.pathStyle()
 		if parentRoot != "" {
 			for j := range valid {
-				if i != j && roots[j] != "" && fsutil.EqualPath(roots[j], parentRoot) {
+				if i != j && roots[j] != "" && style.Equal(roots[j], parentRoot) {
 					pIdx = j
 					break
 				}
@@ -401,7 +403,7 @@ func buildMultiPushRows(repos []*repoState, discovered []gitx.DiscoveredRepo) []
 				if i == j || roots[j] == "" {
 					continue
 				}
-				if rel, ok := relWithin(roots[j], roots[i]); ok && rel != "." && len(roots[j]) > bestLen {
+				if rel, ok := relWithinWithStyle(style, roots[j], roots[i]); ok && rel != "." && len(roots[j]) > bestLen {
 					pIdx = j
 					bestLen = len(roots[j])
 				}

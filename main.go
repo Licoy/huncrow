@@ -27,6 +27,7 @@ import (
 	"github.com/Licoy/huncrow/internal/llm"
 	"github.com/Licoy/huncrow/internal/netproxy"
 	"github.com/Licoy/huncrow/internal/recovery"
+	"github.com/Licoy/huncrow/internal/remotessh"
 	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/shellenv"
 	"github.com/Licoy/huncrow/internal/userpath"
@@ -43,6 +44,9 @@ func main() {
 		os.Exit(code)
 	}
 	if code, ok := fileassoc.RunInstaller(args, appConfig); ok {
+		os.Exit(code)
+	}
+	if code, ok := remotessh.RunAskPass(args, os.Getenv, os.Stdout); ok {
 		os.Exit(code)
 	}
 	if err := fonts.Register(); err != nil {
@@ -217,6 +221,8 @@ func launchOptions(version string) app.Options {
 		Proxy:          proxy,
 		AISecrets:      aiSecrets{mygo.Secrets},
 		AppVersion:     version,
+		AppConfig:      appConfig,
+		Executable:     os.Executable,
 		Updates:        configureUpdates(dataDir, proxy, proxyErr),
 		FileAssoc:      fileAssocDefaulter(),
 		LangPacks:      packs,

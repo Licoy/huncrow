@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/workspace"
 )
 
@@ -22,10 +23,111 @@ func (ix *Index) Apply(changes []workspace.Change) {
 	ix.mu.Lock()
 	defer ix.mu.Unlock()
 
+	if ix.remote != nil {
+		for _, change := range changes {
+			ix.applyRemote(change)
+		}
+		return
+	}
+
 	update := indexUpdate{ix: ix}
 	defer update.close()
 	for _, change := range changes {
 		update.apply(change)
+	}
+}
+
+func (ix *Index) applyRemote(change workspace.Change) {
+	if change.Op == workspace.Degraded {
+		ix.dirty = true
+		return
+	}
+	rel := ix.relativePath(change.Path)
+	if change.Op == workspace.Hint {
+		ix.dirty = true
+		return
+	}
+	old := ix.relativePath(change.OldPath)
+	if ix.isRuleFile(rel) || ix.isRuleFile(old) {
+		ix.dirty = true
+	}
+	switch change.Op {
+	case workspace.Removed:
+		ix.remove(rel, change.IsDir)
+	case workspace.Created:
+		if rel == "." {
+			ix.dirty = true
+			return
+		}
+		if !validListedPathForStyle(rel, ix.style) || ix.list.exclude.matchesPath(rel, change.IsDir) {
+			return
+		}
+		if change.IsDir {
+			ix.dirty = true
+			return
+		}
+		if err := addIndexedFile(ix.files, rel, ix.max); errors.Is(err, errIndexFull) {
+			ix.truncated = true
+		}
+	case workspace.Renamed:
+		if change.IsDir {
+			ix.renameRemoteDir(old, rel)
+			return
+		}
+		ix.remove(old, false)
+		if rel == "." {
+			ix.dirty = true
+			return
+		}
+		if !validListedPathForStyle(rel, ix.style) || ix.list.exclude.matchesPath(rel, false) {
+			return
+		}
+		if err := addIndexedFile(ix.files, rel, ix.max); errors.Is(err, errIndexFull) {
+			ix.truncated = true
+		}
+	}
+}
+
+func (ix *Index) renameRemoteDir(old, rel string) {
+	if old == "." || rel == "." {
+		ix.dirty = true
+		return
+	}
+	oldValid := validListedPathForStyle(old, ix.style)
+	relValid := validListedPathForStyle(rel, ix.style)
+	var moved []string
+	if oldValid {
+		prefix := old + "/"
+		for file := range ix.files {
+			if strings.HasPrefix(file, prefix) {
+				moved = append(moved, file)
+			}
+		}
+		for _, file := range moved {
+			delete(ix.files, file)
+		}
+		if len(moved) > 0 && ix.truncated {
+			ix.dirty = true
+		}
+	}
+	if !relValid || ix.list.exclude.matchesPath(rel, true) {
+		return
+	}
+	if !oldValid || ix.list.exclude.matchesPath(old, true) {
+		// Previously unindexed directory moved into a visible location.
+		ix.dirty = true
+		return
+	}
+	oldPrefix := old + "/"
+	newPrefix := rel + "/"
+	for _, file := range moved {
+		next := newPrefix + strings.TrimPrefix(file, oldPrefix)
+		if !validListedPathForStyle(next, ix.style) || ix.list.exclude.matchesPath(next, false) {
+			continue
+		}
+		if err := addIndexedFile(ix.files, next, ix.max); errors.Is(err, errIndexFull) {
+			ix.truncated = true
+		}
 	}
 }
 
@@ -114,13 +216,13 @@ func (u *indexUpdate) refreshDirectory(rel string) error {
 }
 
 func (ix *Index) relativePath(absolute string) string {
-	if !filepath.IsAbs(absolute) || filepath.Clean(absolute) != absolute {
+	if !ix.style.IsAbs(absolute) || ix.style.Clean(absolute) != absolute {
 		return ""
 	}
 	for _, root := range [...]string{ix.root, ix.resolved} {
 		if root != "" {
-			if rel, err := filepath.Rel(root, absolute); err == nil && filepath.IsLocal(rel) {
-				return filepath.ToSlash(rel)
+			if rel, err := ix.style.Rel(root, absolute); err == nil && ix.style.IsLocal(rel) {
+				return ix.style.ToSlash(rel)
 			}
 		}
 	}
@@ -147,7 +249,7 @@ func (ix *Index) remove(rel string, isDir bool) {
 		ix.dirty = true
 		return
 	}
-	if !validListedPath(rel) {
+	if !validListedPathForStyle(rel, ix.style) {
 		return
 	}
 	delete(ix.files, rel)
@@ -161,6 +263,21 @@ func (ix *Index) remove(rel string, isDir bool) {
 	}
 	// An omitted entry may now fit. Only a refresh can recover it.
 	ix.dirty = ix.dirty || ix.truncated
+}
+
+func validListedPathForStyle(rel string, style fsutil.PathStyle) bool {
+	if !style.IsPOSIX() {
+		return validListedPath(rel)
+	}
+	if rel == "" || rel == "." || path.Clean(rel) != rel || !style.IsLocal(rel) {
+		return false
+	}
+	for component := range strings.SplitSeq(rel, "/") {
+		if strings.EqualFold(component, ".git") {
+			return false
+		}
+	}
+	return true
 }
 
 func (u *indexUpdate) add(rel string, isDir bool) error {

@@ -47,6 +47,7 @@ const (
 	pickLocale
 	pickProject
 	pickWSL
+	pickSSH
 	pickFormatter
 )
 
@@ -428,6 +429,8 @@ func (w *Workbench) pickerItems(query string) []omniItem {
 		return w.projectPickerItems(query)
 	case pickWSL:
 		return w.wslPickerItems(query)
+	case pickSSH:
+		return w.sshHostPickerItems(query)
 	case pickLocale:
 		for _, choice := range w.localeChoices() {
 			title := choice.label()
@@ -810,6 +813,8 @@ func (w *Workbench) omniPlaceholder() string {
 		return locales.CommandPickLocale()
 	case pickProject:
 		return locales.OmniProjectPlaceholder()
+	case pickSSH:
+		return locales.RemoteSSHPickPlaceholder()
 	case pickFormatter:
 		return locales.FormatPickerTitle()
 	default:

@@ -1,6 +1,7 @@
 package gitx
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -81,6 +82,9 @@ func (r *Repo) Submodules(ctx context.Context) ([]Submodule, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	if r.IsRemote() {
+		return r.remoteSubmodules(ctx)
+	}
 	if r.trust != nil {
 		if err := r.trust.Validate(); err != nil {
 			return nil, err
@@ -118,6 +122,116 @@ func (r *Repo) Submodules(ctx context.Context) ([]Submodule, error) {
 		}
 	}
 	return modules, nil
+}
+
+func (r *Repo) remoteSubmodules(ctx context.Context) ([]Submodule, error) {
+	if r.trust != nil {
+		if err := r.git.ValidateIdentity(ctx, *r.trust); err != nil {
+			return nil, err
+		}
+	}
+	config, err := r.remoteReadSubmoduleConfig(ctx)
+	if err != nil || config == nil {
+		return nil, err
+	}
+	out, err := r.runWith(ctx, commandOptions{env: []string{submoduleReadOnly}}, "-c", noFileMonitor, "ls-files", "--stage", "-z")
+	if err != nil {
+		return nil, err
+	}
+	modules, err := parseSubmoduleIndex(out, config)
+	if err != nil {
+		return nil, err
+	}
+	for i := range modules {
+		module := &modules[i]
+		module.Checked, err = r.remoteSubmoduleHead(ctx, module.Path)
+		if err != nil {
+			return nil, fmt.Errorf("gitx: read submodule %q: %w", module.Path, err)
+		}
+		switch {
+		case module.Status == SubmoduleConflict:
+		case module.Checked == "":
+			module.Status = SubmoduleUninitialized
+		case module.Checked != module.Recorded:
+			module.Status = SubmoduleOutOfDate
+		}
+	}
+	return modules, nil
+}
+
+func (r *Repo) remoteReadSubmoduleConfig(ctx context.Context) (map[string]Submodule, error) {
+	gmPath := r.Style().Join(r.root, ".gitmodules")
+	st, err := r.git.remote.Stat(ctx, gmPath)
+	if errors.Is(err, fs.ErrNotExist) || (err == nil && !st.Exists) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !st.IsRegular {
+		return nil, fmt.Errorf("%w: .gitmodules", fsutil.ErrNotRegular)
+	}
+	data, err := r.git.remote.ReadFile(ctx, gmPath)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	opts := commandOptions{stdin: bytes.NewReader(data), env: []string{submoduleReadOnly}}
+	out, err := r.runWith(ctx, opts, "config", "--no-includes", "--file", "-", "--null", "--list")
+	if err != nil {
+		return nil, err
+	}
+	return parseSubmoduleConfig(out), nil
+}
+
+func (r *Repo) remoteSubmoduleHead(ctx context.Context, modPath string) (string, error) {
+	if !validSubmodulePath(modPath) {
+		return "", outsideRepo(modPath)
+	}
+	style := r.Style()
+	dotGit := style.Join(r.root, modPath, ".git")
+	st, err := r.git.remote.Stat(ctx, dotGit)
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) || (err == nil && !st.Exists) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	dir := style.Join(r.root, modPath)
+	id, err := r.git.InspectWorkspace(ctx, dir)
+	if err != nil {
+		return "", err
+	}
+	if id.Worktree != id.Workspace || !style.Equal(id.Worktree.Path, dir) ||
+		style.Equal(id.GitDir.Path, r.gitDir) || style.Equal(id.GitDir.Path, r.commonDir) {
+		return "", ErrWorkspaceChanged
+	}
+	if r.trust != nil && !r.approvedRemoteSubmoduleMetadata(id) {
+		return "", ErrWorkspaceChanged
+	}
+	g := r.git
+	g.extraEnv = slices.Concat(g.extraEnv, []string{submoduleReadOnly})
+	child := Repo{git: g, root: id.Worktree.Path, gitDir: id.GitDir.Path, commonDir: id.CommonDir.Path, trust: &id}
+	head, err := child.head(ctx)
+	if errors.Is(err, ErrNoCommits) {
+		return "", nil
+	}
+	return head, err
+}
+
+func (r *Repo) approvedRemoteSubmoduleMetadata(id WorkspaceIdentity) bool {
+	style := r.Style()
+	for _, dir := range []string{id.GitDir.Path, id.CommonDir.Path} {
+		within := slices.ContainsFunc([]string{r.root, r.gitDir, r.commonDir}, func(root string) bool {
+			return style.Within(root, dir)
+		})
+		if !within {
+			return false
+		}
+	}
+	return true
 }
 
 func (r *Repo) readSubmoduleConfig(ctx context.Context, root *os.Root) (map[string]Submodule, error) {

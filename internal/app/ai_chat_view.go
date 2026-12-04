@@ -141,6 +141,9 @@ func (w *Workbench) aiChatBody(c *ui.Context, p *theme.Palette, width float32) {
 		})
 		return
 	}
+	if w.ws.IsRemote() && w.remoteAuthority() != "" {
+		w.aiRemoteNoticeBar(c, p, w.remoteAuthority())
+	}
 
 	allAgents := w.aiChatAgents()
 	if w.aiChatAgentsLoading() {
@@ -190,6 +193,17 @@ func (w *Workbench) aiChatBody(c *ui.Context, p *theme.Palette, width float32) {
 
 	// Bottom stack: full-access/status banners, permission approval card, and composer.
 	w.aiComposer(c, p, chat, width)
+}
+
+func (w *Workbench) aiRemoteNoticeBar(c *ui.Context, p *theme.Palette, host string) {
+	notice := locales.AiRemoteACPNotice(host)
+	ui.Row(c.Key("ai-remote-notice")).Shrink(0).AlignItems(ui.Center).
+		Padding(theme.Space5, theme.Space10).Gap(theme.Space6).
+		Background(p.Chrome).BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).
+		Tooltip(notice).Children(func() {
+		ui.Icon(c, icons.RemoteSSH).FontSize(theme.IconSmall).TextColor(p.AccentText).Shrink(0)
+		ui.Text(c, notice).FontSize(theme.FontCaption).TextColor(p.Text2).SingleLine().MinWidth(0).Shrink(1)
+	})
 }
 
 func (w *Workbench) aiNoticeState(c *ui.Context, p *theme.Palette, icon *ui.SVG, title, hint string, actions func()) {

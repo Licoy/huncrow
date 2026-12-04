@@ -133,6 +133,7 @@ func (s *Service) visibleSessions(ctx context.Context, agentID, root string, ses
 			return nil, err
 		}
 	}
+	style := s.pathStyle()
 	var visible []acp.SessionSummary
 	for _, session := range sessions {
 		if err := ctx.Err(); err != nil {
@@ -147,10 +148,10 @@ func (s *Service) visibleSessions(ctx context.Context, agentID, root string, ses
 				continue
 			}
 		}
-		if session.CWD != "" && !filepath.IsAbs(session.CWD) {
+		if session.CWD != "" && !style.IsAbs(session.CWD) {
 			return nil, errors.New("agents: session list returned a relative working directory")
 		}
 		visible = append(visible, session)
 	}
-	return sessionsIn(root, visible), nil
+	return sessionsInWithStyle(style, root, visible), nil
 }

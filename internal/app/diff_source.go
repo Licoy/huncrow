@@ -1,7 +1,6 @@
 package app
 
 import (
-	"path/filepath"
 	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui/editor"
@@ -34,9 +33,10 @@ func (rs *repoState) memRelPath(discovered []gitx.DiscoveredRepo, ignored []stri
 	if rs.inChildRepo(discovered, path, false) {
 		return "", 0, false
 	}
+	style := rs.pathStyle()
 	rel, ok := "", false
 	wsBase, repoBase := rs.pathAnchor()
-	if r, matched := relWithin(wsBase, path); matched {
+	if r, matched := relWithinWithStyle(style, wsBase, path); matched {
 		switch {
 		case repoBase == ".":
 			rel = r
@@ -51,7 +51,7 @@ func (rs *repoState) memRelPath(discovered []gitx.DiscoveredRepo, ignored []stri
 		if realRoot == "" {
 			realRoot = rs.repo.Root()
 		}
-		if r, matched := relWithin(realRoot, path); matched && r != "." && !rs.relInChildRepo(discovered, r, false) {
+		if r, matched := relWithinWithStyle(style, realRoot, path); matched && r != "." && !rs.relInChildRepo(discovered, r, false) {
 			rel, ok = r, true
 		}
 	}
@@ -68,7 +68,7 @@ func (rs *repoState) memRelPath(discovered []gitx.DiscoveredRepo, ignored []stri
 	if root == "" {
 		root = wsBase
 	}
-	return rel, len(filepath.Clean(root)), true
+	return rel, len(style.Clean(root)), true
 }
 
 func (g *gitState) memRepoAndRelFor(path string) (*repoState, string, bool) {
@@ -122,11 +122,12 @@ func (w *Workbench) diffSourceTarget(t *docTab) (linked *docTab, path string, ok
 	if path == "" {
 		return nil, "", false
 	}
-	if !filepath.IsAbs(path) && w.ws != nil {
-		path = filepath.Join(w.ws.Root(), filepath.FromSlash(path))
+	style := w.pathStyle()
+	if !style.IsAbs(path) && w.ws != nil {
+		path = style.Join(w.ws.Root(), style.FromSlash(path))
 	}
-	path = filepath.Clean(path)
-	if w.ws == nil || !inside(path, w.ws.Root()) || w.isDir(path) {
+	path = style.Clean(path)
+	if w.ws == nil || !insideWithStyle(style, path, w.ws.Root()) || w.isDir(path) {
 		return nil, "", false
 	}
 	if (d.mode == diffCommit || d.mode == diffCompareFile) && d.fileStatus == 'D' {

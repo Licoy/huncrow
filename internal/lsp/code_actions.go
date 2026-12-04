@@ -127,7 +127,7 @@ func (m *Manager) CodeActions(ctx context.Context, path string, span Range, opts
 		m.mu.Unlock()
 		return CodeActionResult{}, ErrUnsupported
 	}
-	snapshot, enc, wslDistro := doc.versionedText, session.enc, session.wslDistro
+	snapshot, enc, rt := doc.versionedText, session.enc, session.runtime
 	wireRange, err := codeActionRange(snapshot.text, span, enc)
 	if err != nil {
 		m.mu.Unlock()
@@ -144,7 +144,7 @@ func (m *Manager) CodeActions(ctx context.Context, path string, span Range, opts
 		contextParams["triggerKind"] = opts.TriggerKind
 	}
 	params := map[string]any{
-		"textDocument": map[string]string{"uri": fileURIForWSL(wslDistro, path)},
+		"textDocument": map[string]string{"uri": rt.FileURI(path)},
 		"range":        wireRange,
 		"context":      contextParams,
 	}
@@ -161,7 +161,7 @@ func (m *Manager) CodeActions(ctx context.Context, path string, span Range, opts
 		return CodeActionResult{}, err
 	}
 	source := editSourceSnapshot{path: path, version: snapshot.version, text: snapshot.text, valid: true}
-	actions, err := m.decodeCodeActions(ctx, raw, enc, wslDistro, source)
+	actions, err := m.decodeCodeActions(ctx, raw, enc, rt, source)
 	if err != nil {
 		return CodeActionResult{}, err
 	}
@@ -192,7 +192,7 @@ func (m *Manager) ResolveCodeAction(ctx context.Context, path string, action Cod
 		m.mu.Unlock()
 		return CodeAction{}, ErrUnsupported
 	}
-	snapshot, enc, wslDistro := doc.versionedText, session.enc, session.wslDistro
+	snapshot, enc, rt := doc.versionedText, session.enc, session.runtime
 	await, err := session.rpc.beginCall(ctx, codeActionResolveMethod, action.raw)
 	m.mu.Unlock()
 	if err != nil {
@@ -210,7 +210,7 @@ func (m *Manager) ResolveCodeAction(ctx context.Context, path string, action Cod
 		return CodeAction{}, errors.New("lsp: codeAction/resolve returned null")
 	}
 	source := editSourceSnapshot{path: path, version: snapshot.version, text: snapshot.text, valid: true}
-	resolved, include, err := m.decodeCodeActionItem(ctx, raw, enc, wslDistro, source)
+	resolved, include, err := m.decodeCodeActionItem(ctx, raw, enc, rt, source)
 	if err != nil {
 		return CodeAction{}, err
 	}
@@ -315,7 +315,7 @@ type editSourceSnapshot struct {
 	valid   bool
 }
 
-func (m *Manager) decodeCodeActions(ctx context.Context, raw json.RawMessage, enc PosEncoding, wslDistro string, source editSourceSnapshot) ([]CodeAction, error) {
+func (m *Manager) decodeCodeActions(ctx context.Context, raw json.RawMessage, enc PosEncoding, rt Runtime, source editSourceSnapshot) ([]CodeAction, error) {
 	raw = bytes.TrimSpace(raw)
 	if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
 		return nil, nil
@@ -332,7 +332,7 @@ func (m *Manager) decodeCodeActions(ctx context.Context, raw json.RawMessage, en
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		action, include, err := m.decodeCodeActionItem(ctx, itemRaw, enc, wslDistro, source)
+		action, include, err := m.decodeCodeActionItem(ctx, itemRaw, enc, rt, source)
 		if err != nil {
 			return nil, fmt.Errorf("lsp: decode code action %d: %w", i, err)
 		}
@@ -353,7 +353,7 @@ func (m *Manager) decodeCodeActions(ctx context.Context, raw json.RawMessage, en
 	return actions, nil
 }
 
-func (m *Manager) decodeCodeActionItem(ctx context.Context, raw json.RawMessage, enc PosEncoding, wslDistro string, source editSourceSnapshot) (CodeAction, bool, error) {
+func (m *Manager) decodeCodeActionItem(ctx context.Context, raw json.RawMessage, enc PosEncoding, rt Runtime, source editSourceSnapshot) (CodeAction, bool, error) {
 	trimmed := bytes.TrimSpace(raw)
 	var wire struct {
 		Title       *string         `json:"title"`
@@ -404,7 +404,7 @@ func (m *Manager) decodeCodeActionItem(ctx context.Context, raw json.RawMessage,
 		hasData:     hasJSONValue(wire.Data),
 	}
 	if editRaw := bytes.TrimSpace(wire.Edit); len(editRaw) > 0 && !bytes.Equal(editRaw, []byte("null")) {
-		edit, err := m.decodeWorkspaceEdit(ctx, editRaw, enc, wslDistro, source)
+		edit, err := m.decodeWorkspaceEditWithRuntime(ctx, editRaw, enc, rt, source)
 		if err != nil {
 			return CodeAction{}, false, err
 		}
@@ -438,6 +438,10 @@ type pendingFileEdit struct {
 }
 
 func (m *Manager) decodeWorkspaceEdit(ctx context.Context, raw json.RawMessage, enc PosEncoding, wslDistro string, source editSourceSnapshot) (*WorkspaceEdit, error) {
+	return m.decodeWorkspaceEditWithRuntime(ctx, raw, enc, serverRuntime{wslDistro: wslDistro}, source)
+}
+
+func (m *Manager) decodeWorkspaceEditWithRuntime(ctx context.Context, raw json.RawMessage, enc PosEncoding, rt Runtime, source editSourceSnapshot) (*WorkspaceEdit, error) {
 	var wire struct {
 		Changes         map[string]json.RawMessage `json:"changes"`
 		DocumentChanges []json.RawMessage          `json:"documentChanges"`
@@ -486,7 +490,7 @@ func (m *Manager) decodeWorkspaceEdit(ctx context.Context, raw json.RawMessage, 
 			if entry.TextDocument == nil || entry.TextDocument.URI == "" {
 				return nil, fmt.Errorf("lsp: workspace documentChange %d is missing textDocument.uri", i)
 			}
-			targetPath, err := uriPathForWSL(wslDistro, entry.TextDocument.URI)
+			targetPath, err := runtimeURIPath(rt, entry.TextDocument.URI)
 			if err != nil {
 				return nil, err
 			}
@@ -506,7 +510,7 @@ func (m *Manager) decodeWorkspaceEdit(ctx context.Context, raw json.RawMessage, 
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
-			targetPath, err := uriPathForWSL(wslDistro, uri)
+			targetPath, err := runtimeURIPath(rt, uri)
 			if err != nil {
 				return nil, err
 			}
@@ -578,7 +582,7 @@ func (m *Manager) handleApplyEdit(s *server, session *serverSession, raw json.Ra
 		return false, "server session is not active"
 	}
 	fn := m.applyEditFn
-	enc, wslDistro := session.enc, session.wslDistro
+	enc, rt := session.enc, session.runtime
 	m.mu.Unlock()
 	if fn == nil {
 		return false, "workspace/applyEdit handler is not registered"
@@ -594,7 +598,7 @@ func (m *Manager) handleApplyEdit(s *server, session *serverSession, raw json.Ra
 	if len(editRaw) == 0 || bytes.Equal(editRaw, []byte("null")) {
 		return false, "workspace/applyEdit is missing edit"
 	}
-	edit, err := m.decodeWorkspaceEdit(context.Background(), editRaw, enc, wslDistro, editSourceSnapshot{})
+	edit, err := m.decodeWorkspaceEditWithRuntime(context.Background(), editRaw, enc, rt, editSourceSnapshot{})
 	if err != nil {
 		return false, err.Error()
 	}

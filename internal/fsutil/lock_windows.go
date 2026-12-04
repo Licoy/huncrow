@@ -1,4 +1,4 @@
-package document
+package fsutil
 
 import (
 	"errors"
@@ -10,7 +10,9 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func lockSaveDirectory(dir *os.File) (func() error, error) {
+// LockDirectory acquires a cross-process mutex keyed by the directory's volume
+// and file ID to serialize atomic file saves across cooperating processes.
+func LockDirectory(dir *os.File) (func() error, error) {
 	// A Windows mutex is local to the host. Use the open directory's volume
 	// and file ID so different names of that directory share one mutex.
 	var id struct {

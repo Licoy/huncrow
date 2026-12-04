@@ -11,15 +11,21 @@ func (w *Workbench) windowTitle() string {
 		file = t.name()
 	}
 	folder := w.projectName()
+	var base string
 	switch {
 	case file != "" && folder != "":
-		return locales.WindowTitle(file, folder)
+		base = locales.WindowTitle(file, folder)
 	case file != "":
-		return file
+		base = file
 	case folder != "":
-		return folder
+		base = folder
+	default:
+		base = locales.AppName()
 	}
-	return locales.AppName()
+	if auth := w.remoteAuthority(); auth != "" {
+		return base + " [" + locales.RemoteSSHStatusConnected(auth) + "]"
+	}
+	return base
 }
 
 // syncWindowTitle sets the native title when it changed; views build

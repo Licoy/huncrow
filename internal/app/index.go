@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Licoy/huncrow/internal/gitx"
+	"github.com/Licoy/huncrow/internal/remotessh"
 	"github.com/Licoy/huncrow/internal/search"
 	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/internal/wsl"
@@ -33,6 +34,16 @@ func (w *Workbench) detectGit() {
 	if w.trust.ctx == nil {
 		return
 	}
+	isRemote := w.ws != nil && w.ws.IsRemote()
+	var remoteSess *remotessh.Session
+	var remoteWSHandleID string
+	if isRemote {
+		remoteSess = w.remote.session
+		remoteWSHandleID = w.remoteWorkspaceHandleID()
+		if remoteSess == nil || remoteWSHandleID == "" {
+			return
+		}
+	}
 	ctx, check := w.trust.ctx, w.trustGuard()
 	w.gitGen++
 	gen := w.gitGen
@@ -40,24 +51,44 @@ func (w *Workbench) detectGit() {
 	path := w.set.GitPath
 	proxy := w.opts.Proxy
 	wslDistro := ""
-	if w.isWindows() && w.ws != nil {
+	if !isRemote && w.isWindows() && w.ws != nil {
 		if target, ok := wsl.ParsePath(w.ws.Root()); ok {
 			wslDistro = target.Distro
 		}
 	}
 	go func() {
-		env := w.resolveLoginEnvironment(ctx)
-		g := gitEnv{env: env}
-		if g.err = check(); g.err == nil {
-			if wslDistro != "" {
-				g.bin, g.err = gitx.DetectWSLContext(ctx, env, wslDistro)
+		var env []string
+		g := gitEnv{}
+		if isRemote {
+			var wg sync.WaitGroup
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if resolved, err := remoteSess.ResolveEnv(ctx, remoteWSHandleID, shellEnvTimeout); err == nil {
+					env = resolved
+				}
+			}()
+			if g.err = check(); g.err == nil {
+				g.bin, g.err = remoteSess.Git(ctx, remoteWSHandleID)
 			}
-			if wslDistro == "" || g.err != nil {
-				g.bin, g.err = gitx.DetectContext(ctx, env, path)
+			wg.Wait()
+			g.env = env
+		} else {
+			env = w.resolveLoginEnvironment(ctx)
+			g.env = env
+			if g.err = check(); g.err == nil {
+				if wslDistro != "" {
+					g.bin, g.err = gitx.DetectWSLContext(ctx, env, wslDistro)
+				}
+				if wslDistro == "" || g.err != nil {
+					g.bin, g.err = gitx.DetectContext(ctx, env, path)
+				}
 			}
 		}
 		if g.err == nil {
-			g.bin = g.bin.WithProxy(proxy)
+			if !isRemote {
+				g.bin = g.bin.WithProxy(proxy)
+			}
 			g.path = g.bin.Path
 		}
 		w.updateLive(func() {
@@ -68,7 +99,9 @@ func (w *Workbench) detectGit() {
 			if w.ws != nil {
 				w.startIndex()
 				w.discoverRepos()
-				if !w.configureLSPInstaller(env) {
+				if isRemote {
+					w.startLSP()
+				} else if !w.configureLSPInstaller(env) {
 					w.startLSP()
 				}
 				if w.search.query != "" {
@@ -102,13 +135,18 @@ func (w *Workbench) startIndex() {
 		return
 	}
 	w.indexGen++
-	git, gitBin, env, trust := w.searchGit()
-	ix := search.NewIndex(w.ws.Root(), search.IndexOptions{
+	opts := search.IndexOptions{
 		Workspace:      w.ws,
+		PathStyle:      w.pathStyle(),
+		Remote:         w.remoteSearchBackend(),
 		Exclude:        slices.Concat(w.set.FilesExclude, w.set.SearchExclude),
 		UseIgnoreFiles: w.set.SearchUseIgnore,
-		Git:            git, GitBin: gitBin, Env: env, GitTrust: trust, WorkspaceOnly: true,
-	})
+		WorkspaceOnly:  true,
+	}
+	if opts.Remote == nil {
+		opts.Git, opts.GitBin, opts.Env, opts.GitTrust = w.searchGit()
+	}
+	ix := search.NewIndex(w.ws.Root(), opts)
 	ix.SetRecent(w.recent)
 	ctx, stop := context.WithCancel(context.Background())
 	fi := &fileIndex{ix: ix, stop: stop, wake: make(chan struct{}, 1), gen: w.indexGen}

@@ -1,6 +1,6 @@
 //go:build darwin || linux
 
-package document
+package fsutil
 
 import (
 	"errors"
@@ -9,7 +9,9 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func lockSaveDirectory(dir *os.File) (func() error, error) {
+// LockDirectory acquires an exclusive advisory lock on an open directory handle
+// to serialize atomic file saves across cooperating processes.
+func LockDirectory(dir *os.File) (func() error, error) {
 	// The directory inode survives replacement of any document inside it.
 	for {
 		err := unix.Flock(int(dir.Fd()), unix.LOCK_EX)

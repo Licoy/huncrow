@@ -11,8 +11,8 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
-	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/icons"
+	"github.com/Licoy/huncrow/internal/remoteuri"
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
@@ -90,8 +90,10 @@ func parsePanelView(name string) int {
 // and search query for persistence.
 func (w *Workbench) sessionState() session.State {
 	root := ""
+	wsRoot := ""
 	if w.ws != nil {
-		root = w.ws.Root()
+		root = w.ws.ID()
+		wsRoot = w.ws.Root()
 	}
 	tabs := make([]session.Tab, 0, len(w.tabs))
 	active := [2]int{-1, -1}
@@ -133,9 +135,10 @@ func (w *Workbench) sessionState() session.State {
 		tabs = append(tabs, stTab)
 	}
 	var expanded []string
-	if root != "" {
+	if wsRoot != "" {
+		style := w.pathStyle()
 		for dir := range w.tree.state.Open.All() {
-			if dir == root || !inside(dir, root) {
+			if style.Equal(dir, wsRoot) || !insideWithStyle(style, dir, wsRoot) {
 				continue
 			}
 			rel := w.relPath(dir)
@@ -287,6 +290,7 @@ func (w *Workbench) shutdown() {
 	w.closeDrafts()
 	w.closeStandaloneDrafts()
 	w.closeWorkspace()
+	w.teardownRemoteSession(true)
 	w.stopAIAgents()
 	w.stopFormatSettings()
 	w.stopSnippets()
@@ -363,16 +367,17 @@ func (w *Workbench) restoreSession(st session.State) {
 	w.active = 0
 
 	root := w.ws.Root()
+	style := w.pathStyle()
 	for _, rel := range st.Expanded {
 		rel = strings.TrimSpace(rel)
 		if rel == "" || rel == "." {
 			continue
 		}
-		abs := filepath.Join(root, filepath.FromSlash(rel))
-		if !inside(abs, root) || abs == root {
+		abs := style.Join(root, style.FromSlash(rel))
+		if !insideWithStyle(style, abs, root) || style.Equal(abs, root) {
 			continue
 		}
-		for d := abs; d != root && inside(d, root); d = filepath.Dir(d) {
+		for d := abs; !style.Equal(d, root) && insideWithStyle(style, d, root); d = style.Dir(d) {
 			w.tree.state.Open.Add(d)
 		}
 	}
@@ -410,6 +415,9 @@ func (w *Workbench) restoreSession(st session.State) {
 		}
 		if t.access == workspaceDocument {
 			t.scope = w.ws
+		} else if t.access == externalDocument && w.ws != nil && w.ws.IsRemote() {
+			t.scope = w.ws
+			t.externalRemote = true
 		}
 		w.nextID++
 		w.tabs = append(w.tabs, t)
@@ -443,7 +451,9 @@ func (w *Workbench) noteWorkspaceOpened(root string) {
 		w.update(func() {
 			if gen == w.recentGen {
 				w.setRecentFolders(entries)
-				w.syncRecentDocuments(entries, false)
+				if !remoteuri.IsSSH(root) {
+					w.syncRecentDocuments(entries, false)
+				}
 			}
 		})
 	})
@@ -534,16 +544,29 @@ func (w *Workbench) clearRecent() {
 // closeFolder closes the active workspace and its tabs (asking about unsaved
 // changes first, while saving the session beforehand), returning to Welcome.
 func (w *Workbench) closeFolder() {
+	w.closeFolderThen(nil)
+}
+
+func (w *Workbench) closeFolderThen(after func()) {
 	if w.ws == nil {
+		if after != nil {
+			after()
+		}
 		return
 	}
+	done := func() {
+		w.finishCloseFolder()
+		if after != nil {
+			after()
+		}
+	}
 	if len(w.tabs) > 0 || w.draftsNeedClose() {
-		w.askCloseWithSave(w.tabIDs(), true, func() { w.finishCloseFolder() })
+		w.askCloseWithSave(w.tabIDs(), true, done)
 		return
 	}
 	w.flushSession()
 	w.sessionReady = false
-	w.finishCloseFolder()
+	done()
 }
 
 func (w *Workbench) finishCloseFolder() {
@@ -634,7 +657,7 @@ func (w *Workbench) recentProjectRow(c *ui.Context, p *theme.Palette, e session.
 	name := projectBaseName(e.Path)
 	parent := formatParentPath(e.Path, w.opts.HomeDir)
 	tip := formatDisplayPath(e.Path, w.opts.HomeDir)
-	current := w.ws != nil && fsutil.EqualPath(w.ws.Root(), e.Path)
+	current := w.ws != nil && sameFolder(w.ws.ID(), e.Path)
 
 	row := ui.Row(c).Height(theme.RecentRowHeight).Gap(theme.Space2).Radius(theme.RadiusS).
 		Padding(0, theme.Space4, 0, 0)
@@ -694,7 +717,7 @@ func (w *Workbench) recentProjectRow(c *ui.Context, p *theme.Palette, e session.
 }
 
 func (w *Workbench) recentMenuEntries(e session.RecentEntry) []menuEntry {
-	unavailable := e.Missing || w.ws != nil && fsutil.EqualPath(w.ws.Root(), e.Path)
+	unavailable := e.Missing || w.ws != nil && sameFolder(w.ws.ID(), e.Path)
 	return []menuEntry{
 		{
 			Icon:     icons.FolderOpen,
@@ -742,7 +765,7 @@ func (w *Workbench) openRecentProject(e session.RecentEntry, inPopover bool) {
 	if inPopover {
 		w.projects.open = false
 	}
-	if w.ws == nil || !fsutil.EqualPath(w.ws.Root(), e.Path) {
+	if w.ws == nil || !sameFolder(w.ws.ID(), e.Path) {
 		w.openFolder(e.Path)
 	}
 }
@@ -762,7 +785,7 @@ func (w *Workbench) projectRecentList(c *ui.Context, p *theme.Palette, entries [
 	pr := &w.projects
 	pr.list.Key = func(i int) any { return entries[i].Path }
 	pr.list.Selected = &pr.selected
-	pr.list.Label = func(i int) string { return filepath.Base(entries[i].Path) }
+	pr.list.Label = func(i int) string { return projectBaseName(entries[i].Path) }
 	// Not listTheme: its MinHeight(0) collapses this wrapper to nothing in
 	// the popover's auto-height column, drawing the actions over the rows.
 	ui.Themed(c, theme.Tree(c.Theme(), p)).AlignItems(ui.Stretch).Children(func() {
@@ -829,6 +852,11 @@ func (w *Workbench) projectPanel(c *ui.Context, p *theme.Palette, entry ui.Eleme
 					locales.ActionOpenFolderEllipsis(), w.shortcut("folder.open").Text, func() {
 						w.projects.open = false
 						w.chooseFolder()
+					})
+				w.projectActionRow(c.Key("project-connect-ssh"), p, icons.RemoteSSH,
+					actionName(actionRemoteSSHConnect), w.shortcut(actionRemoteSSHConnect).Text, func() {
+						w.projects.open = false
+						w.run(actionRemoteSSHConnect)
 					})
 				if w.isWindows() {
 					w.projectActionRow(c.Key("project-open-wsl"), p, icons.Terminal,

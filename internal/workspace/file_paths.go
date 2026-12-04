@@ -9,9 +9,9 @@ import (
 	"syscall"
 )
 
-// FileRoot resolves a workspace path without following links outside the root.
+// fileRoot resolves a workspace path without following links outside the root.
 // The caller closes the returned root. name is the relative resolved target.
-func (w *Workspace) FileRoot(path string) (*os.Root, string, error) {
+func (w *localBackend) fileRoot(path string) (*os.Root, string, error) {
 	name, err := w.fileRelative(path)
 	if err != nil {
 		return nil, "", err
@@ -27,7 +27,7 @@ func (w *Workspace) FileRoot(path string) (*os.Root, string, error) {
 	return root, target, nil
 }
 
-func (w *Workspace) fileRelative(path string) (string, error) {
+func (w *localBackend) fileRelative(path string) (string, error) {
 	if invalidWindowsPath(path) {
 		return "", outsidePath(path)
 	}
@@ -48,7 +48,7 @@ func (w *Workspace) fileRelative(path string) (string, error) {
 	return filepath.FromSlash(rel), nil
 }
 
-func (w *Workspace) resolveFile(root *os.Root, name string) (string, error) {
+func (w *localBackend) resolveFile(root *os.Root, name string) (string, error) {
 	var current []string
 	rest := filepath.ToSlash(name)
 	for links := 0; rest != ""; {

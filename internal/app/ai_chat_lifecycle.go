@@ -21,8 +21,57 @@ import (
 	"github.com/Licoy/huncrow/locales"
 )
 
-// aiService lazily initializes the window's agents.Service.
+// aiService lazily initializes the window's agents.Service, wiring the active
+// remote SSH ACP runtime (RemoteStarter, POSIX RemoteStyle, RemoteFS) when in a
+// remote workspace and recreating the service whenever the remote session or
+// workspace handle changes.
 func (w *Workbench) aiService() *agents.Service {
+	isRemote := w.ws != nil && w.ws.IsRemote() && w.remote.session != nil && w.remote.wsBackend != nil
+	if isRemote {
+		sess := w.remote.session
+		wsBackend := w.remote.wsBackend
+		handleID := wsBackend.HandleID()
+		if w.ai.service != nil && (w.ai.serviceRemoteSession != sess || w.ai.serviceRemoteHandle != handleID || w.ai.serviceRemoteBackend != wsBackend) {
+			old := w.ai.service
+			w.ai.service = nil
+			w.ai.serviceRemoteSession = nil
+			w.ai.serviceRemoteHandle = ""
+			w.ai.serviceRemoteBackend = nil
+			go old.Shutdown()
+		}
+		if w.ai.service == nil {
+			var privateSessionDir string
+			if w.opts.UserData != "" {
+				privateSessionDir = filepath.Join(w.opts.UserData, "ai", "private-sessions")
+			}
+			starter, _, remoteFS := sess.ACPRuntime(handleID, wsBackend)
+			w.ai.service = agents.NewService(agents.ServiceOptions{
+				Client: acp.ClientInfo{
+					Name:    "huncrow",
+					Title:   locales.AppName(),
+					Version: w.opts.AppVersion,
+				},
+				Host:              &aiChatHost{w: w},
+				Proxy:             w.opts.Proxy,
+				PrivateSessionDir: privateSessionDir,
+				RemoteStarter:     starter,
+				RemoteStyle:       fsutil.POSIXStyle(),
+				RemoteFS:          remoteFS,
+			})
+			w.ai.serviceRemoteSession = sess
+			w.ai.serviceRemoteHandle = handleID
+			w.ai.serviceRemoteBackend = wsBackend
+		}
+		return w.ai.service
+	}
+	if w.ai.service != nil && (w.ai.serviceRemoteSession != nil || w.ai.serviceRemoteHandle != "" || w.ai.serviceRemoteBackend != nil) {
+		old := w.ai.service
+		w.ai.service = nil
+		w.ai.serviceRemoteSession = nil
+		w.ai.serviceRemoteHandle = ""
+		w.ai.serviceRemoteBackend = nil
+		go old.Shutdown()
+	}
 	if w.ai.service == nil {
 		var privateSessionDir string
 		if w.opts.UserData != "" {
@@ -40,6 +89,23 @@ func (w *Workbench) aiService() *agents.Service {
 		})
 	}
 	return w.ai.service
+}
+
+// resetRemoteAIRuntime closes any active remote chat, shuts down a remote-bound
+// agents.Service, and clears cached remote agent detection state.
+func (w *Workbench) resetRemoteAIRuntime() {
+	w.resetAIChatOnWorkspaceChange()
+	if w.ai.service != nil && (w.ai.serviceRemoteSession != nil || w.ai.serviceRemoteHandle != "" || w.ai.serviceRemoteBackend != nil) {
+		old := w.ai.service
+		w.ai.service = nil
+		w.ai.serviceRemoteSession = nil
+		w.ai.serviceRemoteHandle = ""
+		w.ai.serviceRemoteBackend = nil
+		go old.Shutdown()
+	}
+	if w.aiAgents.remoteScope != "" || w.isRemote() {
+		w.resetAIAgentsCache()
+	}
 }
 
 // resetAITextAgent stops and reaps any resident background text ACP process
@@ -70,6 +136,9 @@ func (w *Workbench) shutdownAI() {
 	clear(w.ai.pending)
 	if svc := w.ai.service; svc != nil {
 		w.ai.service = nil
+		w.ai.serviceRemoteSession = nil
+		w.ai.serviceRemoteHandle = ""
+		w.ai.serviceRemoteBackend = nil
 		svc.Shutdown()
 	}
 }
@@ -124,9 +193,15 @@ func (w *Workbench) aiWorkspace() (agents.Workspace, bool) {
 }
 
 // aiCanConnect reports whether the workbench preconditions for talking to an
-// agent are met (AI enabled, folder open, workspace trusted).
+// agent are met (AI enabled, folder open, workspace trusted, and connected when remote).
 func (w *Workbench) aiCanConnect() bool {
-	return w.set.AIEnabled && w.ws != nil && w.trust.ctx != nil && !w.shutDown
+	if !w.set.AIEnabled || w.ws == nil || w.trust.ctx == nil || w.shutDown {
+		return false
+	}
+	if w.ws.IsRemote() {
+		return w.remote.session != nil && w.remote.wsBackend != nil && !w.remote.wsBackend.Restricted() && !w.remote.disconnected
+	}
+	return true
 }
 
 // aiOnAgentsResolved starts the initial conversation if the panel is already
@@ -382,8 +457,42 @@ func (w *Workbench) aiLaunchTerminalLogin(method acp.AuthMethod) {
 	if method.Name != "" {
 		title = method.Name
 	}
+	if w.isRemote() {
+		if sess := w.openRemoteTerminal(dir); sess != nil {
+			sess.name = title
+			line := formatPOSIXShellCommand(cmd, method.Env) + "\n"
+			if sess.term != nil {
+				sess.term.Send([]byte(line))
+			} else {
+				sess.send = append(sess.send, line...)
+			}
+		}
+		chat.authNotice = locales.AiAuthTerminalStarted()
+		return
+	}
 	w.newTerminalCommand(dir, title, cmd, launch.Env)
 	chat.authNotice = locales.AiAuthTerminalStarted()
+}
+
+func formatPOSIXShellCommand(cmd []string, extraEnv map[string]string) string {
+	quote := func(s string) string {
+		return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+	}
+	parts := make([]string, 0, len(extraEnv)+len(cmd))
+	if len(extraEnv) > 0 {
+		keys := make([]string, 0, len(extraEnv))
+		for k := range extraEnv {
+			keys = append(keys, k)
+		}
+		slices.Sort(keys)
+		for _, k := range keys {
+			parts = append(parts, k+"="+quote(extraEnv[k]))
+		}
+	}
+	for _, arg := range cmd {
+		parts = append(parts, quote(arg))
+	}
+	return strings.Join(parts, " ")
 }
 
 // aiFocusInput opens the AI panel and focuses the chat message input.
@@ -456,11 +565,24 @@ func (w *Workbench) aiSendWithRefs(text string, refs []agents.Ref, clearComposer
 	}
 
 	closedCh, _ := w.aiHostChannel()
+	var remoteFS agents.RemoteFS
+	if w.ws != nil && w.ws.IsRemote() && w.remote.session != nil && w.remote.wsBackend != nil {
+		_, _, remoteFS = w.remote.session.ACPRuntime(w.remote.wsBackend.HandleID(), w.remote.wsBackend)
+	}
 	go func() {
-		refBlocks, _ := agents.Blocks(allRefs, caps, agents.ReadPreferring(func(path string) (string, bool) {
+		readFile := agents.ReadPreferring(func(path string) (string, bool) {
 			content, ok := snapshots[path]
 			return content, ok
-		}))
+		})
+		if remoteFS != nil {
+			readFile = func(path string) (string, error) {
+				if content, ok := snapshots[path]; ok {
+					return content, nil
+				}
+				return remoteFS.ReadTextFile(ctx, path)
+			}
+		}
+		refBlocks, _ := agents.Blocks(allRefs, caps, readFile)
 		blocks := make([]acp.ContentBlock, 0, len(refBlocks)+1)
 		if trimmed != "" {
 			blocks = append(blocks, acp.TextBlock(text))
@@ -691,10 +813,26 @@ func (w *Workbench) aiApplyDefaultOptions(gen uint64, svc *agents.Service, chat 
 	}()
 }
 
-// aiPickAttachFiles opens the native file picker for attaching workspace files
-// as AI chat references.
+// aiPickAttachFiles opens the native file picker (or remote path picker when
+// connected over SSH) for attaching workspace files as AI chat references.
 func (w *Workbench) aiPickAttachFiles() {
-	if w.ai.pickingFiles || w.win == nil || w.ws == nil {
+	if w.ai.pickingFiles || w.ws == nil {
+		return
+	}
+	if w.ws.IsRemote() {
+		if w.remote.session == nil {
+			return
+		}
+		wsGen := w.wsGen
+		w.openRemotePathPicker(remotePickFile, w.defaultRemotePickerDir(), func(posixPath string) {
+			if wsGen != w.wsGen {
+				return
+			}
+			w.aiAttachResolvedPaths(nil, []string{posixPath})
+		}, nil)
+		return
+	}
+	if w.win == nil {
 		return
 	}
 	w.ai.pickingFiles = true
@@ -747,7 +885,7 @@ func (w *Workbench) aiDropAttachPaths(paths []string) {
 }
 
 func (w *Workbench) aiAttachResolvedPaths(dirs, files []string) {
-	refs, outside := aiPartitionWorkspaceRefs(dirs, files, w.aiRootPath())
+	refs, outside := aiPartitionWorkspaceRefsWithStyle(w.pathStyle(), dirs, files, w.aiRootPath())
 	if len(refs) > 0 {
 		w.aiAddRefs(refs...)
 	}
@@ -875,12 +1013,13 @@ func (w *Workbench) aiOpenLocation(path string, line int) {
 	if path == "" || w.ws == nil {
 		return
 	}
+	style := w.pathStyle()
 	target := path
-	if !filepath.IsAbs(target) {
-		target = filepath.Join(w.ws.Root(), filepath.FromSlash(target))
+	if !style.IsAbs(target) {
+		target = style.Join(w.ws.Root(), style.FromSlash(target))
 	}
-	target = filepath.Clean(target)
-	if !inside(target, w.ws.Root()) {
+	target = style.Clean(target)
+	if !insideWithStyle(style, target, w.ws.Root()) {
 		w.toast(locales.WorkspacePathOutside())
 		return
 	}

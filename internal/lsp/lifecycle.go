@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -36,12 +35,20 @@ type serverSession struct {
 	diagnosticInterFile  bool
 	codeAction           bool
 	codeActionResolve    bool
-	wslDistro            string
+	runtime              Runtime
 	redact               func(string) string
 
 	progress      []workProgress
 	progressTimer *time.Timer
 	lastProgress  time.Time
+}
+
+func (s *serverSession) fileURI(p string) string {
+	return s.runtime.FileURI(p)
+}
+
+func (s *serverSession) uriPath(raw string) (string, error) {
+	return runtimeURIPath(s.runtime, raw)
 }
 
 type serverCrash struct {
@@ -100,26 +107,52 @@ func (m *Manager) supervise(s *server, run *serverRun) {
 	var lookupErr error
 	defer func() { m.finishRun(s, run, lookupErr) }()
 
-	executable, lookupErr := m.runtime.lookSpec(run.ctx, s.env, s.spec)
+	rt := m.currentRuntime()
+	executable, lookupErr := runtimeLookSpec(run.ctx, rt, s.env, s.spec)
 	if lookupErr != nil {
 		return
 	}
-	root := serverRoot(m.root, s.path, s.spec.RootMarkers)
+	root := m.root
+	if _, isLocal := rt.(serverRuntime); isLocal {
+		root = serverRoot(m.root, s.path, s.spec.RootMarkers)
+	} else {
+		foundRoot, rootErr := rt.FindServerRoot(run.ctx, m.root, s.spec.RootMarkers)
+		if rootErr == nil && foundRoot != "" {
+			root = foundRoot
+		}
+	}
+	launchSpec := s.spec.clone()
+	if len(launchSpec.Command) > 0 && executable != "" {
+		launchSpec.Command[0] = executable
+	}
 	for attempt := 0; run.ctx.Err() == nil; attempt++ {
 		if !m.allowStart(s, run) {
 			return
 		}
 		proxy := m.proxy.Load()
-		cmd, redact, crashErr := m.runtime.prepareCommand(run.ctx, serverLaunch{
-			root: root, executable: executable, env: s.env, spec: s.spec, proxy: proxy,
-		})
-		var shutdownErr error
-		if crashErr == nil {
-			// Preparing proxy credentials can block on the system store.
-			if proxy != nil && !m.allowStart(s, run) {
+		var conn ProcessConn
+		var crashErr, shutdownErr error
+		if local, ok := rt.(serverRuntime); ok {
+			cmd, redact, prepErr := local.prepareCommand(run.ctx, serverLaunch{
+				root: root, executable: executable, env: s.env, spec: s.spec, proxy: proxy,
+			})
+			crashErr = prepErr
+			if crashErr == nil {
+				// Preparing proxy credentials can block on the system store.
+				if proxy != nil && !m.allowStart(s, run) {
+					return
+				}
+				conn, crashErr = startLocalProcessConn(cmd, redact)
+			}
+		} else {
+			conn, crashErr = rt.StartProcess(run.ctx, launchSpec, root, s.env, proxy)
+			if crashErr == nil && proxy != nil && !m.allowStart(s, run) {
+				_ = conn.Kill()
 				return
 			}
-			crashErr, shutdownErr = m.serve(s, run, cmd, root, redact)
+		}
+		if crashErr == nil {
+			crashErr, shutdownErr = m.serve(s, run, rt, conn, root)
 		}
 		if shutdownErr != nil {
 			m.mu.Lock()
@@ -209,12 +242,9 @@ func (m *Manager) retry(s *server, run *serverRun, attempt int, cause error) boo
 	}
 }
 
-func (m *Manager) serve(s *server, run *serverRun, cmd *exec.Cmd, root string, redact func(string) string) (crashErr, shutdownErr error) {
-	p, err := startProcess(cmd, m, redact)
-	if err != nil {
-		return err, nil
-	}
-	session := &serverSession{wslDistro: m.runtime.wslDistro, redact: p.redact}
+func (m *Manager) serve(s *server, run *serverRun, rt Runtime, conn ProcessConn, root string) (crashErr, shutdownErr error) {
+	p := startProcessFromConn(conn, m)
+	session := &serverSession{runtime: rt, redact: p.redact}
 	m.mu.Lock()
 	if run.ctx.Err() == nil {
 		s.activeSession = session
@@ -225,7 +255,7 @@ func (m *Manager) serve(s *server, run *serverRun, cmd *exec.Cmd, root string, r
 		configuration:       func() map[string]any { return m.configurationSnapshot(s) },
 		onDiagnosticRefresh: func() { m.refreshDiagnostics(s, session) },
 		onApplyEdit:         func(params json.RawMessage) (bool, string) { return m.handleApplyEdit(s, session, params) },
-		redact:              redact,
+		redact:              p.redactDiagnostic,
 	})
 	defer func() {
 		m.mu.Lock()

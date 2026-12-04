@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os/exec"
 	"strings"
 	"time"
 )
@@ -215,8 +214,8 @@ func stashApplyError(out []byte, err error) error {
 }
 
 func stashStderr(err error) string {
-	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
-		return string(exit.Stderr)
+	if _, stderr, ok := exitInfo(err); ok {
+		return string(stderr)
 	}
 	return ""
 }

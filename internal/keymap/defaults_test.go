@@ -409,3 +409,43 @@ func TestCodeActionBindings(t *testing.T) {
 		}
 	}
 }
+
+func TestRemoteSSHActions(t *testing.T) {
+	remoteActions := []string{
+		"remote.ssh.connect",
+		"remote.ssh.openFolder",
+		"remote.ssh.close",
+		"remote.ssh.reconnect",
+		"remote.ssh.newTerminal",
+		"remote.ssh.editConfig",
+		"remote.ssh.portForward",
+	}
+	registered := Actions()
+	for _, action := range remoteActions {
+		if !slices.Contains(registered, action) {
+			t.Errorf("Actions() missing %q", action)
+		}
+	}
+	for _, preset := range Presets() {
+		for _, goos := range []string{"darwin", "linux", "windows"} {
+			t.Run(string(preset)+"/"+goos, func(t *testing.T) {
+				defaults := PresetDefaults(preset, goos)
+				km := New(goos, defaults, []Binding{
+					{Action: "remote.ssh.connect", Keys: "ctrl+alt+shift+r"},
+				})
+				if warnings := km.Warnings(); len(warnings) != 0 {
+					t.Fatalf("unexpected warnings binding remote.ssh.connect: %v", warnings)
+				}
+				chord := mustParse(t, "ctrl+alt+shift+r", goos)
+				if got, pending := km.Resolve(chord, nil); got != "remote.ssh.connect" || pending {
+					t.Errorf("Resolve(ctrl+alt+shift+r) = (%q, %v), want (remote.ssh.connect, false)", got, pending)
+				}
+				for _, action := range remoteActions[1:] {
+					if keys := km.KeysFor(action); len(keys) != 0 {
+						t.Errorf("KeysFor(%q) = %v, want no default shortcut", action, keys)
+					}
+				}
+			})
+		}
+	}
+}

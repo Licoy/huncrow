@@ -2,7 +2,6 @@ package app
 
 import (
 	"cmp"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"github.com/Licoy/huncrow/internal/acp"
 	"github.com/Licoy/huncrow/internal/agents"
 	"github.com/Licoy/huncrow/internal/fileicons"
+	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/search"
 	"github.com/Licoy/huncrow/internal/theme"
@@ -548,13 +548,14 @@ func (w *Workbench) aiFindCompletionFiles(pattern string, gen uint64) {
 	}
 	ix := w.index.ix
 	root := w.ws.Root()
+	style := w.pathStyle()
 	apply := func(matches []search.FileMatch) {
 		if gen != w.ai.comp.gen || !w.ai.comp.open || w.ai.comp.trigger.Kind != aiCompFile {
 			return
 		}
 		items := make([]aiCompItem, 0, len(matches))
 		for _, m := range matches {
-			items = append(items, aiFileCompItem(root, m.Path, m.Positions))
+			items = append(items, aiFileCompItemWithStyle(style, root, m.Path, m.Positions))
 		}
 		if len(items) == 0 {
 			items = append(items, aiCompItem{
@@ -577,6 +578,10 @@ func (w *Workbench) aiFindCompletionFiles(pattern string, gen uint64) {
 }
 
 func aiFileCompItem(root, rel string, positions []int) aiCompItem {
+	return aiFileCompItemWithStyle(fsutil.LocalStyle(), root, rel, positions)
+}
+
+func aiFileCompItemWithStyle(style fsutil.PathStyle, root, rel string, positions []int) aiCompItem {
 	cut := strings.LastIndexByte(rel, '/') + 1
 	name := rel[cut:]
 	it := aiCompItem{
@@ -584,7 +589,7 @@ func aiFileCompItem(root, rel string, positions []int) aiCompItem {
 		title:   name,
 		file:    name,
 		tooltip: rel,
-		absPath: filepath.Join(root, filepath.FromSlash(rel)),
+		absPath: style.Join(root, style.FromSlash(rel)),
 	}
 	if cut > 0 {
 		it.detail = rel[:cut-1]

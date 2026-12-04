@@ -8,7 +8,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/gitmulti"
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/icons"
@@ -84,9 +83,10 @@ func orderCommitRepos(repos []*repoState) []*repoState {
 			continue
 		}
 		parentIdx := -1
+		style := rs.pathStyle()
 		if rs.target.Parent != "" {
 			for i := range repos {
-				if i != j && roots[i] != "" && fsutil.EqualPath(roots[i], rs.target.Parent) {
+				if i != j && roots[i] != "" && style.Equal(roots[i], rs.target.Parent) {
 					parentIdx = i
 					break
 				}
@@ -98,7 +98,7 @@ func orderCommitRepos(repos []*repoState) []*repoState {
 				if i == j || roots[i] == "" {
 					continue
 				}
-				if rel, ok := relWithin(roots[i], roots[j]); ok && rel != "." && len(roots[i]) > bestLen {
+				if rel, ok := relWithinWithStyle(style, roots[i], roots[j]); ok && rel != "." && len(roots[i]) > bestLen {
 					parentIdx = i
 					bestLen = len(roots[i])
 				}

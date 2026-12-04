@@ -12,16 +12,24 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/Licoy/huncrow/internal/remoteuri"
 	"github.com/Licoy/huncrow/internal/wsl"
 )
 
 // Request contains the paths and window preferences for a CLI invocation.
+//
+// Remote targets (from --remote ssh-remote+<authority> or direct ssh://... URIs)
+// bypass local filesystem probing: bare remote targets are recorded as canonical
+// ssh:// URIs in Folders, while -g/--goto remote targets (with optional
+// :line[:column]) are recorded in Files. RemoteAuthority is set when --remote
+// is passed so empty-path invocations remain non-empty for application routing.
 type Request struct {
-	Folders     []string
-	Files       []Target
-	ReuseWindow bool
-	NewWindow   bool
-	Missing     []string
+	Folders         []string
+	Files           []Target
+	RemoteAuthority string
+	ReuseWindow     bool
+	NewWindow       bool
+	Missing         []string
 }
 
 // Target is a file with an optional one-based line and column.
@@ -30,9 +38,9 @@ type Target struct {
 	Line, Column int
 }
 
-// Empty reports whether the request had no paths.
+// Empty reports whether the request had no paths or remote authority.
 func (r Request) Empty() bool {
-	return len(r.Folders) == 0 && len(r.Files) == 0 && len(r.Missing) == 0
+	return len(r.Folders) == 0 && len(r.Files) == 0 && len(r.Missing) == 0 && r.RemoteAuthority == ""
 }
 
 // UsageError identifies an invalid command-line argument.
@@ -48,6 +56,8 @@ func (e *UsageError) Error() string {
 	switch e.Arg {
 	case "-g", "--goto":
 		return fmt.Sprintf("%s requires a path", e.Arg)
+	case "--remote":
+		return fmt.Sprintf("%s requires a remote target (e.g. ssh-remote+<host>)", e.Arg)
 	case "--wsl":
 		return fmt.Sprintf("%s requires a distribution name", e.Arg)
 	case "":
@@ -70,6 +80,7 @@ File-only requests open in the active window by default, or a new one if none ex
 
 Options:
   -g, --goto PATH[:LINE[:COLUMN]]  Open a file at the given location
+  --remote ssh-remote+HOST         Open following POSIX paths on a remote SSH host
   --wsl DISTRO                     Resolve following Linux paths inside a WSL distribution (Windows only)
   -r, --reuse-window               Reuse an existing window
   -n, --new-window                 Open a new window
@@ -79,6 +90,11 @@ Options:
 `, name)
 }
 
+type rawTarget struct {
+	target   Target
+	gotoFlag bool
+}
+
 // Parse interprets arguments without the program name and resolves paths from wd.
 func Parse(args []string, wd string) (Request, error) {
 	return parse(runtime.GOOS, args, wd)
@@ -86,16 +102,16 @@ func Parse(args []string, wd string) (Request, error) {
 
 func parse(goos string, args []string, wd string) (Request, error) {
 	var req Request
-	var targets []Target
+	var targets []rawTarget
 	var wslDistro string
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		switch {
 		case arg == "--":
 			for _, path := range args[i+1:] {
-				targets = append(targets, Target{Path: path})
+				targets = append(targets, rawTarget{target: Target{Path: path}})
 			}
-			return classifyPaths(req, applyWSLDistro(targets, wslDistro), wd)
+			return classifyPaths(req, applyWSLDistroRaw(targets, wslDistro), wd)
 		case arg == "-h" || arg == "--help":
 			return Request{}, ErrHelp
 		case arg == "-v" || arg == "--version":
@@ -109,8 +125,33 @@ func parse(goos string, args []string, wd string) (Request, error) {
 			if i == len(args) || args[i] == "" || strings.HasPrefix(args[i], "-") {
 				return Request{}, &UsageError{Arg: arg}
 			}
-			targets = append(targets, parseLocation(args[i]))
+			targets = append(targets, rawTarget{target: parseLocation(args[i]), gotoFlag: true})
+		case arg == "--remote" || strings.HasPrefix(arg, "--remote="):
+			var value string
+			if arg == "--remote" {
+				i++
+				if i == len(args) || args[i] == "" || strings.HasPrefix(args[i], "-") {
+					return Request{}, &UsageError{Arg: "--remote"}
+				}
+				value = args[i]
+			} else {
+				value = strings.TrimPrefix(arg, "--remote=")
+				if value == "" {
+					return Request{}, &UsageError{Arg: "--remote"}
+				}
+			}
+			if wslDistro != "" {
+				return Request{}, &UsageError{Arg: "--remote", message: "--wsl and --remote cannot be combined"}
+			}
+			authority, ok := remoteuri.ParseRemoteAuthority(value)
+			if !ok {
+				return Request{}, &UsageError{Arg: "--remote", message: fmt.Sprintf("invalid --remote value %q: expected ssh-remote+<authority>", value)}
+			}
+			req.RemoteAuthority = authority
 		case arg == "--wsl":
+			if req.RemoteAuthority != "" {
+				return Request{}, &UsageError{Arg: arg, message: "--wsl and --remote cannot be combined"}
+			}
 			if goos != "windows" {
 				return Request{}, &UsageError{Arg: arg, message: "--wsl is only available on Windows"}
 			}
@@ -126,10 +167,10 @@ func parse(goos string, args []string, wd string) (Request, error) {
 		case strings.HasPrefix(arg, "-"):
 			return Request{}, &UsageError{Arg: arg}
 		default:
-			targets = append(targets, Target{Path: arg})
+			targets = append(targets, rawTarget{target: Target{Path: arg}})
 		}
 	}
-	return classifyPaths(req, applyWSLDistro(targets, wslDistro), wd)
+	return classifyPaths(req, applyWSLDistroRaw(targets, wslDistro), wd)
 }
 
 func applyWSLDistro(targets []Target, distro string) []Target {
@@ -144,25 +185,53 @@ func applyWSLDistro(targets []Target, distro string) []Target {
 	return targets
 }
 
+func applyWSLDistroRaw(targets []rawTarget, distro string) []rawTarget {
+	if distro == "" {
+		return targets
+	}
+	for i := range targets {
+		if strings.HasPrefix(targets[i].target.Path, "/") {
+			targets[i].target.Path = wsl.WindowsPath(distro, targets[i].target.Path)
+		}
+	}
+	return targets
+}
+
 func parseLocation(path string) Target {
+	if hasSSHScheme(path) {
+		schemeEnd := strings.Index(path, "://") + len("://")
+		slash := strings.IndexByte(path[schemeEnd:], '/')
+		if slash < 0 {
+			return Target{Path: path}
+		}
+		prefix := path[:schemeEnd+slash]
+		target := parseLocationSuffix(path[schemeEnd+slash:])
+		target.Path = prefix + target.Path
+		return target
+	}
 	volume := filepath.VolumeName(path)
-	rest := path[len(volume):]
+	target := parseLocationSuffix(path[len(volume):])
+	target.Path = volume + target.Path
+	return target
+}
+
+func parseLocationSuffix(rest string) Target {
 	lastColon := strings.LastIndexByte(rest, ':')
 	if lastColon <= 0 {
-		return Target{Path: path}
+		return Target{Path: rest}
 	}
 	last := position(rest[lastColon+1:])
 	if last == 0 {
-		return Target{Path: path}
+		return Target{Path: rest}
 	}
 	prefix := rest[:lastColon]
 	prevColon := strings.LastIndexByte(prefix, ':')
 	if prevColon > 0 {
 		if line := position(prefix[prevColon+1:]); line > 0 {
-			return Target{Path: volume + prefix[:prevColon], Line: line, Column: last}
+			return Target{Path: prefix[:prevColon], Line: line, Column: last}
 		}
 	}
-	return Target{Path: volume + prefix, Line: last}
+	return Target{Path: prefix, Line: last}
 }
 
 func position(s string) int {
@@ -176,11 +245,27 @@ func position(s string) int {
 	return n
 }
 
-func classifyPaths(req Request, targets []Target, wd string) (Request, error) {
+func classifyPaths(req Request, targets []rawTarget, wd string) (Request, error) {
 	seen := make(map[string]struct{}, len(targets))
-	for _, target := range targets {
+	for _, entry := range targets {
+		target := entry.target
 		if target.Path == "" {
 			return Request{}, &UsageError{Arg: target.Path}
+		}
+		if uri, remote, err := resolveRemoteTarget(target.Path, req.RemoteAuthority); err != nil {
+			return Request{}, err
+		} else if remote {
+			if _, ok := seen[uri]; ok {
+				continue
+			}
+			seen[uri] = struct{}{}
+			if entry.gotoFlag {
+				target.Path = uri
+				req.Files = append(req.Files, target)
+			} else {
+				req.Folders = append(req.Folders, uri)
+			}
+			continue
 		}
 		path, err := fileURIPath(target.Path)
 		if err != nil {
@@ -211,6 +296,35 @@ func classifyPaths(req Request, targets []Target, wd string) (Request, error) {
 		}
 	}
 	return req, nil
+}
+
+func hasSSHScheme(arg string) bool {
+	scheme, _, ok := strings.Cut(arg, "://")
+	return ok && strings.EqualFold(scheme, "ssh")
+}
+
+func resolveRemoteTarget(rawPath, remoteAuthority string) (string, bool, error) {
+	if hasSSHScheme(rawPath) {
+		parsed, ok := remoteuri.Parse(rawPath)
+		if !ok {
+			return "", true, fmt.Errorf("invalid SSH URI: %q", rawPath)
+		}
+		return parsed.URI(), true, nil
+	}
+	if remoteAuthority == "" {
+		return "", false, nil
+	}
+	if !strings.HasPrefix(rawPath, "/") {
+		return "", true, &UsageError{
+			Arg:     rawPath,
+			message: fmt.Sprintf("remote path must be an absolute POSIX path: %q", rawPath),
+		}
+	}
+	formatted, err := remoteuri.Format(remoteAuthority, rawPath)
+	if err != nil {
+		return "", true, err
+	}
+	return formatted, true, nil
 }
 
 // fileURIPath decodes local file URLs passed by desktop launchers.

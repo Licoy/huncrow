@@ -16,6 +16,7 @@ import (
 	"github.com/Licoy/huncrow/internal/acp"
 	"github.com/Licoy/huncrow/internal/agents"
 	"github.com/Licoy/huncrow/internal/aibrands"
+	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/shellenv"
@@ -30,14 +31,15 @@ const (
 )
 
 type aiAgentsState struct {
-	started    bool
-	loaded     bool
-	detecting  bool
-	waitingEnv bool
-	gen        uint64
-	cancel     context.CancelFunc
-	agents     []agents.Agent
-	tests      map[string]*aiAgentTestState
+	started     bool
+	loaded      bool
+	detecting   bool
+	waitingEnv  bool
+	remoteScope string
+	gen         uint64
+	cancel      context.CancelFunc
+	agents      []agents.Agent
+	tests       map[string]*aiAgentTestState
 }
 
 type aiAgentTestState struct {
@@ -291,7 +293,26 @@ func (w *Workbench) stopAIAgents() {
 	}
 }
 
+func (w *Workbench) resetAIAgentsCache() {
+	w.stopAIAgents()
+	w.aiAgents.started = false
+	w.aiAgents.loaded = false
+	w.aiAgents.remoteScope = ""
+	w.aiAgents.agents = nil
+}
+
 func (w *Workbench) ensureAIAgentsDetected() {
+	if w.isRemote() {
+		wantScope := w.remoteWorkspaceHandleID()
+		if w.aiAgents.started && w.aiAgents.remoteScope == wantScope && wantScope != "" {
+			return
+		}
+		w.detectAIAgents()
+		return
+	}
+	if w.aiAgents.remoteScope != "" {
+		w.resetAIAgentsCache()
+	}
 	if w.aiAgents.started {
 		return
 	}
@@ -307,6 +328,11 @@ func (w *Workbench) detectAIAgents() {
 	if w.shutDown {
 		return
 	}
+	if w.isRemote() {
+		w.detectRemoteAIAgents()
+		return
+	}
+	w.aiAgents.remoteScope = ""
 	gen := w.aiAgents.beginDetect()
 	var (
 		env            []string
@@ -360,6 +386,54 @@ func (w *Workbench) detectAIAgents() {
 			return
 		}
 		w.updateLive(func() {
+			if w.aiAgents.applyDetected(gen, resolved) {
+				w.aiOnAgentsResolved()
+			}
+		})
+	}()
+}
+
+// detectRemoteAIAgents detects ACP agents installed on the connected remote SSH
+// host using remotessh.ACPDetector without passing the local lspinstall installer.
+// Detection is blocked while the remote workspace is untrusted/restricted.
+func (w *Workbench) detectRemoteAIAgents() {
+	sess := w.remote.session
+	wsBackend := w.remote.wsBackend
+	if w.ws == nil || !w.ws.IsRemote() || sess == nil || wsBackend == nil ||
+		w.trust.ctx == nil || wsBackend.Restricted() || w.remote.disconnected {
+		w.resetAIAgentsCache()
+		return
+	}
+	wsHandleID := wsBackend.HandleID()
+	gen := w.aiAgents.beginDetect()
+	w.aiAgents.waitingEnv = false
+	w.aiAgents.remoteScope = wsHandleID
+
+	_, detector, _ := sess.ACPRuntime(wsHandleID, wsBackend)
+	parent := w.trust.ctx
+	if parent == nil {
+		parent = w.ctx
+	}
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := context.WithCancel(parent)
+	w.aiAgents.cancel = cancel
+	snap := w.set.Clone()
+	remoteEnv := slices.Clone(w.remote.acpEnv)
+	go func() {
+		defer cancel()
+		if ctx.Err() != nil {
+			return
+		}
+		resolved := agents.ResolveWithDetector(ctx, snap, remoteEnv, nil, detector)
+		if ctx.Err() != nil {
+			return
+		}
+		w.updateLive(func() {
+			if w.remote.session != sess || w.remote.wsBackend != wsBackend {
+				return
+			}
 			if w.aiAgents.applyDetected(gen, resolved) {
 				w.aiOnAgentsResolved()
 			}
@@ -584,14 +658,20 @@ func (w *Workbench) aiAgentRow(c *ui.Context, p *theme.Palette, agent agents.Age
 		job         lspInstallJob
 		failure     lspInstallFailure
 	)
-	if s := w.lsp.install; s != nil && agent.Preset != nil && agent.Preset.Adapter != "" {
-		adapterInfo = s.snapshot.adapters[agent.Preset.Adapter]
-		job = s.jobs[agent.Preset.Adapter]
-		failure = s.failures[agent.Preset.Adapter]
+	isRemote := w.isRemote()
+	if !isRemote {
+		if s := w.lsp.install; s != nil && agent.Preset != nil && agent.Preset.Adapter != "" {
+			adapterInfo = s.snapshot.adapters[agent.Preset.Adapter]
+			job = s.jobs[agent.Preset.Adapter]
+			failure = s.failures[agent.Preset.Adapter]
+		}
 	}
 	busy := job.action != 0
 	test := w.aiAgents.tests[agent.ID]
 	statusInfo := aiAgentStatusFor(agent, w.aiAgents.detecting, w.aiAgents.loaded, adapterInfo, job, failure, test)
+	if isRemote && (agent.Status == agents.MissingCLI || agent.Status == agents.MissingAdapter) && w.remoteAuthority() != "" {
+		statusInfo.tooltip = locales.AiRemoteACPUnavailable(agent.Name, w.remoteAuthority())
+	}
 
 	rowBox := ui.Row(c.Key(key + "-row")).AlignItems(ui.Stretch)
 	if !busy {
@@ -845,7 +925,7 @@ func (w *Workbench) aiAgentPrimaryAction(c *ui.Context, agent agents.Agent, adap
 		return IconButton{Icon: icons.Close, Label: locales.LspInstallCancel(), Disabled: job.cancel == nil}.
 			Build(c.Key(key + "-cancel-install")).OnClick(func() { w.cancelLSPInstall(adapterName) })
 	}
-	if agent.Status == agents.MissingAdapter && agent.Preset != nil && agent.Preset.Adapter != "" {
+	if !w.isRemote() && agent.Status == agents.MissingAdapter && agent.Preset != nil && agent.Preset.Adapter != "" {
 		adapterName := agent.Preset.Adapter
 		s := w.lsp.install
 		instReady := s != nil && s.epoch != nil && s.epoch.installer != nil
@@ -1017,7 +1097,16 @@ func (aiTestClient) SessionUpdate(acp.SessionNotification) {}
 
 func (w *Workbench) aiTestTarget(parent context.Context) (string, context.Context, func() error, error) {
 	if w.ws != nil && w.trust.ctx != nil {
+		if w.ws.IsRemote() {
+			if w.remote.session == nil || w.remote.wsBackend == nil || w.remote.wsBackend.Restricted() {
+				return "", parent, nil, errors.New(locales.RemoteSSHErrRestricted())
+			}
+			return w.ws.Root(), w.trust.ctx, w.trustGuard(), nil
+		}
 		return w.ws.Root(), w.trust.ctx, w.trustGuard(), nil
+	}
+	if w.isRemote() {
+		return "", parent, nil, errors.New(locales.RemoteSSHErrRestricted())
 	}
 	if w.opts.HomeDir != "" {
 		return w.opts.HomeDir, parent, nil, nil
@@ -1053,6 +1142,12 @@ func (w *Workbench) startAITestConnection(agent agents.Agent) {
 	}
 	agentID := agent.ID
 	proxy := w.opts.Proxy
+	var startOpts []acp.Option
+	startOpts = append(startOpts, acp.WithProxy(proxy))
+	if w.isRemote() && w.remote.session != nil && w.remote.wsBackend != nil {
+		starter, _, _ := w.remote.session.ACPRuntime(w.remote.wsBackend.HandleID(), w.remote.wsBackend)
+		startOpts = append(startOpts, acp.WithProcessStarter(starter), acp.WithRemotePathStyle(fsutil.POSIXStyle()))
+	}
 	stopWindowCancel := context.AfterFunc(parent, cancel)
 	go func() {
 		defer cancel()
@@ -1064,7 +1159,7 @@ func (w *Workbench) startAITestConnection(agent agents.Agent) {
 		}
 		if err == nil {
 			var conn *acp.Conn
-			conn, err = acp.Start(ctx, spec, clientInfo, aiTestClient{}, acp.WithProxy(proxy))
+			conn, err = acp.Start(ctx, spec, clientInfo, aiTestClient{}, startOpts...)
 			if err == nil {
 				info = aiTestAgentInfo(conn)
 				_ = conn.Close()

@@ -206,3 +206,14 @@ var (
 	Eye       = Preview
 	EyeOff    = load("eye-off")
 )
+
+// Remote SSH.
+var (
+	Server       = load("monitor")
+	RemoteSSH    = load("globe")
+	PortForward  = load("network")
+	Reconnect    = load("refresh-cw")
+	Disconnect   = load("circle-x")
+	HostKey      = load("key-round")
+	RemoteUpload = load("upload")
+)

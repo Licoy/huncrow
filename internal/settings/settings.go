@@ -63,6 +63,25 @@ const (
 	StepMarkdownPreviewWidth    = 20
 )
 
+// Remote SSH server installation modes.
+const (
+	RemoteSSHServerInstallLocalUpload    = "localUpload"
+	RemoteSSHServerInstallRemoteDownload = "remoteDownload"
+)
+
+// Remote SSH timeout and keep-alive bounds.
+const (
+	MinRemoteSSHConnectTimeout        = 3
+	MaxRemoteSSHConnectTimeout        = 300
+	DefaultRemoteSSHConnectTimeout    = 15
+	MinRemoteSSHKeepAliveInterval     = 0
+	MaxRemoteSSHKeepAliveInterval     = 300
+	DefaultRemoteSSHKeepAliveInterval = 15
+	MinRemoteSSHDaemonIdleTimeout     = 0
+	MaxRemoteSSHDaemonIdleTimeout     = 1440
+	DefaultRemoteSSHDaemonIdleTimeout = 30
+)
+
 // Settings is a mutable snapshot for use by one goroutine unless callers synchronize shared access.
 type Settings struct {
 	Locale                   string
@@ -141,6 +160,14 @@ type Settings struct {
 	AIIncludeEditorContext bool
 	AIProviders            map[string]AIProvider
 	AICommitMessage        AICommitMessage
+
+	RemoteSSHPath              string
+	RemoteSSHConfigFile        string
+	RemoteSSHConnectTimeout    int // Seconds.
+	RemoteSSHKeepAliveInterval int // Seconds; zero disables keep-alive.
+	RemoteSSHServerInstallMode string
+	RemoteSSHServerDownloadURL string
+	RemoteSSHDaemonIdleTimeout int // Minutes; zero exits immediately on disconnect.
 }
 
 // Defaults returns a fresh snapshot with the application's default settings.
@@ -206,6 +233,11 @@ func Defaults() Settings {
 		AIIncludeEditorContext: true,
 		AIProviders:            map[string]AIProvider{},
 		AICommitMessage:        AICommitMessage{Backend: AICommitBackendACP},
+
+		RemoteSSHConnectTimeout:    DefaultRemoteSSHConnectTimeout,
+		RemoteSSHKeepAliveInterval: DefaultRemoteSSHKeepAliveInterval,
+		RemoteSSHServerInstallMode: RemoteSSHServerInstallLocalUpload,
+		RemoteSSHDaemonIdleTimeout: DefaultRemoteSSHDaemonIdleTimeout,
 	}
 }
 

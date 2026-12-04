@@ -178,7 +178,7 @@ func (m *Manager) publishDiagnostics(s *server, session *serverSession, params j
 		m.report(fmt.Errorf("lsp: decode diagnostics: %w", err))
 		return
 	}
-	path, err := uriPathForWSL(session.wslDistro, notice.URI)
+	path, err := session.uriPath(notice.URI)
 	if err != nil {
 		m.report(err)
 		return
@@ -303,7 +303,7 @@ func (m *Manager) startPullLocked(doc *document, s *server, session *serverSessi
 	}
 	snapshot := doc.versionedText
 	params := documentDiagnosticParams{
-		TextDocument:     map[string]string{"uri": fileURIForWSL(session.wslDistro, doc.path)},
+		TextDocument:     map[string]string{"uri": session.fileURI(doc.path)},
 		Identifier:       session.diagnosticIdentifier,
 		PreviousResultID: doc.diagResultID,
 	}
@@ -376,7 +376,7 @@ func (m *Manager) finishPull(
 		slices.Sort(uris)
 		for _, uri := range uris {
 			relReport := report.RelatedDocuments[uri]
-			relPath, pathErr := uriPathForWSL(session.wslDistro, uri)
+			relPath, pathErr := session.uriPath(uri)
 			if pathErr != nil {
 				m.report(pathErr)
 				continue

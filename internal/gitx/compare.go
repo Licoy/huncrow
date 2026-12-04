@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os/exec"
 	"strconv"
 	"strings"
 )
@@ -26,9 +25,8 @@ func (r *Repo) IsAncestor(ctx context.Context, ancestor, rev string) (bool, erro
 	if hasExitCode(err, 1) {
 		return false, nil
 	}
-	var exit *exec.ExitError
-	if ctx.Err() == nil && errors.As(err, &exit) {
-		stderr := string(exit.Stderr)
+	if _, rawStderr, ok := exitInfo(err); ctx.Err() == nil && ok {
+		stderr := string(rawStderr)
 		if strings.Contains(stderr, "fatal: Not a valid object name ") ||
 			strings.Contains(stderr, "fatal: Not a valid commit name ") {
 			return false, fmt.Errorf("%w: %w", ErrUnknownRev, err)

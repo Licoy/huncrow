@@ -110,7 +110,7 @@ func TestOverlayIndexPrefersExactPathThenStableAlias(t *testing.T) {
 	sep := string(filepath.Separator)
 	alias := root + sep + "." + sep + "buffer.txt"
 	other := root + sep + "unused" + sep + ".." + sep + "buffer.txt"
-	index := newOverlayIndex(map[string]string{path: "exact", alias: "clean alias", other: "parent alias"})
+	index := newOverlayIndex(map[string]string{path: "exact", alias: "clean alias", other: "parent alias"}, fsutil.LocalStyle())
 	if text, ok := index.text(path); !ok || text != "exact" {
 		t.Fatalf("exact overlay = %q, %t", text, ok)
 	}

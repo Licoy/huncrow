@@ -18,7 +18,7 @@ type loadedDrafts struct {
 }
 
 func openWorkspaceDrafts(dir string, ws *workspace.Workspace, fallback document.Encoding) loadedDrafts {
-	owner, err := session.ClaimDrafts(dir, ws.Root())
+	owner, err := session.ClaimWorkspaceDrafts(dir, ws)
 	return readDraftOwner(owner, err, ws, fallback)
 }
 

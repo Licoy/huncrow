@@ -7,6 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+
+	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/workspace"
 )
 
 // ErrDraftsInUse means a writer already owns the requested drafts.
@@ -18,16 +21,31 @@ type DraftOwner struct {
 	mu         sync.Mutex
 	file       *os.File
 	path, root string
+	style      fsutil.PathStyle
 	saved      uint64
 }
 
 // ClaimDrafts acquires the workspace's draft ownership without waiting.
+// Both absolute local paths and canonical ssh:// URIs are accepted for root.
 func ClaimDrafts(dir, root string) (*DraftOwner, error) {
-	path, err := draftFilePath(dir, root)
+	path, canonRoot, style, err := resolveDraftTarget(dir, root)
 	if err != nil {
 		return nil, err
 	}
-	return claimDrafts(path, filepath.Clean(root))
+	return claimDrafts(path, canonRoot, style)
+}
+
+// ClaimWorkspaceDrafts acquires draft ownership for a local or remote workspace,
+// using ws.ID() as the store key and ws.Style() to validate draft paths.
+func ClaimWorkspaceDrafts(dir string, ws *workspace.Workspace) (*DraftOwner, error) {
+	if ws == nil {
+		return nil, errors.New("session: drafts require a workspace")
+	}
+	path, canonRoot, _, err := resolveDraftTarget(dir, ws.ID())
+	if err != nil {
+		return nil, err
+	}
+	return claimDrafts(path, canonRoot, ws.Style())
 }
 
 // ClaimStandaloneDrafts acquires drafts for files and untitled buffers with no
@@ -38,15 +56,15 @@ func ClaimStandaloneDrafts(dir string, recoverOnly bool) (*DraftOwner, error) {
 	}
 	path := filepath.Join(dir, "standalone-drafts", "snapshot.json")
 	if recoverOnly {
-		snapshot, err := readDrafts(path, "")
+		snapshot, err := readDrafts(path, "", fsutil.LocalStyle())
 		if err != nil || len(snapshot.Drafts) == 0 {
 			return nil, err
 		}
 	}
-	return claimDrafts(path, "")
+	return claimDrafts(path, "", fsutil.LocalStyle())
 }
 
-func claimDrafts(path, root string) (*DraftOwner, error) {
+func claimDrafts(path, root string, style fsutil.PathStyle) (*DraftOwner, error) {
 	draftDir := filepath.Dir(path)
 	if err := os.MkdirAll(draftDir, 0o700); err != nil {
 		return nil, err
@@ -61,7 +79,7 @@ func claimDrafts(path, root string) (*DraftOwner, error) {
 	if err := lockDraftFile(file); err != nil {
 		return nil, errors.Join(fmt.Errorf("lock drafts at %q: %w", path, err), file.Close())
 	}
-	return &DraftOwner{file: file, path: path, root: root}, nil
+	return &DraftOwner{file: file, path: path, root: root, style: style}, nil
 }
 
 func openDraftLock(path string) (*os.File, error) {
@@ -85,7 +103,7 @@ func (d *DraftOwner) Load() (DraftSnapshot, error) {
 	if d.file == nil {
 		return DraftSnapshot{}, fs.ErrClosed
 	}
-	return readDrafts(d.path, d.root)
+	return readDrafts(d.path, d.root, d.style)
 }
 
 // Save atomically replaces the snapshot if its sequence is higher, including
@@ -109,7 +127,7 @@ func (d *DraftOwner) save(snapshot DraftSnapshot, flush bool) error {
 	if flush && d.saved != 0 && d.saved == snapshot.Sequence {
 		return nil
 	}
-	if err := saveDrafts(d.path, d.root, snapshot); err != nil {
+	if err := saveDrafts(d.path, d.root, d.style, snapshot); err != nil {
 		return err
 	}
 	d.saved = snapshot.Sequence

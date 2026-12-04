@@ -40,6 +40,15 @@ func Replace(ctx context.Context, root string, q Query, repl string, targets []R
 	if err != nil {
 		return summary, err
 	}
+	if q.Remote != nil {
+		targetRoot := root
+		if q.Workspace != nil && q.Workspace.Root() != "" {
+			targetRoot = q.Workspace.Root()
+		} else if targetRoot != "" {
+			targetRoot = resolvePathStyle(q.PathStyle, q.Workspace).Clean(targetRoot)
+		}
+		return q.Remote.Replace(ctx, targetRoot, q, repl, targets)
+	}
 	// Latin-1 marks invalid UTF-8 without a BOM so their original bytes
 	// can be checked for conflicts before rejecting an unrecognized encoding.
 	load.Fallback = document.Latin1

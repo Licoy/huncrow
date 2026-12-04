@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os/exec"
 	"strings"
 	"time"
 )
@@ -27,9 +26,8 @@ func (r *Repo) Commit(ctx context.Context, msg string, options CommitOptions) er
 		if err == nil {
 			return nil
 		}
-		var exit *exec.ExitError
-		if hasExitCode(err, 128) && errors.As(err, &exit) {
-			stderr := strings.ReplaceAll(string(exit.Stderr), "\r\n", "\n")
+		if code, rawStderr, ok := exitInfo(err); ok && code == 128 {
+			stderr := strings.ReplaceAll(string(rawStderr), "\r\n", "\n")
 			if strings.Contains(stderr, "\n*** Please tell me who you are.\n") {
 				err = fmt.Errorf("%w: %w", ErrNoIdentity, err)
 			}
@@ -199,7 +197,7 @@ func (r *Repo) hasCommitParent(ctx context.Context, head string) (bool, error) {
 }
 
 func hasExitCode(err error, code int) bool {
-	var exit *exec.ExitError
-	return errors.As(err, &exit) && exit.ExitCode() == code &&
+	exitCode, _, ok := exitInfo(err)
+	return ok && exitCode == code &&
 		!errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded)
 }

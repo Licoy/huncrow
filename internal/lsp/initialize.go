@@ -51,25 +51,42 @@ func (info serverInfo) displayVersion() string {
 // wslDistro, or on the host when wslDistro is empty. ${workspaceFolder} in
 // options expands to root as the server sees it: its Linux path in WSL.
 func initializeParamsFor(wslDistro, root string, options json.RawMessage) (map[string]any, error) {
-	expanded, err := expandWorkspaceFolder(options, serverPathForWSL(wslDistro, root))
+	return initializeParamsForRuntime(serverRuntime{wslDistro: wslDistro}, root, options)
+}
+
+func initializeParamsForRuntime(rt Runtime, root string, options json.RawMessage) (map[string]any, error) {
+	var serverPath string
+	var remoteOrWSL bool
+	if local, ok := rt.(serverRuntime); ok {
+		serverPath = serverPathForWSL(local.wslDistro, root)
+		remoteOrWSL = local.wslDistro != ""
+	} else {
+		serverPath = root
+		remoteOrWSL = rt.IsRemote()
+	}
+	expanded, err := expandWorkspaceFolder(options, serverPath)
 	if err != nil {
 		return nil, err
 	}
-	rootURI := fileURIForWSL(wslDistro, root)
+	rootURI := rt.FileURI(root)
 	symbolKinds := make([]SymbolKind, maxSymbolKind)
 	for i := range symbolKinds {
 		symbolKinds[i] = SymbolKind(i + 1)
 	}
 	var processID any = os.Getpid()
-	if wslDistro != "" {
-		// Windows PIDs do not exist inside the WSL PID namespace.
+	if remoteOrWSL {
+		// Local PIDs do not exist inside WSL or remote SSH PID namespaces.
 		processID = nil
+	}
+	folderName := rt.PathStyle().Base(root)
+	if !rt.IsRemote() {
+		folderName = filepath.Base(root)
 	}
 	params := map[string]any{
 		"processId": processID,
 		"rootUri":   rootURI,
 		"workspaceFolders": []map[string]string{
-			{"uri": rootURI, "name": filepath.Base(root)},
+			{"uri": rootURI, "name": folderName},
 		},
 		"capabilities": map[string]any{
 			"general": map[string]any{"positionEncodings": []PosEncoding{PositionUTF8, PositionUTF16}},
@@ -169,7 +186,7 @@ func expandWorkspaceFolderValue(value any, root string) any {
 }
 
 func (m *Manager) initialize(ctx context.Context, s *server, session *serverSession, root string) error {
-	params, err := initializeParamsFor(session.wslDistro, root, s.spec.InitOptions)
+	params, err := initializeParamsForRuntime(session.runtime, root, s.spec.InitOptions)
 	if err != nil {
 		return err
 	}

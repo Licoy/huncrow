@@ -4,13 +4,64 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net/url"
+	"os"
 	"os/exec"
+	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/netproxy"
 	"github.com/Licoy/huncrow/internal/wsl"
 )
+
+// ProcessConn abstracts the stdio streams and lifecycle of a running language
+// server process (local, WSL, or remote). Implementations must be safe for
+// concurrent calls to Wait, Kill, and Redact.
+type ProcessConn interface {
+	Stdin() io.WriteCloser
+	Stdout() io.ReadCloser
+	Stderr() io.ReadCloser
+	Wait() error
+	Kill() error
+	Redact(string) string
+}
+
+// Runtime abstracts executable discovery, workspace root resolution, process
+// startup, file URI conversion, and target file reads for language servers.
+// Implementations must be safe for concurrent use.
+type Runtime interface {
+	LookCommand(ctx context.Context, env []string, command string) (string, error)
+	FindServerRoot(ctx context.Context, workspaceRoot string, markers []string) (string, error)
+	StartProcess(ctx context.Context, spec ServerSpec, serverRoot string, env []string, proxy *netproxy.Service) (ProcessConn, error)
+	ReadTargetFile(ctx context.Context, path string) ([]byte, error)
+	FileURI(path string) string
+	URIPath(raw string) (string, bool)
+	PathStyle() fsutil.PathStyle
+	IsRemote() bool
+}
+
+// POSIXFileURI formats an absolute POSIX path as a file:// URI.
+func POSIXFileURI(p string) string {
+	return (&url.URL{Scheme: "file", Path: path.Clean(p)}).String()
+}
+
+// ParsePOSIXFileURI parses a file:// URI into a cleaned absolute POSIX path.
+func ParsePOSIXFileURI(raw string) (string, bool) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "file" || u.Opaque != "" || u.User != nil ||
+		u.ForceQuery || u.RawQuery != "" || u.Fragment != "" ||
+		!strings.HasPrefix(u.Path, "/") || strings.ContainsRune(u.Path, 0) {
+		return "", false
+	}
+	if u.Host != "" && !strings.EqualFold(u.Host, "localhost") {
+		return "", false
+	}
+	return path.Clean(u.Path), true
+}
 
 type serverRuntime struct {
 	wslDistro string
@@ -34,6 +85,82 @@ func serverRuntimeFor(goos, root string, env []string) serverRuntime {
 		}
 	}
 	return serverRuntime{}
+}
+
+func (r serverRuntime) LookCommand(ctx context.Context, env []string, command string) (string, error) {
+	return r.lookCommand(ctx, env, []string{command})
+}
+
+func (r serverRuntime) FindServerRoot(_ context.Context, workspaceRoot string, markers []string) (string, error) {
+	return serverRoot(workspaceRoot, "", markers), nil
+}
+
+func (r serverRuntime) StartProcess(ctx context.Context, spec ServerSpec, root string, env []string, proxy *netproxy.Service) (ProcessConn, error) {
+	if len(spec.Command) == 0 {
+		return nil, errors.New("lsp: empty server command")
+	}
+	executable := spec.Command[0]
+	cmd, redact, err := r.prepareCommand(ctx, serverLaunch{
+		root: root, executable: executable, env: env, spec: spec, proxy: proxy,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return startLocalProcessConn(cmd, redact)
+}
+
+func (r serverRuntime) ReadTargetFile(_ context.Context, targetPath string) ([]byte, error) {
+	info, err := os.Stat(targetPath)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("lsp: definition target %q is not a regular file", targetPath)
+	}
+	return os.ReadFile(targetPath)
+}
+
+func (r serverRuntime) FileURI(p string) string {
+	return fileURIForWSL(r.wslDistro, p)
+}
+
+func (r serverRuntime) URIPath(raw string) (string, bool) {
+	p, err := uriPathForWSL(r.wslDistro, raw)
+	return p, err == nil
+}
+
+func (r serverRuntime) PathStyle() fsutil.PathStyle {
+	return fsutil.LocalStyle()
+}
+
+func (r serverRuntime) IsRemote() bool {
+	return false
+}
+
+func runtimeLookSpec(ctx context.Context, rt Runtime, env []string, spec ServerSpec) (string, error) {
+	if local, ok := rt.(serverRuntime); ok {
+		return local.lookSpec(ctx, env, spec)
+	}
+	if len(spec.Command) == 0 {
+		return "", errors.New("lsp: empty server command")
+	}
+	if len(spec.ProbeCommand) != 0 && !rt.IsRemote() {
+		if _, err := rt.LookCommand(ctx, env, spec.ProbeCommand[0]); err != nil {
+			return "", err
+		}
+	}
+	return rt.LookCommand(ctx, env, spec.Command[0])
+}
+
+func runtimeURIPath(rt Runtime, raw string) (string, error) {
+	if local, ok := rt.(serverRuntime); ok {
+		return uriPathForWSL(local.wslDistro, raw)
+	}
+	p, ok := rt.URIPath(raw)
+	if !ok {
+		return "", fmt.Errorf("lsp: invalid file URI %q", raw)
+	}
+	return p, nil
 }
 
 func (r serverRuntime) lookCommand(ctx context.Context, env, command []string) (string, error) {
@@ -154,4 +281,19 @@ func wslServerCommand(specEnv, command []string) []string {
 	out = append(out, specEnv...)
 	out = append(out, command...)
 	return out
+}
+
+func resolveManagerRoot(rawRoot string, rt Runtime) (string, error) {
+	if rt != nil && rt.IsRemote() {
+		style := rt.PathStyle()
+		if rawRoot == "" {
+			return "", errors.New("lsp: empty remote workspace root")
+		}
+		cleaned := style.Clean(rawRoot)
+		if !style.IsAbs(cleaned) {
+			return "", fmt.Errorf("lsp: remote workspace root %q must be absolute", rawRoot)
+		}
+		return cleaned, nil
+	}
+	return filepath.Abs(rawRoot)
 }

@@ -5,8 +5,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
-	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/remoteuri"
 )
 
 const openWindowsVersion = 1
@@ -19,7 +20,8 @@ type openWindows struct {
 
 // OpenWindows returns the workspace roots of the windows left open at the
 // last quit, from the least to the most recently active. Relative, duplicate
-// and vanished roots are skipped, and at most [RecentLimit] are returned. A
+// and vanished local roots are skipped, canonical ssh:// URIs are preserved
+// without local stat checks, and at most [RecentLimit] are returned. A
 // missing or invalid record yields none.
 func OpenWindows(dir string) []string {
 	data, err := os.ReadFile(openWindowsPath(dir))
@@ -35,11 +37,25 @@ func OpenWindows(dir string) []string {
 		if len(roots) == RecentLimit {
 			break
 		}
-		if root == "" || !filepath.IsAbs(root) {
+		if root == "" {
+			continue
+		}
+		if target, ok := remoteuri.Parse(root); ok {
+			canon := target.URI()
+			if slices.ContainsFunc(roots, func(r string) bool { return equalWorkspaceRoot(r, canon) }) {
+				continue
+			}
+			roots = append(roots, canon)
+			continue
+		}
+		if strings.HasPrefix(strings.ToLower(root), "ssh://") {
+			continue
+		}
+		if !filepath.IsAbs(root) {
 			continue
 		}
 		root = filepath.Clean(root)
-		if slices.ContainsFunc(roots, func(r string) bool { return fsutil.EqualPath(r, root) }) {
+		if slices.ContainsFunc(roots, func(r string) bool { return equalWorkspaceRoot(r, root) }) {
 			continue
 		}
 		if info, err := os.Stat(root); err != nil || !info.IsDir() {

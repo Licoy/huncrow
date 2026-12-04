@@ -14,6 +14,7 @@ import (
 	"github.com/Licoy/huncrow/internal/format"
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/lsp"
+	"github.com/Licoy/huncrow/internal/remotessh"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -176,9 +177,21 @@ func lspFormatTask(req formatRequest, opts lsp.FormattingOptions, selection *lsp
 }
 
 func (w *Workbench) externalFormatTask(t *docTab, c format.Candidate, req formatRequest, opts lsp.FormattingOptions) func(context.Context) (formatResult, error) {
+	isRemote := t.isRemoteTab()
 	job := format.Job{
 		Name: c.Name, Formatter: c.Formatter.Clone(), Path: req.path, Text: req.buffer.String(),
-		TabSize: opts.TabSize, InsertSpaces: opts.InsertSpaces, Proxy: w.opts.Proxy,
+		TabSize: opts.TabSize, InsertSpaces: opts.InsertSpaces,
+	}
+	var sess *remotessh.Session
+	var wsHandleID string
+	if isRemote {
+		sess = w.remote.session
+		wsHandleID = w.remoteWorkspaceHandleID()
+		if sess != nil && wsHandleID != "" {
+			job.Remote = sess.FormatRunner(wsHandleID)
+		}
+	} else {
+		job.Proxy = w.opts.Proxy
 	}
 	if req.trust != nil && t.scope != nil {
 		job.Workspace = t.scope.Root()
@@ -187,15 +200,24 @@ func (w *Workbench) externalFormatTask(t *docTab, c format.Candidate, req format
 	if req.trust != nil {
 		check = w.trustGuard()
 	}
-	if (w.lsp.install != nil && w.lsp.install.epoch != nil) || len(w.gitEnv.env) != 0 {
+	if isRemote {
+		if len(w.gitEnv.env) != 0 {
+			job.Env = slices.Clone(w.gitEnv.env)
+		}
+	} else if (w.lsp.install != nil && w.lsp.install.epoch != nil) || len(w.gitEnv.env) != 0 {
 		job.Env = slices.Clone(w.lspEnvironment())
 	}
-	run := t.formatting.runExternal
+	customRun := t.formatting.runExternal
+	run := customRun
 	if run == nil {
 		run = format.Run
 	}
 	return func(ctx context.Context) (formatResult, error) {
-		if job.Env == nil {
+		if isRemote {
+			if job.Remote == nil && customRun == nil {
+				return formatResult{}, remotessh.ErrSessionDisconnected
+			}
+		} else if job.Env == nil {
 			job.Env = w.resolveLoginEnvironment(ctx)
 		}
 		if check != nil {

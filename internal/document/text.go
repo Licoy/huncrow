@@ -2,14 +2,19 @@ package document
 
 import (
 	"bytes"
-	"path/filepath"
 	"strings"
+
+	"github.com/Licoy/huncrow/internal/fsutil"
 )
 
 const binaryProbeSize = 8 * 1024
 
 func detectKind(path string, data []byte) Kind {
-	if matchesImage(strings.ToLower(filepath.Ext(path)), data) {
+	return detectKindWithStyle(path, data, fsutil.LocalStyle())
+}
+
+func detectKindWithStyle(path string, data []byte, style fsutil.PathStyle) Kind {
+	if matchesImage(strings.ToLower(style.Ext(path)), data) {
 		return Image
 	}
 	if bytes.IndexByte(data[:min(len(data), binaryProbeSize)], 0) >= 0 {

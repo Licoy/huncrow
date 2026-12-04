@@ -4,7 +4,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -56,7 +55,7 @@ func (w *Workbench) projectPickerItems(query string) []omniItem {
 				}
 			}
 		}
-		current := !entry.Missing && w.ws != nil && fsutil.EqualPath(w.ws.Root(), entry.Path)
+		current := !entry.Missing && w.ws != nil && sameFolder(w.ws.ID(), entry.Path)
 		e := entry
 		found = append(found, scored{
 			it: omniItem{

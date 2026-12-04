@@ -27,6 +27,7 @@ type Job struct {
 	InsertSpaces bool
 	Env          []string          // Host shell environment. WSL applies formatter overrides after its Linux login setup.
 	Proxy        *netproxy.Service // Optional policy for launching the formatter.
+	Remote       RemoteRunner      // Optional remote runner; when non-nil, Run delegates execution to it.
 }
 
 // RunError describes a failed formatter invocation.
@@ -70,6 +71,20 @@ func Run(ctx context.Context, job Job) (text string, err error) {
 	}
 	if field, err := job.Formatter.Validate(); err != nil {
 		return "", fmt.Errorf("invalid %s: %w", field, err)
+	}
+	if job.Remote != nil {
+		output, runErr := job.Remote.Run(ctx, job)
+		if runErr != nil {
+			if existing, ok := errors.AsType[*RunError](runErr); ok {
+				failure = *existing
+				if failure.Name == "" {
+					failure.Name = job.Name
+				}
+				return "", failure.Err
+			}
+			return "", runErr
+		}
+		return normalizeOutput(job.Text, output)
 	}
 	target, err := runTarget(job, job.Formatter.Env)
 	if err != nil {

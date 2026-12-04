@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/Licoy/huncrow/internal/remoteuri"
 )
 
 // ArgumentOpenFiles tracks expected OnOpenFile callbacks for files in a CLI
@@ -22,10 +24,19 @@ func (r Request) ArgumentOpenFiles(args []string, wd string, extensions []string
 	}
 	files := make(map[string]struct{}, len(r.Files))
 	for _, f := range r.Files {
+		if remoteuri.IsSSH(f.Path) {
+			continue
+		}
 		files[filepath.Clean(f.Path)] = struct{}{}
+	}
+	if len(files) == 0 {
+		return nil
 	}
 	counts := make(map[string]int)
 	for _, path := range args {
+		if hasSSHScheme(path) {
+			continue
+		}
 		if u, err := url.Parse(path); err == nil && u.Scheme == "file" {
 			path = nativeURIPath(u.Path)
 		}

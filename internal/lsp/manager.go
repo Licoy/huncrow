@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"runtime"
 	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/netproxy"
 	"github.com/Licoy/huncrow/internal/workspace"
 )
@@ -20,9 +20,10 @@ import (
 // Manager owns language servers and their open documents. Its methods are safe
 // for concurrent use. Call Shutdown to release its resources.
 type Manager struct {
+	rawRoot string
 	root    string
 	rootErr error
-	runtime serverRuntime
+	runtime Runtime
 	specs   []ServerSpec
 	servers []*server
 	proxy   atomic.Pointer[netproxy.Service]
@@ -68,6 +69,12 @@ type server struct {
 // NewManager takes an independent copy of env and specs. Nil env uses the
 // process environment, and nil specs uses Builtin.
 func NewManager(root string, env []string, specs []ServerSpec) *Manager {
+	return NewManagerWithRuntime(root, env, specs, nil)
+}
+
+// NewManagerWithRuntime creates a Manager backed by rt. A nil rt selects the
+// default local/WSL runtime.
+func NewManagerWithRuntime(root string, env []string, specs []ServerSpec, rt Runtime) *Manager {
 	if env == nil {
 		env = os.Environ()
 	}
@@ -75,11 +82,15 @@ func NewManager(root string, env []string, specs []ServerSpec) *Manager {
 		specs = builtinSpecs[:]
 	}
 	env = slices.Clone(env)
-	root, rootErr := filepath.Abs(root)
+	rawRoot := root
+	resolvedRoot, rootErr := resolveManagerRoot(rawRoot, rt)
+	if rt == nil {
+		rt = serverRuntimeFor(runtime.GOOS, resolvedRoot, env)
+	}
 	force, forceStop := context.WithCancel(context.Background())
 	m := &Manager{
-		root: root, rootErr: rootErr, specs: make([]ServerSpec, len(specs)),
-		runtime: serverRuntimeFor(runtime.GOOS, root, env),
+		rawRoot: rawRoot, root: resolvedRoot, rootErr: rootErr, specs: make([]ServerSpec, len(specs)),
+		runtime: rt,
 		docs:    make(map[string]*document), stopped: make(chan struct{}),
 		force: force, forceStop: forceStop,
 	}
@@ -103,6 +114,32 @@ func NewManager(root string, env []string, specs []ServerSpec) *Manager {
 	return m
 }
 
+// SetRuntime replaces the manager's runtime for future server launches.
+// Callers should configure it before opening documents.
+func (m *Manager) SetRuntime(rt Runtime) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if rt == nil {
+		resolved, err := resolveManagerRoot(m.rawRoot, nil)
+		m.root, m.rootErr = resolved, err
+		m.runtime = serverRuntimeFor(runtime.GOOS, resolved, nil)
+		return
+	}
+	m.runtime = rt
+	m.root, m.rootErr = resolveManagerRoot(m.rawRoot, rt)
+}
+
+func (m *Manager) currentRuntime() Runtime {
+	m.mu.Lock()
+	rt := m.runtime
+	m.mu.Unlock()
+	return rt
+}
+
+func (m *Manager) pathStyle() fsutil.PathStyle {
+	return m.currentRuntime().PathStyle()
+}
+
 // SetProxy sets the proxy source for future server launches.
 func (m *Manager) SetProxy(service *netproxy.Service) { m.proxy.Store(service) }
 
@@ -114,7 +151,7 @@ func (m *Manager) SetStartGuard(check func() error) {
 }
 
 func (m *Manager) uriPath(raw string) (string, error) {
-	return uriPathForWSL(m.runtime.wslDistro, raw)
+	return runtimeURIPath(m.currentRuntime(), raw)
 }
 
 // SetWorkspaceFiles confines filesystem reads of navigation targets.

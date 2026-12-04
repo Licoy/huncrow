@@ -7,6 +7,8 @@ import (
 	"math"
 	"slices"
 	"sync"
+
+	"github.com/Licoy/huncrow/internal/fsutil"
 )
 
 // PermissionRequest asks the client for a decision about an agent tool call.
@@ -59,7 +61,11 @@ type permissionCall struct {
 }
 
 func newInbound(client Client, paths []string) (*inbound, error) {
-	roots, err := newFileRoots(paths)
+	return newInboundWithStyle(client, paths, false, fsutil.LocalStyle())
+}
+
+func newInboundWithStyle(client Client, paths []string, remote bool, style fsutil.PathStyle) (*inbound, error) {
+	roots, err := newFileRootsWithStyle(paths, remote, style)
 	if err != nil {
 		return nil, err
 	}

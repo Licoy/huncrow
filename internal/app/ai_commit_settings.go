@@ -675,7 +675,7 @@ func (w *Workbench) startAICommitProbe(agent agents.Agent, model string, force b
 	if w.shutDown || agent.Status != agents.Ready || agent.ID == "" || agent.Launch.Command == "" {
 		return
 	}
-	if st.probeFn == nil && w.opts.UserData == "" {
+	if st.probeFn == nil && (w.opts.UserData == "" || w.isRemote()) {
 		return
 	}
 	key := aiCommitProbeKey{agentID: agent.ID, launchKey: aiLaunchKey(agent.Launch), model: model}
@@ -1027,7 +1027,7 @@ func (w *Workbench) aiCommitACPRows(c *ui.Context, p *theme.Palette, cfg setting
 
 	agent, found := aiFindAgent(list, cfg.Agent)
 	agentReady := w.aiAgents.loaded && found && agent.Status == agents.Ready
-	canProbe := agentReady && (st.probeFn != nil || w.opts.UserData != "")
+	canProbe := agentReady && (st.probeFn != nil || (!w.isRemote() && w.opts.UserData != ""))
 
 	var (
 		exactOpts, modelFallback []acp.ConfigOption
@@ -1173,6 +1173,8 @@ func (w *Workbench) aiCommitProbeTooltip(agentReady, probing bool) string {
 		if !w.aiAgents.loaded && w.aiAgents.detecting {
 			return locales.AiAgentDetecting()
 		}
+		return locales.AiCommitProbeUnavailable()
+	case w.page.aiCommit.probeFn == nil && w.isRemote():
 		return locales.AiCommitProbeUnavailable()
 	case w.page.aiCommit.probeFn == nil && w.opts.UserData == "":
 		return locales.AiProviderErrUserDataUnavailable()

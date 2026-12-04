@@ -2,14 +2,19 @@ package document
 
 import (
 	"bytes"
-	"path/filepath"
 	"strings"
+
+	"github.com/Licoy/huncrow/internal/fsutil"
 )
 
 const mediaHeaderSize = 12 // RIFF and its format identifier.
 
 func mediaFormat(path string) (Kind, func([]byte) bool) {
-	switch strings.ToLower(filepath.Ext(path)) {
+	return mediaFormatWithStyle(path, fsutil.LocalStyle())
+}
+
+func mediaFormatWithStyle(path string, style fsutil.PathStyle) (Kind, func([]byte) bool) {
+	switch strings.ToLower(style.Ext(path)) {
 	case ".mp4", ".m4v", ".3gp":
 		return Video, hasFTYP
 	case ".mov":

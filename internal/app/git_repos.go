@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -44,10 +43,17 @@ type repoPickerItem struct {
 	relHL  []int
 }
 
+func discoveredRepoStyle(r gitx.DiscoveredRepo) fsutil.PathStyle {
+	if r.Identity.IsRemote() {
+		return fsutil.POSIXStyle()
+	}
+	return fsutil.LocalStyle()
+}
+
 // repoDisplayName returns the short display name of a discovered repository.
 func repoDisplayName(r gitx.DiscoveredRepo) string {
 	if r.Root != "" {
-		return filepath.Base(r.Root)
+		return discoveredRepoStyle(r).Base(r.Root)
 	}
 	if r.Name != "" {
 		return r.Name
@@ -78,7 +84,7 @@ func (g *gitState) activeRepoName() string {
 		return repoDisplayName(g.activeRepo)
 	}
 	if g.real != "" {
-		return filepath.Base(g.real)
+		return g.pathStyle().Base(g.real)
 	}
 	return ""
 }
@@ -87,7 +93,7 @@ func (g *gitState) isCurrentRepo(r gitx.DiscoveredRepo) bool {
 	if !g.hasActiveRepo {
 		return false
 	}
-	return r.Rel == g.activeRepo.Rel && fsutil.EqualPath(r.Root, g.activeRepo.Root)
+	return r.Rel == g.activeRepo.Rel && g.pathStyle().Equal(r.Root, g.activeRepo.Root)
 }
 
 func (g *gitState) showReposHint() bool {
@@ -102,7 +108,7 @@ func canAutoOpenRepo(r gitx.DiscoveredRepo) bool {
 }
 
 func (g *gitState) recordRepoConsent(r gitx.DiscoveredRepo) {
-	key := repoStateKey(r.Root)
+	key := repoStateKeyWithStyle(g.pathStyle(), r.Root)
 	if key == "" {
 		return
 	}
@@ -116,7 +122,7 @@ func (g *gitState) isRepoConsented(r gitx.DiscoveredRepo) bool {
 	if len(g.consentedRepos) == 0 {
 		return false
 	}
-	id, ok := g.consentedRepos[repoStateKey(r.Root)]
+	id, ok := g.consentedRepos[repoStateKeyWithStyle(g.pathStyle(), r.Root)]
 	return ok && id == r.Identity
 }
 
@@ -131,6 +137,23 @@ type discoverySyncPlan struct {
 	byKey         map[string]gitx.DiscoveredRepo
 }
 
+func discoveryStyle(discovered []gitx.DiscoveredRepo, active gitx.DiscoveredRepo, open []*repoState) fsutil.PathStyle {
+	if active.Identity.IsRemote() {
+		return fsutil.POSIXStyle()
+	}
+	for _, r := range discovered {
+		if r.Identity.IsRemote() {
+			return fsutil.POSIXStyle()
+		}
+	}
+	for _, rs := range open {
+		if rs != nil && rs.pathStyle().IsPOSIX() {
+			return fsutil.POSIXStyle()
+		}
+	}
+	return fsutil.LocalStyle()
+}
+
 // planDiscoverySync reconciles newly discovered repositories against the
 // currently open repoStates and active selection.
 func planDiscoverySync(
@@ -142,6 +165,7 @@ func planDiscoverySync(
 	savedRel string,
 	consented map[string]gitx.WorkspaceIdentity,
 ) discoverySyncPlan {
+	style := discoveryStyle(discovered, active, open)
 	plan := discoverySyncPlan{
 		keepKeys: make(map[string]bool, len(discovered)),
 		byKey:    make(map[string]gitx.DiscoveredRepo, len(discovered)),
@@ -150,7 +174,7 @@ func planDiscoverySync(
 		if !r.Initialized {
 			continue
 		}
-		if key := repoStateKey(r.Root); key != "" {
+		if key := repoStateKeyWithStyle(style, r.Root); key != "" {
 			plan.byKey[key] = r
 			plan.keepKeys[key] = true
 		}
@@ -163,7 +187,7 @@ func planDiscoverySync(
 			continue
 		}
 		if plan.keepActive && rs == activeState {
-			if k := repoStateKey(plan.matchedActive.Root); k != "" {
+			if k := repoStateKeyWithStyle(style, plan.matchedActive.Root); k != "" {
 				openAlive[k] = true
 			}
 			continue
@@ -181,7 +205,7 @@ func planDiscoverySync(
 		plan.nextActive, plan.hasNextActive = selectDiscoveredRepo(discovered, savedRel)
 		if !plan.hasNextActive {
 			for _, r := range discovered {
-				if r.Initialized && openAlive[repoStateKey(r.Root)] {
+				if r.Initialized && openAlive[repoStateKeyWithStyle(style, r.Root)] {
 					plan.nextActive, plan.hasNextActive = r, true
 					break
 				}
@@ -191,16 +215,16 @@ func planDiscoverySync(
 
 	activeKey := ""
 	if plan.keepActive {
-		activeKey = repoStateKey(plan.matchedActive.Root)
+		activeKey = repoStateKeyWithStyle(style, plan.matchedActive.Root)
 	} else if plan.hasNextActive {
-		activeKey = repoStateKey(plan.nextActive.Root)
+		activeKey = repoStateKeyWithStyle(style, plan.nextActive.Root)
 	}
 
 	for _, r := range discovered {
 		if !r.Initialized {
 			continue
 		}
-		key := repoStateKey(r.Root)
+		key := repoStateKeyWithStyle(style, r.Root)
 		if key == "" || key == activeKey || openAlive[key] {
 			continue
 		}
@@ -249,11 +273,12 @@ func keepCurrentRepo(repos []gitx.DiscoveredRepo, current gitx.DiscoveredRepo, h
 	if !hasCurrent {
 		return gitx.DiscoveredRepo{}, false
 	}
+	style := discoveredRepoStyle(current)
 	for _, r := range repos {
 		if !r.Initialized {
 			continue
 		}
-		if r.Rel == current.Rel && fsutil.EqualPath(r.Root, current.Root) && r.Identity == current.Identity {
+		if r.Rel == current.Rel && style.Equal(r.Root, current.Root) && r.Identity == current.Identity {
 			return r, true
 		}
 	}
@@ -264,8 +289,9 @@ func findParentRepo(repos []gitx.DiscoveredRepo, child gitx.DiscoveredRepo) (git
 	if child.Parent == "" {
 		return gitx.DiscoveredRepo{}, false
 	}
+	style := discoveredRepoStyle(child)
 	for _, r := range repos {
-		if fsutil.EqualPath(r.Root, child.Parent) {
+		if style.Equal(r.Root, child.Parent) {
 			return r, true
 		}
 	}
@@ -619,7 +645,7 @@ func orderRepoPickerItems(repos []gitx.DiscoveredRepo, query string) []repoPicke
 			continue
 		}
 		for j, cand := range repos {
-			if i != j && fsutil.EqualPath(cand.Root, r.Parent) {
+			if i != j && discoveredRepoStyle(r).Equal(cand.Root, r.Parent) {
 				parentOf[i] = j
 				childrenOf[j] = append(childrenOf[j], i)
 				break
@@ -676,8 +702,9 @@ func orderRepoPickerItems(repos []gitx.DiscoveredRepo, query string) []repoPicke
 		}
 		depth := 0
 		if it.repo.Kind == gitx.RepoSubmodule && it.repo.Parent != "" {
+			style := discoveredRepoStyle(it.repo)
 			for _, d := range depths {
-				if fsutil.EqualPath(d.root, it.repo.Parent) {
+				if style.Equal(d.root, it.repo.Parent) {
 					depth = d.depth + 1
 					break
 				}

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 
@@ -9,6 +10,7 @@ import (
 
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/icons"
+	"github.com/Licoy/huncrow/internal/remotessh"
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
@@ -75,6 +77,13 @@ func (w *Workbench) statusTrust(c *ui.Context, p *theme.Palette) {
 	}).OnClick(w.manageWorkspaceTrust)
 }
 
+func (w *Workbench) trustScopeKey() string {
+	if w.ws == nil {
+		return ""
+	}
+	return w.ws.ID()
+}
+
 func (w *Workbench) manageWorkspaceTrust() {
 	if w.ws == nil || w.trust.changing {
 		return
@@ -90,9 +99,34 @@ func (w *Workbench) manageWorkspaceTrust() {
 		return
 	}
 	ws := w.ws
+	isRemote := ws.IsRemote()
+	var sess *remotessh.Session
+	var wsHandleID string
+	var ctx context.Context
+	if isRemote {
+		sess = w.remote.session
+		wsHandleID = w.remoteWorkspaceHandleID()
+		if sess == nil || wsHandleID == "" {
+			return
+		}
+		ctx = w.wsCtx
+		if ctx == nil {
+			ctx = w.ctx
+		}
+		if ctx == nil {
+			ctx = context.Background()
+		}
+	}
 	w.trust.changing = true
 	go func() {
-		id, err := gitx.InspectWorkspace(ws.Root())
+		var id gitx.WorkspaceIdentity
+		var err error
+		if isRemote {
+			remoteGit := (gitx.Git{}).WithRemote(sess.Authority(), sess.GitBackend(wsHandleID))
+			id, err = remoteGit.InspectWorkspace(ctx, ws.Root())
+		} else {
+			id, err = gitx.InspectWorkspace(ws.Root())
+		}
 		w.update(func() {
 			if ws != w.ws {
 				return
@@ -132,9 +166,37 @@ func trustDescription(id gitx.WorkspaceIdentity) string {
 
 func (w *Workbench) saveWorkspaceTrust(id gitx.WorkspaceIdentity) {
 	ws, dir := w.ws, w.stateDir()
+	if ws == nil {
+		return
+	}
+	isRemote := ws.IsRemote()
+	wsID := ws.ID()
+	var sess *remotessh.Session
+	var wsHandleID string
+	var ctx context.Context
+	if isRemote {
+		sess = w.remote.session
+		wsHandleID = w.remoteWorkspaceHandleID()
+		ctx = w.wsCtx
+		if ctx == nil {
+			ctx = w.ctx
+		}
+		if ctx == nil {
+			ctx = context.Background()
+		}
+	}
 	w.trust.changing = true
 	go func() {
-		err := session.SaveWorkspaceTrust(dir, id)
+		var err error
+		if isRemote {
+			if sess == nil || wsHandleID == "" {
+				err = remotessh.ErrSessionDisconnected
+			} else if err = session.SaveRemoteWorkspaceTrust(dir, wsID, id); err == nil {
+				err = sess.SetRestricted(ctx, wsHandleID, false)
+			}
+		} else {
+			err = session.SaveWorkspaceTrust(dir, id)
+		}
 		w.update(func() {
 			if ws != w.ws {
 				return
@@ -144,14 +206,23 @@ func (w *Workbench) saveWorkspaceTrust(id gitx.WorkspaceIdentity) {
 				w.reportTrustError(err)
 				return
 			}
-			delete(w.revokedTrust, id.Workspace.Path)
+			delete(w.revokedTrust, wsID)
+			if !isRemote {
+				delete(w.revokedTrust, id.Workspace.Path)
+			}
 			w.stopWorkspaceTrust()
 			w.allowWorkspace(id)
 			w.detectGit()
 			w.startIndex()
+			w.reloadSnippets()
 			w.dropResults()
+			if isRemote {
+				w.resetAIAgentsCache()
+			}
 			if w.aiOpen {
 				w.aiMaybeAutoConnect()
+			} else if isRemote && w.settingsTabVisible() {
+				w.detectAIAgents()
 			}
 		})
 	}()
@@ -162,17 +233,40 @@ func (w *Workbench) revokeWorkspaceTrust() {
 		return
 	}
 	ws, dir := w.ws, w.stateDir()
+	isRemote := ws.IsRemote()
+	wsID := ws.ID()
+	var sess *remotessh.Session
+	var wsHandleID string
+	var ctx context.Context
+	if isRemote {
+		sess = w.remote.session
+		wsHandleID = w.remoteWorkspaceHandleID()
+		ctx = w.wsCtx
+		if ctx == nil {
+			ctx = w.ctx
+		}
+		if ctx == nil {
+			ctx = context.Background()
+		}
+	}
 	if w.revokedTrust == nil {
 		w.revokedTrust = make(map[string]bool)
 	}
-	w.revokedTrust[ws.Root()] = true
+	w.revokedTrust[wsID] = true
+	if !isRemote && w.trust.id.Workspace.Path != "" {
+		w.revokedTrust[w.trust.id.Workspace.Path] = true
+	}
 	w.stopWorkspaceTrust()
 	w.stopLSP()
-	w.resetAIChatOnWorkspaceChange()
+	if isRemote {
+		w.resetRemoteAIRuntime()
+	} else {
+		w.resetAIChatOnWorkspaceChange()
+	}
 	w.stopRepoDiscovery()
 	w.closeAllRepos()
 	for _, term := range slices.Clone(w.term.sessions) {
-		if term.autoRoot == ws.Root() {
+		if term.autoRoot == ws.Root() || term.autoRoot == wsID {
 			w.dropSession(term)
 		}
 	}
@@ -180,7 +274,12 @@ func (w *Workbench) revokeWorkspaceTrust() {
 	w.startIndex()
 	w.trust.changing = true
 	go func() {
-		err := session.RevokeWorkspaceTrust(dir, ws.Root())
+		err := session.RevokeWorkspaceTrust(dir, wsID)
+		if isRemote && sess != nil && wsHandleID != "" {
+			if setErr := sess.SetRestricted(ctx, wsHandleID, true); setErr != nil {
+				err = errors.Join(err, setErr)
+			}
+		}
 		w.update(func() {
 			if ws != w.ws {
 				return
@@ -202,7 +301,7 @@ func (w *Workbench) reportTrustError(err error) {
 // trustBannerShown reports whether the restricted mode banner shows: a
 // folder is open, untrusted, and its banner was not closed.
 func (w *Workbench) trustBannerShown() bool {
-	return w.ws != nil && w.trust.ctx == nil && !w.trustBannerClosed[w.ws.Root()]
+	return w.ws != nil && w.trust.ctx == nil && !w.trustBannerClosed[w.trustScopeKey()]
 }
 
 // trustBannerHeight is the height the restricted mode banner takes.
@@ -220,7 +319,7 @@ func (w *Workbench) trustBanner(c *ui.Context, p *theme.Palette) {
 	if !w.trustBannerShown() {
 		return
 	}
-	root := w.ws.Root()
+	root := w.trustScopeKey()
 	ui.Row(c.Key("trust-banner")).Height(theme.BannerHeight).Shrink(0).Padding(0, theme.Space8, 0, theme.Space14).
 		Gap(theme.Space8).Background(p.Accent).Role(ui.RoleAlert).Children(func() {
 		ui.Icon(c, icons.ShieldAlert).FontSize(theme.IconSize).TextColor(p.OnAccent)

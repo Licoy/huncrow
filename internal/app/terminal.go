@@ -21,10 +21,13 @@ import (
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/keymap"
 	"github.com/Licoy/huncrow/internal/netproxy"
+	"github.com/Licoy/huncrow/internal/remoteproto"
+	"github.com/Licoy/huncrow/internal/remotessh"
 	"github.com/Licoy/huncrow/internal/shellenv"
 	"github.com/Licoy/huncrow/internal/termsvc"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/internal/vscodeimport"
+	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/internal/wsl"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -42,6 +45,9 @@ type termSession struct {
 	shell, title, name string
 	// dir is the folder the shell started in.
 	dir string
+	// remote is true when this session runs over a remote SSH PTY.
+	remote    bool
+	remotePTY *remotessh.RemotePTYConn
 	// wslDistro identifies an explicitly targeted WSL distribution.
 	wslDistro string
 	// shellOverride starts the session with the given terminal.shell value,
@@ -91,6 +97,8 @@ type termState struct {
 	shellsGen     uint64
 	// startFn overrides startTerminal in tests without spawning a PTY.
 	startFn func(*termSession, func() error)
+	// newRemoteTermFn overrides terminal.New for remote PTY tests.
+	newRemoteTermFn func(terminal.Options) (*terminal.Terminal, error)
 	// viewFn overrides terminal.View in tests without loading libghostty-vt.
 	viewFn func(*ui.Context, *theme.Palette, *termSession, string) ui.Element
 }
@@ -158,6 +166,9 @@ func (w *Workbench) showTerminal() {
 func (w *Workbench) termDir() string {
 	if w.ws != nil {
 		return w.ws.Root()
+	}
+	if w.isRemote() && w.remote.session != nil {
+		return w.defaultRemotePickerDir()
 	}
 	return w.opts.HomeDir
 }
@@ -404,9 +415,22 @@ func (e terminalEnvironment) wslKeys(env []string) []string {
 	return keys
 }
 
+// openRemoteTerminal starts a remote SSH PTY terminal in dir (defaulting to
+// the active remote workspace root or remote home directory).
+func (w *Workbench) openRemoteTerminal(dir string) *termSession {
+	if !w.isRemote() || w.remote.session == nil {
+		return nil
+	}
+	return w.newTerminal(dir)
+}
+
 // startTerminal starts s's shell in the background: the shell of the
 // settings, in the login shell's environment.
 func (w *Workbench) startTerminal(s *termSession, check func() error) {
+	if w.isRemote() && s.shellOverride == "" {
+		w.startRemoteTerminal(s, check)
+		return
+	}
 	setting := w.set.TerminalShell
 	if s.shellOverride != "" {
 		setting = s.shellOverride
@@ -555,6 +579,145 @@ func startPreparedTerminal(o terminal.Options, cleanup func() error, check func(
 	return term, err
 }
 
+// startRemoteTerminal opens a remote PTY over the active remotessh.Session and
+// attaches it to MyGo's native terminal view via terminal.Options.Conn.
+// Automatic restored terminals enforce check (workspace trust); explicit
+// user-initiated remote terminals pass WorkspaceID only when trusted so users
+// can still open an interactive shell on an untrusted remote workspace without
+// reading untrusted workspace settings.
+func (w *Workbench) startRemoteTerminal(s *termSession, check func() error) {
+	sess := w.remote.session
+	if sess == nil {
+		w.dropSession(s)
+		return
+	}
+	if check != nil {
+		if err := check(); err != nil {
+			w.dropSession(s)
+			w.logf(outputApp, true, locales.TerminalStartFailed(err.Error()))
+			return
+		}
+	}
+	s.remote = true
+	dir := s.dir
+	if dir == "" {
+		dir = w.defaultRemotePickerDir()
+		s.dir = dir
+	}
+	wsHandleID := ""
+	trusted := w.trust.ctx != nil
+	if trusted {
+		wsHandleID = w.remoteWorkspaceHandleID()
+	}
+	ws := w.ws
+	remoteOS := w.remoteOS()
+	guard := w.trustGuard()
+	userEnv := maps.Clone(w.set.TerminalEnv)
+	version := w.opts.AppVersion
+	if version == "" {
+		version = mygo.App.Version()
+	}
+	ctx := w.ctx
+	initTheme := w.terminalTheme(w.currentPalette())
+	newTerm := w.term.newRemoteTermFn
+	if newTerm == nil {
+		newTerm = terminal.New
+	}
+	o := terminal.Options{
+		Font:             w.termFont(),
+		Theme:            initTheme,
+		DarkTheme:        initTheme,
+		NoExitMessage:    true,
+		NoClipboardWrite: true,
+		OpenLink:         func(link string) bool { return w.openTerminalLink(s, link) },
+		MinimumContrast:  theme.TerminalMinContrast,
+		Padding:          terminal.Padding{X: theme.TerminalPadX, Y: theme.TerminalPadY},
+		OnTitle:          func(title string) { w.update(func() { s.title = title }) },
+		OnExit:           func(code int) { w.update(func() { w.termExited(s, code) }) },
+		OnKey:            func(mods ui.Modifiers, key ui.Key) bool { return w.termKey(s, mods, key) },
+	}
+	go func() {
+		var wsEnv map[string]string
+		var envIgnored bool
+		var envReadErr error
+		wsRoot := ""
+		if ws != nil && ws.IsRemote() {
+			wsRoot = ws.Root()
+			wsEnv, envIgnored, envReadErr = readRemoteTerminalWorkspaceEnv(ctx, ws, remoteOS, trusted)
+			if check == nil && len(wsEnv) > 0 && guard() != nil {
+				wsEnv, envIgnored = nil, true
+			}
+		}
+		ptyEnv := userEnv
+		if len(wsEnv) > 0 {
+			if ptyEnv == nil {
+				ptyEnv = make(map[string]string, len(wsEnv))
+			}
+			maps.Copy(ptyEnv, wsEnv)
+		}
+		ptyConn, err := sess.OpenPTY(ctx, remotessh.PTYOptions{
+			WorkspaceID: wsHandleID,
+			Dir:         dir,
+			Env:         ptyEnv,
+			Version:     version,
+		})
+		var term *terminal.Terminal
+		if err == nil {
+			ptyConn.OnExit(func(code int) {
+				w.updateLive(func() { w.termExited(s, code) })
+			})
+			o.Conn = ptyConn
+			term, err = newTerm(o)
+			if err != nil {
+				_ = ptyConn.Close()
+				ptyConn = nil
+			}
+		}
+		w.update(func() {
+			if wsRoot != "" {
+				w.reportTerminalWorkspaceEnv(wsRoot, envIgnored, envReadErr)
+			}
+			if s.closed {
+				if term != nil {
+					go term.Close()
+				} else if ptyConn != nil {
+					go func() { _ = ptyConn.Close() }()
+				}
+				w.dropSession(s)
+				return
+			}
+			if err != nil {
+				msg := locales.TerminalStartFailed(err.Error())
+				w.logf(outputRemote, true, msg)
+				w.logf(outputApp, true, msg)
+				w.toast(msg)
+				w.dropSession(s)
+				return
+			}
+			shellName := fsutil.POSIXStyle().Base(ptyConn.Shell())
+			if shellName == "" || shellName == "." || shellName == "/" {
+				shellName = "ssh"
+			}
+			s.term, s.remotePTY, s.shell, s.theme = term, ptyConn, shellName, initTheme
+			if term != nil {
+				if cur := w.terminalTheme(w.currentPalette()); cur != s.theme {
+					s.theme = cur
+					term.SetTheme(cur, cur)
+				}
+				if len(s.send) > 0 {
+					term.Send(s.send)
+					s.send = nil
+				}
+			} else if len(s.send) > 0 {
+				data := slices.Clone(s.send)
+				s.send = nil
+				go func() { _, _ = ptyConn.Write(data) }()
+			}
+			w.logf(outputApp, false, locales.OutputTerminalStarted(s.shell, s.dir))
+		})
+	}()
+}
+
 func cleanupZshIntegration(cleanup func() error) {
 	if err := cleanup(); err != nil {
 		slog.Error("remove zsh integration directory", "error", err)
@@ -573,6 +736,20 @@ func readTerminalWorkspaceEnv(root, goos string, trusted bool) (env map[string]s
 		return nil, len(workspace.TerminalEnv) > 0, nil
 	}
 	return workspace.TerminalEnv, false, nil
+}
+
+func readRemoteTerminalWorkspaceEnv(ctx context.Context, ws *workspace.Workspace, targetOS string, trusted bool) (env map[string]string, ignored bool, err error) {
+	if ws == nil || !ws.IsRemote() {
+		return nil, false, nil
+	}
+	imported, err := vscodeimport.ReadWorkspaceFrom(ctx, ws, targetOS)
+	if err != nil {
+		return nil, false, err
+	}
+	if !trusted {
+		return nil, len(imported.TerminalEnv) > 0, nil
+	}
+	return imported.TerminalEnv, false, nil
 }
 
 func (w *Workbench) reportTerminalWorkspaceEnv(root string, ignored bool, err error) {
@@ -595,6 +772,9 @@ func (w *Workbench) openTerminalLink(s *termSession, link string) bool {
 			w.services.OpenURL(link)
 		}
 		return true
+	}
+	if (s != nil && s.remote) || w.isRemote() {
+		return w.openRemoteTerminalLink(s, link)
 	}
 	cwd, home, gen := s.linkDir(), w.opts.HomeDir, w.wsGen
 	roots := w.terminalLinkRoots()
@@ -631,6 +811,97 @@ func (w *Workbench) openTerminalLink(s *termSession, link string) bool {
 				return
 			}
 			w.openCLIFiles([]cli.Target{{Path: target.Path, Line: target.Line, Column: target.Column}})
+		})
+	}()
+	return true
+}
+
+func (w *Workbench) openRemoteTerminalLink(s *termSession, link string) bool {
+	sess := w.remote.session
+	ws := w.ws
+	if sess == nil && (ws == nil || !ws.IsRemote()) {
+		return true
+	}
+	cwd := ""
+	if s != nil {
+		cwd = s.linkDir()
+	}
+	home := ""
+	if sess != nil {
+		home = sess.HomeDir()
+	}
+	roots := w.terminalLinkRoots()
+	wsHandleID := w.remoteWorkspaceHandleID()
+	gen := w.wsGen
+	ctx := w.ctx
+	if w.wsCtx != nil {
+		ctx = w.wsCtx
+	}
+	go func() {
+		if ctx.Err() != nil {
+			return
+		}
+		posix := fsutil.POSIXStyle()
+		remoteStat := func(p string) (bool, bool) {
+			if ws != nil && ws.IsRemote() {
+				if posix.Within(ws.Root(), p) {
+					if st, err := ws.StatFile(ctx, p); err == nil {
+						return st.IsDir, true
+					}
+					return false, false
+				}
+				if st, err := ws.StatExternal(ctx, p); err == nil {
+					return st.IsDir, true
+				}
+				return false, false
+			}
+			if sess != nil {
+				res, err := sess.ResolveLink(ctx, remoteproto.ResolveLinkParams{
+					WorkspaceID: wsHandleID,
+					Link:        p,
+					Cwd:         cwd,
+					Roots:       roots,
+				})
+				if err == nil && res.Found {
+					return res.IsDir, true
+				}
+			}
+			return false, false
+		}
+		target, ok := termsvc.ResolveLinkWithStat(link, cwd, home, roots, posix, remoteStat)
+		if !ok && sess != nil {
+			res, err := sess.ResolveLink(ctx, remoteproto.ResolveLinkParams{
+				WorkspaceID: wsHandleID,
+				Link:        link,
+				Cwd:         cwd,
+				Roots:       roots,
+			})
+			if err == nil && res.Found {
+				target = termsvc.LinkTarget{
+					Path:   res.Path,
+					Line:   res.Line,
+					Column: res.Column,
+					IsDir:  res.IsDir,
+				}
+				ok = true
+			}
+		}
+		if !ok {
+			return
+		}
+		w.updateLive(func() {
+			if gen != w.wsGen || (s != nil && s.closed) {
+				return
+			}
+			if target.IsDir {
+				if w.ws != nil && w.ws.IsRemote() && posix.Within(w.ws.Root(), target.Path) {
+					w.revealTerminalDirectory(target.Path)
+				}
+				return
+			}
+			if tab := w.openRemoteExternalFile(target.Path, false); tab != nil {
+				positionCLI(tab, cli.Target{Path: target.Path, Line: target.Line, Column: target.Column})
+			}
 		})
 	}()
 	return true
@@ -768,8 +1039,22 @@ func (w *Workbench) closeSession(id int) {
 	}
 	if s.term != nil {
 		go s.term.Close()
+	} else if s.remotePTY != nil {
+		pty := s.remotePTY
+		go func() { _ = pty.Close() }()
 	}
 	w.dropSession(s)
+}
+
+// closeRemoteSessions closes all remote SSH terminal sessions (used when
+// tearing down or switching away from a remote SSH session, not on reconnect).
+func (w *Workbench) closeRemoteSessions() {
+	for _, s := range slices.Clone(w.term.sessions) {
+		if !s.remote {
+			continue
+		}
+		w.closeSession(s.id)
+	}
 }
 
 // dropSession forgets s, the one beside it becoming active.
@@ -802,6 +1087,8 @@ func (w *Workbench) closeAllSessions() {
 		s.closed = true
 		if s.term != nil {
 			_ = s.term.Close()
+		} else if s.remotePTY != nil {
+			_ = s.remotePTY.Close()
 		}
 	}
 	w.term.sessions, w.term.active, w.term.rename = nil, 0, nil
@@ -838,7 +1125,7 @@ func (w *Workbench) commitRename() {
 // it is a folder.
 func (w *Workbench) openInTerminal(path string) {
 	if !w.isDir(path) {
-		path = filepath.Dir(path)
+		path = w.pathStyle().Dir(path)
 	}
 	w.newTerminal(path)
 }
@@ -849,12 +1136,12 @@ func (w *Workbench) openInTerminal(path string) {
 func (w *Workbench) runInTerminal(dir, line string) {
 	s := w.term.current()
 	reuse := false
-	if s != nil && !s.exited && s.term != nil {
+	if s != nil && !s.exited && s.term != nil && s.remote == w.isRemote() {
 		curDir := s.term.Dir()
 		if curDir == "" {
 			curDir = s.dir
 		}
-		reuse = curDir != "" && fsutil.EqualPath(curDir, dir)
+		reuse = curDir != "" && w.pathStyle().Equal(curDir, dir)
 	}
 	if !reuse {
 		s = w.newTerminal(dir)

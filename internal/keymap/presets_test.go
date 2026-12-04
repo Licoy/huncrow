@@ -23,6 +23,9 @@ func TestPresetDefaults(t *testing.T) {
 		"editor.format", "editor.formatSelection", "editor.formatWith",
 		"snippets.insert", "snippets.surround", "snippets.manage",
 		"editor.toggleVimMode", "editor.quickFix", "editor.organizeImports",
+		"remote.ssh.connect", "remote.ssh.openFolder", "remote.ssh.close",
+		"remote.ssh.reconnect", "remote.ssh.newTerminal", "remote.ssh.editConfig",
+		"remote.ssh.portForward",
 	}
 	actions := Actions()
 	seen := make(map[string]bool)
@@ -51,6 +54,13 @@ func TestPresetDefaults(t *testing.T) {
 	}
 	newScopes["snippets.manage"] = ""
 	newScopes["editor.toggleVimMode"] = ""
+	for _, action := range []string{
+		"remote.ssh.connect", "remote.ssh.openFolder", "remote.ssh.close",
+		"remote.ssh.reconnect", "remote.ssh.newTerminal", "remote.ssh.editConfig",
+		"remote.ssh.portForward",
+	} {
+		newScopes[action] = ""
+	}
 	for _, goos := range []string{"darwin", "windows", "linux"} {
 		vscode := PresetDefaults(PresetVSCode, goos)
 		if got := Defaults(goos); !slices.Equal(got, vscode) {

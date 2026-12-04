@@ -20,7 +20,7 @@ func (d draftDiff) sizes(ctx context.Context, changes []draftChange) (draftSizes
 		return draftSizes{}, err
 	}
 	sizes := draftSizes{objects: objects}
-	if d.all && d.repo.git.WSLDistro == "" && len(changes) != 0 {
+	if d.all && d.repo.git.WSLDistro == "" && !d.repo.IsRemote() && len(changes) != 0 {
 		if d.repo.trust != nil {
 			if err := d.repo.trust.Validate(); err != nil {
 				return draftSizes{}, err

@@ -64,7 +64,7 @@ func TestCheckedPathsConcurrentFileCreate(t *testing.T) {
 		errCh := make(chan error, 1)
 		go func() {
 			defer close(errCh)
-			entry, target, err := w.checkedPaths(rel)
+			entry, target, err := w.local.checkedPaths(rel)
 			close(started)
 			if err != nil {
 				errCh <- fmt.Errorf("iteration %d: checkedPaths(%q) error = %v", i, rel, err)
@@ -75,7 +75,7 @@ func TestCheckedPathsConcurrentFileCreate(t *testing.T) {
 				return
 			}
 			for !done.Load() {
-				entry, target, err := w.checkedPaths(rel)
+				entry, target, err := w.local.checkedPaths(rel)
 				if err != nil {
 					errCh <- fmt.Errorf("iteration %d: checkedPaths(%q) error = %v", i, rel, err)
 					return

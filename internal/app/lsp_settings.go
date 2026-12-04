@@ -89,7 +89,7 @@ func (w *Workbench) lspServerRow(c *ui.Context, p *theme.Palette, spec lsp.Serve
 		job     lspInstallJob
 		failure lspInstallFailure
 	)
-	if s := w.lsp.install; s != nil {
+	if s := w.lsp.install; s != nil && !w.isRemote() {
 		server = s.snapshot.servers[spec.Name]
 		job = s.jobs[spec.Name]
 		failure = s.failures[spec.Name]

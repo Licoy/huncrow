@@ -41,6 +41,15 @@ type fileVersionState struct {
 // FileVersions reads the three versions of rel while holding the repository's
 // write lock against other Repo operations.
 func (r *Repo) FileVersions(ctx context.Context, rel string) (FileVersions, error) {
+	if r.IsRemote() {
+		var versions FileVersions
+		err := r.write(ctx, func() error {
+			var err error
+			versions, err = r.remoteFileVersions(ctx, rel)
+			return err
+		})
+		return versions, err
+	}
 	var state fileVersionState
 	err := r.write(ctx, func() (err error) {
 		root, err := r.openLineRoot(rel)
@@ -52,6 +61,76 @@ func (r *Repo) FileVersions(ctx context.Context, rel string) (FileVersions, erro
 		return err
 	})
 	return state.FileVersions, err
+}
+
+func (r *Repo) remoteFileVersions(ctx context.Context, rel string) (FileVersions, error) {
+	abs, err := r.Abs(rel)
+	if err != nil {
+		return FileVersions{}, err
+	}
+	if _, err := discardPath(rel); err != nil {
+		return FileVersions{}, outsideRepo(rel)
+	}
+	if r.trust != nil {
+		if err := r.git.ValidateIdentity(ctx, *r.trust); err != nil {
+			return FileVersions{}, err
+		}
+	}
+	index, err := r.readFileObject(ctx, rel, "")
+	if err != nil {
+		return FileVersions{}, err
+	}
+	var head fileObject
+	rev, err := r.head(ctx)
+	if err == nil {
+		head, err = r.readFileObject(ctx, rel, rev)
+	}
+	if err != nil && !errors.Is(err, ErrNoCommits) {
+		return FileVersions{}, err
+	}
+	out := FileVersions{
+		InHead:  head.oid != "",
+		InIndex: index.oid != "",
+		Mode:    index.mode,
+	}
+	out.Head, err = r.readFileBlob(ctx, head)
+	if err != nil {
+		return FileVersions{}, err
+	}
+	if head.oid != index.oid {
+		out.Index, err = r.readFileBlob(ctx, index)
+		if err != nil {
+			return FileVersions{}, err
+		}
+	} else if index.oid != "" {
+		out.Index = append([]byte{}, out.Head...)
+	}
+	for parent := path.Dir(rel); parent != "."; parent = path.Dir(parent) {
+		st, err := r.git.remote.Stat(ctx, r.Style().Join(r.root, parent, ".git"))
+		if err == nil && st.Exists {
+			return FileVersions{}, fmt.Errorf("gitx: %q is inside a nested Git worktree: %w", rel, errNonLineFile)
+		}
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return FileVersions{}, err
+		}
+	}
+	info, err := r.git.remote.Stat(ctx, abs)
+	if errors.Is(err, fs.ErrNotExist) || (err == nil && !info.Exists) {
+		return out, nil
+	}
+	if err != nil {
+		return FileVersions{}, err
+	}
+	if info.IsDir {
+		return FileVersions{}, fmt.Errorf("gitx: %q is a directory: %w", rel, errNonLineFile)
+	}
+	data, err := r.git.remote.ReadFile(ctx, abs)
+	if err != nil {
+		return FileVersions{}, err
+	}
+	out.Worktree = data
+	out.InWorktree = true
+	return out, nil
 }
 
 func (r *Repo) openLineRoot(rel string) (*os.Root, error) {

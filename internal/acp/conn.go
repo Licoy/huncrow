@@ -10,8 +10,33 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/netproxy"
 )
+
+// ProcessConn abstracts the stdio pipes and lifecycle of a running ACP agent
+// process (local or remote). Implementations must be safe for concurrent calls
+// to Wait and Kill.
+type ProcessConn interface {
+	Stdin() io.WriteCloser
+	Stdout() io.ReadCloser
+	Stderr() io.ReadCloser
+	Wait() error
+	Kill() error
+}
+
+// ProcessStarter starts an ACP agent process for spec (for example via SSH on
+// huncrow-remote). Implementations must be safe for concurrent use.
+type ProcessStarter interface {
+	Start(ctx context.Context, spec LaunchSpec) (ProcessConn, error)
+}
+
+// ProcessStarterFunc adapts a function to ProcessStarter.
+type ProcessStarterFunc func(ctx context.Context, spec LaunchSpec) (ProcessConn, error)
+
+func (f ProcessStarterFunc) Start(ctx context.Context, spec LaunchSpec) (ProcessConn, error) {
+	return f(ctx, spec)
+}
 
 // LaunchSpec describes the agent executable, arguments, environment and working directory.
 type LaunchSpec struct {
@@ -37,9 +62,12 @@ type Client interface {
 }
 
 type launchOptions struct {
-	roots    []string
-	proxy    *netproxy.Service
-	textOnly bool
+	roots       []string
+	proxy       *netproxy.Service
+	textOnly    bool
+	starter     ProcessStarter
+	remoteRoots bool
+	pathStyle   fsutil.PathStyle
 }
 
 // Option configures a connection before its process starts.
@@ -60,6 +88,20 @@ func WithProxy(service *netproxy.Service) Option {
 // WithTextOnly disables file and terminal capabilities and denies agent permissions.
 func WithTextOnly() Option {
 	return func(o *launchOptions) { o.textOnly = true }
+}
+
+// WithProcessStarter overrides local os/exec process launch with starter.
+func WithProcessStarter(starter ProcessStarter) Option {
+	return func(o *launchOptions) { o.starter = starter }
+}
+
+// WithRemotePathStyle validates filesystem roots and file callback paths
+// lexically using style without calling local os.Stat or filepath.EvalSymlinks.
+func WithRemotePathStyle(style fsutil.PathStyle) Option {
+	return func(o *launchOptions) {
+		o.remoteRoots = true
+		o.pathStyle = style
+	}
 }
 
 // Conn is a concurrent-safe ACP connection to an agent subprocess.
@@ -93,24 +135,36 @@ func Start(ctx context.Context, spec LaunchSpec, info ClientInfo, client Client,
 	if options.textOnly {
 		options.roots = nil
 	}
-	inbound, err := newInbound(client, options.roots)
+	inbound, err := newInboundWithStyle(client, options.roots, options.remoteRoots, options.pathStyle)
 	if err != nil {
-		return nil, err
-	}
-	cmd, err := agentCommand(ctx, spec, options.proxy)
-	if err != nil {
-		return nil, err
-	}
-	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	var diagnostics agentDiagnostics
-	if options.proxy != nil {
-		diagnostics = newAgentDiagnostics(cmd.Env)
-	}
-	p, err := startProcess(cmd)
-	if err != nil {
-		return nil, diagnostics.wrap(err)
+	var p *agentProcess
+	if options.starter != nil {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		conn, startErr := options.starter.Start(ctx, spec)
+		if startErr != nil {
+			return nil, startErr
+		}
+		p = startProcessFromConn(conn)
+	} else {
+		cmd, err := agentCommand(ctx, spec, options.proxy)
+		if err != nil {
+			return nil, err
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if options.proxy != nil {
+			diagnostics = newAgentDiagnostics(cmd.Env)
+		}
+		p, err = startProcess(cmd)
+		if err != nil {
+			return nil, diagnostics.wrap(err)
+		}
 	}
 	connCtx, stop := context.WithCancelCause(context.Background())
 	c := &Conn{

@@ -9,7 +9,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/gitmulti"
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/icons"
@@ -456,8 +455,9 @@ func (w *Workbench) openSubmoduleRepoState(parent *repoState, relPath string) *r
 			candidates = append(candidates, realAbs)
 		}
 	}
+	style := parent.pathStyle()
 	for _, c := range candidates {
-		if sub := w.git.repos[repoStateKey(c)]; sub != nil && !sub.closed && sub.repo != nil {
+		if sub := w.git.repos[repoStateKeyWithStyle(style, c)]; sub != nil && !sub.closed && sub.repo != nil {
 			return sub
 		}
 	}
@@ -467,7 +467,7 @@ func (w *Workbench) openSubmoduleRepoState(parent *repoState, relPath string) *r
 		}
 		subRoot := repoRootPath(sub)
 		for _, c := range candidates {
-			if fsutil.EqualPath(subRoot, c) {
+			if style.Equal(subRoot, c) {
 				return sub
 			}
 		}
@@ -637,7 +637,7 @@ func discoverySubmodulesChanged(prev, next gitx.Discovery) bool {
 	}
 	for i := range a {
 		if a[i].Rel != b[i].Rel || a[i].Initialized != b[i].Initialized ||
-			a[i].NeedsConsent != b[i].NeedsConsent || !fsutil.EqualPath(a[i].Root, b[i].Root) {
+			a[i].NeedsConsent != b[i].NeedsConsent || !discoveredRepoStyle(a[i]).Equal(a[i].Root, b[i].Root) {
 			return true
 		}
 	}
@@ -653,16 +653,17 @@ func (w *Workbench) findSubmoduleRepoFor(rs *repoState, relPath string) (gitx.Di
 	if rs == nil {
 		return gitx.DiscoveredRepo{}, false
 	}
+	style := rs.pathStyle()
 	abs := rs.absPath(relPath)
 	for _, r := range g.discovery.Repos {
-		if fsutil.EqualPath(r.Root, abs) {
+		if style.Equal(r.Root, abs) {
 			return r, true
 		}
 	}
 	if rs.repo != nil {
-		if realAbs, err := rs.repo.Abs(relPath); err == nil && !fsutil.EqualPath(realAbs, abs) {
+		if realAbs, err := rs.repo.Abs(relPath); err == nil && !style.Equal(realAbs, abs) {
 			for _, r := range g.discovery.Repos {
-				if fsutil.EqualPath(r.Root, realAbs) {
+				if style.Equal(r.Root, realAbs) {
 					return r, true
 				}
 			}
