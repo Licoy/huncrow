@@ -88,9 +88,10 @@ func (w *Workbench) loadFolder(dir string) {
 		stateDir := w.stateDir()
 		fallback := w.fallbackEncoding()
 		exclude := slices.Clone(w.set.FilesExclude)
+		revoked := w.revokedTrust[dir] || w.revokedTrust[target.URI()]
 		ctx := w.ctx
 		go func() {
-			folder, err := loadRemoteFolder(ctx, sess, target.Path, currentID, stateDir, fallback, exclude)
+			folder, err := loadRemoteFolder(ctx, sess, target.Path, currentID, stateDir, fallback, exclude, revoked)
 			result <- folderResult{folder: folder, err: err}
 			w.update(func() {
 				if w.folderResult == result {
@@ -140,7 +141,7 @@ type loadedFolder struct {
 	readme string
 }
 
-func loadRemoteFolder(ctx context.Context, sess *remotessh.Session, remotePath, currentID, stateDir string, fallback document.Encoding, exclude []string) (loadedFolder, error) {
+func loadRemoteFolder(ctx context.Context, sess *remotessh.Session, remotePath, currentID, stateDir string, fallback document.Encoding, exclude []string, revoked bool) (loadedFolder, error) {
 	wb, ws, err := sess.OpenWorkspace(ctx, remotePath, remotessh.RemoteWorkspaceOptions{
 		Exclude:    exclude,
 		Restricted: true,
@@ -149,6 +150,25 @@ func loadRemoteFolder(ctx context.Context, sess *remotessh.Session, remotePath, 
 		return loadedFolder{}, err
 	}
 	folder := loadedFolder{ws: ws, remoteBackend: wb, same: currentID != "" && sameFolder(ws.ID(), currentID)}
+	if !revoked {
+		remoteGit := (gitx.Git{}).WithRemote(sess.Authority(), sess.GitBackend(wb.HandleID()))
+		id, inspectErr := remoteGit.InspectWorkspace(ctx, ws.Root())
+		if inspectErr != nil {
+			folder.trustErr = inspectErr
+		} else {
+			folder.trust = id
+			trusted, trustErr := session.LoadRemoteWorkspaceTrust(stateDir, ws.ID(), id)
+			if trustErr != nil {
+				folder.trustErr = trustErr
+			} else if trusted {
+				if setErr := sess.SetRestricted(ctx, wb.HandleID(), false); setErr != nil {
+					folder.trustErr = setErr
+				} else {
+					folder.trusted = true
+				}
+			}
+		}
+	}
 	if !folder.same && stateDir != "" {
 		folder.drafts = openWorkspaceDrafts(stateDir, ws, fallback)
 		if folder.drafts.err == nil {
@@ -279,8 +299,12 @@ func (w *Workbench) activateFolder(folder loadedFolder) {
 	if folder.stateErr != nil {
 		w.logf(outputApp, true, locales.OutputSessionRestoreFailed(folder.stateErr.Error()))
 	}
-	if folder.trusted && !w.revokedTrust[folder.trust.Workspace.Path] {
+	revoked := w.revokedTrust[folder.ws.ID()] || (!folder.ws.IsRemote() && w.revokedTrust[folder.trust.Workspace.Path])
+	if folder.trusted && !revoked {
 		w.allowWorkspace(folder.trust)
+	} else if folder.trusted && revoked && folder.ws.IsRemote() && w.remote.session != nil && folder.remoteBackend != nil {
+		sess, handleID := w.remote.session, folder.remoteBackend.HandleID()
+		go func() { _ = sess.SetRestricted(context.Background(), handleID, true) }()
 	}
 	if folder.trustErr != nil {
 		w.logf(outputApp, true, locales.WorkspaceTrustFailed(folder.trustErr.Error()))
@@ -301,6 +325,7 @@ func (w *Workbench) activateFolder(folder loadedFolder) {
 // folder, and watches for changes on disk.
 func (w *Workbench) setWorkspace(ws *workspace.Workspace, gen uint64, st session.State, same bool) {
 	w.ws = ws
+	w.git.remoteWorkspace = ws != nil && ws.IsRemote()
 	w.wsCtx, w.wsCancel = context.WithCancel(context.Background())
 	w.degraded = false
 	w.tree.reset()
@@ -355,6 +380,7 @@ func (w *Workbench) closeWorkspace() {
 	w.dropResults()
 	w.stopRepoDiscovery()
 	w.closeAllRepos()
+	w.git.remoteWorkspace = false
 	w.git.failure, w.git.failMsg = gitOK, ""
 	if w.wsStop != nil {
 		w.wsStop()

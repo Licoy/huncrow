@@ -456,6 +456,15 @@ func (f *lspServerForm) runProbe(w *Workbench) {
 		cancelProbe := cancel
 		cancel = func() { stop(); cancelProbe() }
 	}
+	if w.isRemote() {
+		options.Proxy = nil
+		if w.remote.session == nil || w.remoteWorkspaceHandleID() == "" || w.trust.ctx == nil {
+			cancel()
+			f.test = lspProbeTest{input: input, errMessage: locales.RemoteSSHErrRestricted()}
+			return
+		}
+		options.Runtime = w.remote.session.LSPRuntime(w.remoteWorkspaceHandleID())
+	}
 	f.test = lspProbeTest{input: input, cancel: cancel, running: true}
 	go func() {
 		defer cancel()

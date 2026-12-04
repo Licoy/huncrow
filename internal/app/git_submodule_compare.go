@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -73,8 +72,9 @@ func findSubmoduleRecord(rs *repoState, relPath string) (gitx.Submodule, bool) {
 	if rs == nil {
 		return gitx.Submodule{}, false
 	}
+	style := rs.pathStyle()
 	for _, m := range rs.submodules {
-		if equalRel(m.Path, relPath) {
+		if equalRelWithStyle(style, m.Path, relPath) {
 			return m, true
 		}
 	}
@@ -82,6 +82,10 @@ func findSubmoduleRecord(rs *repoState, relPath string) (gitx.Submodule, bool) {
 }
 
 func isIgnoredRepoTarget(wsRoot string, ignored []string, candidates ...string) bool {
+	return isIgnoredRepoTargetWithStyle(fsutil.LocalStyle(), wsRoot, ignored, candidates...)
+}
+
+func isIgnoredRepoTargetWithStyle(style fsutil.PathStyle, wsRoot string, ignored []string, candidates ...string) bool {
 	if len(ignored) == 0 {
 		return false
 	}
@@ -90,16 +94,16 @@ func isIgnoredRepoTarget(wsRoot string, ignored []string, candidates ...string) 
 		if ign == "" {
 			continue
 		}
-		ignPath := filepath.FromSlash(ign)
-		if !filepath.IsAbs(ignPath) {
+		ignPath := style.FromSlash(ign)
+		if !style.IsAbs(ignPath) {
 			if wsRoot == "" {
 				continue
 			}
-			ignPath = filepath.Join(wsRoot, ignPath)
+			ignPath = style.Join(wsRoot, ignPath)
 		}
-		ignPath = filepath.Clean(ignPath)
+		ignPath = style.Clean(ignPath)
 		for _, cand := range candidates {
-			if cand != "" && fsutil.EqualPath(ignPath, filepath.Clean(cand)) {
+			if cand != "" && style.Equal(ignPath, style.Clean(cand)) {
 				return true
 			}
 		}
@@ -114,6 +118,7 @@ func (w *Workbench) resolveOpenSubmoduleRepo(parentRS *repoState, relPath string
 	if parentRS == nil {
 		return nil, locales.GitSubmoduleCompareNotOpen()
 	}
+	style := parentRS.pathStyle()
 	abs := parentRS.absPath(relPath)
 	realAbs := ""
 	if parentRS.repo != nil {
@@ -125,7 +130,7 @@ func (w *Workbench) resolveOpenSubmoduleRepo(parentRS *repoState, relPath string
 		if path == "" {
 			return nil
 		}
-		if rs := w.git.repos[repoStateKey(path)]; rs != nil && !rs.closed && rs.repo != nil {
+		if rs := w.git.repos[repoStateKeyWithStyle(style, path)]; rs != nil && !rs.closed && rs.repo != nil {
 			return rs
 		}
 		return nil
@@ -143,12 +148,12 @@ func (w *Workbench) resolveOpenSubmoduleRepo(parentRS *repoState, relPath string
 		}
 	}
 	if owner := w.git.repoFor(abs); owner != nil && owner != parentRS && !owner.closed && owner.repo != nil {
-		if fsutil.EqualPath(owner.real, abs) || (realAbs != "" && fsutil.EqualPath(owner.real, realAbs)) || fsutil.EqualPath(owner.target.Root, abs) {
+		if style.Equal(owner.real, abs) || (realAbs != "" && style.Equal(owner.real, realAbs)) || style.Equal(owner.target.Root, abs) {
 			return owner, ""
 		}
 	}
 	if cur := w.git.repoState; cur != nil && cur != parentRS && !cur.closed && cur.repo != nil {
-		if fsutil.EqualPath(cur.real, abs) || (realAbs != "" && fsutil.EqualPath(cur.real, realAbs)) {
+		if style.Equal(cur.real, abs) || (realAbs != "" && style.Equal(cur.real, realAbs)) {
 			return cur, ""
 		}
 	}
@@ -160,7 +165,7 @@ func (w *Workbench) resolveOpenSubmoduleRepo(parentRS *repoState, relPath string
 		if disc.NeedsConsent {
 			return nil, locales.GitSubmoduleCompareNeedsConsent()
 		}
-		if w.git.openingRepos[repoStateKey(disc.Root)] != 0 {
+		if w.git.openingRepos[repoStateKeyWithStyle(style, disc.Root)] != 0 {
 			return nil, locales.GitLoading()
 		}
 	}
@@ -168,7 +173,7 @@ func (w *Workbench) resolveOpenSubmoduleRepo(parentRS *repoState, relPath string
 	if wsRoot == "" && w.ws != nil {
 		wsRoot = w.ws.Root()
 	}
-	if isIgnoredRepoTarget(wsRoot, w.git.ignoredRepos, abs, realAbs) || isIgnoredRepoTarget(wsRoot, w.set.GitIgnoredRepositories, abs, realAbs) {
+	if isIgnoredRepoTargetWithStyle(style, wsRoot, w.git.ignoredRepos, abs, realAbs) || isIgnoredRepoTargetWithStyle(style, wsRoot, w.set.GitIgnoredRepositories, abs, realAbs) {
 		return nil, locales.GitSubmoduleCompareIgnored()
 	}
 	return nil, locales.GitSubmoduleCompareNotOpen()

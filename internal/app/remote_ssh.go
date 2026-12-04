@@ -111,6 +111,20 @@ func (w *Workbench) pathStyle() fsutil.PathStyle {
 	return fsutil.LocalStyle()
 }
 
+// remoteOS returns the target operating system name ("linux", "darwin", etc.)
+// for remote SSH sessions, falling back to w.goos for local windows.
+func (w *Workbench) remoteOS() string {
+	if w.remote.session != nil {
+		if osName := strings.TrimSpace(w.remote.session.Info().OS); osName != "" {
+			return osName
+		}
+	}
+	if w.isRemote() {
+		return "linux"
+	}
+	return w.goos
+}
+
 // workspaceID returns the stable identifier of the open workspace, or "" when
 // no workspace is open.
 func (w *Workbench) workspaceID() string {

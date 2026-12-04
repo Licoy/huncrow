@@ -15,9 +15,11 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/Licoy/huncrow/internal/completion"
+	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/lsp"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/internal/vscodeimport"
+	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -311,12 +313,22 @@ func lspEligible(t *docTab) bool {
 // loaded text tabs.
 func (w *Workbench) startLSP() {
 	w.stopLSP()
-	if w.ws == nil || w.ws.IsRemote() || w.trust.ctx == nil || !w.gitReady || !w.set.LSPEnabled {
+	if w.ws == nil || w.trust.ctx == nil || !w.gitReady || !w.set.LSPEnabled {
 		return
 	}
 	specs := w.lspSpecs()
-	mgr := lsp.NewManager(w.ws.Root(), w.lspEnvironment(), specs)
-	mgr.SetProxy(w.opts.Proxy)
+	var mgr *lsp.Manager
+	if w.ws.IsRemote() {
+		sess := w.remote.session
+		wsHandleID := w.remoteWorkspaceHandleID()
+		if sess == nil || wsHandleID == "" {
+			return
+		}
+		mgr = lsp.NewManagerWithRuntime(w.ws.Root(), w.lspEnvironment(), specs, sess.LSPRuntime(wsHandleID))
+	} else {
+		mgr = lsp.NewManager(w.ws.Root(), w.lspEnvironment(), specs)
+		mgr.SetProxy(w.opts.Proxy)
+	}
 	mgr.SetStartGuard(w.trustGuard())
 	mgr.SetWorkspaceFiles(w.ws)
 	w.lsp.gen++
@@ -358,6 +370,9 @@ func (w *Workbench) startLSP() {
 }
 
 func (w *Workbench) lspEnvironment() []string {
+	if w.isRemote() {
+		return slices.Clone(w.gitEnv.env)
+	}
 	if s := w.lsp.install; s != nil && s.epoch != nil {
 		return s.epoch.env
 	}
@@ -430,12 +445,12 @@ type lspWorkspaceSettings struct {
 func (w *Workbench) loadLSPWorkspaceSettings() {
 	w.lsp.settingsGen++
 	result := lspWorkspaceSettings{lspGen: w.lsp.gen, readGen: w.lsp.settingsGen, root: w.ws.Root()}
-	ctx, check, goos := w.trust.ctx, w.trustGuard(), w.goos
+	ws, ctx, check, targetOS := w.ws, w.trust.ctx, w.trustGuard(), w.remoteOS()
 	go func() {
 		if ctx.Err() != nil {
 			return
 		}
-		result.configuration, result.err = readLSPWorkspaceConfiguration(result.root, goos)
+		result.configuration, result.err = readLSPWorkspaceConfigurationFrom(ctx, ws, result.root, targetOS)
 		if result.err == nil {
 			result.err = check()
 		}
@@ -448,13 +463,23 @@ func (w *Workbench) loadLSPWorkspaceSettings() {
 }
 
 func readLSPWorkspaceConfiguration(root, goos string) (json.RawMessage, error) {
-	workspace, err := vscodeimport.ReadWorkspace(root, goos)
-	if err != nil || workspace.PythonInterpreter == "" {
+	return readLSPWorkspaceConfigurationFrom(context.Background(), nil, root, goos)
+}
+
+func readLSPWorkspaceConfigurationFrom(ctx context.Context, ws *workspace.Workspace, root, targetOS string) (json.RawMessage, error) {
+	var imported vscodeimport.Workspace
+	var err error
+	if ws != nil && ws.IsRemote() {
+		imported, err = vscodeimport.ReadWorkspaceFrom(ctx, ws, targetOS)
+	} else {
+		imported, err = vscodeimport.ReadWorkspace(root, targetOS)
+	}
+	if err != nil || imported.PythonInterpreter == "" {
 		return nil, err
 	}
 	return json.Marshal(map[string]map[string]string{"python": {
-		"pythonPath":             workspace.PythonInterpreter,
-		"defaultInterpreterPath": workspace.PythonInterpreter,
+		"pythonPath":             imported.PythonInterpreter,
+		"defaultInterpreterPath": imported.PythonInterpreter,
 	}})
 }
 
@@ -704,9 +729,65 @@ func (w *Workbench) attachEditorLSP(t *docTab) {
 }
 
 // openLSPInstallDialog opens the install instructions dialog for a missing
-// language server.
+// language server. Remote SSH workspaces suppress the local lspinstall modal
+// in favor of the remote install menu.
 func (w *Workbench) openLSPInstallDialog(st lsp.ServerStatus) {
+	if w.isRemote() {
+		return
+	}
 	w.lsp.installDialog = &lspInstallDialog{status: st, open: true}
+}
+
+// remoteMissingLSPMenuEntries builds the status-bar menu for a language server
+// missing on a remote SSH host, suppressing local lspinstall downloads and
+// offering a one-click command to run the install hint in a remote terminal.
+func (w *Workbench) remoteMissingLSPMenuEntries(st lsp.ServerStatus, services ui.Services) []menuEntry {
+	entries := []menuEntry{
+		{
+			Icon:     icons.Info,
+			Label:    locales.LspMissingInRemoteSSH(st.Name, w.remoteAuthority()),
+			Disabled: true,
+		},
+	}
+	if st.InstallHint != "" {
+		hint := st.InstallHint
+		entries = append(entries,
+			menuEntry{Sep: true},
+			menuEntry{
+				Icon:  icons.Terminal,
+				Label: locales.LspRemoteInstallInTerminal(st.Name),
+				Do: func() {
+					w.runInTerminal(w.termDir(), hint)
+				},
+			},
+			menuEntry{
+				Icon:  icons.Copy,
+				Label: locales.ActionCopyCommand(),
+				Do: func() {
+					services.WriteClipboard(hint)
+					w.toast(locales.LspCommandCopied())
+				},
+			},
+		)
+	}
+	name := st.Name
+	entries = append(entries,
+		menuEntry{Sep: true},
+		menuEntry{
+			Icon:  icons.Refresh,
+			Label: locales.ActionRestartLSP(),
+			Do:    func() { w.restartLSPServer(name) },
+		},
+		menuEntry{
+			Icon:  icons.Settings,
+			Label: locales.LspConfigureCommand(),
+			Do: func() {
+				w.openLSPSettings()
+				w.openLSPServerForm(name)
+			},
+		},
+	)
+	return entries
 }
 
 // lspInstallDialogView renders the missing language server installation dialog.

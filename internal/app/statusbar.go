@@ -496,16 +496,28 @@ func (w *Workbench) statusLSPItem(c *ui.Context, p *theme.Palette) {
 	case lsp.Missing:
 		label := locales.StatusLSPMissing(st.Name)
 		target, isWSL := w.currentWSLTarget()
+		isRemote := w.isRemote()
 		if isWSL {
 			tip = locales.LspMissingInWSL(st.Name, target.Distro)
+		} else if isRemote {
+			tip = locales.LspMissingInRemoteSSH(st.Name, w.remoteAuthority())
 		}
 		btn := statusButton(c.Key("status-lsp"), p, label, tip, func() {
 			ui.Icon(c, icons.Info).FontSize(theme.IconSmall).TextColor(p.Text3)
 			ui.Text(c, label).TextColor(p.Text3)
 		})
-		if isWSL {
+		switch {
+		case isWSL:
 			btn.OnClick(func() { w.restartLSPServer(st.Name) })
-		} else {
+		case isRemote:
+			services := c.Services()
+			w.popupMenu(c, p, btn, popupMenuOptions{
+				ID:           "status-lsp-missing-remote",
+				At:           ui.AnchorTopStart,
+				Self:         ui.AnchorBottomStart,
+				MarginBottom: theme.Space4,
+			}, func() []menuEntry { return w.remoteMissingLSPMenuEntries(st, services) })
+		default:
 			btn.OnClick(func() { w.openLSPInstallDialog(st) })
 		}
 	}

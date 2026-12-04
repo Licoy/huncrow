@@ -27,6 +27,7 @@ import (
 	"github.com/Licoy/huncrow/internal/termsvc"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/internal/vscodeimport"
+	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/internal/wsl"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -604,9 +605,13 @@ func (w *Workbench) startRemoteTerminal(s *termSession, check func() error) {
 		s.dir = dir
 	}
 	wsHandleID := ""
-	if w.trust.ctx != nil {
+	trusted := w.trust.ctx != nil
+	if trusted {
 		wsHandleID = w.remoteWorkspaceHandleID()
 	}
+	ws := w.ws
+	remoteOS := w.remoteOS()
+	guard := w.trustGuard()
 	userEnv := maps.Clone(w.set.TerminalEnv)
 	version := w.opts.AppVersion
 	if version == "" {
@@ -632,10 +637,28 @@ func (w *Workbench) startRemoteTerminal(s *termSession, check func() error) {
 		OnKey:            func(mods ui.Modifiers, key ui.Key) bool { return w.termKey(s, mods, key) },
 	}
 	go func() {
+		var wsEnv map[string]string
+		var envIgnored bool
+		var envReadErr error
+		wsRoot := ""
+		if ws != nil && ws.IsRemote() {
+			wsRoot = ws.Root()
+			wsEnv, envIgnored, envReadErr = readRemoteTerminalWorkspaceEnv(ctx, ws, remoteOS, trusted)
+			if check == nil && len(wsEnv) > 0 && guard() != nil {
+				wsEnv, envIgnored = nil, true
+			}
+		}
+		ptyEnv := userEnv
+		if len(wsEnv) > 0 {
+			if ptyEnv == nil {
+				ptyEnv = make(map[string]string, len(wsEnv))
+			}
+			maps.Copy(ptyEnv, wsEnv)
+		}
 		ptyConn, err := sess.OpenPTY(ctx, remotessh.PTYOptions{
 			WorkspaceID: wsHandleID,
 			Dir:         dir,
-			Env:         userEnv,
+			Env:         ptyEnv,
 			Version:     version,
 		})
 		var term *terminal.Terminal
@@ -651,6 +674,9 @@ func (w *Workbench) startRemoteTerminal(s *termSession, check func() error) {
 			}
 		}
 		w.update(func() {
+			if wsRoot != "" {
+				w.reportTerminalWorkspaceEnv(wsRoot, envIgnored, envReadErr)
+			}
 			if s.closed {
 				if term != nil {
 					go term.Close()
@@ -710,6 +736,20 @@ func readTerminalWorkspaceEnv(root, goos string, trusted bool) (env map[string]s
 		return nil, len(workspace.TerminalEnv) > 0, nil
 	}
 	return workspace.TerminalEnv, false, nil
+}
+
+func readRemoteTerminalWorkspaceEnv(ctx context.Context, ws *workspace.Workspace, targetOS string, trusted bool) (env map[string]string, ignored bool, err error) {
+	if ws == nil || !ws.IsRemote() {
+		return nil, false, nil
+	}
+	imported, err := vscodeimport.ReadWorkspaceFrom(ctx, ws, targetOS)
+	if err != nil {
+		return nil, false, err
+	}
+	if !trusted {
+		return nil, len(imported.TerminalEnv) > 0, nil
+	}
+	return imported.TerminalEnv, false, nil
 }
 
 func (w *Workbench) reportTerminalWorkspaceEnv(root string, ignored bool, err error) {
@@ -1096,12 +1136,12 @@ func (w *Workbench) openInTerminal(path string) {
 func (w *Workbench) runInTerminal(dir, line string) {
 	s := w.term.current()
 	reuse := false
-	if s != nil && !s.exited && s.term != nil {
+	if s != nil && !s.exited && s.term != nil && s.remote == w.isRemote() {
 		curDir := s.term.Dir()
 		if curDir == "" {
 			curDir = s.dir
 		}
-		reuse = curDir != "" && fsutil.EqualPath(curDir, dir)
+		reuse = curDir != "" && w.pathStyle().Equal(curDir, dir)
 	}
 	if !reuse {
 		s = w.newTerminal(dir)

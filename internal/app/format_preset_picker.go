@@ -53,6 +53,11 @@ func (w *Workbench) openFormatPresetPicker() {
 	ctx, cancel := context.WithCancel(w.ctx)
 	picker.cancel = cancel
 	env := slices.Clone(w.lspEnvironment())
+	isRemote := w.isRemote()
+	var remoteRunner format.RemoteRunner
+	if isRemote && w.remote.session != nil && w.remoteWorkspaceHandleID() != "" && w.trust.ctx != nil {
+		remoteRunner = w.remote.session.FormatRunner(w.remoteWorkspaceHandleID())
+	}
 	workspace := ""
 	if w.ws != nil {
 		workspace = w.ws.Root()
@@ -65,7 +70,16 @@ func (w *Workbench) openFormatPresetPicker() {
 			if ctx.Err() != nil {
 				return
 			}
-			if _, err := format.Look(env, workspace, preset.Formatter); err == nil {
+			var err error
+			if isRemote {
+				if remoteRunner == nil {
+					continue
+				}
+				_, err = format.LookRemote(ctx, remoteRunner, workspace, preset.Formatter)
+			} else {
+				_, err = format.Look(env, workspace, preset.Formatter)
+			}
+			if err == nil {
 				found[preset.ID] = true
 			}
 		}

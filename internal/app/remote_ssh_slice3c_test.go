@@ -240,38 +240,40 @@ func TestRemoteSSHPhase23Guards(t *testing.T) {
 		t.Fatalf("workspaceID() = %q, want %q", w.workspaceID(), wantID)
 	}
 
-	// Exercise Phase 2/3 entrypoints — none may run local Git/LSP/Format/ACP/Snippets/Trust on remote root.
+	// Exercise Phase 2/3 entrypoints on an UNTRUSTED remote workspace:
+	// restricted mode blocks Git/LSP/Format/ACP while exposing the remote trust
+	// banner and remote-backed snippet workspace.
 	w.detectGit()
 	w.discoverRepos()
 	w.startLSP()
-	w.manageWorkspaceTrust()
 	w.startProjectSnippetsWatch()
 	w.reloadSnippets()
 	drain()
 
 	if w.gitReady {
-		t.Fatal("detectGit must not run local Git on remote workspace")
+		t.Fatal("detectGit must not run on an untrusted remote workspace")
 	}
 	if w.lsp.mgr != nil {
-		t.Fatal("startLSP must not start local LSP manager on remote workspace")
+		t.Fatal("startLSP must not start LSP manager on an untrusted remote workspace")
 	}
 	if w.aiCanConnect() {
-		t.Fatal("aiCanConnect must be false on remote workspace until Wave 5 remote ACP wiring")
+		t.Fatal("aiCanConnect must be false on remote workspace until Slice 5B remote ACP wiring")
 	}
-	if w.trustBannerShown() {
-		t.Fatal("trustBannerShown must be false on remote workspace until Wave 5 remote trust wiring")
+	if !w.trustBannerShown() {
+		t.Fatal("trustBannerShown must be true on an untrusted remote workspace")
 	}
-	if dirs := w.snippetDirs(); dirs.ProjectRoot != "" {
-		t.Fatalf("snippetDirs().ProjectRoot = %q, want empty for remote workspace", dirs.ProjectRoot)
+	if dirs := w.snippetDirs(); dirs.Workspace != w.ws || dirs.ProjectRoot != w.ws.Root() {
+		t.Fatalf("snippetDirs() = %+v, want Workspace=w.ws ProjectRoot=%q", dirs, w.ws.Root())
 	}
 
-	// startFormat on remote tab must complete save continuation cleanly without local formatting.
+	// startFormat on an untrusted remote tab must reject external formatting
+	// and still invoke the save continuation cleanly.
 	tab := w.openFile(fsutil.POSIXStyle().Join(w.ws.Root(), "a.go"), false)
 	waitRemoteUntil(t, drain, 5*time.Second, func() bool { return tab.kind == kindText && tab.st != nil }, "a.go load")
 	saveDone := false
 	w.startFormat(tab, format.Candidate{Kind: format.KindExternal, Name: "gofmt"}, nil, func() { saveDone = true })
 	if !saveDone {
-		t.Fatal("startFormat on remote tab did not invoke save continuation")
+		t.Fatal("startFormat on untrusted remote tab did not invoke save continuation")
 	}
 }
 

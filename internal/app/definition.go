@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"time"
 	"unicode"
@@ -259,13 +258,14 @@ func (w *Workbench) goToDefinition(t *docTab, offset int) {
 	path := t.path
 	loadOpts := document.LoadOptions{Fallback: w.fallbackEncoding()}
 	ws := w.ws
+	style := w.pathStyle()
 
 	// Capture snapshots of open buffers so preview extraction uses unsaved
 	// text without touching UI state from the background goroutine.
 	openTexts := make(map[string]string, len(w.tabs))
 	for _, tab := range w.tabs {
 		if lspEligible(tab) && tab.access == workspaceDocument {
-			openTexts[filepath.Clean(tab.path)] = tab.st.Buffer.String()
+			openTexts[style.Clean(tab.path)] = tab.st.Buffer.String()
 		}
 	}
 
@@ -277,7 +277,7 @@ func (w *Workbench) goToDefinition(t *docTab, offset int) {
 			return
 		}
 		if err == nil && !timedOut {
-			locs = dedupLocations(locs)
+			locs = dedupLocationsWithStyle(style, locs)
 		}
 
 		var targets []defTarget
@@ -636,6 +636,10 @@ func (w *Workbench) renderDefFeedback(c *ui.Context, p *theme.Palette, panel ui.
 
 // dedupLocations removes duplicate definition locations while preserving order.
 func dedupLocations(locs []lsp.Location) []lsp.Location {
+	return dedupLocationsWithStyle(fsutil.LocalStyle(), locs)
+}
+
+func dedupLocationsWithStyle(style fsutil.PathStyle, locs []lsp.Location) []lsp.Location {
 	if len(locs) <= 1 {
 		return locs
 	}
@@ -643,7 +647,7 @@ func dedupLocations(locs []lsp.Location) []lsp.Location {
 	for _, loc := range locs {
 		dup := false
 		for _, prev := range out {
-			if fsutil.EqualPath(prev.Path, loc.Path) && prev.Range == loc.Range {
+			if style.Equal(prev.Path, loc.Path) && prev.Range == loc.Range {
 				dup = true
 				break
 			}
@@ -656,16 +660,21 @@ func dedupLocations(locs []lsp.Location) []lsp.Location {
 }
 
 func buildDefTargets(locs []lsp.Location, openTexts map[string]string, opts document.LoadOptions, ws *workspace.Workspace) []defTarget {
+	style := fsutil.LocalStyle()
+	if ws != nil {
+		style = ws.Style()
+	}
 	cache := make(map[string]string, len(locs))
 	textFor := func(p string) string {
-		clean := filepath.Clean(p)
+		clean := style.Clean(p)
 		if s, ok := openTexts[clean]; ok {
 			return s
 		}
 		if s, ok := cache[clean]; ok {
 			return s
 		}
-		doc, err := (document.File{Path: p, Workspace: ws}).Load(opts)
+		extRemote := ws != nil && ws.IsRemote() && !(style.Within(ws.Root(), clean) && !style.Equal(ws.Root(), clean))
+		doc, err := (document.File{Path: p, Workspace: ws, ExternalRemote: extRemote}).Load(opts)
 		if err != nil || doc == nil || doc.Kind != document.Text {
 			cache[clean] = ""
 			return ""
@@ -712,7 +721,12 @@ func (w *Workbench) jumpToLocation(loc lsp.Location) {
 	}
 	w.lsp.defPicker.open = false
 	w.nav.Visit(w.place())
-	t := w.openFile(loc.Path, false)
+	var t *docTab
+	if w.ws != nil && w.ws.IsRemote() {
+		t = w.openRemoteExternalFile(loc.Path, false)
+	} else {
+		t = w.openFile(loc.Path, false)
+	}
 	if t == nil {
 		return
 	}
@@ -777,7 +791,7 @@ func (w *Workbench) defPickerView(c *ui.Context, p *theme.Palette, anchor ui.Ele
 				it := items[i]
 				rc := row.Context
 				rel := w.relPath(it.loc.Path)
-				name := filepath.Base(it.loc.Path)
+				name := w.pathStyle().Base(it.loc.Path)
 
 				b := ui.ButtonBase(rc).Justify(ui.Start).Height(theme.DefPickerRowHeight).Padding(0, theme.Space8).
 					Gap(theme.Space8).Radius(theme.RadiusS).AlignItems(ui.Center).Cursor(ui.CursorPointer).

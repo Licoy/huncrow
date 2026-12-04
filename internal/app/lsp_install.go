@@ -83,7 +83,7 @@ func (w *Workbench) forLSPInstallWindows(fn func(*Workbench)) {
 
 func (w *Workbench) lspInstallChanged(restartLSP, refreshAI bool) {
 	w.forLSPInstallWindows(func(wb *Workbench) {
-		if restartLSP {
+		if restartLSP && !wb.isRemote() {
 			wb.startLSP()
 		}
 		if refreshAI && (wb.aiAgents.started || wb.aiAgents.waitingEnv) {
@@ -192,6 +192,9 @@ func readLSPInstallSnapshot(ctx context.Context, installer *lspinstall.Installer
 }
 
 func (w *Workbench) lspSpecs() []lsp.ServerSpec {
+	if w.isRemote() {
+		return lsp.Specs(w.set.LSPServers, w.remoteOS())
+	}
 	specs := lsp.Specs(w.set.LSPServers, w.goos)
 	if s := w.lsp.install; s != nil && len(s.snapshot.commands) != 0 {
 		return lsp.UseInstalled(specs, s.snapshot.commands)
@@ -200,6 +203,9 @@ func (w *Workbench) lspSpecs() []lsp.ServerSpec {
 }
 
 func (w *Workbench) lspDefaultCommand(defaults lsp.ServerSpec) []string {
+	if w.isRemote() {
+		return defaults.Command
+	}
 	if s := w.lsp.install; s != nil && defaults.Builtin {
 		if command := s.snapshot.commands[defaults.Name]; len(command) != 0 {
 			return command
@@ -209,6 +215,9 @@ func (w *Workbench) lspDefaultCommand(defaults lsp.ServerSpec) []string {
 }
 
 func (w *Workbench) lspManagedCommand(name string) []string {
+	if w.isRemote() {
+		return nil
+	}
 	if s := w.lsp.install; s != nil {
 		return s.snapshot.commands[name]
 	}
@@ -216,7 +225,7 @@ func (w *Workbench) lspManagedCommand(name string) []string {
 }
 
 func (w *Workbench) lspPresetCanManage(id string) bool {
-	if w.opts.UserData == "" {
+	if w.isRemote() || w.opts.UserData == "" {
 		return false
 	}
 	if s := w.lsp.install; s != nil && s.epoch != nil && s.epoch.installer != nil {
@@ -226,6 +235,9 @@ func (w *Workbench) lspPresetCanManage(id string) bool {
 }
 
 func (w *Workbench) lspInstallActionsForName(name string) lspInstallAction {
+	if w.isRemote() {
+		return 0
+	}
 	if s := w.lsp.install; s != nil {
 		specs := w.lspSpecs()
 		if i := slices.IndexFunc(specs, func(spec lsp.ServerSpec) bool { return spec.Name == name }); i >= 0 {

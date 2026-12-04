@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -564,10 +563,11 @@ func (w *Workbench) planWorkspaceEdit(edit lsp.WorkspaceEdit) (workspaceEditPlan
 		return workspaceEditPlan{}, codeActionApplyError{kind: applyErrOutsideWorkspace}
 	}
 	root := w.ws.Root()
+	style := w.pathStyle()
 	plan := workspaceEditPlan{ws: w.ws}
 
 	for _, fe := range edit.Files {
-		if fe.Path == "" || !pathLexicallyInside(fe.Path, root) {
+		if fe.Path == "" || !pathLexicallyInsideWithStyle(style, fe.Path, root) {
 			return workspaceEditPlan{}, codeActionApplyError{kind: applyErrOutsideWorkspace, path: fe.Path}
 		}
 		if err := validateTextEdits(fe.Text, fe.Edits); err != nil {
@@ -645,9 +645,10 @@ func (w *Workbench) openTabsMatchingPath(path string) []*docTab {
 	if path == "" {
 		return nil
 	}
+	style := w.pathStyle()
 	var out []*docTab
 	for _, t := range w.tabs {
-		if t.path != "" && fsutil.EqualPath(t.path, path) {
+		if t.path != "" && style.Equal(t.path, path) {
 			out = append(out, t)
 		}
 	}
@@ -731,22 +732,26 @@ func applyUnopenedFileEdits(ctx context.Context, ws *workspace.Workspace, files 
 }
 
 func pathLexicallyInside(path, root string) bool {
+	return pathLexicallyInsideWithStyle(fsutil.LocalStyle(), path, root)
+}
+
+func pathLexicallyInsideWithStyle(style fsutil.PathStyle, path, root string) bool {
 	if path == "" || root == "" {
 		return false
 	}
-	cleanPath := filepath.Clean(path)
-	cleanRoot := filepath.Clean(root)
-	if !filepath.IsAbs(cleanPath) || !filepath.IsAbs(cleanRoot) {
+	cleanPath := style.Clean(path)
+	cleanRoot := style.Clean(root)
+	if !style.IsAbs(cleanPath) || !style.IsAbs(cleanRoot) {
 		return false
 	}
-	if fsutil.EqualPath(cleanPath, cleanRoot) {
+	if style.Equal(cleanPath, cleanRoot) {
 		return false
 	}
-	for cur := filepath.Dir(cleanPath); ; {
-		if fsutil.EqualPath(cur, cleanRoot) {
+	for cur := style.Dir(cleanPath); ; {
+		if style.Equal(cur, cleanRoot) {
 			return true
 		}
-		parent := filepath.Dir(cur)
+		parent := style.Dir(cur)
 		if parent == cur {
 			return false
 		}

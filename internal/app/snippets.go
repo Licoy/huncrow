@@ -100,12 +100,13 @@ func (w *Workbench) snippetsDir() string {
 // Exposed on Workbench as a stable seam for snippet management features.
 func (w *Workbench) snippetDirs() snippets.Dirs {
 	var root string
-	if w.ws != nil && !w.ws.IsRemote() {
+	if w.ws != nil {
 		root = w.ws.Root()
 	}
 	return snippets.Dirs{
 		User:        w.snippetsDir(),
 		ProjectRoot: root,
+		Workspace:   w.ws,
 	}
 }
 
@@ -116,6 +117,18 @@ func sameProjectRoot(a, b string) bool {
 	return fsutil.EqualPath(a, b)
 }
 
+func sameSnippetProject(a, b snippets.Dirs) bool {
+	aRemote := a.Workspace != nil && a.Workspace.IsRemote()
+	bRemote := b.Workspace != nil && b.Workspace.IsRemote()
+	if aRemote != bRemote {
+		return false
+	}
+	if aRemote {
+		return a.Workspace.ID() == b.Workspace.ID()
+	}
+	return sameProjectRoot(a.ProjectRoot, b.ProjectRoot)
+}
+
 // snippetLibrary returns the currently loaded snippet library, or nil if no load has finished
 // or the cached snapshot belongs to a different workspace root.
 func (w *Workbench) snippetLibrary() *snippets.Library {
@@ -123,7 +136,7 @@ func (w *Workbench) snippetLibrary() *snippets.Library {
 	if lib == nil {
 		return nil
 	}
-	if w.snippets.libDirs.ProjectRoot != "" && !sameProjectRoot(w.snippets.libDirs.ProjectRoot, w.snippetDirs().ProjectRoot) {
+	if w.snippets.libDirs.ProjectRoot != "" && !sameSnippetProject(w.snippets.libDirs, w.snippetDirs()) {
 		return nil
 	}
 	return lib
@@ -135,7 +148,7 @@ func (w *Workbench) snippetProblems() []snippets.Problem {
 }
 
 func (w *Workbench) invalidateProjectSnippetsIfMismatch(nextRoot string) {
-	if w.snippets.libDirs.ProjectRoot == "" || sameProjectRoot(w.snippets.libDirs.ProjectRoot, nextRoot) {
+	if w.snippets.libDirs.ProjectRoot == "" || sameSnippetProject(w.snippets.libDirs, w.snippetDirs()) && sameProjectRoot(w.snippets.libDirs.ProjectRoot, nextRoot) {
 		return
 	}
 	w.invalidateProjectSnippets()
@@ -150,6 +163,7 @@ func (w *Workbench) invalidateProjectSnippets() {
 		return
 	}
 	w.snippets.dirs.ProjectRoot = ""
+	w.snippets.dirs.Workspace = nil
 	w.snippets.lib = nil
 	w.snippets.libDirs = snippets.Dirs{}
 	w.snippets.hasLibHash = false
@@ -231,7 +245,7 @@ func (w *Workbench) stopSnippets() {
 }
 
 func (w *Workbench) applyLoadedSnippets(dirs snippets.Dirs, lib *snippets.Library, hash [32]byte, problems []snippets.Problem) {
-	if !sameProjectRoot(dirs.ProjectRoot, w.snippetDirs().ProjectRoot) {
+	if !sameSnippetProject(dirs, w.snippetDirs()) {
 		return
 	}
 	unchanged := w.snippets.lib != nil && w.snippets.hasLibHash && hash == w.snippets.libHash
@@ -312,10 +326,14 @@ func snippetProblemMessage(p snippets.Problem) string {
 }
 
 func resolveSnippetLanguage(path, compLang string) string {
+	return resolveSnippetLanguageWithStyle(path, compLang, fsutil.LocalStyle())
+}
+
+func resolveSnippetLanguageWithStyle(path, compLang string, style fsutil.PathStyle) string {
 	if compLang != "" {
 		return compLang
 	}
-	return snippets.LanguageForPath(path)
+	return snippets.LanguageForPathWithStyle(path, style)
 }
 
 func (w *Workbench) snippetLanguageForTab(t *docTab) string {
@@ -323,7 +341,7 @@ func (w *Workbench) snippetLanguageForTab(t *docTab) string {
 		return ""
 	}
 	lspLang := w.lspLanguageForPath(t.path)
-	return resolveSnippetLanguage(t.path, completionLanguageForPath(t.path, lspLang))
+	return resolveSnippetLanguageWithStyle(t.path, completionLanguageForPath(t.path, lspLang), w.pathStyle())
 }
 
 func isSnippetFileName(name string) bool {
@@ -784,7 +802,7 @@ func (w *Workbench) shouldReloadProjectSnippetsOnChanges(changes []workspace.Cha
 		return false
 	}
 	if !w.projectSnippetsWatchHealthy() {
-		return changesAffectProjectSnippets(w.ws.Root(), changes)
+		return changesAffectProjectSnippetsWithStyle(w.pathStyle(), w.remoteOS(), w.ws.Root(), changes)
 	}
 	return slices.ContainsFunc(changes, func(ch workspace.Change) bool {
 		return ch.Op == workspace.Degraded
@@ -792,19 +810,23 @@ func (w *Workbench) shouldReloadProjectSnippetsOnChanges(changes []workspace.Cha
 }
 
 func changesAffectProjectSnippets(wsRoot string, changes []workspace.Change) bool {
+	return changesAffectProjectSnippetsWithStyle(fsutil.LocalStyle(), runtime.GOOS, wsRoot, changes)
+}
+
+func changesAffectProjectSnippetsWithStyle(style fsutil.PathStyle, targetOS, wsRoot string, changes []workspace.Change) bool {
 	if wsRoot == "" {
 		return false
 	}
-	huncrowDir := filepath.Clean(filepath.Join(wsRoot, ".huncrow"))
-	snippetsDir := filepath.Clean(filepath.Join(huncrowDir, "snippets"))
-	cleanRoot := filepath.Clean(wsRoot)
+	huncrowDir := style.Clean(style.Join(wsRoot, ".huncrow"))
+	snippetsDir := style.Clean(style.Join(huncrowDir, "snippets"))
+	cleanRoot := style.Clean(wsRoot)
 	for _, ch := range changes {
 		switch ch.Op {
 		case workspace.Degraded:
 			return true
 		case workspace.Hint:
-			p := filepath.Clean(ch.Path)
-			if p == cleanRoot || p == huncrowDir || p == snippetsDir {
+			p := style.Clean(ch.Path)
+			if style.Equal(p, cleanRoot) || style.Equal(p, huncrowDir) || style.Equal(p, snippetsDir) {
 				return true
 			}
 			continue
@@ -813,9 +835,9 @@ func changesAffectProjectSnippets(wsRoot string, changes []workspace.Change) boo
 			if raw == "" {
 				continue
 			}
-			p := filepath.Clean(raw)
-			if p == huncrowDir || p == snippetsDir ||
-				(filepath.Dir(p) == snippetsDir && isSnippetFileName(filepath.Base(p))) {
+			p := style.Clean(raw)
+			if style.Equal(p, huncrowDir) || style.Equal(p, snippetsDir) ||
+				(style.Equal(style.Dir(p), snippetsDir) && isSnippetFileNameForOS(style.Base(p), targetOS)) {
 				return true
 			}
 		}
@@ -908,6 +930,7 @@ func (w *Workbench) buildSnippetVars(t *docTab, pos editor.Pos, currentLine, cur
 	return snippets.Vars{
 		FilePath:      filePath,
 		WorkspaceRoot: wsRoot,
+		PathStyle:     w.pathStyle(),
 		CurrentLine:   currentLine,
 		CurrentWord:   currentWord,
 		LineIndex:     pos.Line,

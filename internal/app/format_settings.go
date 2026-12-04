@@ -122,6 +122,11 @@ func (w *Workbench) lookUpFormatters() {
 		snap[name] = f.Clone()
 	}
 	env := slices.Clone(w.lspEnvironment())
+	isRemote := w.isRemote()
+	var remoteRunner format.RemoteRunner
+	if isRemote && w.remote.session != nil && w.remoteWorkspaceHandleID() != "" && w.trust.ctx != nil {
+		remoteRunner = w.remote.session.FormatRunner(w.remoteWorkspaceHandleID())
+	}
 
 	parent := w.ctx
 	if parent == nil {
@@ -138,7 +143,17 @@ func (w *Workbench) lookUpFormatters() {
 			if ctx.Err() != nil {
 				return
 			}
-			resolved, err := format.Look(env, wsRoot, snap[name])
+			var resolved string
+			var err error
+			if isRemote {
+				if remoteRunner == nil {
+					err = errFormatRestricted
+				} else {
+					resolved, err = format.LookRemote(ctx, remoteRunner, wsRoot, snap[name])
+				}
+			} else {
+				resolved, err = format.Look(env, wsRoot, snap[name])
+			}
 			if err != nil {
 				out[name] = formatLookResult{checked: true, found: false, err: err.Error()}
 			} else {

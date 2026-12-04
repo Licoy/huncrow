@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -135,6 +134,7 @@ type statusResult struct {
 type gitState struct {
 	*repoState
 	repos           map[string]*repoState
+	remoteWorkspace bool
 	nextGen         uint64
 	commitAINextReq uint64
 
@@ -267,23 +267,56 @@ type gitState struct {
 	graphSplitInit bool
 }
 
-func equalRel(a, b string) bool {
-	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+func equalRelWithStyle(style fsutil.PathStyle, a, b string) bool {
+	if !style.CaseSensitive() {
 		return strings.EqualFold(a, b)
 	}
 	return a == b
 }
 
-func cutRelPrefix(rel, dir string) (string, bool) {
+func equalRel(a, b string) bool {
+	return equalRelWithStyle(fsutil.LocalStyle(), a, b)
+}
+
+func cutRelPrefixWithStyle(style fsutil.PathStyle, rel, dir string) (string, bool) {
 	if dir == "" || dir == "." {
 		return rel, true
 	}
-	if equalRel(rel, dir) {
+	if equalRelWithStyle(style, rel, dir) {
 		return ".", true
 	}
 	prefix := dir + "/"
-	if len(rel) > len(prefix) && equalRel(rel[:len(prefix)], prefix) {
+	if len(rel) > len(prefix) && equalRelWithStyle(style, rel[:len(prefix)], prefix) {
 		return rel[len(prefix):], true
+	}
+	return "", false
+}
+
+func cutRelPrefix(rel, dir string) (string, bool) {
+	return cutRelPrefixWithStyle(fsutil.LocalStyle(), rel, dir)
+}
+
+func relWithinWithStyle(style fsutil.PathStyle, base, target string) (string, bool) {
+	if base == "" || target == "" {
+		return "", false
+	}
+	base = style.Clean(base)
+	target = style.Clean(target)
+	if style.Equal(base, target) {
+		return ".", true
+	}
+	if rel, err := style.Rel(base, target); err == nil && style.IsLocal(rel) {
+		return style.ToSlash(rel), true
+	}
+	if !style.CaseSensitive() {
+		sep := string(style.Separator())
+		prefix := base
+		if !strings.HasSuffix(prefix, sep) {
+			prefix += sep
+		}
+		if len(target) > len(prefix) && strings.EqualFold(target[:len(prefix)], prefix) {
+			return style.ToSlash(target[len(prefix):]), true
+		}
 	}
 	return "", false
 }
@@ -291,28 +324,7 @@ func cutRelPrefix(rel, dir string) (string, bool) {
 // relWithin reports whether target is base or lexically inside base (ignoring
 // case on macOS and Windows), returning the slash-separated relative path.
 func relWithin(base, target string) (string, bool) {
-	if base == "" || target == "" {
-		return "", false
-	}
-	base = filepath.Clean(base)
-	target = filepath.Clean(target)
-	if fsutil.EqualPath(base, target) {
-		return ".", true
-	}
-	if rel, err := filepath.Rel(base, target); err == nil && filepath.IsLocal(rel) {
-		return filepath.ToSlash(rel), true
-	}
-	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
-		sep := string(filepath.Separator)
-		prefix := base
-		if !strings.HasSuffix(prefix, sep) {
-			prefix += sep
-		}
-		if len(target) > len(prefix) && strings.EqualFold(target[:len(prefix)], prefix) {
-			return filepath.ToSlash(target[len(prefix):]), true
-		}
-	}
-	return "", false
+	return relWithinWithStyle(fsutil.LocalStyle(), base, target)
 }
 
 // failureOf is the failure of err, as Detect or Open give it.
@@ -422,7 +434,7 @@ func (w *Workbench) openDiscoveredRepo(target gitx.DiscoveredRepo, userSwitch bo
 	g.opening = true
 	g.activeOpenGen++
 	openGen := g.activeOpenGen
-	if key := repoStateKey(target.Root); key != "" && g.openingRepos != nil {
+	if key := repoStateKeyWithStyle(g.pathStyle(), target.Root); key != "" && g.openingRepos != nil {
 		delete(g.openingRepos, key)
 	}
 	w.startOpenRepo(target, true, openGen, userSwitch)
@@ -440,7 +452,7 @@ func (w *Workbench) openBackgroundRepo(target gitx.DiscoveredRepo) {
 	if !target.Initialized || (target.NeedsConsent && !g.isRepoConsented(target)) {
 		return
 	}
-	key := repoStateKey(target.Root)
+	key := repoStateKeyWithStyle(g.pathStyle(), target.Root)
 	if key == "" || g.openRepoForTarget(target) != nil || g.openingRepos[key] != 0 {
 		return
 	}
@@ -456,7 +468,7 @@ func (w *Workbench) startOpenRepo(target gitx.DiscoveredRepo, makeActive bool, o
 	bin, root := w.gitEnv.bin, w.ws.Root()
 	ctx, check, id := w.trust.ctx, w.trustGuard(), target.Identity
 	trasher, quarantine, stateDir := w.opts.Trasher, w.opts.Quarantine, w.stateDir()
-	key := repoStateKey(target.Root)
+	key := repoStateKeyWithStyle(w.git.pathStyle(), target.Root)
 	go func() {
 		var repo *gitx.Repo
 		err := check()
@@ -465,14 +477,16 @@ func (w *Workbench) startOpenRepo(target gitx.DiscoveredRepo, makeActive bool, o
 		}
 		real, sub, repoRel := "", ".", target.Rel
 		if err == nil {
-			if trasher != nil {
-				repo.SetTrasher(trasher)
-			}
-			if quarantine != nil {
-				repo.SetQuarantine(quarantine)
-			}
-			if stateDir != "" {
-				repo.SetBackupDir(filepath.Join(stateDir, "discard"))
+			if !repo.IsRemote() {
+				if trasher != nil {
+					repo.SetTrasher(trasher)
+				}
+				if quarantine != nil {
+					repo.SetQuarantine(quarantine)
+				}
+				if stateDir != "" {
+					repo.SetBackupDir(filepath.Join(stateDir, "discard"))
+				}
 			}
 			real = repo.Root()
 			if target.Kind == gitx.RepoEnclosing {
@@ -594,8 +608,15 @@ func (w *Workbench) closeRepo() {
 // the refs, packed-refs, and info/exclude of the shared one (CommonDir), which
 // differ in a linked worktree.
 func (w *Workbench) watchGitDir(rs *repoState) {
+	if rs == nil || rs.repo == nil || rs.sched == nil || rs.repo.GitDir() == "" {
+		return
+	}
+	if rs.repo.IsRemote() {
+		w.watchRemoteGitDir(rs)
+		return
+	}
 	watch := w.opts.Watcher
-	if watch == nil || rs == nil || rs.repo == nil || rs.sched == nil || rs.repo.GitDir() == "" {
+	if watch == nil {
 		return
 	}
 	ctx, repo, s := rs.ctx, rs.repo, rs.sched
@@ -641,6 +662,52 @@ func (w *Workbench) watchGitDir(rs *repoState) {
 				}
 			}
 		}()
+	}
+}
+
+func (w *Workbench) watchRemoteGitDir(rs *repoState) {
+	ctx, repo, s := rs.ctx, rs.repo, rs.sched
+	backend := w.gitEnv.bin.Remote()
+	if backend == nil && w.remote.session != nil {
+		backend = w.remote.session.GitBackend(w.remoteWorkspaceHandleID())
+	}
+	if backend == nil {
+		return
+	}
+	type remoteDirWatcher interface {
+		WatchDir(ctx context.Context, gitDir string, onChange func(paths []string)) error
+	}
+	posix := fsutil.POSIXStyle()
+	dirs := []string{repo.GitDir()}
+	if common := repo.CommonDir(); common != "" && !posix.Equal(common, repo.GitDir()) {
+		dirs = append(dirs, common)
+	}
+	if rw, ok := backend.(remoteDirWatcher); ok {
+		for _, dir := range dirs {
+			dir := dir
+			go func() {
+				_ = rw.WatchDir(ctx, dir, func(paths []string) {
+					if len(paths) == 0 || slices.ContainsFunc(paths, func(p string) bool {
+						return !strings.HasSuffix(p, ".lock") && posix.Base(p) != "index"
+					}) {
+						rs.historyDirty.Store(true)
+					}
+					s.GitDirChanged()
+				})
+			}()
+		}
+		return
+	}
+	if rw, ok := backend.(gitx.RemoteWatcher); ok {
+		for _, dir := range dirs {
+			dir := dir
+			go func() {
+				_ = rw.WatchGitDir(ctx, dir, func() {
+					rs.historyDirty.Store(true)
+					s.GitDirChanged()
+				})
+			}()
+		}
 	}
 }
 
@@ -690,7 +757,7 @@ func (w *Workbench) shouldRefreshRepoImmediately(rs *repoState) bool {
 // schedule immediately, while other repositories record a pending flag until
 // window focus, a .git change, or manual refresh.
 func (w *Workbench) gitWorkspaceChanged(changes []workspace.Change) {
-	if w.ws != nil && changesAffectDiscovery(w.ws.Root(), changes) {
+	if w.ws != nil && changesAffectDiscoveryWithStyle(w.pathStyle(), w.ws.Root(), changes) {
 		w.scheduleDiscoverRepos()
 	}
 	discovered := w.git.discovery.Repos
@@ -713,6 +780,10 @@ func (w *Workbench) gitWorkspaceChanged(changes []workspace.Change) {
 }
 
 func changesAffectDiscovery(wsRoot string, changes []workspace.Change) bool {
+	return changesAffectDiscoveryWithStyle(fsutil.LocalStyle(), wsRoot, changes)
+}
+
+func changesAffectDiscoveryWithStyle(style fsutil.PathStyle, wsRoot string, changes []workspace.Change) bool {
 	if wsRoot == "" {
 		return false
 	}
@@ -724,7 +795,7 @@ func changesAffectDiscovery(wsRoot string, changes []workspace.Change) bool {
 			if p == "" {
 				continue
 			}
-			if rel, ok := relWithin(wsRoot, p); ok && gitx.DiscoveryAffected(rel) {
+			if rel, ok := relWithinWithStyle(style, wsRoot, p); ok && gitx.DiscoveryAffected(rel) {
 				return true
 			}
 		}
@@ -1414,7 +1485,7 @@ func (w *Workbench) askDiscardItems(items []gitChangeItem) {
 	}
 	title := locales.GitDiscardMany(total)
 	if total == 1 {
-		title = locales.GitDiscardOne(filepath.Base(onlyPath))
+		title = locales.GitDiscardOne(w.pathStyle().Base(onlyPath))
 	}
 	w.ask = &askRequest{
 		title: title, body: locales.GitDiscardHint(), confirm: locales.GitDiscardConfirm(), danger: true,
