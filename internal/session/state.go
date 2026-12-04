@@ -25,13 +25,14 @@ var ErrCorrupt = errors.New("session: state file is corrupt")
 
 // Tab describes an open editor. Mutation must be confined to one goroutine.
 type Tab struct {
-	External bool    `json:"external,omitempty"`
-	Path     string  `json:"path"`   // Absolute file path.
-	Pinned   bool    `json:"pinned"` // False for a preview tab.
-	Group    int     `json:"group"`  // Editor group 0 or 1.
-	Line     int     `json:"line"`   // Zero-based cursor line.
-	Col      int     `json:"col"`    // Zero-based cursor column.
-	Scroll   float32 `json:"scroll"`
+	External     bool    `json:"external,omitempty"`
+	Path         string  `json:"path"`   // Absolute file path.
+	Pinned       bool    `json:"pinned"` // False for a preview tab.
+	Group        int     `json:"group"`  // Editor group 0 or 1.
+	Line         int     `json:"line"`   // Zero-based cursor line.
+	Col          int     `json:"col"`    // Zero-based cursor column.
+	Scroll       float32 `json:"scroll"`
+	MarkdownMode string  `json:"markdownMode,omitempty"` // "", "edit", "split", or "preview".
 }
 
 // State holds a workspace snapshot. Mutation must be confined to one goroutine.

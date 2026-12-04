@@ -892,6 +892,7 @@ func (w *Workbench) aiOpenLocation(path string, line int) {
 	if t == nil || line <= 0 {
 		return
 	}
+	ensureMarkdownSourceVisible(t)
 	pos := editor.Pos{Line: line - 1, Col: 0}
 	if t.st != nil && t.kind == kindText {
 		w.goToLine(t, line, 0)

@@ -716,6 +716,7 @@ func (w *Workbench) jumpToLocation(loc lsp.Location) {
 	if t == nil {
 		return
 	}
+	ensureMarkdownSourceVisible(t)
 	r := loc.Range
 	if t.st != nil && t.kind == kindText {
 		applyByteRange(t.st, r)

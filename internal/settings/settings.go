@@ -41,67 +41,92 @@ const (
 	MaxGitRepositoryScanMaxDepth = 8
 )
 
+// Markdown default open modes.
+const (
+	MarkdownOpenModeEdit    = "edit"
+	MarkdownOpenModePreview = "preview"
+	MarkdownOpenModeSplit   = "split"
+)
+
+// Markdown fullscreen preview width modes.
+const (
+	MarkdownPreviewWidthAuto   = "auto"
+	MarkdownPreviewWidthFull   = "full"
+	MarkdownPreviewWidthCustom = "custom"
+)
+
+// Markdown preview custom width bounds in DIPs.
+const (
+	MinMarkdownPreviewWidth     = 560
+	MaxMarkdownPreviewWidth     = 2400
+	DefaultMarkdownPreviewWidth = 960
+	StepMarkdownPreviewWidth    = 20
+)
+
 // Settings is a mutable snapshot for use by one goroutine unless callers synchronize shared access.
 type Settings struct {
-	Locale                 string
-	Theme                  Theme
-	ColorTheme             string
-	ColorCustomizations    map[string]string
-	WorkbenchTabsWrap      bool
-	WorkbenchRailIconSize  string
-	WorkbenchKeymap        string
-	EditorFontSize         float32
-	EditorFontFamily       string
-	EditorTabSize          int
-	EditorInsertSpaces     bool
-	EditorDetectIndent     bool
-	EditorWordWrap         bool
-	EditorVimMode          bool
-	EditorLineNumbers      bool
-	EditorSelectionMode    string
-	EditorWordWrapColumn   int // Zero follows the viewport width.
-	EditorRenderWhitespace string
-	EditorCursorShape      string
-	EditorIndentGuides     bool
-	EditorScrollPastEnd    bool
-	EditorMinimap          bool
-	EditorDiffOverview     bool
-	EditorMouseWheelZoom   bool
-	EditorFormatOnSave     bool
-	EditorBuiltinSnippets  bool
-	FormatFormatters       map[string]Formatter
-	FormatDefault          map[string]string
-	FilesEncoding          string
-	FilesEOL               string
-	FilesTrimTrailing      bool
-	FilesFinalNewline      bool
-	FilesAutoSave          string
-	FilesAutoSaveDelay     int
-	FilesExclude           []string
-	SearchExclude          []string
-	SearchUseIgnore        bool
-	GitPath                string
-	GitAutoFetch           bool
-	GitAutoFetchPeriod     int // Seconds.
-	GitUpdateMethod        string
-	GitAutoStash           bool
-	GitConfirmForcePush    bool
-	GitSignoff             bool
-	GitCommitSign          bool
-	GitBlameInline         bool
-	GitStageCheckboxes     bool // Shows the stage check boxes in the Git changes list.
-	GitHostingKind         map[string]string
-	TerminalShell          string
-	TerminalFontSize       float32
-	TerminalEnv            map[string]string
-	Proxy                  ProxyConfig
-	LSPServers             map[string]LSPServer
-	LSPEnabled             bool
-	AIEnabled              bool
-	AIDefaultAgent         string
-	AIAgents               map[string]AIAgent
-	UpdateAutoCheck        bool
-	UpdateCheckInterval    string
+	Locale                   string
+	Theme                    Theme
+	ColorTheme               string
+	ColorCustomizations      map[string]string
+	WorkbenchTabsWrap        bool
+	WorkbenchRailIconSize    string
+	WorkbenchKeymap          string
+	EditorFontSize           float32
+	EditorFontFamily         string
+	EditorTabSize            int
+	EditorInsertSpaces       bool
+	EditorDetectIndent       bool
+	EditorWordWrap           bool
+	EditorVimMode            bool
+	EditorLineNumbers        bool
+	EditorSelectionMode      string
+	EditorWordWrapColumn     int // Zero follows the viewport width.
+	EditorRenderWhitespace   string
+	EditorCursorShape        string
+	EditorIndentGuides       bool
+	EditorScrollPastEnd      bool
+	EditorMinimap            bool
+	EditorDiffOverview       bool
+	EditorMouseWheelZoom     bool
+	EditorFormatOnSave       bool
+	EditorBuiltinSnippets    bool
+	MarkdownOpenMode         string
+	MarkdownPreviewWidthMode string
+	MarkdownPreviewWidth     int
+	FormatFormatters         map[string]Formatter
+	FormatDefault            map[string]string
+	FilesEncoding            string
+	FilesEOL                 string
+	FilesTrimTrailing        bool
+	FilesFinalNewline        bool
+	FilesAutoSave            string
+	FilesAutoSaveDelay       int
+	FilesExclude             []string
+	SearchExclude            []string
+	SearchUseIgnore          bool
+	GitPath                  string
+	GitAutoFetch             bool
+	GitAutoFetchPeriod       int // Seconds.
+	GitUpdateMethod          string
+	GitAutoStash             bool
+	GitConfirmForcePush      bool
+	GitSignoff               bool
+	GitCommitSign            bool
+	GitBlameInline           bool
+	GitStageCheckboxes       bool // Shows the stage check boxes in the Git changes list.
+	GitHostingKind           map[string]string
+	TerminalShell            string
+	TerminalFontSize         float32
+	TerminalEnv              map[string]string
+	Proxy                    ProxyConfig
+	LSPServers               map[string]LSPServer
+	LSPEnabled               bool
+	AIEnabled                bool
+	AIDefaultAgent           string
+	AIAgents                 map[string]AIAgent
+	UpdateAutoCheck          bool
+	UpdateCheckInterval      string
 
 	GitRepositoryScanMaxDepth int
 	GitDetectSubmodules       bool
@@ -121,50 +146,53 @@ type Settings struct {
 // Defaults returns a fresh snapshot with the application's default settings.
 func Defaults() Settings {
 	return Settings{
-		Theme:                  ThemeSystem,
-		ColorTheme:             "huncrow",
-		ColorCustomizations:    map[string]string{},
-		WorkbenchRailIconSize:  RailIconSizeSmall,
-		WorkbenchKeymap:        "vscode",
-		EditorFontSize:         13,
-		EditorTabSize:          4,
-		EditorInsertSpaces:     true,
-		EditorDetectIndent:     true,
-		EditorLineNumbers:      true,
-		EditorSelectionMode:    "line",
-		EditorWordWrapColumn:   0,
-		EditorRenderWhitespace: "selection",
-		EditorCursorShape:      "bar",
-		EditorIndentGuides:     true,
-		EditorScrollPastEnd:    true,
-		EditorMinimap:          true,
-		EditorDiffOverview:     true,
-		EditorMouseWheelZoom:   true,
-		EditorBuiltinSnippets:  true,
-		FormatFormatters:       map[string]Formatter{},
-		FormatDefault:          map[string]string{},
-		FilesEncoding:          "utf-8",
-		FilesEOL:               "auto",
-		FilesAutoSave:          "off",
-		FilesAutoSaveDelay:     1000,
-		FilesExclude:           []string{".git", ".DS_Store", "Thumbs.db"},
-		SearchExclude:          []string{"**/node_modules", "**/dist", "**/build"},
-		SearchUseIgnore:        true,
-		GitAutoFetchPeriod:     180,
-		GitUpdateMethod:        "merge",
-		GitAutoStash:           true,
-		GitConfirmForcePush:    true,
-		GitBlameInline:         true,
-		GitHostingKind:         map[string]string{},
-		TerminalFontSize:       13,
-		TerminalEnv:            map[string]string{},
-		Proxy:                  defaultProxy(),
-		LSPServers:             map[string]LSPServer{},
-		LSPEnabled:             true,
-		AIEnabled:              true,
-		AIAgents:               map[string]AIAgent{},
-		UpdateAutoCheck:        true,
-		UpdateCheckInterval:    defaultUpdateCheckInterval,
+		Theme:                    ThemeSystem,
+		ColorTheme:               "huncrow",
+		ColorCustomizations:      map[string]string{},
+		WorkbenchRailIconSize:    RailIconSizeSmall,
+		WorkbenchKeymap:          "vscode",
+		EditorFontSize:           13,
+		EditorTabSize:            4,
+		EditorInsertSpaces:       true,
+		EditorDetectIndent:       true,
+		EditorLineNumbers:        true,
+		EditorSelectionMode:      "line",
+		EditorWordWrapColumn:     0,
+		EditorRenderWhitespace:   "selection",
+		EditorCursorShape:        "bar",
+		EditorIndentGuides:       true,
+		EditorScrollPastEnd:      true,
+		EditorMinimap:            true,
+		EditorDiffOverview:       true,
+		EditorMouseWheelZoom:     true,
+		EditorBuiltinSnippets:    true,
+		MarkdownOpenMode:         MarkdownOpenModeEdit,
+		MarkdownPreviewWidthMode: MarkdownPreviewWidthAuto,
+		MarkdownPreviewWidth:     DefaultMarkdownPreviewWidth,
+		FormatFormatters:         map[string]Formatter{},
+		FormatDefault:            map[string]string{},
+		FilesEncoding:            "utf-8",
+		FilesEOL:                 "auto",
+		FilesAutoSave:            "off",
+		FilesAutoSaveDelay:       1000,
+		FilesExclude:             []string{".git", ".DS_Store", "Thumbs.db"},
+		SearchExclude:            []string{"**/node_modules", "**/dist", "**/build"},
+		SearchUseIgnore:          true,
+		GitAutoFetchPeriod:       180,
+		GitUpdateMethod:          "merge",
+		GitAutoStash:             true,
+		GitConfirmForcePush:      true,
+		GitBlameInline:           true,
+		GitHostingKind:           map[string]string{},
+		TerminalFontSize:         13,
+		TerminalEnv:              map[string]string{},
+		Proxy:                    defaultProxy(),
+		LSPServers:               map[string]LSPServer{},
+		LSPEnabled:               true,
+		AIEnabled:                true,
+		AIAgents:                 map[string]AIAgent{},
+		UpdateAutoCheck:          true,
+		UpdateCheckInterval:      defaultUpdateCheckInterval,
 
 		GitRepositoryScanMaxDepth: 1,
 		GitDetectSubmodules:       true,

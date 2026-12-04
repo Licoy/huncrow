@@ -858,7 +858,7 @@ func (w *Workbench) commitEdit() {
 				}
 				w.revealPath(target)
 				if !folder {
-					w.openFile(target, false)
+					ensureMarkdownSourceVisible(w.openFile(target, false))
 				}
 			})
 		}()

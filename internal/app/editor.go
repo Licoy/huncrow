@@ -1164,7 +1164,14 @@ func (w *Workbench) pathBarFor(c *ui.Context, p *theme.Palette, gi int) {
 				w.setActiveGroup(gi)
 				w.toggleMarkdownPreview(tab)
 			})
+			if tab.mdMode == mdModePreview {
+				w.markdownWidthButton(c, p, gi)
+			} else {
+				w.closeMarkdownWidthPopover(gi)
+			}
 			separator(c, p)
+		} else {
+			w.closeMarkdownWidthPopover(gi)
 		}
 		editorVisible := text && t.mdMode != mdModePreview
 		IconButton{Icon: icons.Search, Label: locales.ActionFind(), Keys: w.shortcut("editor.find"), Disabled: !editorVisible}.

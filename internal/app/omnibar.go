@@ -17,6 +17,7 @@ import (
 	"github.com/Licoy/huncrow/internal/keymap"
 	"github.com/Licoy/huncrow/internal/outline"
 	"github.com/Licoy/huncrow/internal/search"
+	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -365,6 +366,9 @@ func (w *Workbench) omniCommands() []omniCommand {
 			omniCommand{name: locales.CommandMarkdownPreview(), run: func() { w.setMarkdownMode(tab, mdModePreview) }},
 			omniCommand{name: locales.CommandMarkdownSplit(), run: func() { w.setMarkdownMode(tab, mdModeSplit) }},
 			omniCommand{name: locales.CommandMarkdownEdit(), run: func() { w.setMarkdownMode(tab, mdModeEdit) }},
+			omniCommand{name: locales.CommandMarkdownWidthAuto(), run: func() { w.setMarkdownPreviewWidthMode(settings.MarkdownPreviewWidthAuto) }},
+			omniCommand{name: locales.CommandMarkdownWidthFull(), run: func() { w.setMarkdownPreviewWidthMode(settings.MarkdownPreviewWidthFull) }},
+			omniCommand{name: locales.CommandMarkdownWidthCustom(), run: func() { w.setMarkdownPreviewWidthMode(settings.MarkdownPreviewWidthCustom) }},
 		)
 	}
 	if w.isWindows() {

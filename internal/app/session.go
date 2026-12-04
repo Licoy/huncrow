@@ -108,10 +108,11 @@ func (w *Workbench) sessionState() session.State {
 			g = 0
 		}
 		stTab := session.Tab{
-			Path:     t.path,
-			External: t.access == externalDocument,
-			Pinned:   !t.preview,
-			Group:    g,
+			Path:         t.path,
+			External:     t.access == externalDocument,
+			Pinned:       !t.preview,
+			Group:        g,
+			MarkdownMode: markdownModeName(t.mdMode),
 		}
 		switch {
 		case t.st != nil:
@@ -402,6 +403,7 @@ func (w *Workbench) restoreSession(st session.State) {
 			path:      stTab.Path,
 			access:    storedDocumentAccess(stTab.External),
 			preview:   !stTab.Pinned,
+			mdMode:    parseMarkdownModeForPath(stTab.Path, stTab.MarkdownMode),
 			goTo:      &pos,
 			goScroll:  stTab.Scroll,
 			hasScroll: stTab.Scroll > 0,

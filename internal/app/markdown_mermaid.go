@@ -31,10 +31,11 @@ type mermaidSVGCacheKey struct {
 }
 
 type mermaidBlockState struct {
-	showSource  bool
-	cardHandle  ui.Handle
-	layoutAsked bool
-	lastWinW    float32
+	showSource   bool
+	cardHandle   ui.Handle
+	layoutAsked  bool
+	lastWinW     float32
+	lastWidthVer uint64
 }
 
 type mermaidLRUEntry[K comparable, V any] struct {
@@ -294,6 +295,10 @@ func (w *Workbench) mermaidDiagramBody(
 			services.Invalidate()
 		}
 		block.lastWinW = winW
+	}
+	if w.mdWidthVer != block.lastWidthVer {
+		block.lastWidthVer = w.mdWidthVer
+		services.Invalidate()
 	}
 
 	natW, natH := diagram.Size()

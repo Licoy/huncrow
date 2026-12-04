@@ -636,6 +636,7 @@ func (w *Workbench) openMatch(path string, m search.Match, preview bool) {
 	if t == nil {
 		return
 	}
+	ensureMarkdownSourceVisible(t)
 	if !preview && (t.kind == kindLoading || (t.kind == kindText && t.mdMode != mdModePreview)) {
 		t.focusEditor = true
 	}

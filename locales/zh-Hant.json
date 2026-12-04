@@ -2487,5 +2487,22 @@
   "lspCodeActionReadOnlyTarget": "目標檔案為唯讀：{file}",
   "lspCodeActionAppliedFiles": "已更新磁碟上的 {count} 個檔案",
   "lspCodeActionLogFailed": "程式碼操作失敗（{path}）：{error}",
-  "lspCodeActionLogApplyFailed": "套用工作區編輯失敗（{label}）：{error}"
+  "lspCodeActionLogApplyFailed": "套用工作區編輯失敗（{label}）：{error}",
+  "actionMarkdownPreviewWidth": "預覽寬度",
+  "actionMarkdownPreviewWidthReset": "重設寬度",
+  "markdownWidthUnitPx": "px",
+  "markdownWidthAutoHint": "依據窗格寬度在 820–1200 px 間自動適配",
+  "markdownWidthFullHint": "鋪滿整個可用預覽區域",
+  "commandMarkdownWidthAuto": "Markdown：預覽寬度 - 自適應",
+  "commandMarkdownWidthFull": "Markdown：預覽寬度 - 全寬",
+  "commandMarkdownWidthCustom": "Markdown：預覽寬度 - 自訂",
+  "settingMarkdownOpenMode": "Markdown 預設開啟模式",
+  "settingMarkdownOpenModeHint": "開啟 Markdown 檔案時的預設檢視，新建檔案與原始碼定位跳轉仍保持編輯模式。",
+  "settingMarkdownPreviewWidthMode": "Markdown 預覽寬度",
+  "settingMarkdownPreviewWidthModeHint": "全螢幕預覽 Markdown 時的內容寬度，可選自適應（820–1200 px）、全寬或自訂。",
+  "settingMarkdownPreviewWidth": "Markdown 自訂預覽寬度",
+  "settingMarkdownPreviewWidthHint": "預覽寬度設為自訂時的最大內容寬度（560–2400 px）",
+  "settingMarkdownWidthAuto": "自適應",
+  "settingMarkdownWidthFull": "全寬",
+  "settingMarkdownWidthCustom": "自訂"
 }

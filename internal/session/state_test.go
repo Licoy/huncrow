@@ -49,6 +49,34 @@ func TestStateRoundTrip(t *testing.T) {
 	if !strings.HasPrefix(string(data), "{\n  \"version\": 1,") || !strings.HasSuffix(string(data), "}\n") {
 		t.Fatalf("workspace JSON missing two-space indentation or final newline: %s", data)
 	}
+	if strings.Contains(string(data), `"markdownMode"`) {
+		t.Fatalf("expected empty markdownMode to be omitted from JSON: %s", data)
+	}
+}
+
+func TestStateTabMarkdownModeRoundTrip(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(t.TempDir(), "state")
+	docA := filepath.Join(root, "README.md")
+	docB := filepath.Join(root, "GUIDE.md")
+	writeSessionFixture(t, docA, "# A")
+	writeSessionFixture(t, docB, "# B")
+	want := State{
+		Version: 1,
+		Root:    root,
+		Tabs: []Tab{
+			{Path: docA, Pinned: true, Group: 0, MarkdownMode: "preview"},
+			{Path: docB, Pinned: true, Group: 0, MarkdownMode: "split"},
+		},
+		Active: [2]int{0, -1},
+	}
+	if err := Save(dir, want); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(dir, root)
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("Load() = %+v, %v; want %+v", got, err, want)
+	}
 }
 
 func TestStateFilePath(t *testing.T) {

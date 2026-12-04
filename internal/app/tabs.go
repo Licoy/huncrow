@@ -152,6 +152,8 @@ type docTab struct {
 	mdDir              string
 	mdImageRoot        *workspace.Workspace
 	mdScroll           ui.ScrollState
+	mdScrollHandle     ui.Handle
+	mdLastAutoPaneW    float32
 	mdLastEditorScroll float64
 	mdSyncInit         bool
 	mdAnchor           string
@@ -571,7 +573,7 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, access docum
 				} else {
 					w.lspCloseTab(t)
 				}
-				*t = docTab{id: t.id, group: gi, path: path, scope: scope, access: access, preview: true}
+				*t = docTab{id: t.id, group: gi, path: path, scope: scope, access: access, preview: true, mdMode: w.initialMarkdownMode(path)}
 				w.activeGroup = gi
 				w.groupActive[gi] = t.id
 				w.active = t.id
@@ -586,7 +588,7 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, access docum
 			}
 		}
 	}
-	t := &docTab{id: w.nextID, group: gi, path: path, scope: scope, access: access, preview: preview}
+	t := &docTab{id: w.nextID, group: gi, path: path, scope: scope, access: access, preview: preview, mdMode: w.initialMarkdownMode(path)}
 	w.nextID++
 	at := w.insertIndexForGroup(gi)
 	w.tabs = slices.Insert(w.tabs, at, t)

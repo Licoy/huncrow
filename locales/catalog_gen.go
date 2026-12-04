@@ -36741,3 +36741,257 @@ func LspCodeActionLogApplyFailed(label string, error string) string {
 func (msgs Messages) LspCodeActionLogApplyFailed(label string, error string) string {
 	return Catalog.Format(msgs.locale, "lspCodeActionLogApplyFailed", map[string]any{"label": label, "error": error})
 }
+
+// ActionMarkdownPreviewWidth says "Preview Width"
+// in the language the app shows.
+//
+// Label and tooltip for the Markdown fullscreen preview width button and
+// popover.
+func ActionMarkdownPreviewWidth() string { return In(i18n.Locale()).ActionMarkdownPreviewWidth() }
+
+// ActionMarkdownPreviewWidth says "Preview Width"
+// in the language of msgs.
+//
+// Label and tooltip for the Markdown fullscreen preview width button and
+// popover.
+func (msgs Messages) ActionMarkdownPreviewWidth() string {
+	return Catalog.Format(msgs.locale, "actionMarkdownPreviewWidth", nil)
+}
+
+// ActionMarkdownPreviewWidthReset says "Reset Width"
+// in the language the app shows.
+//
+// Label and tooltip for resetting the custom Markdown preview width to its
+// default.
+func ActionMarkdownPreviewWidthReset() string {
+	return In(i18n.Locale()).ActionMarkdownPreviewWidthReset()
+}
+
+// ActionMarkdownPreviewWidthReset says "Reset Width"
+// in the language of msgs.
+//
+// Label and tooltip for resetting the custom Markdown preview width to its
+// default.
+func (msgs Messages) ActionMarkdownPreviewWidthReset() string {
+	return Catalog.Format(msgs.locale, "actionMarkdownPreviewWidthReset", nil)
+}
+
+// MarkdownWidthUnitPx says "px"
+// in the language the app shows.
+//
+// Pixel unit suffix shown next to the custom Markdown preview width input.
+func MarkdownWidthUnitPx() string { return In(i18n.Locale()).MarkdownWidthUnitPx() }
+
+// MarkdownWidthUnitPx says "px"
+// in the language of msgs.
+//
+// Pixel unit suffix shown next to the custom Markdown preview width input.
+func (msgs Messages) MarkdownWidthUnitPx() string {
+	return Catalog.Format(msgs.locale, "markdownWidthUnitPx", nil)
+}
+
+// MarkdownWidthAutoHint says "Adapts automatically between 820 and 1200 px based on pane width."
+// in the language the app shows.
+//
+// Short explanation shown in the preview width popover when Auto mode is
+// active.
+func MarkdownWidthAutoHint() string { return In(i18n.Locale()).MarkdownWidthAutoHint() }
+
+// MarkdownWidthAutoHint says "Adapts automatically between 820 and 1200 px based on pane width."
+// in the language of msgs.
+//
+// Short explanation shown in the preview width popover when Auto mode is
+// active.
+func (msgs Messages) MarkdownWidthAutoHint() string {
+	return Catalog.Format(msgs.locale, "markdownWidthAutoHint", nil)
+}
+
+// MarkdownWidthFullHint says "Spans the full available preview width."
+// in the language the app shows.
+//
+// Short explanation shown in the preview width popover when Full Width mode
+// is active.
+func MarkdownWidthFullHint() string { return In(i18n.Locale()).MarkdownWidthFullHint() }
+
+// MarkdownWidthFullHint says "Spans the full available preview width."
+// in the language of msgs.
+//
+// Short explanation shown in the preview width popover when Full Width mode
+// is active.
+func (msgs Messages) MarkdownWidthFullHint() string {
+	return Catalog.Format(msgs.locale, "markdownWidthFullHint", nil)
+}
+
+// CommandMarkdownWidthAuto says "Markdown: Preview Width - Auto"
+// in the language the app shows.
+//
+// Omnibar command to set Markdown fullscreen preview width to Auto.
+func CommandMarkdownWidthAuto() string { return In(i18n.Locale()).CommandMarkdownWidthAuto() }
+
+// CommandMarkdownWidthAuto says "Markdown: Preview Width - Auto"
+// in the language of msgs.
+//
+// Omnibar command to set Markdown fullscreen preview width to Auto.
+func (msgs Messages) CommandMarkdownWidthAuto() string {
+	return Catalog.Format(msgs.locale, "commandMarkdownWidthAuto", nil)
+}
+
+// CommandMarkdownWidthFull says "Markdown: Preview Width - Full Width"
+// in the language the app shows.
+//
+// Omnibar command to set Markdown fullscreen preview width to Full Width.
+func CommandMarkdownWidthFull() string { return In(i18n.Locale()).CommandMarkdownWidthFull() }
+
+// CommandMarkdownWidthFull says "Markdown: Preview Width - Full Width"
+// in the language of msgs.
+//
+// Omnibar command to set Markdown fullscreen preview width to Full Width.
+func (msgs Messages) CommandMarkdownWidthFull() string {
+	return Catalog.Format(msgs.locale, "commandMarkdownWidthFull", nil)
+}
+
+// CommandMarkdownWidthCustom says "Markdown: Preview Width - Custom"
+// in the language the app shows.
+//
+// Omnibar command to set Markdown fullscreen preview width to Custom.
+func CommandMarkdownWidthCustom() string { return In(i18n.Locale()).CommandMarkdownWidthCustom() }
+
+// CommandMarkdownWidthCustom says "Markdown: Preview Width - Custom"
+// in the language of msgs.
+//
+// Omnibar command to set Markdown fullscreen preview width to Custom.
+func (msgs Messages) CommandMarkdownWidthCustom() string {
+	return Catalog.Format(msgs.locale, "commandMarkdownWidthCustom", nil)
+}
+
+// SettingMarkdownOpenMode says "Markdown Default Open Mode"
+// in the language the app shows.
+//
+// Name of the markdown.openMode setting.
+func SettingMarkdownOpenMode() string { return In(i18n.Locale()).SettingMarkdownOpenMode() }
+
+// SettingMarkdownOpenMode says "Markdown Default Open Mode"
+// in the language of msgs.
+//
+// Name of the markdown.openMode setting.
+func (msgs Messages) SettingMarkdownOpenMode() string {
+	return Catalog.Format(msgs.locale, "settingMarkdownOpenMode", nil)
+}
+
+// SettingMarkdownOpenModeHint says "Default view when opening Markdown files. Newly created files and source-location jumps still open in edit mode."
+// in the language the app shows.
+//
+// Description of the markdown.openMode setting.
+func SettingMarkdownOpenModeHint() string { return In(i18n.Locale()).SettingMarkdownOpenModeHint() }
+
+// SettingMarkdownOpenModeHint says "Default view when opening Markdown files. Newly created files and source-location jumps still open in edit mode."
+// in the language of msgs.
+//
+// Description of the markdown.openMode setting.
+func (msgs Messages) SettingMarkdownOpenModeHint() string {
+	return Catalog.Format(msgs.locale, "settingMarkdownOpenModeHint", nil)
+}
+
+// SettingMarkdownPreviewWidthMode says "Markdown Preview Width"
+// in the language the app shows.
+//
+// Name of the markdown.previewWidthMode setting.
+func SettingMarkdownPreviewWidthMode() string {
+	return In(i18n.Locale()).SettingMarkdownPreviewWidthMode()
+}
+
+// SettingMarkdownPreviewWidthMode says "Markdown Preview Width"
+// in the language of msgs.
+//
+// Name of the markdown.previewWidthMode setting.
+func (msgs Messages) SettingMarkdownPreviewWidthMode() string {
+	return Catalog.Format(msgs.locale, "settingMarkdownPreviewWidthMode", nil)
+}
+
+// SettingMarkdownPreviewWidthModeHint says "Content width for fullscreen Markdown preview: Auto (820–1200 px), Full Width, or Custom."
+// in the language the app shows.
+//
+// Description of the markdown.previewWidthMode setting.
+func SettingMarkdownPreviewWidthModeHint() string {
+	return In(i18n.Locale()).SettingMarkdownPreviewWidthModeHint()
+}
+
+// SettingMarkdownPreviewWidthModeHint says "Content width for fullscreen Markdown preview: Auto (820–1200 px), Full Width, or Custom."
+// in the language of msgs.
+//
+// Description of the markdown.previewWidthMode setting.
+func (msgs Messages) SettingMarkdownPreviewWidthModeHint() string {
+	return Catalog.Format(msgs.locale, "settingMarkdownPreviewWidthModeHint", nil)
+}
+
+// SettingMarkdownPreviewWidth says "Markdown Custom Preview Width"
+// in the language the app shows.
+//
+// Name of the markdown.previewWidth setting.
+func SettingMarkdownPreviewWidth() string { return In(i18n.Locale()).SettingMarkdownPreviewWidth() }
+
+// SettingMarkdownPreviewWidth says "Markdown Custom Preview Width"
+// in the language of msgs.
+//
+// Name of the markdown.previewWidth setting.
+func (msgs Messages) SettingMarkdownPreviewWidth() string {
+	return Catalog.Format(msgs.locale, "settingMarkdownPreviewWidth", nil)
+}
+
+// SettingMarkdownPreviewWidthHint says "Maximum content width in pixels when Markdown preview width is set to Custom (560–2400 px)."
+// in the language the app shows.
+//
+// Description of the markdown.previewWidth setting.
+func SettingMarkdownPreviewWidthHint() string {
+	return In(i18n.Locale()).SettingMarkdownPreviewWidthHint()
+}
+
+// SettingMarkdownPreviewWidthHint says "Maximum content width in pixels when Markdown preview width is set to Custom (560–2400 px)."
+// in the language of msgs.
+//
+// Description of the markdown.previewWidth setting.
+func (msgs Messages) SettingMarkdownPreviewWidthHint() string {
+	return Catalog.Format(msgs.locale, "settingMarkdownPreviewWidthHint", nil)
+}
+
+// SettingMarkdownWidthAuto says "Auto"
+// in the language the app shows.
+//
+// Option label for responsive automatic Markdown preview width.
+func SettingMarkdownWidthAuto() string { return In(i18n.Locale()).SettingMarkdownWidthAuto() }
+
+// SettingMarkdownWidthAuto says "Auto"
+// in the language of msgs.
+//
+// Option label for responsive automatic Markdown preview width.
+func (msgs Messages) SettingMarkdownWidthAuto() string {
+	return Catalog.Format(msgs.locale, "settingMarkdownWidthAuto", nil)
+}
+
+// SettingMarkdownWidthFull says "Full Width"
+// in the language the app shows.
+//
+// Option label for full-width Markdown preview.
+func SettingMarkdownWidthFull() string { return In(i18n.Locale()).SettingMarkdownWidthFull() }
+
+// SettingMarkdownWidthFull says "Full Width"
+// in the language of msgs.
+//
+// Option label for full-width Markdown preview.
+func (msgs Messages) SettingMarkdownWidthFull() string {
+	return Catalog.Format(msgs.locale, "settingMarkdownWidthFull", nil)
+}
+
+// SettingMarkdownWidthCustom says "Custom"
+// in the language the app shows.
+//
+// Option label for custom fixed maximum Markdown preview width.
+func SettingMarkdownWidthCustom() string { return In(i18n.Locale()).SettingMarkdownWidthCustom() }
+
+// SettingMarkdownWidthCustom says "Custom"
+// in the language of msgs.
+//
+// Option label for custom fixed maximum Markdown preview width.
+func (msgs Messages) SettingMarkdownWidthCustom() string {
+	return Catalog.Format(msgs.locale, "settingMarkdownWidthCustom", nil)
+}

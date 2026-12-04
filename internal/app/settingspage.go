@@ -61,7 +61,7 @@ func categoryOf(key string) settingsCategory {
 		return catProxy
 	}
 	switch strings.SplitN(key, ".", 2)[0] {
-	case "editor":
+	case "editor", "markdown":
 		return catEditor
 	case "files":
 		return catFiles
@@ -137,6 +137,9 @@ var settingTexts = map[string][2]func() string{
 	"editor.mouseWheelZoom":         {locales.SettingEditorMouseWheelZoom, locales.SettingEditorMouseWheelZoomHint},
 	"editor.formatOnSave":           {locales.SettingEditorFormatOnSave, locales.SettingEditorFormatOnSaveHint},
 	"editor.builtinSnippets":        {locales.SettingEditorBuiltinSnippets, locales.SettingEditorBuiltinSnippetsHint},
+	"markdown.openMode":             {locales.SettingMarkdownOpenMode, locales.SettingMarkdownOpenModeHint},
+	"markdown.previewWidthMode":     {locales.SettingMarkdownPreviewWidthMode, locales.SettingMarkdownPreviewWidthModeHint},
+	"markdown.previewWidth":         {locales.SettingMarkdownPreviewWidth, locales.SettingMarkdownPreviewWidthHint},
 	"format.formatters":             {locales.SettingFormatFormatters, locales.SettingFormatFormattersHint},
 	"format.default":                {locales.SettingFormatDefault, locales.SettingFormatDefaultHint},
 	"files.encoding":                {locales.SettingFilesEncoding, locales.SettingFilesEncodingHint},
@@ -243,6 +246,18 @@ func enumLabel(key, value string) string {
 		return locales.SettingEditorCursorBlock()
 	case "editor.cursorShape=underline":
 		return locales.SettingEditorCursorUnderline()
+	case "markdown.openMode=edit":
+		return locales.ActionMarkdownEdit()
+	case "markdown.openMode=preview":
+		return locales.ActionMarkdownPreview()
+	case "markdown.openMode=split":
+		return locales.ActionMarkdownSplit()
+	case "markdown.previewWidthMode=auto":
+		return locales.SettingMarkdownWidthAuto()
+	case "markdown.previewWidthMode=full":
+		return locales.SettingMarkdownWidthFull()
+	case "markdown.previewWidthMode=custom":
+		return locales.SettingMarkdownWidthCustom()
 	case "git.updateMethod=merge":
 		return locales.SettingGitUpdateMerge()
 	case "git.updateMethod=rebase":
@@ -860,6 +875,19 @@ func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.K
 			}
 		})
 		return
+	case "markdown.previewWidth":
+		disabled := normalizeMarkdownPreviewWidthMode(s.MarkdownPreviewWidthMode) != settings.MarkdownPreviewWidthCustom
+		ui.Row(c.Key("ctl")).AlignItems(ui.Center).Gap(theme.Space6).Children(func() {
+			w.numberControlStyled(c.Key("num"), k,
+				settings.MinMarkdownPreviewWidth,
+				settings.MaxMarkdownPreviewWidth,
+				settings.StepMarkdownPreviewWidth,
+				theme.MarkdownWidthInputWidth,
+				disabled,
+			)
+			ui.Text(c, locales.MarkdownWidthUnitPx()).FontSize(theme.FontSmall).TextColor(p.Text3).SingleLine()
+		})
+		return
 	}
 	if b := boolSetting(s, k.Key); b != nil {
 		ui.Switch(c.Key("ctl"), b).Label(settingName(k.Key)).Cursor(ui.CursorPointer)
@@ -1086,6 +1114,10 @@ func selectControlWidth(c *ui.Context, p *theme.Palette, width float32, label st
 
 // numberControl is the input of a number setting, between lo and hi.
 func (w *Workbench) numberControl(c *ui.Context, k settings.KeyInfo, lo, hi, step float64) {
+	w.numberControlStyled(c, k, lo, hi, step, theme.SettingControl, false)
+}
+
+func (w *Workbench) numberControlStyled(c *ui.Context, k settings.KeyInfo, lo, hi, step float64, width float32, disabled bool) {
 	pg := &w.page
 	cur := numberSetting(&w.set, k.Key)
 	v := pg.nums[k.Key]
@@ -1096,8 +1128,11 @@ func (w *Workbench) numberControl(c *ui.Context, k settings.KeyInfo, lo, hi, ste
 	if seen, ok := pg.seen[k.Key]; !ok || seen != cur {
 		*v, pg.seen[k.Key] = cur, cur
 	}
-	ui.NumberInput(c, v, lo, hi, step).Width(theme.SettingControl).Label(settingName(k.Key))
-	if *v != cur {
+	in := ui.NumberInput(c, v, lo, hi, step).Width(width).Label(settingName(k.Key))
+	if disabled {
+		in.Disabled(true).Cursor(ui.CursorDefault)
+	}
+	if !disabled && *v != cur {
 		setNumberSetting(&w.set, k.Key, *v)
 		pg.seen[k.Key] = numberSetting(&w.set, k.Key)
 	}
@@ -1185,6 +1220,10 @@ func stringSetting(s *settings.Settings, key string) *string {
 		return &s.EditorRenderWhitespace
 	case "editor.cursorShape":
 		return &s.EditorCursorShape
+	case "markdown.openMode":
+		return &s.MarkdownOpenMode
+	case "markdown.previewWidthMode":
+		return &s.MarkdownPreviewWidthMode
 	case "files.encoding":
 		return &s.FilesEncoding
 	case "files.eol":
@@ -1227,6 +1266,8 @@ func numberRange(key string) (lo, hi, step float64, ok bool) {
 		return 8, 40, 1, true
 	case "editor.tabSize":
 		return 1, 16, 1, true
+	case "markdown.previewWidth":
+		return settings.MinMarkdownPreviewWidth, settings.MaxMarkdownPreviewWidth, settings.StepMarkdownPreviewWidth, true
 	case "files.autoSaveDelay":
 		return 100, 60000, 100, true
 	case "git.autofetchPeriod":
@@ -1247,6 +1288,8 @@ func numberSetting(s *settings.Settings, key string) float64 {
 		return float64(s.EditorTabSize)
 	case "editor.wordWrapColumn":
 		return float64(s.EditorWordWrapColumn)
+	case "markdown.previewWidth":
+		return float64(clampMarkdownPreviewWidth(s.MarkdownPreviewWidth))
 	case "files.autoSaveDelay":
 		return float64(s.FilesAutoSaveDelay)
 	case "git.autofetchPeriod":
@@ -1267,6 +1310,8 @@ func setNumberSetting(s *settings.Settings, key string, v float64) {
 		s.EditorTabSize = int(v)
 	case "editor.wordWrapColumn":
 		s.EditorWordWrapColumn = int(v)
+	case "markdown.previewWidth":
+		s.MarkdownPreviewWidth = clampMarkdownPreviewWidth(int(v))
 	case "files.autoSaveDelay":
 		s.FilesAutoSaveDelay = int(v)
 	case "git.autofetchPeriod":

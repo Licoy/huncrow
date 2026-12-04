@@ -12,7 +12,9 @@ import (
 	mygomd "github.com/egoist/mygo/ui/markdown"
 	"github.com/egoist/mygo/ui/markdown/parser"
 
+	"github.com/Licoy/huncrow/internal/icons"
 	mdpkg "github.com/Licoy/huncrow/internal/markdown"
+	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -25,6 +27,154 @@ const (
 	mdModeSplit
 	mdModePreview
 )
+
+var markdownPreviewWidthModes = [...]string{
+	settings.MarkdownPreviewWidthAuto,
+	settings.MarkdownPreviewWidthFull,
+	settings.MarkdownPreviewWidthCustom,
+}
+
+type mdWidthPopoverState struct {
+	open      bool
+	dragging  bool
+	dirty     bool
+	modeIdx   int
+	seenMode  string
+	sliderVal float64
+	inputVal  float64
+	seenWidth int
+}
+
+// defaultMarkdownOpenMode maps the markdown.openMode setting to a markdownMode.
+func defaultMarkdownOpenMode(setting string) markdownMode {
+	switch setting {
+	case settings.MarkdownOpenModePreview:
+		return mdModePreview
+	case settings.MarkdownOpenModeSplit:
+		return mdModeSplit
+	default:
+		return mdModeEdit
+	}
+}
+
+func (w *Workbench) initialMarkdownMode(path string) markdownMode {
+	if !mdpkg.IsMarkdownPath(path) {
+		return mdModeEdit
+	}
+	return defaultMarkdownOpenMode(w.set.MarkdownOpenMode)
+}
+
+func markdownModeName(mode markdownMode) string {
+	switch mode {
+	case mdModePreview:
+		return settings.MarkdownOpenModePreview
+	case mdModeSplit:
+		return settings.MarkdownOpenModeSplit
+	default:
+		return ""
+	}
+}
+
+func parseMarkdownModeForPath(path, name string) markdownMode {
+	if !mdpkg.IsMarkdownPath(path) {
+		return mdModeEdit
+	}
+	return defaultMarkdownOpenMode(name)
+}
+
+// ensureMarkdownSourceVisible switches t out of fullscreen preview so source
+// editing or caret positioning is visible, while keeping split preview intact.
+func ensureMarkdownSourceVisible(t *docTab) {
+	if t != nil && t.mdMode == mdModePreview {
+		t.mdMode = mdModeEdit
+	}
+}
+
+func normalizeMarkdownPreviewWidthMode(mode string) string {
+	switch mode {
+	case settings.MarkdownPreviewWidthFull, settings.MarkdownPreviewWidthCustom:
+		return mode
+	default:
+		return settings.MarkdownPreviewWidthAuto
+	}
+}
+
+func markdownPreviewWidthModeIndex(mode string) int {
+	switch normalizeMarkdownPreviewWidthMode(mode) {
+	case settings.MarkdownPreviewWidthFull:
+		return 1
+	case settings.MarkdownPreviewWidthCustom:
+		return 2
+	default:
+		return 0
+	}
+}
+
+func clampMarkdownPreviewWidth(width int) int {
+	if width <= 0 {
+		return settings.DefaultMarkdownPreviewWidth
+	}
+	return min(max(width, settings.MinMarkdownPreviewWidth), settings.MaxMarkdownPreviewWidth)
+}
+
+// resolveMarkdownPreviewMaxWidth returns the maximum content width in DIPs
+// for fullscreen Markdown preview, or 0 for full-width layout.
+func resolveMarkdownPreviewMaxWidth(mode string, customWidth int, paneWidth float32) float32 {
+	switch normalizeMarkdownPreviewWidthMode(mode) {
+	case settings.MarkdownPreviewWidthFull:
+		return 0
+	case settings.MarkdownPreviewWidthCustom:
+		return float32(clampMarkdownPreviewWidth(customWidth))
+	default:
+		avail := paneWidth - 2*theme.MarkdownPadX - theme.ScrollbarGutter
+		if avail <= 0 {
+			return theme.MarkdownMaxWidth
+		}
+		return min(max(avail*theme.MarkdownAutoWidthRatio, theme.MarkdownMaxWidth), theme.MarkdownAutoMaxWidth)
+	}
+}
+
+func (w *Workbench) bumpMarkdownPreviewWidth() {
+	w.mdWidthVer++
+	if w.win != nil {
+		w.win.Invalidate()
+	}
+}
+
+func (w *Workbench) setMarkdownPreviewWidthMode(mode string) {
+	next := normalizeMarkdownPreviewWidthMode(mode)
+	if w.set.MarkdownPreviewWidthMode == next {
+		return
+	}
+	w.set.MarkdownPreviewWidthMode = next
+	if next == settings.MarkdownPreviewWidthCustom {
+		w.set.MarkdownPreviewWidth = clampMarkdownPreviewWidth(w.set.MarkdownPreviewWidth)
+	}
+	w.bumpMarkdownPreviewWidth()
+	w.commitSettings()
+}
+
+func (w *Workbench) setMarkdownPreviewWidth(width int, commit bool) {
+	next := clampMarkdownPreviewWidth(width)
+	if w.set.MarkdownPreviewWidth != next {
+		w.set.MarkdownPreviewWidth = next
+		w.bumpMarkdownPreviewWidth()
+	}
+	if commit {
+		w.commitSettings()
+	}
+}
+
+func markdownWidthSummary(mode string, width int) string {
+	switch normalizeMarkdownPreviewWidthMode(mode) {
+	case settings.MarkdownPreviewWidthFull:
+		return locales.SettingMarkdownWidthFull()
+	case settings.MarkdownPreviewWidthCustom:
+		return strconv.Itoa(clampMarkdownPreviewWidth(width)) + " " + locales.MarkdownWidthUnitPx()
+	default:
+		return locales.SettingMarkdownWidthAuto()
+	}
+}
 
 // isMarkdownTab reports whether t can use Markdown preview (by file extension
 // or by manually selecting the Markdown language mode).
@@ -50,6 +200,7 @@ func (w *Workbench) setMarkdownMode(t *docTab, mode markdownMode) {
 		t.mdMode = mode
 		t.mdSyncInit = false
 		t.mdSyncSuppress = false
+		t.mdLastAutoPaneW = 0
 	}
 }
 
@@ -364,17 +515,42 @@ func (w *Workbench) markdownSplitView(c *ui.Context, p *theme.Palette, t *docTab
 }
 
 // markdownPreviewPane renders the scrollable native MyGo Markdown view for t.
-// In fullscreen mode it centers the content within a comfortable reading width.
+// In fullscreen mode it applies the configured preview width policy (auto, full,
+// or custom) while keeping the Markdown view subtree identity stable.
 func (w *Workbench) markdownPreviewPane(c *ui.Context, p *theme.Palette, t *docTab, fullscreen bool) {
 	appliedAnchor, appliedVer := t.mdAnchor, t.mdAnchorVer
 	opts := w.markdownOptions(p, t)
 	src := t.st.Buffer.String()
-	ui.Scroll(c.Key("md-scroll-"+strconv.Itoa(t.id))).TrackScroll(&t.mdScroll).
-		Grow(1).MinHeight(0).MinWidth(0).Padding(0, theme.ScrollbarGutter, 0, 0).Background(p.Base).Children(func() {
+	scroll := ui.Scroll(c.Key("md-scroll-"+strconv.Itoa(t.id))).Bind(&t.mdScrollHandle).TrackScroll(&t.mdScroll).
+		Grow(1).MinHeight(0).MinWidth(0).Padding(0, theme.ScrollbarGutter, 0, 0).Background(p.Base)
+	scroll.Children(func() {
 		if fullscreen {
+			paneW := t.mdScrollHandle.Bounds(c).W
+			mode := normalizeMarkdownPreviewWidthMode(w.set.MarkdownPreviewWidthMode)
+			if mode == settings.MarkdownPreviewWidthAuto {
+				if paneW <= 0 && t.mdLastAutoPaneW == 0 {
+					t.mdLastAutoPaneW = -1
+					c.Services().Invalidate()
+				} else if paneW > 0 {
+					if t.mdLastAutoPaneW > 0 && math.Abs(float64(paneW-t.mdLastAutoPaneW)) > 0.5 {
+						prevMax := resolveMarkdownPreviewMaxWidth(mode, w.set.MarkdownPreviewWidth, t.mdLastAutoPaneW)
+						nextMax := resolveMarkdownPreviewMaxWidth(mode, w.set.MarkdownPreviewWidth, paneW)
+						if math.Abs(float64(nextMax-prevMax)) > 0.5 {
+							w.mdWidthVer++
+							c.Services().Invalidate()
+						}
+					}
+					t.mdLastAutoPaneW = paneW
+				}
+			}
+			maxW := resolveMarkdownPreviewMaxWidth(mode, w.set.MarkdownPreviewWidth, paneW)
 			ui.Column(c).WidthPercent(100).AlignItems(ui.Center).
 				Padding(theme.MarkdownPadY, theme.MarkdownPadX).Children(func() {
-				ui.Column(c).WidthPercent(100).MaxWidth(theme.MarkdownMaxWidth).AlignItems(ui.Stretch).Children(func() {
+				content := ui.Column(c).WidthPercent(100).AlignItems(ui.Stretch)
+				if maxW > 0 {
+					content.MaxWidth(maxW)
+				}
+				content.Children(func() {
 					mygomd.View(c.Key("md-view-"+strconv.Itoa(t.id)), src, opts)
 				})
 			})
@@ -391,5 +567,170 @@ func (w *Workbench) markdownPreviewPane(c *ui.Context, p *theme.Palette, t *docT
 		if t.mdSyncSuppress {
 			c.Services().Invalidate()
 		}
+	}
+}
+
+func (w *Workbench) closeMarkdownWidthPopover(gi int) {
+	if gi < 0 || gi >= len(w.mdWidthPop) {
+		return
+	}
+	st := &w.mdWidthPop[gi]
+	st.open = false
+	st.dragging = false
+	if st.dirty {
+		st.dirty = false
+		w.commitSettings()
+	}
+}
+
+func (w *Workbench) markdownWidthButton(c *ui.Context, p *theme.Palette, gi int) {
+	gs := strconv.Itoa(gi)
+	st := &w.mdWidthPop[gi]
+	curMode := normalizeMarkdownPreviewWidthMode(w.set.MarkdownPreviewWidthMode)
+	curWidth := clampMarkdownPreviewWidth(w.set.MarkdownPreviewWidth)
+	summary := markdownWidthSummary(curMode, curWidth)
+	anchor := IconButton{
+		Icon:    icons.WidthAdjust,
+		Label:   locales.ActionMarkdownPreviewWidth(),
+		Tooltip: locales.ActionMarkdownPreviewWidth() + " (" + summary + ")",
+		On:      st.open,
+	}.Build(c.Key("md-width-btn-" + gs)).OnClick(func() {
+		w.setActiveGroup(gi)
+		nextOpen := !st.open
+		if nextOpen {
+			w.closeMarkdownWidthPopover(1 - gi)
+			st.seenMode = ""
+			st.seenWidth = 0
+		}
+		st.open = nextOpen
+		if !nextOpen {
+			w.closeMarkdownWidthPopover(gi)
+		}
+	})
+	w.markdownWidthPopover(c.Key("md-width-popover-"+gs), p, anchor, st)
+	if !st.open {
+		st.dragging = false
+		if st.dirty {
+			st.dirty = false
+			w.commitSettings()
+		}
+	}
+}
+
+func (w *Workbench) markdownWidthPopover(c *ui.Context, p *theme.Palette, anchor ui.Element, st *mdWidthPopoverState) {
+	ui.PopoverBase(c, anchor, &st.open, func(panel ui.Element) {
+		winW, _ := c.Size()
+		panelW := theme.MarkdownWidthPopoverWidth
+		if winW > 2*theme.Space8 {
+			panelW = min(panelW, winW-2*theme.Space8)
+		}
+		theme.ShadowPopover.On(panel, p).
+			AttachTo(anchor, ui.AnchorBottomEnd, ui.AnchorTopEnd).
+			Width(panelW).Margin(theme.Space4, 0, 0, 0).
+			Column().Padding(theme.Space12).Gap(theme.Space10).AlignItems(ui.Stretch).
+			Radius(theme.RadiusL).Background(p.Elev).Border(theme.Hairline, p.Line).
+			Label(locales.ActionMarkdownPreviewWidth())
+		panel.Children(func() {
+			w.markdownWidthPopoverContent(c, p, st)
+		})
+	})
+}
+
+func (w *Workbench) markdownWidthPopoverContent(c *ui.Context, p *theme.Palette, st *mdWidthPopoverState) {
+	curMode := normalizeMarkdownPreviewWidthMode(w.set.MarkdownPreviewWidthMode)
+	curWidth := clampMarkdownPreviewWidth(w.set.MarkdownPreviewWidth)
+	if st.seenMode != curMode {
+		st.modeIdx = markdownPreviewWidthModeIndex(curMode)
+		st.seenMode = curMode
+	}
+	if !st.dragging && st.seenWidth != curWidth {
+		st.sliderVal = float64(curWidth)
+		st.inputVal = float64(curWidth)
+		st.seenWidth = curWidth
+	}
+	ui.Row(c).AlignItems(ui.Center).Gap(theme.Space8).Children(func() {
+		ui.Text(c, locales.ActionMarkdownPreviewWidth()).
+			FontSize(theme.FontSmall).FontWeight(theme.WeightSemibold).TextColor(p.Text).SingleLine()
+		ui.Spacer(c)
+		ui.Text(c, markdownWidthSummary(curMode, curWidth)).
+			FontSize(theme.FontCaption).TextColor(p.Text3).SingleLine()
+	})
+	Pills(c.Key("mode"), locales.ActionMarkdownPreviewWidth(), &st.modeIdx, []Pill{
+		{Text: locales.SettingMarkdownWidthAuto()},
+		{Text: locales.SettingMarkdownWidthFull()},
+		{Text: locales.SettingMarkdownWidthCustom()},
+	}).AlignSelf(ui.Start).OnChange(func() {
+		if st.modeIdx >= 0 && st.modeIdx < len(markdownPreviewWidthModes) {
+			next := markdownPreviewWidthModes[st.modeIdx]
+			st.seenMode = next
+			st.dirty = false
+			w.setMarkdownPreviewWidthMode(next)
+		}
+	})
+	switch curMode {
+	case settings.MarkdownPreviewWidthAuto:
+		ui.Text(c, locales.MarkdownWidthAutoHint()).FontSize(theme.FontCaption).TextColor(p.Text3)
+	case settings.MarkdownPreviewWidthFull:
+		ui.Text(c, locales.MarkdownWidthFullHint()).FontSize(theme.FontCaption).TextColor(p.Text3)
+	case settings.MarkdownPreviewWidthCustom:
+		slider := ui.Slider(c.Key("slider"), &st.sliderVal,
+			float64(settings.MinMarkdownPreviewWidth),
+			float64(settings.MaxMarkdownPreviewWidth)).
+			Step(float64(settings.StepMarkdownPreviewWidth)).
+			AlignSelf(ui.Stretch).Cursor(ui.CursorPointer).
+			Label(locales.SettingMarkdownPreviewWidth())
+		btn, pressed := slider.PressedButton()
+		dragging := pressed && btn == 0
+		slider.OnChange(func() {
+			next := clampMarkdownPreviewWidth(int(math.Round(st.sliderVal)))
+			st.sliderVal = float64(next)
+			st.inputVal = float64(next)
+			st.seenWidth = next
+			if st.dragging {
+				if w.set.MarkdownPreviewWidth != next {
+					st.dirty = true
+					w.setMarkdownPreviewWidth(next, false)
+				}
+				return
+			}
+			st.dirty = false
+			w.setMarkdownPreviewWidth(next, true)
+		})
+		wasDragging := st.dragging
+		st.dragging = dragging
+		if wasDragging && !dragging && st.dirty {
+			st.dirty = false
+			w.commitSettings()
+		}
+		ui.Row(c).AlignItems(ui.Center).Gap(theme.Space6).Children(func() {
+			ui.NumberInput(c.Key("input"), &st.inputVal,
+				float64(settings.MinMarkdownPreviewWidth),
+				float64(settings.MaxMarkdownPreviewWidth),
+				float64(settings.StepMarkdownPreviewWidth)).
+				Width(theme.MarkdownWidthInputWidth).
+				Label(locales.SettingMarkdownPreviewWidth()).
+				OnChange(func() {
+					next := clampMarkdownPreviewWidth(int(math.Round(st.inputVal)))
+					st.inputVal = float64(next)
+					st.sliderVal = float64(next)
+					st.seenWidth = next
+					st.dirty = false
+					w.setMarkdownPreviewWidth(next, true)
+				})
+			ui.Text(c, locales.MarkdownWidthUnitPx()).FontSize(theme.FontSmall).TextColor(p.Text3).SingleLine()
+			ui.Spacer(c)
+			IconButton{
+				Icon:     icons.Discard,
+				Label:    locales.ActionMarkdownPreviewWidthReset(),
+				Disabled: curWidth == settings.DefaultMarkdownPreviewWidth,
+			}.Build(c.Key("reset")).OnClick(func() {
+				def := settings.DefaultMarkdownPreviewWidth
+				st.inputVal = float64(def)
+				st.sliderVal = float64(def)
+				st.seenWidth = def
+				st.dirty = false
+				w.setMarkdownPreviewWidth(def, true)
+			})
+		})
 	}
 }

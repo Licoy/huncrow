@@ -269,8 +269,10 @@ type Workbench struct {
 	minimapPreview   *minimapPreviewSpec
 	minimapPreviewSt *editor.State
 
-	// Markdown split preview ratio and cached theme.
+	// Markdown split preview ratio, width popover state, and cached theme.
 	mdSplitPct    float32
+	mdWidthPop    [2]mdWidthPopoverState
+	mdWidthVer    uint64
 	mdThemeDark   bool
 	mdThemeFont   string
 	mdThemeSize   float32

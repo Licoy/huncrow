@@ -97,6 +97,7 @@ var (
 	FontFamily  = load("type")
 	Preview     = load("eye")
 	Code        = load("code-xml")
+	WidthAdjust = load("move-horizontal")
 	Indent      = load("list-indent-increase")
 	Newline     = load("corner-down-left")
 	Save        = load("save")

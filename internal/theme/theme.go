@@ -456,23 +456,27 @@ const (
 	TabBarPadY  float32 = 6
 
 	// Markdown preview reading container and split defaults.
-	MarkdownMaxWidth       float32 = 820
-	MarkdownPadX           float32 = 32
-	MarkdownPadY           float32 = 24
-	MarkdownSplitDefault   float32 = 50
-	MarkdownLineHeight     float32 = 1.6
-	MarkdownCodeLineHeight float32 = 1.45
-	MarkdownCodeSize       float32 = 0.875
-	MarkdownBlockSpacing   float32 = 0.85
-	MarkdownItemSpacing    float32 = 0.3
-	MarkdownListIndent     float32 = 1.6
-	MarkdownQuoteBarWidth  float32 = 3
-	MarkdownCodeBlockPad   float32 = 0.85
-	MarkdownTablePadX      float32 = 0.65
-	MarkdownTablePadY      float32 = 0.45
-	MarkdownTableMaxCol    float32 = 24
-	MermaidFontSize        float32 = 14
-	MermaidMinScale        float32 = 0.6
+	MarkdownMaxWidth          float32 = 820
+	MarkdownAutoMaxWidth      float32 = 1200
+	MarkdownAutoWidthRatio    float32 = 0.78
+	MarkdownPadX              float32 = 32
+	MarkdownPadY              float32 = 24
+	MarkdownWidthPopoverWidth float32 = 288
+	MarkdownWidthInputWidth   float32 = 148
+	MarkdownSplitDefault      float32 = 50
+	MarkdownLineHeight        float32 = 1.6
+	MarkdownCodeLineHeight    float32 = 1.45
+	MarkdownCodeSize          float32 = 0.875
+	MarkdownBlockSpacing      float32 = 0.85
+	MarkdownItemSpacing       float32 = 0.3
+	MarkdownListIndent        float32 = 1.6
+	MarkdownQuoteBarWidth     float32 = 3
+	MarkdownCodeBlockPad      float32 = 0.85
+	MarkdownTablePadX         float32 = 0.65
+	MarkdownTablePadY         float32 = 0.45
+	MarkdownTableMaxCol       float32 = 24
+	MermaidFontSize           float32 = 14
+	MermaidMinScale           float32 = 0.6
 
 	// Overflow and status bar popup menus.
 	TabOverflowMenuWidth float32 = 300

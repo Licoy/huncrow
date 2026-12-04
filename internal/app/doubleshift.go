@@ -62,7 +62,9 @@ func (w *Workbench) hasModalOrOverlay() bool {
 		w.lsp.defPicker.open ||
 		w.lsp.codeActions.open ||
 		w.ai.comp.open ||
-		w.ai.history.open
+		w.ai.history.open ||
+		w.mdWidthPop[0].open ||
+		w.mdWidthPop[1].open
 }
 
 // observeWindowInput sees events before dispatch to track shortcut text, clean
