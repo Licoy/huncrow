@@ -100,7 +100,7 @@ func (m *Manager) supervise(s *server, run *serverRun) {
 	var lookupErr error
 	defer func() { m.finishRun(s, run, lookupErr) }()
 
-	executable, lookupErr := m.runtime.lookCommand(run.ctx, s.env, s.spec.Command)
+	executable, lookupErr := m.runtime.lookSpec(run.ctx, s.env, s.spec)
 	if lookupErr != nil {
 		return
 	}

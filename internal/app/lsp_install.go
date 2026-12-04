@@ -208,6 +208,23 @@ func (w *Workbench) lspDefaultCommand(defaults lsp.ServerSpec) []string {
 	return defaults.Command
 }
 
+func (w *Workbench) lspManagedCommand(name string) []string {
+	if s := w.lsp.install; s != nil {
+		return s.snapshot.commands[name]
+	}
+	return nil
+}
+
+func (w *Workbench) lspPresetCanManage(id string) bool {
+	if w.opts.UserData == "" {
+		return false
+	}
+	if s := w.lsp.install; s != nil && s.epoch != nil && s.epoch.installer != nil {
+		return s.epoch.installer.Handles(id)
+	}
+	return lspinstall.Handles(id)
+}
+
 func (w *Workbench) lspInstallActionsForName(name string) lspInstallAction {
 	if s := w.lsp.install; s != nil {
 		specs := w.lspSpecs()
@@ -225,9 +242,20 @@ func (w *Workbench) startLSPInstallAction(name string, action lspInstallAction) 
 	if w.shutDown || w.lspInstallActionsForName(name)&action == 0 {
 		return
 	}
+	w.runLSPInstallAction(name, action)
+}
+
+func (w *Workbench) runLSPInstallAction(name string, action lspInstallAction) {
 	s := w.lsp.install
+	if w.shutDown || s == nil || s.epoch == nil || s.epoch.installer == nil || s.jobs[name].action != 0 {
+		return
+	}
 	epoch, installer := s.epoch, s.epoch.installer
-	ctx, cancel := context.WithCancel(w.ctx)
+	baseCtx := w.ctx
+	if baseCtx == nil {
+		baseCtx = context.Background()
+	}
+	ctx, cancel := context.WithCancel(baseCtx)
 	stopEpochCancel := context.AfterFunc(epoch.ctx, cancel)
 	if s.jobs == nil {
 		s.jobs = make(map[string]lspInstallJob)

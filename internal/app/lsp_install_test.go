@@ -323,19 +323,225 @@ func testAppSpec(t *testing.T, specs []lsp.ServerSpec, name string) lsp.ServerSp
 }
 
 func TestLSPInstallSnapshotFollowsServerSettings(t *testing.T) {
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	state := &lspInstallState{epoch: &lspInstallEpoch{env: []string{"PATH="}, ctx: ctx, cancel: cancel}, refreshGen: 1}
-	w := &Workbench{ws: &workspace.Workspace{}, set: settings.Defaults(), lsp: lspState{install: state}}
-	w.set.LSPEnabled = false
-	old := cloneSettings(w.set)
-	w.set.LSPServers = map[string]settings.LSPServer{
-		"vue-language-server": {Command: []string{"vue-language-server", "--stdio"}},
+	for _, tc := range []struct {
+		name string
+		ws   *workspace.Workspace
+	}{
+		{"without workspace", nil},
+		{"with workspace", &workspace.Workspace{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			cancel()
+			state := &lspInstallState{epoch: &lspInstallEpoch{env: []string{"PATH="}, ctx: ctx, cancel: cancel}, refreshGen: 1}
+			w := &Workbench{ws: tc.ws, set: settings.Defaults(), lsp: lspState{install: state}}
+			w.set.LSPEnabled = false
+			old := cloneSettings(w.set)
+			w.set.LSPServers = map[string]settings.LSPServer{
+				"vue-language-server": {Command: []string{"vue-language-server", "--stdio"}},
+			}
+			w.settingsChanged(old, w.set)
+			state.epoch.workers.Wait()
+			if state.refreshGen != 2 {
+				t.Fatalf("server settings change did not refresh the install snapshot: generation=%d", state.refreshGen)
+			}
+		})
 	}
-	w.settingsChanged(old, w.set)
+}
+
+func TestLSPFormProbeManagedPreset(t *testing.T) {
+	winPresets := lsp.Presets("windows")
+	i := slices.IndexFunc(winPresets, func(preset lsp.Preset) bool { return preset.ID == "vue-language-server" })
+	if i < 0 {
+		t.Fatal("missing windows vue preset")
+	}
+	preset := winPresets[i]
+	managed := []string{"/managed/node", "/managed/vue-language-server.js", "--stdio"}
+	w := &Workbench{
+		set:  settings.Defaults(),
+		goos: "windows",
+		lsp: lspState{install: &lspInstallState{snapshot: lspInstallSnapshot{
+			commands: map[string][]string{preset.Name: managed},
+		}}},
+	}
+
+	// Editing an installed preset probes the managed command without ProbeCommand.
+	form := &lspServerForm{
+		oldName: preset.Name,
+		draft:   newLSPPresetDraft(preset),
+		presets: winPresets,
+	}
+	spec, message := form.commandToCheck(form.defaultCommandFor(w))
+	if message != "" || !slices.Equal(spec.Command, managed) || len(spec.ProbeCommand) != 0 {
+		t.Fatalf("managed preset probe spec = %+v, message=%q", spec, message)
+	}
+
+	// Renaming invalidates testInput and stops using the managed command.
+	before := form.testInput(w)
+	form.draft.name = "custom-vue"
+	after := form.testInput(w)
+	if before == after {
+		t.Fatal("renaming a preset did not invalidate probe input")
+	}
+	spec, message = form.commandToCheck(form.defaultCommandFor(w))
+	if message != "" || !slices.Equal(spec.Command, preset.Command) {
+		t.Fatalf("renamed preset probe spec = %+v, message=%q", spec, message)
+	}
+
+	// Editing a preset with a modified command keeps the user's command.
+	form.draft.name = preset.Name
+	form.draft.command = "custom-vue --stdio"
+	spec, message = form.commandToCheck(form.defaultCommandFor(w))
+	if message != "" || !slices.Equal(spec.Command, []string{"custom-vue", "--stdio"}) || len(spec.ProbeCommand) != 0 {
+		t.Fatalf("modified preset probe spec = %+v, message=%q", spec, message)
+	}
+
+	// An unmanaged Windows preset keeps ProbeCommand and InstallHint for probing.
+	w.lsp.install = nil
+	form.draft = newLSPPresetDraft(preset)
+	spec, message = form.commandToCheck(form.defaultCommandFor(w))
+	if message != "" || !slices.Equal(spec.Command, preset.Command) ||
+		!slices.Equal(spec.ProbeCommand, []string{"vue-language-server.cmd", "--stdio"}) ||
+		spec.InstallHint != preset.InstallHint {
+		t.Fatalf("unmanaged windows preset probe spec = %+v, message=%q", spec, message)
+	}
+}
+
+func TestLSPDeleteManagedPresetUninstallsPackage(t *testing.T) {
+	userData := t.TempDir()
+	lspRoot := filepath.Join(userData, "lsp")
+	binDir := t.TempDir()
+	nodeName := "node"
+	if runtime.GOOS == "windows" {
+		nodeName = "node.exe"
+	}
+	nodePath := filepath.Join(binDir, nodeName)
+	if err := os.WriteFile(nodePath, []byte("#!/bin/sh\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	const presetName = "vue-language-server"
+	const version = "3.3.14"
+	versionDir := filepath.Join(lspRoot, presetName, version)
+	entryPath := filepath.Join(versionDir, "node_modules", "@vue", "language-server", "bin", "vue-language-server.js")
+	if err := os.MkdirAll(filepath.Dir(entryPath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(entryPath, []byte("console.log('fixture')\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	managedCmd := []string{nodePath, entryPath, "--stdio"}
+	stateData, err := json.Marshal(map[string]any{
+		presetName: map[string]any{
+			"version": version,
+			"command": managedCmd,
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(lspRoot, "state.json"), stateData, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	env := []string{"PATH=" + binDir}
+	installer := lspinstall.New(lspinstall.Options{Root: lspRoot, Env: env})
+	if _, ok := installer.Installed(presetName); !ok {
+		t.Fatal("fixture managed installation was not recognized as installed")
+	}
+
+	presets := lsp.Presets(runtime.GOOS)
+	i := slices.IndexFunc(presets, func(preset lsp.Preset) bool { return preset.ID == presetName })
+	if i < 0 {
+		t.Fatal("missing vue preset")
+	}
+	preset := presets[i]
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	state := &lspInstallState{
+		epoch: &lspInstallEpoch{env: env, ctx: ctx, cancel: cancel, installer: installer},
+		snapshot: lspInstallSnapshot{
+			servers: map[string]lspInstallServer{
+				presetName: {installed: lspinstall.Installed{Version: version, Command: managedCmd}},
+			},
+			commands: map[string][]string{presetName: managedCmd},
+		},
+	}
+	updates := make(chan func(), 16)
+	w := &Workbench{
+		ctx:      ctx,
+		goos:     runtime.GOOS,
+		opts:     Options{UserData: userData},
+		set:      settings.Defaults(),
+		lsp:      lspState{install: state},
+		updateFn: func(fn func()) { updates <- fn },
+	}
+	w.set.LSPServers = map[string]settings.LSPServer{
+		presetName: {
+			Command: preset.Command, Languages: preset.Languages,
+			FileTypes: slices.Sorted(maps.Keys(preset.FileTypes)),
+		},
+		"custom": {Command: []string{"custom-lsp"}, FileTypes: []string{".custom"}},
+	}
+	w.applied = cloneSettings(w.set)
+
+	w.confirmDeleteLSPServer("custom")
+	if w.ask == nil || w.ask.body != "" {
+		t.Fatalf("custom server delete prompt = %+v, want empty body", w.ask)
+	}
+	w.confirmDeleteLSPServer(presetName)
+	if w.ask == nil || w.ask.body != locales.LspServerDeleteManagedBody() {
+		t.Fatalf("managed preset delete prompt = %+v, want managed uninstall body", w.ask)
+	}
+
+	w.deleteLSPServer(presetName)
+	for len(state.jobs) > 0 {
+		(<-updates)()
+	}
 	state.epoch.workers.Wait()
-	if state.refreshGen != 2 {
-		t.Fatalf("server settings change did not refresh the install snapshot: generation=%d", state.refreshGen)
+	for len(updates) > 0 {
+		(<-updates)()
+	}
+
+	if _, exists := w.set.LSPServers[presetName]; exists {
+		t.Fatal("deleted preset remained in settings")
+	}
+	if _, ok := installer.Installed(presetName); ok {
+		t.Fatal("deleting managed preset left package installed in state.json")
+	}
+	if _, err := os.Stat(versionDir); !os.IsNotExist(err) {
+		t.Fatalf("version directory %s still exists after delete: %v", versionDir, err)
+	}
+}
+
+func TestLSPPresetCanManageAndLookupCommand(t *testing.T) {
+	w := &Workbench{}
+	if w.lspPresetCanManage("vue-language-server") {
+		t.Error("empty UserData must not advertise managed preset installation")
+	}
+	w.opts.UserData = t.TempDir()
+	if !w.lspPresetCanManage("vue-language-server") {
+		t.Error("vue-language-server should be manageable when UserData is configured")
+	}
+	if w.lspPresetCanManage("lua-language-server") {
+		t.Error("lua-language-server should not be reported as manageable")
+	}
+
+	winPresets := lsp.Presets("windows")
+	i := slices.IndexFunc(winPresets, func(preset lsp.Preset) bool { return preset.ID == "vue-language-server" })
+	if i < 0 {
+		t.Fatal("missing windows vue preset")
+	}
+	if got, want := lspPresetLookupCommand(winPresets[i]), []string{"vue-language-server.cmd", "--stdio"}; !slices.Equal(got, want) {
+		t.Errorf("windows preset lookup command = %q, want %q", got, want)
+	}
+	linuxPresets := lsp.Presets("linux")
+	i = slices.IndexFunc(linuxPresets, func(preset lsp.Preset) bool { return preset.ID == "vue-language-server" })
+	if i < 0 {
+		t.Fatal("missing linux vue preset")
+	}
+	if got, want := lspPresetLookupCommand(linuxPresets[i]), []string{"vue-language-server", "--stdio"}; !slices.Equal(got, want) {
+		t.Errorf("linux preset lookup command = %q, want %q", got, want)
 	}
 }
 

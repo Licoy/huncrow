@@ -194,6 +194,7 @@ func TestPresetsReturnIndependentData(t *testing.T) {
 	want := slices.Clone(Presets("windows"))
 	for i := range want {
 		want[i].Command = slices.Clone(want[i].Command)
+		want[i].ProbeCommand = slices.Clone(want[i].ProbeCommand)
 		want[i].Languages = slices.Clone(want[i].Languages)
 		want[i].RootMarkers = slices.Clone(want[i].RootMarkers)
 		want[i].FileTypes = maps.Clone(want[i].FileTypes)
@@ -204,6 +205,7 @@ func TestPresetsReturnIndependentData(t *testing.T) {
 	for i := range other {
 		other[i].Name = "mutated"
 		clear(other[i].Command)
+		clear(other[i].ProbeCommand)
 		clear(other[i].Languages)
 		clear(other[i].RootMarkers)
 		clear(other[i].FileTypes)

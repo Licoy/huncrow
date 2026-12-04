@@ -43,6 +43,15 @@ func (r serverRuntime) lookCommand(ctx context.Context, env, command []string) (
 	return lookCommand(env, command)
 }
 
+func (r serverRuntime) lookSpec(ctx context.Context, env []string, spec ServerSpec) (string, error) {
+	if len(spec.ProbeCommand) != 0 && r.wslDistro == "" {
+		if _, err := r.lookCommand(ctx, env, spec.ProbeCommand); err != nil {
+			return "", err
+		}
+	}
+	return r.lookCommand(ctx, env, spec.Command)
+}
+
 func (r serverRuntime) prepareCommand(ctx context.Context, launch serverLaunch) (*exec.Cmd, func(string) string, error) {
 	var effective []string
 	var mode string

@@ -8934,6 +8934,22 @@ func (msgs Messages) LspServerDeleteConfirm(name string) string {
 	return Catalog.Format(msgs.locale, "lspServerDeleteConfirm", map[string]any{"name": name})
 }
 
+// LspServerDeleteManagedBody says "This also uninstalls the version installed by Huncrow."
+// in the language the app shows.
+//
+// Detail text in the confirmation dialog when deleting a language server
+// installed by Huncrow.
+func LspServerDeleteManagedBody() string { return In(i18n.Locale()).LspServerDeleteManagedBody() }
+
+// LspServerDeleteManagedBody says "This also uninstalls the version installed by Huncrow."
+// in the language of msgs.
+//
+// Detail text in the confirmation dialog when deleting a language server
+// installed by Huncrow.
+func (msgs Messages) LspServerDeleteManagedBody() string {
+	return Catalog.Format(msgs.locale, "lspServerDeleteManagedBody", nil)
+}
+
 // LspServerModified says "Modified"
 // in the language the app shows.
 //
@@ -9120,6 +9136,24 @@ func LspPresetInstallNote(language string, name string) string {
 // command.
 func (msgs Messages) LspPresetInstallNote(language string, name string) string {
 	return Catalog.Format(msgs.locale, "lspPresetInstallNote", map[string]any{"language": language, "name": name})
+}
+
+// LspPresetManagedInstallNote says "{language} uses {name}. Save to install it from the list, or install it manually:"
+// in the language the app shows.
+//
+// Note at the top of the server form opened from a preset that Huncrow can
+// install.
+func LspPresetManagedInstallNote(language string, name string) string {
+	return In(i18n.Locale()).LspPresetManagedInstallNote(language, name)
+}
+
+// LspPresetManagedInstallNote says "{language} uses {name}. Save to install it from the list, or install it manually:"
+// in the language of msgs.
+//
+// Note at the top of the server form opened from a preset that Huncrow can
+// install.
+func (msgs Messages) LspPresetManagedInstallNote(language string, name string) string {
+	return Catalog.Format(msgs.locale, "lspPresetManagedInstallNote", map[string]any{"language": language, "name": name})
 }
 
 // LspPresetHomepageNote says "{language} uses {name}. See the website for installation instructions."

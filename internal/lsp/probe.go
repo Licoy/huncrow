@@ -85,7 +85,7 @@ func ProbeWithOptions(ctx context.Context, options ProbeOptions) (res ProbeResul
 	}
 	host := serverRuntimeFor(runtime.GOOS, root, env)
 	env = serverEnv(env, spec.Env)
-	executable, err := host.lookCommand(ctx, env, spec.Command)
+	executable, err := host.lookSpec(ctx, env, spec)
 	if err != nil {
 		return ProbeResult{}, probeError(ProbeNotFound, err)
 	}

@@ -9,13 +9,16 @@ import (
 // Preset describes a non-builtin language server that the user can install
 // and add to their settings. Synchronize shared access to the mutable fields.
 type Preset struct {
-	ID          string // Stable preset identifier.
-	Language    string // Display name of the language.
-	Name        string // Server key in lsp.servers.
-	Command     []string
-	Languages   []string
-	FileTypes   map[string]string
-	RootMarkers []string
+	ID       string // Stable preset identifier.
+	Language string // Display name of the language.
+	Name     string // Server key in lsp.servers.
+	Command  []string
+	// ProbeCommand detects availability on PATH when Command is a wrapper,
+	// such as a Windows cmd.exe batch shim. Empty means Command.
+	ProbeCommand []string
+	Languages    []string
+	FileTypes    map[string]string
+	RootMarkers  []string
 	// InitOptions may contain ${workspaceFolder}, which is replaced with the
 	// open workspace root when the server starts.
 	InitOptions json.RawMessage
@@ -59,6 +62,7 @@ func (entry presetEntry) forGOOS(goos string) Preset {
 		preset.InstallHint = entry.windows
 		if len(entry.windowsCommand) != 0 {
 			preset.Command = entry.windowsCommand
+			preset.ProbeCommand = presetBatchLauncher(entry.windowsCommand)
 		}
 	}
 	return preset
@@ -97,19 +101,14 @@ var presetIndex = func() map[string]presetEntry {
 	return index
 }()
 
-// presetByName returns the preset for goos and the command to probe for its
-// availability, which differs from Command on Windows batch wrappers. The
-// preset shares catalog storage and must not be mutated.
-func presetByName(name, goos string) (Preset, []string, bool) {
+// presetByName returns the preset for goos. The preset shares catalog storage
+// for slices other than ProbeCommand and must not be mutated.
+func presetByName(name, goos string) (Preset, bool) {
 	entry, ok := presetIndex[name]
 	if !ok {
-		return Preset{}, nil, false
+		return Preset{}, false
 	}
-	var probe []string
-	if goos == "windows" && len(entry.windowsCommand) != 0 {
-		probe = presetBatchLauncher(entry.windowsCommand)
-	}
-	return entry.forGOOS(goos), probe, true
+	return entry.forGOOS(goos), true
 }
 
 // Keep the catalog in Language order. Each call owns all slices and maps.

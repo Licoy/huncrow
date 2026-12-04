@@ -147,13 +147,13 @@ func Specs(user map[string]settings.LSPServer, goos string) []ServerSpec {
 // applyPresetDefaults recognizes a custom server that still uses the preset
 // catalog's command verbatim. Modified commands keep the user's settings.
 func applyPresetDefaults(spec *ServerSpec, goos string) {
-	preset, probe, ok := presetByName(spec.Name, goos)
+	preset, ok := presetByName(spec.Name, goos)
 	if !ok || spec.Source != SourceUser || !slices.Equal(spec.Command, preset.Command) {
 		return
 	}
 	spec.PresetDefault = true
 	spec.InstallHint = preset.InstallHint
-	spec.ProbeCommand = probe
+	spec.ProbeCommand = preset.ProbeCommand
 }
 
 // UseInstalled copies specs and applies installed commands to specs that use
@@ -165,6 +165,7 @@ func UseInstalled(specs []ServerSpec, installed map[string][]string) []ServerSpe
 		if command := installed[spec.Name]; len(command) != 0 && (spec.Source == SourcePath || spec.PresetDefault) {
 			spec.Command = slices.Clone(command)
 			spec.Source = SourceInstalled
+			spec.ProbeCommand = nil
 		}
 		result[i] = spec
 	}

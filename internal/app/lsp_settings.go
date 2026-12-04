@@ -459,9 +459,21 @@ func (w *Workbench) lspServerMenuEntries(spec lsp.ServerSpec, server lspInstallS
 }
 
 func (w *Workbench) confirmDeleteLSPServer(name string) {
+	var body string
+	if w.lspInstallActionsForName(name)&lspInstallRemove != 0 {
+		body = locales.LspServerDeleteManagedBody()
+	}
 	w.ask = &askRequest{
-		title: locales.LspServerDeleteConfirm(name), confirm: locales.ActionDelete(), danger: true, open: true,
-		do: func() { w.saveLSPServer(lsp.ServerSpec{}, name, name, nil) },
+		title: locales.LspServerDeleteConfirm(name), body: body, confirm: locales.ActionDelete(), danger: true, open: true,
+		do: func() { w.deleteLSPServer(name) },
+	}
+}
+
+func (w *Workbench) deleteLSPServer(name string) {
+	shouldUninstall := w.lspInstallActionsForName(name)&lspInstallRemove != 0
+	w.saveLSPServer(lsp.ServerSpec{}, name, name, nil)
+	if shouldUninstall {
+		w.runLSPInstallAction(name, lspInstallRemove)
 	}
 }
 

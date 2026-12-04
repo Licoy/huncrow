@@ -126,7 +126,11 @@ func (f *lspServerForm) presetNote(c *ui.Context, p *theme.Palette, w *Workbench
 		Radius(theme.RadiusM).Background(p.Chrome).Border(theme.Hairline, p.Line).Children(func() {
 		if preset.InstallHint != "" {
 			services, hint := c.Services(), preset.InstallHint
-			ui.Text(c, locales.LspPresetInstallNote(preset.Language, preset.Name)).
+			note := locales.LspPresetInstallNote(preset.Language, preset.Name)
+			if w.lspPresetCanManage(preset.ID) {
+				note = locales.LspPresetManagedInstallNote(preset.Language, preset.Name)
+			}
+			ui.Text(c, note).
 				FontSize(theme.FontSmall).TextColor(p.Text2)
 			ui.Row(c).Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, hint).Grow(1).MinWidth(0).Font(theme.CodeFont).FontSize(theme.FontSmall).
@@ -360,9 +364,9 @@ func (f *lspServerForm) textArea(c *ui.Context, p *theme.Palette, a lspTextArea)
 }
 
 type lspProbeInput struct {
-	command, env, initOptions, settings string
-	lspGen                              uint64
-	defaultCommand                      string
+	name, command, env, initOptions, settings string
+	lspGen                                    uint64
+	defaultCommand                            string
 }
 
 type lspProbeTest struct {
@@ -387,14 +391,45 @@ func (t *lspProbeTest) clear(d *formDialog) {
 	*t = lspProbeTest{}
 }
 
+func (f *lspServerForm) matchingPreset(command []string) (lsp.Preset, bool) {
+	if f.defaults.Builtin {
+		return lsp.Preset{}, false
+	}
+	name := strings.TrimSpace(f.draft.name)
+	if name == "" {
+		return lsp.Preset{}, false
+	}
+	for _, preset := range f.presets {
+		if preset.Name == name && slices.Equal(command, preset.Command) {
+			return preset, true
+		}
+	}
+	return lsp.Preset{}, false
+}
+
+func (f *lspServerForm) defaultCommandFor(w *Workbench) []string {
+	if f.defaults.Builtin {
+		return w.lspDefaultCommand(f.defaults)
+	}
+	command, err := shellenv.SplitCommandLine(f.draft.command)
+	if err != nil {
+		return nil
+	}
+	if preset, ok := f.matchingPreset(command); ok {
+		return w.lspManagedCommand(preset.Name)
+	}
+	return nil
+}
+
 func (f *lspServerForm) testInput(w *Workbench) lspProbeInput {
 	return lspProbeInput{
+		name:           f.draft.name,
 		command:        f.draft.command,
 		env:            f.draft.env,
 		initOptions:    f.draft.initOptions,
 		settings:       f.draft.settings,
 		lspGen:         w.lsp.gen,
-		defaultCommand: shellenv.JoinCommandLine(w.lspDefaultCommand(f.defaults)),
+		defaultCommand: shellenv.JoinCommandLine(f.defaultCommandFor(w)),
 	}
 }
 
@@ -405,7 +440,7 @@ func lspProbeCurrent(current, original *formDialog, generation uint64, latest, c
 func (f *lspServerForm) runProbe(w *Workbench) {
 	d := f.dialog
 	f.test.clear(d)
-	spec, message := f.commandToCheck(w.lspDefaultCommand(f.defaults))
+	spec, message := f.commandToCheck(f.defaultCommandFor(w))
 	if message != "" {
 		f.test = lspProbeTest{input: f.testInput(w), errMessage: message}
 		return
@@ -454,7 +489,11 @@ func (f *lspServerForm) runProbe(w *Workbench) {
 			}
 			var probeErr *lsp.ProbeError
 			if errors.As(err, &probeErr) {
-				f.test.errMessage = lspProbeErrorText(spec.Command[0], probeErr)
+				probeName := spec.Command[0]
+				if len(spec.ProbeCommand) != 0 {
+					probeName = spec.ProbeCommand[0]
+				}
+				f.test.errMessage = lspProbeErrorText(probeName, probeErr)
 				f.test.stderr = strings.TrimSpace(probeErr.Stderr)
 				if probeErr.Kind == lsp.ProbeNotFound {
 					f.test.hint = spec.InstallHint
@@ -478,6 +517,25 @@ func (f *lspServerForm) commandToCheck(defaultCommand []string) (lsp.ServerSpec,
 	if len(command) == 0 || slices.Contains(command, "") {
 		return lsp.ServerSpec{}, locales.LspCommandRequired()
 	}
+	var probeCommand []string
+	installHint := f.defaults.InstallHint
+	if preset, ok := f.matchingPreset(command); ok {
+		if len(defaultCommand) != 0 {
+			command = slices.Clone(defaultCommand)
+		} else {
+			probeCommand = slices.Clone(preset.ProbeCommand)
+		}
+		if installHint == "" {
+			installHint = preset.InstallHint
+		}
+	} else if f.preset != nil {
+		if slices.Equal(command, f.preset.Command) {
+			probeCommand = slices.Clone(f.preset.ProbeCommand)
+		}
+		if installHint == "" {
+			installHint = f.preset.InstallHint
+		}
+	}
 	env, valid := draft.environment()
 	if !valid {
 		return lsp.ServerSpec{}, locales.LspInvalidEnv()
@@ -497,16 +555,13 @@ func (f *lspServerForm) commandToCheck(defaultCommand []string) (lsp.ServerSpec,
 		}
 		serverSettings = json.RawMessage(raw)
 	}
-	installHint := f.defaults.InstallHint
-	if installHint == "" && f.preset != nil {
-		installHint = f.preset.InstallHint
-	}
 	spec := lsp.ServerSpec{
-		Command:     command,
-		Env:         lspEnvEntries(env),
-		InitOptions: initOptions,
-		Settings:    serverSettings,
-		InstallHint: installHint,
+		Command:      command,
+		ProbeCommand: probeCommand,
+		Env:          lspEnvEntries(env),
+		InitOptions:  initOptions,
+		Settings:     serverSettings,
+		InstallHint:  installHint,
 	}
 	return spec, ""
 }

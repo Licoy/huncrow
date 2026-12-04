@@ -112,6 +112,12 @@ func New(opts Options) *Installer {
 	}
 }
 
+// Handles reports whether the built-in manifest has a recipe for name.
+func Handles(name string) bool {
+	_, ok := manifest[name]
+	return ok
+}
+
 // Handles reports whether the installer has a recipe for name.
 func (in *Installer) Handles(name string) bool {
 	_, ok := in.packages[name]

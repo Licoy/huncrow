@@ -1,9 +1,13 @@
 package lsp
 
 import (
+	"errors"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/Licoy/huncrow/internal/settings"
 )
@@ -78,21 +82,52 @@ func TestSpecsPresetModifiedCommandIsNotDefault(t *testing.T) {
 }
 
 func TestUseInstalledReplacesPresetDefaultCommand(t *testing.T) {
-	preset := testPreset(t, "linux", "yaml-language-server")
-	user := map[string]settings.LSPServer{
-		preset.Name: testPresetSettings(preset),
-		"custom":    {Command: []string{"custom-server"}, FileTypes: []string{".custom"}},
+	for _, goos := range []string{"linux", "windows"} {
+		t.Run(goos, func(t *testing.T) {
+			preset := testPreset(t, goos, "yaml-language-server")
+			user := map[string]settings.LSPServer{
+				preset.Name: testPresetSettings(preset),
+				"custom":    {Command: []string{"custom-server"}, FileTypes: []string{".custom"}},
+			}
+			installed := map[string][]string{
+				preset.Name: {"/managed/node", "/managed/yaml-language-server", "--stdio"},
+				"custom":    {"/managed/custom-server"},
+			}
+			result := UseInstalled(Specs(user, goos), installed)
+			if spec := testPresetSpec(t, result, preset.Name); spec.Source != SourceInstalled || !slices.Equal(spec.Command, installed[preset.Name]) || len(spec.ProbeCommand) != 0 {
+				t.Errorf("preset spec was not replaced cleanly by its managed installation: %+v", spec)
+			}
+			if spec := testPresetSpec(t, result, "custom"); spec.Source != SourceUser || !slices.Equal(spec.Command, []string{"custom-server"}) {
+				t.Errorf("custom command was replaced: %+v", spec)
+			}
+		})
 	}
-	installed := map[string][]string{
-		preset.Name: {"/managed/node", "/managed/yaml-language-server", "--stdio"},
-		"custom":    {"/managed/custom-server"},
+}
+
+func TestManagerAndProbeCheckProbeCommand(t *testing.T) {
+	root := t.TempDir()
+	binDir := t.TempDir()
+	const wrapper = "wrapper.exe"
+	copyTestExecutable(t, filepath.Join(binDir, wrapper))
+	env := append(os.Environ(), "PATH="+binDir, "PATHEXT=.EXE;.CMD")
+	spec := ServerSpec{
+		Name:         "vue-language-server",
+		Languages:    []string{"vue"},
+		Command:      []string{wrapper},
+		ProbeCommand: []string{"missing-vue-launcher.cmd", "--stdio"},
 	}
-	result := UseInstalled(Specs(user, "linux"), installed)
-	if spec := testPresetSpec(t, result, preset.Name); spec.Source != SourceInstalled || !slices.Equal(spec.Command, installed[preset.Name]) {
-		t.Errorf("preset spec was not replaced by its managed installation: %+v", spec)
-	}
-	if spec := testPresetSpec(t, result, "custom"); spec.Source != SourceUser || !slices.Equal(spec.Command, []string{"custom-server"}) {
-		t.Errorf("custom command was replaced: %+v", spec)
+
+	m := NewManager(root, env, []ServerSpec{spec})
+	cleanupManager(t, m)
+	m.Open("App.vue", "vue", 1, "<template/>")
+	waitFor(t, 5*time.Second, "Missing state from ProbeCommand", func() bool {
+		return m.Status()[0].State == Missing
+	})
+
+	_, err := Probe(t.Context(), env, spec, root)
+	var probeErr *ProbeError
+	if !errors.As(err, &probeErr) || probeErr.Kind != ProbeNotFound {
+		t.Fatalf("Probe error = %v, want ProbeNotFound from ProbeCommand", err)
 	}
 }
 

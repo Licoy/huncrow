@@ -66,7 +66,7 @@ func (w *Workbench) openLSPPresetPicker() {
 			if ctx.Err() != nil {
 				return
 			}
-			if _, err := lsp.LookCommand(env, lsp.ServerSpec{Command: preset.Command}); err == nil {
+			if _, err := lsp.LookCommand(env, lsp.ServerSpec{Command: lspPresetLookupCommand(preset)}); err == nil {
 				found[preset.ID] = true
 			}
 		}
@@ -273,6 +273,13 @@ func lspPresetMove(rows []lspPresetRow, sel, step int) int {
 		}
 	}
 	return sel
+}
+
+func lspPresetLookupCommand(preset lsp.Preset) []string {
+	if len(preset.ProbeCommand) != 0 {
+		return preset.ProbeCommand
+	}
+	return preset.Command
 }
 
 func lspPresetSubtitle(preset lsp.Preset) string {

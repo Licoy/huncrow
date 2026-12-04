@@ -122,14 +122,14 @@ func isBuiltinManagedNPM(name string) bool {
 func TestInstallerManagedQueries(t *testing.T) {
 	in := New(Options{Root: t.TempDir()})
 	for _, name := range managedPresetIDs {
-		if !in.Handles(name) || !in.NPM(name) {
+		if !Handles(name) || !in.Handles(name) || !in.NPM(name) {
 			t.Errorf("%s is not reported as an npm package", name)
 		}
 	}
-	if in.Handles("lua-language-server") || in.NPM("lua-language-server") {
+	if Handles("lua-language-server") || in.Handles("lua-language-server") || in.NPM("lua-language-server") {
 		t.Error("a preset without a manifest entry is reported as managed")
 	}
-	if !in.Handles("gopls") || in.NPM("gopls") {
+	if !Handles("gopls") || !in.Handles("gopls") || in.NPM("gopls") {
 		t.Error("gopls must be managed without being an npm package")
 	}
 }
