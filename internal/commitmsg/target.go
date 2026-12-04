@@ -145,11 +145,11 @@ func validateProviderOptions(format, thoughtLevel string) error {
 	switch format {
 	case "", settings.AIProviderFormatChat, settings.AIProviderFormatResponses, settings.AIProviderFormatAnthropic:
 	default:
-		return errProviderFormat
+		return ErrProviderFormat
 	}
 	cfg := settings.AICommitMessage{Backend: settings.AICommitBackendProvider, ThoughtLevel: thoughtLevel}
 	if _, err := cfg.Validate(); err != nil {
-		return errProviderThoughtLevel
+		return ErrProviderThoughtLevel
 	}
 	return nil
 }

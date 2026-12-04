@@ -39,8 +39,10 @@ var (
 	ErrInputTooLarge   = errors.New("commitmsg: commit draft exceeds the input budget")
 	ErrInvalidOutput   = errors.New("commitmsg: invalid commit message output")
 
-	errProviderFormat       = fmt.Errorf("%w: invalid provider API format", ErrNotConfigured)
-	errProviderThoughtLevel = fmt.Errorf("%w: invalid provider thought level", ErrNotConfigured)
+	// ErrProviderFormat also matches ErrNotConfigured.
+	ErrProviderFormat = fmt.Errorf("%w: invalid provider API format", ErrNotConfigured)
+	// ErrProviderThoughtLevel also matches ErrNotConfigured.
+	ErrProviderThoughtLevel = fmt.Errorf("%w: invalid provider thought level", ErrNotConfigured)
 
 	// ErrEmptyOutput also matches ErrInvalidOutput.
 	ErrEmptyOutput = fmt.Errorf("%w: empty commit message", ErrInvalidOutput)
@@ -173,9 +175,9 @@ func configurationDetail(err error) string {
 		return "No model is configured for the provider"
 	case errors.Is(err, llm.ErrBaseURL):
 		return "The provider base URL is invalid"
-	case errors.Is(err, errProviderFormat):
+	case errors.Is(err, ErrProviderFormat):
 		return "The provider API format is invalid"
-	case errors.Is(err, errProviderThoughtLevel):
+	case errors.Is(err, ErrProviderThoughtLevel):
 		return "The provider thought level is invalid"
 	case errors.Is(err, llm.ErrSecretNotFound):
 		return "The provider API key is missing"

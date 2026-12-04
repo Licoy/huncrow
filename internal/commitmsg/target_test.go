@@ -24,16 +24,17 @@ func TestResolveTarget(t *testing.T) {
 func testResolveProviderOptions(t *testing.T) {
 	for _, tc := range []struct {
 		name, format, thoughtLevel, detail string
+		wantErr                            error
 	}{
 		{name: "defaults"},
 		{name: "chat", format: settings.AIProviderFormatChat, thoughtLevel: settings.AIEffortNone},
 		{name: "responses", format: settings.AIProviderFormatResponses, thoughtLevel: settings.AIEffortXHigh},
 		{name: "anthropic", format: settings.AIProviderFormatAnthropic, thoughtLevel: settings.AIEffortMedium},
-		{name: "unknown format", format: "completions", detail: "The provider API format is invalid"},
-		{name: "whitespace format", format: " ", detail: "The provider API format is invalid"},
-		{name: "ACP thought level", thoughtLevel: "agent-defined", detail: "The provider thought level is invalid"},
-		{name: "whitespace thought level", thoughtLevel: " ", detail: "The provider thought level is invalid"},
-		{name: "padded thought level", thoughtLevel: " low ", detail: "The provider thought level is invalid"},
+		{name: "unknown format", format: "completions", wantErr: ErrProviderFormat, detail: "The provider API format is invalid"},
+		{name: "whitespace format", format: " ", wantErr: ErrProviderFormat, detail: "The provider API format is invalid"},
+		{name: "ACP thought level", thoughtLevel: "agent-defined", wantErr: ErrProviderThoughtLevel, detail: "The provider thought level is invalid"},
+		{name: "whitespace thought level", thoughtLevel: " ", wantErr: ErrProviderThoughtLevel, detail: "The provider thought level is invalid"},
+		{name: "padded thought level", thoughtLevel: " low ", wantErr: ErrProviderThoughtLevel, detail: "The provider thought level is invalid"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			provider := settings.AIProvider{BaseURL: "http://localhost:11434/v1", Model: "test", Format: tc.format}
@@ -44,8 +45,8 @@ func testResolveProviderOptions(t *testing.T) {
 				AIEnabled: true, Providers: map[string]settings.AIProvider{"local": provider}, Config: cfg,
 			})
 			if tc.detail != "" {
-				if !errors.Is(err, ErrNotConfigured) || ClassifyError(err) != ErrKindNotConfigured || ErrorDetail(err) != tc.detail {
-					t.Fatalf("error = %v, kind = %d, detail = %q", err, ClassifyError(err), ErrorDetail(err))
+				if !errors.Is(err, tc.wantErr) || !errors.Is(err, ErrNotConfigured) || ClassifyError(err) != ErrKindNotConfigured || ErrorDetail(err) != tc.detail {
+					t.Fatalf("error = %v, want %v, kind = %d, detail = %q", err, tc.wantErr, ClassifyError(err), ErrorDetail(err))
 				}
 				return
 			}

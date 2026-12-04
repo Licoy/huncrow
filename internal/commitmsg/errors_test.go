@@ -23,6 +23,7 @@ func testErrorClassification(t *testing.T) {
 	}{
 		{ErrKindUnknown, []error{errors.New("unknown"), acp.ErrClosed, &acp.RPCError{Code: -32001}}},
 		{ErrKindNotConfigured, []error{ErrAIDisabled, ErrNotConfigured, ErrProviderMissing, ErrModelMissing,
+			ErrProviderFormat, ErrProviderThoughtLevel,
 			llm.ErrModelRequired, llm.ErrBaseURL, llm.ErrSecretNotFound, llm.ErrKeyStoreUnavailable,
 			agents.ErrOptionUnavailable, acp.ErrUnsupportedVersion, &UnavailableAgentError{Status: agents.NeedsNode}}},
 		{ErrKindAuthRequired, []error{&agents.AuthRequiredError{}, &acp.RPCError{Code: -32000},
@@ -63,6 +64,8 @@ func testErrorDetails(t *testing.T) {
 		{ErrNotConfigured, "No commit message generation target is configured"},
 		{ErrProviderMissing, "The configured provider no longer exists"},
 		{ErrModelMissing, "No model is configured for the provider"},
+		{ErrProviderFormat, "The provider API format is invalid"},
+		{ErrProviderThoughtLevel, "The provider thought level is invalid"},
 		{llm.ErrBaseURL, "The provider base URL is invalid"},
 		{llm.ErrSecretNotFound, "The provider API key is missing"},
 		{llm.ErrKeyStoreUnavailable, "The system key store is unavailable"},
