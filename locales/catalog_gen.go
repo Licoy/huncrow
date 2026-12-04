@@ -36995,3 +36995,1947 @@ func SettingMarkdownWidthCustom() string { return In(i18n.Locale()).SettingMarkd
 func (msgs Messages) SettingMarkdownWidthCustom() string {
 	return Catalog.Format(msgs.locale, "settingMarkdownWidthCustom", nil)
 }
+
+// ActionRemoteSSHConnect says "Remote-SSH: Connect to Host…"
+// in the language the app shows.
+//
+// Command and menu label to open the SSH host picker and connect to a
+// remote host.
+func ActionRemoteSSHConnect() string { return In(i18n.Locale()).ActionRemoteSSHConnect() }
+
+// ActionRemoteSSHConnect says "Remote-SSH: Connect to Host…"
+// in the language of msgs.
+//
+// Command and menu label to open the SSH host picker and connect to a
+// remote host.
+func (msgs Messages) ActionRemoteSSHConnect() string {
+	return Catalog.Format(msgs.locale, "actionRemoteSSHConnect", nil)
+}
+
+// ActionRemoteSSHOpenFolder says "Remote-SSH: Open Remote Folder…"
+// in the language the app shows.
+//
+// Command and menu label to browse and open a folder on the active remote
+// SSH host.
+func ActionRemoteSSHOpenFolder() string { return In(i18n.Locale()).ActionRemoteSSHOpenFolder() }
+
+// ActionRemoteSSHOpenFolder says "Remote-SSH: Open Remote Folder…"
+// in the language of msgs.
+//
+// Command and menu label to browse and open a folder on the active remote
+// SSH host.
+func (msgs Messages) ActionRemoteSSHOpenFolder() string {
+	return Catalog.Format(msgs.locale, "actionRemoteSSHOpenFolder", nil)
+}
+
+// ActionRemoteSSHClose says "Remote-SSH: Close Remote Connection"
+// in the language the app shows.
+//
+// Command and menu label to close the active remote SSH workspace and
+// return to a local window.
+func ActionRemoteSSHClose() string { return In(i18n.Locale()).ActionRemoteSSHClose() }
+
+// ActionRemoteSSHClose says "Remote-SSH: Close Remote Connection"
+// in the language of msgs.
+//
+// Command and menu label to close the active remote SSH workspace and
+// return to a local window.
+func (msgs Messages) ActionRemoteSSHClose() string {
+	return Catalog.Format(msgs.locale, "actionRemoteSSHClose", nil)
+}
+
+// ActionRemoteSSHReconnect says "Remote-SSH: Reconnect"
+// in the language the app shows.
+//
+// Command and menu label to reconnect the current remote SSH session.
+func ActionRemoteSSHReconnect() string { return In(i18n.Locale()).ActionRemoteSSHReconnect() }
+
+// ActionRemoteSSHReconnect says "Remote-SSH: Reconnect"
+// in the language of msgs.
+//
+// Command and menu label to reconnect the current remote SSH session.
+func (msgs Messages) ActionRemoteSSHReconnect() string {
+	return Catalog.Format(msgs.locale, "actionRemoteSSHReconnect", nil)
+}
+
+// ActionRemoteSSHNewTerminal says "Remote-SSH: New Remote Terminal"
+// in the language the app shows.
+//
+// Command and menu label to open a new terminal session on the connected
+// remote SSH host.
+func ActionRemoteSSHNewTerminal() string { return In(i18n.Locale()).ActionRemoteSSHNewTerminal() }
+
+// ActionRemoteSSHNewTerminal says "Remote-SSH: New Remote Terminal"
+// in the language of msgs.
+//
+// Command and menu label to open a new terminal session on the connected
+// remote SSH host.
+func (msgs Messages) ActionRemoteSSHNewTerminal() string {
+	return Catalog.Format(msgs.locale, "actionRemoteSSHNewTerminal", nil)
+}
+
+// ActionRemoteSSHEditConfig says "Remote-SSH: Open SSH Configuration File"
+// in the language the app shows.
+//
+// Command and menu label to open the user's SSH configuration file in the
+// editor.
+func ActionRemoteSSHEditConfig() string { return In(i18n.Locale()).ActionRemoteSSHEditConfig() }
+
+// ActionRemoteSSHEditConfig says "Remote-SSH: Open SSH Configuration File"
+// in the language of msgs.
+//
+// Command and menu label to open the user's SSH configuration file in the
+// editor.
+func (msgs Messages) ActionRemoteSSHEditConfig() string {
+	return Catalog.Format(msgs.locale, "actionRemoteSSHEditConfig", nil)
+}
+
+// ActionRemoteSSHPortForward says "Remote-SSH: Manage Forwarded Ports…"
+// in the language the app shows.
+//
+// Command and menu label to open the remote SSH port forwarding dialog.
+func ActionRemoteSSHPortForward() string { return In(i18n.Locale()).ActionRemoteSSHPortForward() }
+
+// ActionRemoteSSHPortForward says "Remote-SSH: Manage Forwarded Ports…"
+// in the language of msgs.
+//
+// Command and menu label to open the remote SSH port forwarding dialog.
+func (msgs Messages) ActionRemoteSSHPortForward() string {
+	return Catalog.Format(msgs.locale, "actionRemoteSSHPortForward", nil)
+}
+
+// RemoteStatusLocalLabel says "Remote"
+// in the language the app shows.
+//
+// Compact label on the bottom-left remote status bar button when no remote
+// host is connected.
+func RemoteStatusLocalLabel() string { return In(i18n.Locale()).RemoteStatusLocalLabel() }
+
+// RemoteStatusLocalLabel says "Remote"
+// in the language of msgs.
+//
+// Compact label on the bottom-left remote status bar button when no remote
+// host is connected.
+func (msgs Messages) RemoteStatusLocalLabel() string {
+	return Catalog.Format(msgs.locale, "remoteStatusLocalLabel", nil)
+}
+
+// RemoteStatusLocalTooltip says "Open a remote window or connect via SSH"
+// in the language the app shows.
+//
+// Tooltip for the bottom-left remote status bar button in a local window.
+func RemoteStatusLocalTooltip() string { return In(i18n.Locale()).RemoteStatusLocalTooltip() }
+
+// RemoteStatusLocalTooltip says "Open a remote window or connect via SSH"
+// in the language of msgs.
+//
+// Tooltip for the bottom-left remote status bar button in a local window.
+func (msgs Messages) RemoteStatusLocalTooltip() string {
+	return Catalog.Format(msgs.locale, "remoteStatusLocalTooltip", nil)
+}
+
+// RemoteSSHStatusConnecting says "SSH: {host}…"
+// in the language the app shows.
+//
+// Status bar badge shown while establishing an SSH connection to a host.
+func RemoteSSHStatusConnecting(host string) string {
+	return In(i18n.Locale()).RemoteSSHStatusConnecting(host)
+}
+
+// RemoteSSHStatusConnecting says "SSH: {host}…"
+// in the language of msgs.
+//
+// Status bar badge shown while establishing an SSH connection to a host.
+func (msgs Messages) RemoteSSHStatusConnecting(host string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHStatusConnecting", map[string]any{"host": host})
+}
+
+// RemoteSSHStatusConnected says "SSH: {host}"
+// in the language the app shows.
+//
+// Status bar badge showing the active connected SSH host.
+func RemoteSSHStatusConnected(host string) string {
+	return In(i18n.Locale()).RemoteSSHStatusConnected(host)
+}
+
+// RemoteSSHStatusConnected says "SSH: {host}"
+// in the language of msgs.
+//
+// Status bar badge showing the active connected SSH host.
+func (msgs Messages) RemoteSSHStatusConnected(host string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHStatusConnected", map[string]any{"host": host})
+}
+
+// RemoteSSHStatusReconnecting says "SSH: {host} (Reconnecting…)"
+// in the language the app shows.
+//
+// Status bar badge shown while reconnecting to an SSH host.
+func RemoteSSHStatusReconnecting(host string) string {
+	return In(i18n.Locale()).RemoteSSHStatusReconnecting(host)
+}
+
+// RemoteSSHStatusReconnecting says "SSH: {host} (Reconnecting…)"
+// in the language of msgs.
+//
+// Status bar badge shown while reconnecting to an SSH host.
+func (msgs Messages) RemoteSSHStatusReconnecting(host string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHStatusReconnecting", map[string]any{"host": host})
+}
+
+// RemoteSSHStatusDisconnected says "SSH: {host} (Disconnected)"
+// in the language the app shows.
+//
+// Status bar badge shown when the SSH connection to a host has dropped.
+func RemoteSSHStatusDisconnected(host string) string {
+	return In(i18n.Locale()).RemoteSSHStatusDisconnected(host)
+}
+
+// RemoteSSHStatusDisconnected says "SSH: {host} (Disconnected)"
+// in the language of msgs.
+//
+// Status bar badge shown when the SSH connection to a host has dropped.
+func (msgs Messages) RemoteSSHStatusDisconnected(host string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHStatusDisconnected", map[string]any{"host": host})
+}
+
+// RemoteSSHStatusTooltip says "Connected to {host} ({platform})"
+// in the language the app shows.
+//
+// Tooltip for the connected SSH status bar badge showing host and remote
+// platform.
+func RemoteSSHStatusTooltip(host string, platform string) string {
+	return In(i18n.Locale()).RemoteSSHStatusTooltip(host, platform)
+}
+
+// RemoteSSHStatusTooltip says "Connected to {host} ({platform})"
+// in the language of msgs.
+//
+// Tooltip for the connected SSH status bar badge showing host and remote
+// platform.
+func (msgs Messages) RemoteSSHStatusTooltip(host string, platform string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHStatusTooltip", map[string]any{"host": host, "platform": platform})
+}
+
+// RemoteSSHStatusTooltipLatency says "Connected to {host} ({platform}) · {latencyMs} ms"
+// in the language the app shows.
+//
+// Tooltip for the connected SSH status bar badge showing host, remote
+// platform, and round-trip latency in milliseconds.
+func RemoteSSHStatusTooltipLatency(host string, platform string, latencyMs int) string {
+	return In(i18n.Locale()).RemoteSSHStatusTooltipLatency(host, platform, latencyMs)
+}
+
+// RemoteSSHStatusTooltipLatency says "Connected to {host} ({platform}) · {latencyMs} ms"
+// in the language of msgs.
+//
+// Tooltip for the connected SSH status bar badge showing host, remote
+// platform, and round-trip latency in milliseconds.
+func (msgs Messages) RemoteSSHStatusTooltipLatency(host string, platform string, latencyMs int) string {
+	return Catalog.Format(msgs.locale, "remoteSSHStatusTooltipLatency", map[string]any{"host": host, "platform": platform, "latencyMs": latencyMs})
+}
+
+// RemoteSSHStatusDisconnectedTooltip says "Disconnected from {host}, click to reconnect"
+// in the language the app shows.
+//
+// Tooltip for the disconnected SSH status bar badge prompting the user to
+// reconnect.
+func RemoteSSHStatusDisconnectedTooltip(host string) string {
+	return In(i18n.Locale()).RemoteSSHStatusDisconnectedTooltip(host)
+}
+
+// RemoteSSHStatusDisconnectedTooltip says "Disconnected from {host}, click to reconnect"
+// in the language of msgs.
+//
+// Tooltip for the disconnected SSH status bar badge prompting the user to
+// reconnect.
+func (msgs Messages) RemoteSSHStatusDisconnectedTooltip(host string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHStatusDisconnectedTooltip", map[string]any{"host": host})
+}
+
+// WelcomeConnectSSH says "Connect via SSH…"
+// in the language the app shows.
+//
+// Welcome page action button to connect to a remote SSH host.
+func WelcomeConnectSSH() string { return In(i18n.Locale()).WelcomeConnectSSH() }
+
+// WelcomeConnectSSH says "Connect via SSH…"
+// in the language of msgs.
+//
+// Welcome page action button to connect to a remote SSH host.
+func (msgs Messages) WelcomeConnectSSH() string {
+	return Catalog.Format(msgs.locale, "welcomeConnectSSH", nil)
+}
+
+// RemoteSSHPathBadge says "SSH: {host} · {path}"
+// in the language the app shows.
+//
+// Compact display path for a remote SSH workspace in recent projects and
+// window subtitles.
+func RemoteSSHPathBadge(host string, path string) string {
+	return In(i18n.Locale()).RemoteSSHPathBadge(host, path)
+}
+
+// RemoteSSHPathBadge says "SSH: {host} · {path}"
+// in the language of msgs.
+//
+// Compact display path for a remote SSH workspace in recent projects and
+// window subtitles.
+func (msgs Messages) RemoteSSHPathBadge(host string, path string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHPathBadge", map[string]any{"host": host, "path": path})
+}
+
+// ActionCopyRemotePath says "Copy Remote Path"
+// in the language the app shows.
+//
+// Context menu item to copy the remote POSIX path of a file or folder.
+func ActionCopyRemotePath() string { return In(i18n.Locale()).ActionCopyRemotePath() }
+
+// ActionCopyRemotePath says "Copy Remote Path"
+// in the language of msgs.
+//
+// Context menu item to copy the remote POSIX path of a file or folder.
+func (msgs Messages) ActionCopyRemotePath() string {
+	return Catalog.Format(msgs.locale, "actionCopyRemotePath", nil)
+}
+
+// ActionOpenInRemoteTerminal says "Open in Remote Terminal"
+// in the language the app shows.
+//
+// Context menu item to open a remote terminal at the selected remote
+// directory.
+func ActionOpenInRemoteTerminal() string { return In(i18n.Locale()).ActionOpenInRemoteTerminal() }
+
+// ActionOpenInRemoteTerminal says "Open in Remote Terminal"
+// in the language of msgs.
+//
+// Context menu item to open a remote terminal at the selected remote
+// directory.
+func (msgs Messages) ActionOpenInRemoteTerminal() string {
+	return Catalog.Format(msgs.locale, "actionOpenInRemoteTerminal", nil)
+}
+
+// RemoteSSHNewTerminalInHost says "New Terminal on {host}"
+// in the language the app shows.
+//
+// Menu item to start a terminal session on a specific connected SSH host.
+func RemoteSSHNewTerminalInHost(host string) string {
+	return In(i18n.Locale()).RemoteSSHNewTerminalInHost(host)
+}
+
+// RemoteSSHNewTerminalInHost says "New Terminal on {host}"
+// in the language of msgs.
+//
+// Menu item to start a terminal session on a specific connected SSH host.
+func (msgs Messages) RemoteSSHNewTerminalInHost(host string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHNewTerminalInHost", map[string]any{"host": host})
+}
+
+// RemoteSSHPickPlaceholder says "Select an SSH host or enter user@host[:port]…"
+// in the language the app shows.
+//
+// Placeholder text in the SSH host picker input.
+func RemoteSSHPickPlaceholder() string { return In(i18n.Locale()).RemoteSSHPickPlaceholder() }
+
+// RemoteSSHPickPlaceholder says "Select an SSH host or enter user@host[:port]…"
+// in the language of msgs.
+//
+// Placeholder text in the SSH host picker input.
+func (msgs Messages) RemoteSSHPickPlaceholder() string {
+	return Catalog.Format(msgs.locale, "remoteSSHPickPlaceholder", nil)
+}
+
+// RemoteSSHPickLoading says "Loading SSH hosts…"
+// in the language the app shows.
+//
+// Loading state row while parsing SSH configuration files.
+func RemoteSSHPickLoading() string { return In(i18n.Locale()).RemoteSSHPickLoading() }
+
+// RemoteSSHPickLoading says "Loading SSH hosts…"
+// in the language of msgs.
+//
+// Loading state row while parsing SSH configuration files.
+func (msgs Messages) RemoteSSHPickLoading() string {
+	return Catalog.Format(msgs.locale, "remoteSSHPickLoading", nil)
+}
+
+// RemoteSSHPickEmpty says "No SSH hosts configured"
+// in the language the app shows.
+//
+// Empty state shown in the SSH host picker when no hosts exist in SSH
+// config or recents.
+func RemoteSSHPickEmpty() string { return In(i18n.Locale()).RemoteSSHPickEmpty() }
+
+// RemoteSSHPickEmpty says "No SSH hosts configured"
+// in the language of msgs.
+//
+// Empty state shown in the SSH host picker when no hosts exist in SSH
+// config or recents.
+func (msgs Messages) RemoteSSHPickEmpty() string {
+	return Catalog.Format(msgs.locale, "remoteSSHPickEmpty", nil)
+}
+
+// RemoteSSHPickNoMatch says "No matching SSH hosts"
+// in the language the app shows.
+//
+// Empty state shown when the filter query matches no configured SSH host.
+func RemoteSSHPickNoMatch() string { return In(i18n.Locale()).RemoteSSHPickNoMatch() }
+
+// RemoteSSHPickNoMatch says "No matching SSH hosts"
+// in the language of msgs.
+//
+// Empty state shown when the filter query matches no configured SSH host.
+func (msgs Messages) RemoteSSHPickNoMatch() string {
+	return Catalog.Format(msgs.locale, "remoteSSHPickNoMatch", nil)
+}
+
+// RemoteSSHPickConnectDirect says "Connect to {target}"
+// in the language the app shows.
+//
+// Picker action row to connect directly to an ad-hoc user@host or ssh
+// command target.
+func RemoteSSHPickConnectDirect(target string) string {
+	return In(i18n.Locale()).RemoteSSHPickConnectDirect(target)
+}
+
+// RemoteSSHPickConnectDirect says "Connect to {target}"
+// in the language of msgs.
+//
+// Picker action row to connect directly to an ad-hoc user@host or ssh
+// command target.
+func (msgs Messages) RemoteSSHPickConnectDirect(target string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHPickConnectDirect", map[string]any{"target": target})
+}
+
+// RemoteSSHPickAddHost says "Add New SSH Host…"
+// in the language the app shows.
+//
+// Picker action row to add a new host block to the SSH configuration file.
+func RemoteSSHPickAddHost() string { return In(i18n.Locale()).RemoteSSHPickAddHost() }
+
+// RemoteSSHPickAddHost says "Add New SSH Host…"
+// in the language of msgs.
+//
+// Picker action row to add a new host block to the SSH configuration file.
+func (msgs Messages) RemoteSSHPickAddHost() string {
+	return Catalog.Format(msgs.locale, "remoteSSHPickAddHost", nil)
+}
+
+// RemoteSSHPickEditConfig says "Configure SSH Hosts (~/.ssh/config)"
+// in the language the app shows.
+//
+// Picker action row to open the SSH configuration file for editing.
+func RemoteSSHPickEditConfig() string { return In(i18n.Locale()).RemoteSSHPickEditConfig() }
+
+// RemoteSSHPickEditConfig says "Configure SSH Hosts (~/.ssh/config)"
+// in the language of msgs.
+//
+// Picker action row to open the SSH configuration file for editing.
+func (msgs Messages) RemoteSSHPickEditConfig() string {
+	return Catalog.Format(msgs.locale, "remoteSSHPickEditConfig", nil)
+}
+
+// RemoteSSHPickRecentLabel says "Recent"
+// in the language the app shows.
+//
+// Source label for a recently connected SSH host in the host picker.
+func RemoteSSHPickRecentLabel() string { return In(i18n.Locale()).RemoteSSHPickRecentLabel() }
+
+// RemoteSSHPickRecentLabel says "Recent"
+// in the language of msgs.
+//
+// Source label for a recently connected SSH host in the host picker.
+func (msgs Messages) RemoteSSHPickRecentLabel() string {
+	return Catalog.Format(msgs.locale, "remoteSSHPickRecentLabel", nil)
+}
+
+// RemoteSSHPickConfigLabel says "SSH Config"
+// in the language the app shows.
+//
+// Source label for a host loaded from SSH config in the host picker.
+func RemoteSSHPickConfigLabel() string { return In(i18n.Locale()).RemoteSSHPickConfigLabel() }
+
+// RemoteSSHPickConfigLabel says "SSH Config"
+// in the language of msgs.
+//
+// Source label for a host loaded from SSH config in the host picker.
+func (msgs Messages) RemoteSSHPickConfigLabel() string {
+	return Catalog.Format(msgs.locale, "remoteSSHPickConfigLabel", nil)
+}
+
+// RemoteSSHPickHostDetail says "{target} · {source}"
+// in the language the app shows.
+//
+// Detail text for an SSH host row combining its effective address and
+// source label.
+func RemoteSSHPickHostDetail(target string, source string) string {
+	return In(i18n.Locale()).RemoteSSHPickHostDetail(target, source)
+}
+
+// RemoteSSHPickHostDetail says "{target} · {source}"
+// in the language of msgs.
+//
+// Detail text for an SSH host row combining its effective address and
+// source label.
+func (msgs Messages) RemoteSSHPickHostDetail(target string, source string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHPickHostDetail", map[string]any{"target": target, "source": source})
+}
+
+// RemoteSSHAddHostTitle says "Add New SSH Host"
+// in the language the app shows.
+//
+// Dialog title for appending a new host entry to the SSH config file.
+func RemoteSSHAddHostTitle() string { return In(i18n.Locale()).RemoteSSHAddHostTitle() }
+
+// RemoteSSHAddHostTitle says "Add New SSH Host"
+// in the language of msgs.
+//
+// Dialog title for appending a new host entry to the SSH config file.
+func (msgs Messages) RemoteSSHAddHostTitle() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAddHostTitle", nil)
+}
+
+// RemoteSSHAddHostAlias says "Host Alias"
+// in the language the app shows.
+//
+// Field label for the SSH config Host alias.
+func RemoteSSHAddHostAlias() string { return In(i18n.Locale()).RemoteSSHAddHostAlias() }
+
+// RemoteSSHAddHostAlias says "Host Alias"
+// in the language of msgs.
+//
+// Field label for the SSH config Host alias.
+func (msgs Messages) RemoteSSHAddHostAlias() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAddHostAlias", nil)
+}
+
+// RemoteSSHAddHostAddress says "Host Name or IP"
+// in the language the app shows.
+//
+// Field label for the SSH config HostName address.
+func RemoteSSHAddHostAddress() string { return In(i18n.Locale()).RemoteSSHAddHostAddress() }
+
+// RemoteSSHAddHostAddress says "Host Name or IP"
+// in the language of msgs.
+//
+// Field label for the SSH config HostName address.
+func (msgs Messages) RemoteSSHAddHostAddress() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAddHostAddress", nil)
+}
+
+// RemoteSSHAddHostUser says "User"
+// in the language the app shows.
+//
+// Field label for the SSH login username.
+func RemoteSSHAddHostUser() string { return In(i18n.Locale()).RemoteSSHAddHostUser() }
+
+// RemoteSSHAddHostUser says "User"
+// in the language of msgs.
+//
+// Field label for the SSH login username.
+func (msgs Messages) RemoteSSHAddHostUser() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAddHostUser", nil)
+}
+
+// RemoteSSHAddHostPort says "Port"
+// in the language the app shows.
+//
+// Field label for the SSH port number.
+func RemoteSSHAddHostPort() string { return In(i18n.Locale()).RemoteSSHAddHostPort() }
+
+// RemoteSSHAddHostPort says "Port"
+// in the language of msgs.
+//
+// Field label for the SSH port number.
+func (msgs Messages) RemoteSSHAddHostPort() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAddHostPort", nil)
+}
+
+// RemoteSSHAddHostIdentity says "Identity File (optional)"
+// in the language the app shows.
+//
+// Field label for the optional SSH private key path.
+func RemoteSSHAddHostIdentity() string { return In(i18n.Locale()).RemoteSSHAddHostIdentity() }
+
+// RemoteSSHAddHostIdentity says "Identity File (optional)"
+// in the language of msgs.
+//
+// Field label for the optional SSH private key path.
+func (msgs Messages) RemoteSSHAddHostIdentity() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAddHostIdentity", nil)
+}
+
+// RemoteSSHAddHostConfirm says "Add Host"
+// in the language the app shows.
+//
+// Confirm button label in the Add New SSH Host dialog.
+func RemoteSSHAddHostConfirm() string { return In(i18n.Locale()).RemoteSSHAddHostConfirm() }
+
+// RemoteSSHAddHostConfirm says "Add Host"
+// in the language of msgs.
+//
+// Confirm button label in the Add New SSH Host dialog.
+func (msgs Messages) RemoteSSHAddHostConfirm() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAddHostConfirm", nil)
+}
+
+// RemoteSSHAddHostSaved says "Added SSH host {alias} to SSH config"
+// in the language the app shows.
+//
+// Toast shown after saving a new host block to the SSH config file.
+func RemoteSSHAddHostSaved(alias string) string {
+	return In(i18n.Locale()).RemoteSSHAddHostSaved(alias)
+}
+
+// RemoteSSHAddHostSaved says "Added SSH host {alias} to SSH config"
+// in the language of msgs.
+//
+// Toast shown after saving a new host block to the SSH config file.
+func (msgs Messages) RemoteSSHAddHostSaved(alias string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHAddHostSaved", map[string]any{"alias": alias})
+}
+
+// RemoteSSHAddHostFailed says "Could not save SSH host: {error}"
+// in the language the app shows.
+//
+// Error toast shown when saving a new host block to the SSH config file
+// fails.
+func RemoteSSHAddHostFailed(error string) string {
+	return In(i18n.Locale()).RemoteSSHAddHostFailed(error)
+}
+
+// RemoteSSHAddHostFailed says "Could not save SSH host: {error}"
+// in the language of msgs.
+//
+// Error toast shown when saving a new host block to the SSH config file
+// fails.
+func (msgs Messages) RemoteSSHAddHostFailed(error string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHAddHostFailed", map[string]any{"error": error})
+}
+
+// RemotePathPickFolderTitle says "Open Folder on {host}"
+// in the language the app shows.
+//
+// Title of the remote path picker when choosing a remote folder to open.
+func RemotePathPickFolderTitle(host string) string {
+	return In(i18n.Locale()).RemotePathPickFolderTitle(host)
+}
+
+// RemotePathPickFolderTitle says "Open Folder on {host}"
+// in the language of msgs.
+//
+// Title of the remote path picker when choosing a remote folder to open.
+func (msgs Messages) RemotePathPickFolderTitle(host string) string {
+	return Catalog.Format(msgs.locale, "remotePathPickFolderTitle", map[string]any{"host": host})
+}
+
+// RemotePathPickFileTitle says "Open File on {host}"
+// in the language the app shows.
+//
+// Title of the remote path picker when choosing a remote file to open.
+func RemotePathPickFileTitle(host string) string {
+	return In(i18n.Locale()).RemotePathPickFileTitle(host)
+}
+
+// RemotePathPickFileTitle says "Open File on {host}"
+// in the language of msgs.
+//
+// Title of the remote path picker when choosing a remote file to open.
+func (msgs Messages) RemotePathPickFileTitle(host string) string {
+	return Catalog.Format(msgs.locale, "remotePathPickFileTitle", map[string]any{"host": host})
+}
+
+// RemotePathPickSaveTitle says "Save File on {host}"
+// in the language the app shows.
+//
+// Title of the remote path picker when choosing a remote destination for
+// Save As.
+func RemotePathPickSaveTitle(host string) string {
+	return In(i18n.Locale()).RemotePathPickSaveTitle(host)
+}
+
+// RemotePathPickSaveTitle says "Save File on {host}"
+// in the language of msgs.
+//
+// Title of the remote path picker when choosing a remote destination for
+// Save As.
+func (msgs Messages) RemotePathPickSaveTitle(host string) string {
+	return Catalog.Format(msgs.locale, "remotePathPickSaveTitle", map[string]any{"host": host})
+}
+
+// RemotePathPickPlaceholder says "Enter an absolute remote POSIX path (e.g. /home/user/project)"
+// in the language the app shows.
+//
+// Placeholder text in the remote path picker address bar.
+func RemotePathPickPlaceholder() string { return In(i18n.Locale()).RemotePathPickPlaceholder() }
+
+// RemotePathPickPlaceholder says "Enter an absolute remote POSIX path (e.g. /home/user/project)"
+// in the language of msgs.
+//
+// Placeholder text in the remote path picker address bar.
+func (msgs Messages) RemotePathPickPlaceholder() string {
+	return Catalog.Format(msgs.locale, "remotePathPickPlaceholder", nil)
+}
+
+// RemotePathPickSaveNamePlaceholder says "File name"
+// in the language the app shows.
+//
+// Placeholder text for the filename input in the remote Save As picker.
+func RemotePathPickSaveNamePlaceholder() string {
+	return In(i18n.Locale()).RemotePathPickSaveNamePlaceholder()
+}
+
+// RemotePathPickSaveNamePlaceholder says "File name"
+// in the language of msgs.
+//
+// Placeholder text for the filename input in the remote Save As picker.
+func (msgs Messages) RemotePathPickSaveNamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "remotePathPickSaveNamePlaceholder", nil)
+}
+
+// RemotePathPickHome says "Home Directory"
+// in the language the app shows.
+//
+// Tooltip and button label to jump to the remote user's home directory.
+func RemotePathPickHome() string { return In(i18n.Locale()).RemotePathPickHome() }
+
+// RemotePathPickHome says "Home Directory"
+// in the language of msgs.
+//
+// Tooltip and button label to jump to the remote user's home directory.
+func (msgs Messages) RemotePathPickHome() string {
+	return Catalog.Format(msgs.locale, "remotePathPickHome", nil)
+}
+
+// RemotePathPickUp says "Parent Directory"
+// in the language the app shows.
+//
+// Tooltip and button label to navigate to the remote parent directory.
+func RemotePathPickUp() string { return In(i18n.Locale()).RemotePathPickUp() }
+
+// RemotePathPickUp says "Parent Directory"
+// in the language of msgs.
+//
+// Tooltip and button label to navigate to the remote parent directory.
+func (msgs Messages) RemotePathPickUp() string {
+	return Catalog.Format(msgs.locale, "remotePathPickUp", nil)
+}
+
+// RemotePathPickNewFolder says "New Folder"
+// in the language the app shows.
+//
+// Tooltip and button label to create a new directory on the remote host.
+func RemotePathPickNewFolder() string { return In(i18n.Locale()).RemotePathPickNewFolder() }
+
+// RemotePathPickNewFolder says "New Folder"
+// in the language of msgs.
+//
+// Tooltip and button label to create a new directory on the remote host.
+func (msgs Messages) RemotePathPickNewFolder() string {
+	return Catalog.Format(msgs.locale, "remotePathPickNewFolder", nil)
+}
+
+// RemotePathPickOpen says "Open"
+// in the language the app shows.
+//
+// Primary confirm button label in the remote folder or file picker.
+func RemotePathPickOpen() string { return In(i18n.Locale()).RemotePathPickOpen() }
+
+// RemotePathPickOpen says "Open"
+// in the language of msgs.
+//
+// Primary confirm button label in the remote folder or file picker.
+func (msgs Messages) RemotePathPickOpen() string {
+	return Catalog.Format(msgs.locale, "remotePathPickOpen", nil)
+}
+
+// RemotePathPickSave says "Save"
+// in the language the app shows.
+//
+// Primary confirm button label in the remote Save As picker.
+func RemotePathPickSave() string { return In(i18n.Locale()).RemotePathPickSave() }
+
+// RemotePathPickSave says "Save"
+// in the language of msgs.
+//
+// Primary confirm button label in the remote Save As picker.
+func (msgs Messages) RemotePathPickSave() string {
+	return Catalog.Format(msgs.locale, "remotePathPickSave", nil)
+}
+
+// RemotePathPickLoading says "Loading remote directory…"
+// in the language the app shows.
+//
+// Loading placeholder while fetching a remote directory listing.
+func RemotePathPickLoading() string { return In(i18n.Locale()).RemotePathPickLoading() }
+
+// RemotePathPickLoading says "Loading remote directory…"
+// in the language of msgs.
+//
+// Loading placeholder while fetching a remote directory listing.
+func (msgs Messages) RemotePathPickLoading() string {
+	return Catalog.Format(msgs.locale, "remotePathPickLoading", nil)
+}
+
+// RemotePathPickEmpty says "This remote directory is empty"
+// in the language the app shows.
+//
+// Empty state shown when a browsed remote directory contains no entries.
+func RemotePathPickEmpty() string { return In(i18n.Locale()).RemotePathPickEmpty() }
+
+// RemotePathPickEmpty says "This remote directory is empty"
+// in the language of msgs.
+//
+// Empty state shown when a browsed remote directory contains no entries.
+func (msgs Messages) RemotePathPickEmpty() string {
+	return Catalog.Format(msgs.locale, "remotePathPickEmpty", nil)
+}
+
+// RemotePathPickError says "Could not read remote directory: {error}"
+// in the language the app shows.
+//
+// Error banner shown when listing a remote directory fails.
+func RemotePathPickError(error string) string { return In(i18n.Locale()).RemotePathPickError(error) }
+
+// RemotePathPickError says "Could not read remote directory: {error}"
+// in the language of msgs.
+//
+// Error banner shown when listing a remote directory fails.
+func (msgs Messages) RemotePathPickError(error string) string {
+	return Catalog.Format(msgs.locale, "remotePathPickError", map[string]any{"error": error})
+}
+
+// RemoteSSHOutputChannel says "Remote SSH"
+// in the language the app shows.
+//
+// Output panel channel name for SSH connection and remote server bootstrap
+// logs.
+func RemoteSSHOutputChannel() string { return In(i18n.Locale()).RemoteSSHOutputChannel() }
+
+// RemoteSSHOutputChannel says "Remote SSH"
+// in the language of msgs.
+//
+// Output panel channel name for SSH connection and remote server bootstrap
+// logs.
+func (msgs Messages) RemoteSSHOutputChannel() string {
+	return Catalog.Format(msgs.locale, "remoteSSHOutputChannel", nil)
+}
+
+// RemoteSSHProgressTitle says "Connecting to {host}"
+// in the language the app shows.
+//
+// Headline of the SSH connection progress overlay or banner.
+func RemoteSSHProgressTitle(host string) string {
+	return In(i18n.Locale()).RemoteSSHProgressTitle(host)
+}
+
+// RemoteSSHProgressTitle says "Connecting to {host}"
+// in the language of msgs.
+//
+// Headline of the SSH connection progress overlay or banner.
+func (msgs Messages) RemoteSSHProgressTitle(host string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHProgressTitle", map[string]any{"host": host})
+}
+
+// RemoteSSHStageConnecting says "Establishing SSH connection…"
+// in the language the app shows.
+//
+// Progress stage message while initiating the SSH transport.
+func RemoteSSHStageConnecting() string { return In(i18n.Locale()).RemoteSSHStageConnecting() }
+
+// RemoteSSHStageConnecting says "Establishing SSH connection…"
+// in the language of msgs.
+//
+// Progress stage message while initiating the SSH transport.
+func (msgs Messages) RemoteSSHStageConnecting() string {
+	return Catalog.Format(msgs.locale, "remoteSSHStageConnecting", nil)
+}
+
+// RemoteSSHStageProbing says "Probing remote host environment…"
+// in the language the app shows.
+//
+// Progress stage message while detecting remote OS, architecture, and
+// server binary.
+func RemoteSSHStageProbing() string { return In(i18n.Locale()).RemoteSSHStageProbing() }
+
+// RemoteSSHStageProbing says "Probing remote host environment…"
+// in the language of msgs.
+//
+// Progress stage message while detecting remote OS, architecture, and
+// server binary.
+func (msgs Messages) RemoteSSHStageProbing() string {
+	return Catalog.Format(msgs.locale, "remoteSSHStageProbing", nil)
+}
+
+// RemoteSSHStageDownloading says "Downloading remote server binary…"
+// in the language the app shows.
+//
+// Progress stage message while downloading the huncrow-remote server
+// archive.
+func RemoteSSHStageDownloading() string { return In(i18n.Locale()).RemoteSSHStageDownloading() }
+
+// RemoteSSHStageDownloading says "Downloading remote server binary…"
+// in the language of msgs.
+//
+// Progress stage message while downloading the huncrow-remote server
+// archive.
+func (msgs Messages) RemoteSSHStageDownloading() string {
+	return Catalog.Format(msgs.locale, "remoteSSHStageDownloading", nil)
+}
+
+// RemoteSSHStageUploading says "Uploading and verifying remote server…"
+// in the language the app shows.
+//
+// Progress stage message while uploading huncrow-remote over SSH and
+// verifying its checksum.
+func RemoteSSHStageUploading() string { return In(i18n.Locale()).RemoteSSHStageUploading() }
+
+// RemoteSSHStageUploading says "Uploading and verifying remote server…"
+// in the language of msgs.
+//
+// Progress stage message while uploading huncrow-remote over SSH and
+// verifying its checksum.
+func (msgs Messages) RemoteSSHStageUploading() string {
+	return Catalog.Format(msgs.locale, "remoteSSHStageUploading", nil)
+}
+
+// RemoteSSHStageStartingDaemon says "Starting remote server daemon…"
+// in the language the app shows.
+//
+// Progress stage message while starting or attaching to the remote
+// huncrow-remote daemon.
+func RemoteSSHStageStartingDaemon() string { return In(i18n.Locale()).RemoteSSHStageStartingDaemon() }
+
+// RemoteSSHStageStartingDaemon says "Starting remote server daemon…"
+// in the language of msgs.
+//
+// Progress stage message while starting or attaching to the remote
+// huncrow-remote daemon.
+func (msgs Messages) RemoteSSHStageStartingDaemon() string {
+	return Catalog.Format(msgs.locale, "remoteSSHStageStartingDaemon", nil)
+}
+
+// RemoteSSHStageReady says "Remote host ready"
+// in the language the app shows.
+//
+// Progress stage message once the remote host session handshake completes.
+func RemoteSSHStageReady() string { return In(i18n.Locale()).RemoteSSHStageReady() }
+
+// RemoteSSHStageReady says "Remote host ready"
+// in the language of msgs.
+//
+// Progress stage message once the remote host session handshake completes.
+func (msgs Messages) RemoteSSHStageReady() string {
+	return Catalog.Format(msgs.locale, "remoteSSHStageReady", nil)
+}
+
+// RemoteSSHProgressCancel says "Cancel Connection"
+// in the language the app shows.
+//
+// Button label to abort an in-progress SSH connection.
+func RemoteSSHProgressCancel() string { return In(i18n.Locale()).RemoteSSHProgressCancel() }
+
+// RemoteSSHProgressCancel says "Cancel Connection"
+// in the language of msgs.
+//
+// Button label to abort an in-progress SSH connection.
+func (msgs Messages) RemoteSSHProgressCancel() string {
+	return Catalog.Format(msgs.locale, "remoteSSHProgressCancel", nil)
+}
+
+// RemoteSSHShowLog says "View SSH Output"
+// in the language the app shows.
+//
+// Button label to open the Remote SSH output log channel.
+func RemoteSSHShowLog() string { return In(i18n.Locale()).RemoteSSHShowLog() }
+
+// RemoteSSHShowLog says "View SSH Output"
+// in the language of msgs.
+//
+// Button label to open the Remote SSH output log channel.
+func (msgs Messages) RemoteSSHShowLog() string {
+	return Catalog.Format(msgs.locale, "remoteSSHShowLog", nil)
+}
+
+// RemoteSSHAskPassHostKeyTitle says "Verify SSH Host Key"
+// in the language the app shows.
+//
+// Dialog title when OpenSSH asks to verify an unknown remote host
+// fingerprint.
+func RemoteSSHAskPassHostKeyTitle() string { return In(i18n.Locale()).RemoteSSHAskPassHostKeyTitle() }
+
+// RemoteSSHAskPassHostKeyTitle says "Verify SSH Host Key"
+// in the language of msgs.
+//
+// Dialog title when OpenSSH asks to verify an unknown remote host
+// fingerprint.
+func (msgs Messages) RemoteSSHAskPassHostKeyTitle() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAskPassHostKeyTitle", nil)
+}
+
+// RemoteSSHAskPassHostKeyBody says "The authenticity of host \"{host}\" cannot be established. Fingerprint: {fingerprint}. Trust this host and add it to kn…"
+// in the language the app shows.
+//
+// Dialog body showing the host and parsed fingerprint for SSH host key
+// verification.
+func RemoteSSHAskPassHostKeyBody(host string, fingerprint string) string {
+	return In(i18n.Locale()).RemoteSSHAskPassHostKeyBody(host, fingerprint)
+}
+
+// RemoteSSHAskPassHostKeyBody says "The authenticity of host \"{host}\" cannot be established. Fingerprint: {fingerprint}. Trust this host and add it to kn…"
+// in the language of msgs.
+//
+// Dialog body showing the host and parsed fingerprint for SSH host key
+// verification.
+func (msgs Messages) RemoteSSHAskPassHostKeyBody(host string, fingerprint string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHAskPassHostKeyBody", map[string]any{"host": host, "fingerprint": fingerprint})
+}
+
+// RemoteSSHAskPassHostKeyRawBody says "{prompt}"
+// in the language the app shows.
+//
+// Fallback dialog body displaying the verbatim OpenSSH host key
+// verification prompt.
+func RemoteSSHAskPassHostKeyRawBody(prompt string) string {
+	return In(i18n.Locale()).RemoteSSHAskPassHostKeyRawBody(prompt)
+}
+
+// RemoteSSHAskPassHostKeyRawBody says "{prompt}"
+// in the language of msgs.
+//
+// Fallback dialog body displaying the verbatim OpenSSH host key
+// verification prompt.
+func (msgs Messages) RemoteSSHAskPassHostKeyRawBody(prompt string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHAskPassHostKeyRawBody", map[string]any{"prompt": prompt})
+}
+
+// RemoteSSHAskPassTrustConnect says "Trust & Connect"
+// in the language the app shows.
+//
+// Confirm button label to trust an SSH host key and continue connecting.
+func RemoteSSHAskPassTrustConnect() string { return In(i18n.Locale()).RemoteSSHAskPassTrustConnect() }
+
+// RemoteSSHAskPassTrustConnect says "Trust & Connect"
+// in the language of msgs.
+//
+// Confirm button label to trust an SSH host key and continue connecting.
+func (msgs Messages) RemoteSSHAskPassTrustConnect() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAskPassTrustConnect", nil)
+}
+
+// RemoteSSHAskPassPasswordTitle says "SSH Password for {host}"
+// in the language the app shows.
+//
+// Dialog title when OpenSSH requests the account password for a host.
+func RemoteSSHAskPassPasswordTitle(host string) string {
+	return In(i18n.Locale()).RemoteSSHAskPassPasswordTitle(host)
+}
+
+// RemoteSSHAskPassPasswordTitle says "SSH Password for {host}"
+// in the language of msgs.
+//
+// Dialog title when OpenSSH requests the account password for a host.
+func (msgs Messages) RemoteSSHAskPassPasswordTitle(host string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHAskPassPasswordTitle", map[string]any{"host": host})
+}
+
+// RemoteSSHAskPassPassphraseTitle says "SSH Key Passphrase for {host}"
+// in the language the app shows.
+//
+// Dialog title when OpenSSH requests the passphrase for an encrypted
+// private key.
+func RemoteSSHAskPassPassphraseTitle(host string) string {
+	return In(i18n.Locale()).RemoteSSHAskPassPassphraseTitle(host)
+}
+
+// RemoteSSHAskPassPassphraseTitle says "SSH Key Passphrase for {host}"
+// in the language of msgs.
+//
+// Dialog title when OpenSSH requests the passphrase for an encrypted
+// private key.
+func (msgs Messages) RemoteSSHAskPassPassphraseTitle(host string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHAskPassPassphraseTitle", map[string]any{"host": host})
+}
+
+// RemoteSSHAskPassOTPTitle says "SSH Verification Code for {host}"
+// in the language the app shows.
+//
+// Dialog title when OpenSSH requests a one-time or two-factor verification
+// code.
+func RemoteSSHAskPassOTPTitle(host string) string {
+	return In(i18n.Locale()).RemoteSSHAskPassOTPTitle(host)
+}
+
+// RemoteSSHAskPassOTPTitle says "SSH Verification Code for {host}"
+// in the language of msgs.
+//
+// Dialog title when OpenSSH requests a one-time or two-factor verification
+// code.
+func (msgs Messages) RemoteSSHAskPassOTPTitle(host string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHAskPassOTPTitle", map[string]any{"host": host})
+}
+
+// RemoteSSHAskPassGenericTitle says "SSH Authentication for {host}"
+// in the language the app shows.
+//
+// Dialog title for a generic OpenSSH authentication challenge.
+func RemoteSSHAskPassGenericTitle(host string) string {
+	return In(i18n.Locale()).RemoteSSHAskPassGenericTitle(host)
+}
+
+// RemoteSSHAskPassGenericTitle says "SSH Authentication for {host}"
+// in the language of msgs.
+//
+// Dialog title for a generic OpenSSH authentication challenge.
+func (msgs Messages) RemoteSSHAskPassGenericTitle(host string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHAskPassGenericTitle", map[string]any{"host": host})
+}
+
+// RemoteSSHAskPassInputPlaceholder says "Enter response…"
+// in the language the app shows.
+//
+// Placeholder text inside the AskPass authentication input box.
+func RemoteSSHAskPassInputPlaceholder() string {
+	return In(i18n.Locale()).RemoteSSHAskPassInputPlaceholder()
+}
+
+// RemoteSSHAskPassInputPlaceholder says "Enter response…"
+// in the language of msgs.
+//
+// Placeholder text inside the AskPass authentication input box.
+func (msgs Messages) RemoteSSHAskPassInputPlaceholder() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAskPassInputPlaceholder", nil)
+}
+
+// RemoteSSHAskPassSubmit says "Continue"
+// in the language the app shows.
+//
+// Submit button label in an SSH AskPass authentication dialog.
+func RemoteSSHAskPassSubmit() string { return In(i18n.Locale()).RemoteSSHAskPassSubmit() }
+
+// RemoteSSHAskPassSubmit says "Continue"
+// in the language of msgs.
+//
+// Submit button label in an SSH AskPass authentication dialog.
+func (msgs Messages) RemoteSSHAskPassSubmit() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAskPassSubmit", nil)
+}
+
+// RemoteDeleteDialogTitle says "Delete Permanently?"
+// in the language the app shows.
+//
+// Danger dialog title when deleting files or folders on a remote SSH host
+// without trash.
+func RemoteDeleteDialogTitle() string { return In(i18n.Locale()).RemoteDeleteDialogTitle() }
+
+// RemoteDeleteDialogTitle says "Delete Permanently?"
+// in the language of msgs.
+//
+// Danger dialog title when deleting files or folders on a remote SSH host
+// without trash.
+func (msgs Messages) RemoteDeleteDialogTitle() string {
+	return Catalog.Format(msgs.locale, "remoteDeleteDialogTitle", nil)
+}
+
+// RemoteDeleteSingleBody says "\"{name}\" is on a remote host and will be permanently deleted without moving to the trash. This action cannot be undone."
+// in the language the app shows.
+//
+// Danger dialog warning when permanently deleting a single remote file or
+// directory.
+func RemoteDeleteSingleBody(name string) string {
+	return In(i18n.Locale()).RemoteDeleteSingleBody(name)
+}
+
+// RemoteDeleteSingleBody says "\"{name}\" is on a remote host and will be permanently deleted without moving to the trash. This action cannot be undone."
+// in the language of msgs.
+//
+// Danger dialog warning when permanently deleting a single remote file or
+// directory.
+func (msgs Messages) RemoteDeleteSingleBody(name string) string {
+	return Catalog.Format(msgs.locale, "remoteDeleteSingleBody", map[string]any{"name": name})
+}
+
+// RemoteDeleteMultipleBody says "{count, plural, one {# remote item will be permanently deleted without moving to the trash. This action cannot be und…"
+// in the language the app shows.
+//
+// Danger dialog warning when permanently deleting multiple remote files or
+// directories.
+func RemoteDeleteMultipleBody(count int) string {
+	return In(i18n.Locale()).RemoteDeleteMultipleBody(count)
+}
+
+// RemoteDeleteMultipleBody says "{count, plural, one {# remote item will be permanently deleted without moving to the trash. This action cannot be und…"
+// in the language of msgs.
+//
+// Danger dialog warning when permanently deleting multiple remote files or
+// directories.
+func (msgs Messages) RemoteDeleteMultipleBody(count int) string {
+	return Catalog.Format(msgs.locale, "remoteDeleteMultipleBody", map[string]any{"count": count})
+}
+
+// RemoteDeleteConfirm says "Delete Permanently"
+// in the language the app shows.
+//
+// Danger confirm button label for permanently deleting remote files or
+// directories.
+func RemoteDeleteConfirm() string { return In(i18n.Locale()).RemoteDeleteConfirm() }
+
+// RemoteDeleteConfirm says "Delete Permanently"
+// in the language of msgs.
+//
+// Danger confirm button label for permanently deleting remote files or
+// directories.
+func (msgs Messages) RemoteDeleteConfirm() string {
+	return Catalog.Format(msgs.locale, "remoteDeleteConfirm", nil)
+}
+
+// SettingsCatRemote says "Remote"
+// in the language the app shows.
+//
+// Settings category for remote development and SSH preferences.
+func SettingsCatRemote() string { return In(i18n.Locale()).SettingsCatRemote() }
+
+// SettingsCatRemote says "Remote"
+// in the language of msgs.
+//
+// Settings category for remote development and SSH preferences.
+func (msgs Messages) SettingsCatRemote() string {
+	return Catalog.Format(msgs.locale, "settingsCatRemote", nil)
+}
+
+// SettingRemoteSSHPath says "SSH Executable Path"
+// in the language the app shows.
+//
+// Name of the remote.ssh.path setting.
+func SettingRemoteSSHPath() string { return In(i18n.Locale()).SettingRemoteSSHPath() }
+
+// SettingRemoteSSHPath says "SSH Executable Path"
+// in the language of msgs.
+//
+// Name of the remote.ssh.path setting.
+func (msgs Messages) SettingRemoteSSHPath() string {
+	return Catalog.Format(msgs.locale, "settingRemoteSSHPath", nil)
+}
+
+// SettingRemoteSSHPathHint says "Path to the ssh client binary. Leave empty to search PATH automatically."
+// in the language the app shows.
+//
+// Description of the remote.ssh.path setting.
+func SettingRemoteSSHPathHint() string { return In(i18n.Locale()).SettingRemoteSSHPathHint() }
+
+// SettingRemoteSSHPathHint says "Path to the ssh client binary. Leave empty to search PATH automatically."
+// in the language of msgs.
+//
+// Description of the remote.ssh.path setting.
+func (msgs Messages) SettingRemoteSSHPathHint() string {
+	return Catalog.Format(msgs.locale, "settingRemoteSSHPathHint", nil)
+}
+
+// SettingRemoteSSHConfigFile says "SSH Config File"
+// in the language the app shows.
+//
+// Name of the remote.ssh.configFile setting.
+func SettingRemoteSSHConfigFile() string { return In(i18n.Locale()).SettingRemoteSSHConfigFile() }
+
+// SettingRemoteSSHConfigFile says "SSH Config File"
+// in the language of msgs.
+//
+// Name of the remote.ssh.configFile setting.
+func (msgs Messages) SettingRemoteSSHConfigFile() string {
+	return Catalog.Format(msgs.locale, "settingRemoteSSHConfigFile", nil)
+}
+
+// SettingRemoteSSHConfigFileHint says "Path to a custom OpenSSH config file. Leave empty to use ~/.ssh/config."
+// in the language the app shows.
+//
+// Description of the remote.ssh.configFile setting.
+func SettingRemoteSSHConfigFileHint() string {
+	return In(i18n.Locale()).SettingRemoteSSHConfigFileHint()
+}
+
+// SettingRemoteSSHConfigFileHint says "Path to a custom OpenSSH config file. Leave empty to use ~/.ssh/config."
+// in the language of msgs.
+//
+// Description of the remote.ssh.configFile setting.
+func (msgs Messages) SettingRemoteSSHConfigFileHint() string {
+	return Catalog.Format(msgs.locale, "settingRemoteSSHConfigFileHint", nil)
+}
+
+// SettingRemoteSSHConnectTimeout says "SSH Connect Timeout"
+// in the language the app shows.
+//
+// Name of the remote.ssh.connectTimeout setting.
+func SettingRemoteSSHConnectTimeout() string {
+	return In(i18n.Locale()).SettingRemoteSSHConnectTimeout()
+}
+
+// SettingRemoteSSHConnectTimeout says "SSH Connect Timeout"
+// in the language of msgs.
+//
+// Name of the remote.ssh.connectTimeout setting.
+func (msgs Messages) SettingRemoteSSHConnectTimeout() string {
+	return Catalog.Format(msgs.locale, "settingRemoteSSHConnectTimeout", nil)
+}
+
+// SettingRemoteSSHConnectTimeoutHint says "Seconds to wait when establishing an SSH connection (3–300 s)."
+// in the language the app shows.
+//
+// Description of the remote.ssh.connectTimeout setting.
+func SettingRemoteSSHConnectTimeoutHint() string {
+	return In(i18n.Locale()).SettingRemoteSSHConnectTimeoutHint()
+}
+
+// SettingRemoteSSHConnectTimeoutHint says "Seconds to wait when establishing an SSH connection (3–300 s)."
+// in the language of msgs.
+//
+// Description of the remote.ssh.connectTimeout setting.
+func (msgs Messages) SettingRemoteSSHConnectTimeoutHint() string {
+	return Catalog.Format(msgs.locale, "settingRemoteSSHConnectTimeoutHint", nil)
+}
+
+// SettingRemoteSSHKeepAliveInterval says "SSH Keep-Alive Interval"
+// in the language the app shows.
+//
+// Name of the remote.ssh.keepAliveInterval setting.
+func SettingRemoteSSHKeepAliveInterval() string {
+	return In(i18n.Locale()).SettingRemoteSSHKeepAliveInterval()
+}
+
+// SettingRemoteSSHKeepAliveInterval says "SSH Keep-Alive Interval"
+// in the language of msgs.
+//
+// Name of the remote.ssh.keepAliveInterval setting.
+func (msgs Messages) SettingRemoteSSHKeepAliveInterval() string {
+	return Catalog.Format(msgs.locale, "settingRemoteSSHKeepAliveInterval", nil)
+}
+
+// SettingRemoteSSHKeepAliveIntervalHint says "Seconds between SSH keep-alive probes (0–300 s). Set to 0 to disable."
+// in the language the app shows.
+//
+// Description of the remote.ssh.keepAliveInterval setting.
+func SettingRemoteSSHKeepAliveIntervalHint() string {
+	return In(i18n.Locale()).SettingRemoteSSHKeepAliveIntervalHint()
+}
+
+// SettingRemoteSSHKeepAliveIntervalHint says "Seconds between SSH keep-alive probes (0–300 s). Set to 0 to disable."
+// in the language of msgs.
+//
+// Description of the remote.ssh.keepAliveInterval setting.
+func (msgs Messages) SettingRemoteSSHKeepAliveIntervalHint() string {
+	return Catalog.Format(msgs.locale, "settingRemoteSSHKeepAliveIntervalHint", nil)
+}
+
+// SettingRemoteSSHServerInstallMode says "Remote Server Install Mode"
+// in the language the app shows.
+//
+// Name of the remote.ssh.serverInstallMode setting.
+func SettingRemoteSSHServerInstallMode() string {
+	return In(i18n.Locale()).SettingRemoteSSHServerInstallMode()
+}
+
+// SettingRemoteSSHServerInstallMode says "Remote Server Install Mode"
+// in the language of msgs.
+//
+// Name of the remote.ssh.serverInstallMode setting.
+func (msgs Messages) SettingRemoteSSHServerInstallMode() string {
+	return Catalog.Format(msgs.locale, "settingRemoteSSHServerInstallMode", nil)
+}
+
+// SettingRemoteSSHServerInstallModeHint says "How huncrow-remote is deployed to the remote host: download locally and upload over SSH, or download directly on the …"
+// in the language the app shows.
+//
+// Description of the remote.ssh.serverInstallMode setting.
+func SettingRemoteSSHServerInstallModeHint() string {
+	return In(i18n.Locale()).SettingRemoteSSHServerInstallModeHint()
+}
+
+// SettingRemoteSSHServerInstallModeHint says "How huncrow-remote is deployed to the remote host: download locally and upload over SSH, or download directly on the …"
+// in the language of msgs.
+//
+// Description of the remote.ssh.serverInstallMode setting.
+func (msgs Messages) SettingRemoteSSHServerInstallModeHint() string {
+	return Catalog.Format(msgs.locale, "settingRemoteSSHServerInstallModeHint", nil)
+}
+
+// SettingRemoteSSHServerInstallLocalUpload says "Local Download & SSH Upload"
+// in the language the app shows.
+//
+// Option label for the localUpload value of remote.ssh.serverInstallMode.
+func SettingRemoteSSHServerInstallLocalUpload() string {
+	return In(i18n.Locale()).SettingRemoteSSHServerInstallLocalUpload()
+}
+
+// SettingRemoteSSHServerInstallLocalUpload says "Local Download & SSH Upload"
+// in the language of msgs.
+//
+// Option label for the localUpload value of remote.ssh.serverInstallMode.
+func (msgs Messages) SettingRemoteSSHServerInstallLocalUpload() string {
+	return Catalog.Format(msgs.locale, "settingRemoteSSHServerInstallLocalUpload", nil)
+}
+
+// SettingRemoteSSHServerInstallRemoteDownload says "Remote Direct Download"
+// in the language the app shows.
+//
+// Option label for the remoteDownload value of
+// remote.ssh.serverInstallMode.
+func SettingRemoteSSHServerInstallRemoteDownload() string {
+	return In(i18n.Locale()).SettingRemoteSSHServerInstallRemoteDownload()
+}
+
+// SettingRemoteSSHServerInstallRemoteDownload says "Remote Direct Download"
+// in the language of msgs.
+//
+// Option label for the remoteDownload value of
+// remote.ssh.serverInstallMode.
+func (msgs Messages) SettingRemoteSSHServerInstallRemoteDownload() string {
+	return Catalog.Format(msgs.locale, "settingRemoteSSHServerInstallRemoteDownload", nil)
+}
+
+// SettingRemoteSSHServerDownloadURL says "Remote Server Download Base URL"
+// in the language the app shows.
+//
+// Name of the remote.ssh.serverDownloadURL setting.
+func SettingRemoteSSHServerDownloadURL() string {
+	return In(i18n.Locale()).SettingRemoteSSHServerDownloadURL()
+}
+
+// SettingRemoteSSHServerDownloadURL says "Remote Server Download Base URL"
+// in the language of msgs.
+//
+// Name of the remote.ssh.serverDownloadURL setting.
+func (msgs Messages) SettingRemoteSSHServerDownloadURL() string {
+	return Catalog.Format(msgs.locale, "settingRemoteSSHServerDownloadURL", nil)
+}
+
+// SettingRemoteSSHServerDownloadURLHint says "Optional HTTP or HTTPS mirror URL for downloading huncrow-remote releases. Leave empty to use the official release so…"
+// in the language the app shows.
+//
+// Description of the remote.ssh.serverDownloadURL setting.
+func SettingRemoteSSHServerDownloadURLHint() string {
+	return In(i18n.Locale()).SettingRemoteSSHServerDownloadURLHint()
+}
+
+// SettingRemoteSSHServerDownloadURLHint says "Optional HTTP or HTTPS mirror URL for downloading huncrow-remote releases. Leave empty to use the official release so…"
+// in the language of msgs.
+//
+// Description of the remote.ssh.serverDownloadURL setting.
+func (msgs Messages) SettingRemoteSSHServerDownloadURLHint() string {
+	return Catalog.Format(msgs.locale, "settingRemoteSSHServerDownloadURLHint", nil)
+}
+
+// SettingRemoteSSHDaemonIdleTimeout says "Remote Daemon Idle Timeout"
+// in the language the app shows.
+//
+// Name of the remote.ssh.daemonIdleTimeout setting.
+func SettingRemoteSSHDaemonIdleTimeout() string {
+	return In(i18n.Locale()).SettingRemoteSSHDaemonIdleTimeout()
+}
+
+// SettingRemoteSSHDaemonIdleTimeout says "Remote Daemon Idle Timeout"
+// in the language of msgs.
+//
+// Name of the remote.ssh.daemonIdleTimeout setting.
+func (msgs Messages) SettingRemoteSSHDaemonIdleTimeout() string {
+	return Catalog.Format(msgs.locale, "settingRemoteSSHDaemonIdleTimeout", nil)
+}
+
+// SettingRemoteSSHDaemonIdleTimeoutHint says "Minutes to keep huncrow-remote alive after disconnecting (0–1440 min). Set to 0 to exit immediately on disconnect."
+// in the language the app shows.
+//
+// Description of the remote.ssh.daemonIdleTimeout setting.
+func SettingRemoteSSHDaemonIdleTimeoutHint() string {
+	return In(i18n.Locale()).SettingRemoteSSHDaemonIdleTimeoutHint()
+}
+
+// SettingRemoteSSHDaemonIdleTimeoutHint says "Minutes to keep huncrow-remote alive after disconnecting (0–1440 min). Set to 0 to exit immediately on disconnect."
+// in the language of msgs.
+//
+// Description of the remote.ssh.daemonIdleTimeout setting.
+func (msgs Messages) SettingRemoteSSHDaemonIdleTimeoutHint() string {
+	return Catalog.Format(msgs.locale, "settingRemoteSSHDaemonIdleTimeoutHint", nil)
+}
+
+// LspMissingInRemoteSSH says "{server} was not found on remote host {host}. Install it in the remote terminal, then restart the language server."
+// in the language the app shows.
+//
+// Tooltip or notice when a language server executable is missing on a
+// remote SSH host.
+func LspMissingInRemoteSSH(server string, host string) string {
+	return In(i18n.Locale()).LspMissingInRemoteSSH(server, host)
+}
+
+// LspMissingInRemoteSSH says "{server} was not found on remote host {host}. Install it in the remote terminal, then restart the language server."
+// in the language of msgs.
+//
+// Tooltip or notice when a language server executable is missing on a
+// remote SSH host.
+func (msgs Messages) LspMissingInRemoteSSH(server string, host string) string {
+	return Catalog.Format(msgs.locale, "lspMissingInRemoteSSH", map[string]any{"server": server, "host": host})
+}
+
+// LspRemoteInstallInTerminal says "Install {server} in Remote Terminal"
+// in the language the app shows.
+//
+// Action button to run a language server installation command in the remote
+// terminal.
+func LspRemoteInstallInTerminal(server string) string {
+	return In(i18n.Locale()).LspRemoteInstallInTerminal(server)
+}
+
+// LspRemoteInstallInTerminal says "Install {server} in Remote Terminal"
+// in the language of msgs.
+//
+// Action button to run a language server installation command in the remote
+// terminal.
+func (msgs Messages) LspRemoteInstallInTerminal(server string) string {
+	return Catalog.Format(msgs.locale, "lspRemoteInstallInTerminal", map[string]any{"server": server})
+}
+
+// AiRemoteACPNotice says "AI agents run on remote host {host} and sync file edits back to open editors."
+// in the language the app shows.
+//
+// Informational notice in the AI panel when running ACP agents on a remote
+// SSH host.
+func AiRemoteACPNotice(host string) string { return In(i18n.Locale()).AiRemoteACPNotice(host) }
+
+// AiRemoteACPNotice says "AI agents run on remote host {host} and sync file edits back to open editors."
+// in the language of msgs.
+//
+// Informational notice in the AI panel when running ACP agents on a remote
+// SSH host.
+func (msgs Messages) AiRemoteACPNotice(host string) string {
+	return Catalog.Format(msgs.locale, "aiRemoteACPNotice", map[string]any{"host": host})
+}
+
+// AiRemoteACPUnavailable says "{agent} is not installed on remote host {host}."
+// in the language the app shows.
+//
+// Notice when a selected AI agent binary is not installed on the connected
+// remote SSH host.
+func AiRemoteACPUnavailable(agent string, host string) string {
+	return In(i18n.Locale()).AiRemoteACPUnavailable(agent, host)
+}
+
+// AiRemoteACPUnavailable says "{agent} is not installed on remote host {host}."
+// in the language of msgs.
+//
+// Notice when a selected AI agent binary is not installed on the connected
+// remote SSH host.
+func (msgs Messages) AiRemoteACPUnavailable(agent string, host string) string {
+	return Catalog.Format(msgs.locale, "aiRemoteACPUnavailable", map[string]any{"agent": agent, "host": host})
+}
+
+// RemotePortForwardTitle says "Forwarded Ports"
+// in the language the app shows.
+//
+// Title of the remote SSH port forwarding dialog or panel.
+func RemotePortForwardTitle() string { return In(i18n.Locale()).RemotePortForwardTitle() }
+
+// RemotePortForwardTitle says "Forwarded Ports"
+// in the language of msgs.
+//
+// Title of the remote SSH port forwarding dialog or panel.
+func (msgs Messages) RemotePortForwardTitle() string {
+	return Catalog.Format(msgs.locale, "remotePortForwardTitle", nil)
+}
+
+// RemotePortForwardLocalPort says "Local Port"
+// in the language the app shows.
+//
+// Column and input label for the local loopback port in port forwarding.
+func RemotePortForwardLocalPort() string { return In(i18n.Locale()).RemotePortForwardLocalPort() }
+
+// RemotePortForwardLocalPort says "Local Port"
+// in the language of msgs.
+//
+// Column and input label for the local loopback port in port forwarding.
+func (msgs Messages) RemotePortForwardLocalPort() string {
+	return Catalog.Format(msgs.locale, "remotePortForwardLocalPort", nil)
+}
+
+// RemotePortForwardRemoteAddr says "Remote Host:Port"
+// in the language the app shows.
+//
+// Column and input label for the remote target host and port in port
+// forwarding.
+func RemotePortForwardRemoteAddr() string { return In(i18n.Locale()).RemotePortForwardRemoteAddr() }
+
+// RemotePortForwardRemoteAddr says "Remote Host:Port"
+// in the language of msgs.
+//
+// Column and input label for the remote target host and port in port
+// forwarding.
+func (msgs Messages) RemotePortForwardRemoteAddr() string {
+	return Catalog.Format(msgs.locale, "remotePortForwardRemoteAddr", nil)
+}
+
+// RemotePortForwardLocalPlaceholder says "e.g. 8080 (empty = auto)"
+// in the language the app shows.
+//
+// Placeholder text for the local port input in the port forwarding dialog.
+func RemotePortForwardLocalPlaceholder() string {
+	return In(i18n.Locale()).RemotePortForwardLocalPlaceholder()
+}
+
+// RemotePortForwardLocalPlaceholder says "e.g. 8080 (empty = auto)"
+// in the language of msgs.
+//
+// Placeholder text for the local port input in the port forwarding dialog.
+func (msgs Messages) RemotePortForwardLocalPlaceholder() string {
+	return Catalog.Format(msgs.locale, "remotePortForwardLocalPlaceholder", nil)
+}
+
+// RemotePortForwardRemotePlaceholder says "e.g. 127.0.0.1:3000"
+// in the language the app shows.
+//
+// Placeholder text for the remote address input in the port forwarding
+// dialog.
+func RemotePortForwardRemotePlaceholder() string {
+	return In(i18n.Locale()).RemotePortForwardRemotePlaceholder()
+}
+
+// RemotePortForwardRemotePlaceholder says "e.g. 127.0.0.1:3000"
+// in the language of msgs.
+//
+// Placeholder text for the remote address input in the port forwarding
+// dialog.
+func (msgs Messages) RemotePortForwardRemotePlaceholder() string {
+	return Catalog.Format(msgs.locale, "remotePortForwardRemotePlaceholder", nil)
+}
+
+// RemotePortForwardAdd says "Forward Port"
+// in the language the app shows.
+//
+// Primary button label to start forwarding a new port.
+func RemotePortForwardAdd() string { return In(i18n.Locale()).RemotePortForwardAdd() }
+
+// RemotePortForwardAdd says "Forward Port"
+// in the language of msgs.
+//
+// Primary button label to start forwarding a new port.
+func (msgs Messages) RemotePortForwardAdd() string {
+	return Catalog.Format(msgs.locale, "remotePortForwardAdd", nil)
+}
+
+// RemotePortForwardStop says "Stop Forwarding"
+// in the language the app shows.
+//
+// Action button and tooltip to stop an active port forward.
+func RemotePortForwardStop() string { return In(i18n.Locale()).RemotePortForwardStop() }
+
+// RemotePortForwardStop says "Stop Forwarding"
+// in the language of msgs.
+//
+// Action button and tooltip to stop an active port forward.
+func (msgs Messages) RemotePortForwardStop() string {
+	return Catalog.Format(msgs.locale, "remotePortForwardStop", nil)
+}
+
+// RemotePortForwardOpenBrowser says "Open in Browser"
+// in the language the app shows.
+//
+// Action button and tooltip to open a forwarded local port in the system
+// browser.
+func RemotePortForwardOpenBrowser() string { return In(i18n.Locale()).RemotePortForwardOpenBrowser() }
+
+// RemotePortForwardOpenBrowser says "Open in Browser"
+// in the language of msgs.
+//
+// Action button and tooltip to open a forwarded local port in the system
+// browser.
+func (msgs Messages) RemotePortForwardOpenBrowser() string {
+	return Catalog.Format(msgs.locale, "remotePortForwardOpenBrowser", nil)
+}
+
+// RemotePortForwardEmpty says "No forwarded ports active"
+// in the language the app shows.
+//
+// Empty state shown when no remote ports are currently forwarded.
+func RemotePortForwardEmpty() string { return In(i18n.Locale()).RemotePortForwardEmpty() }
+
+// RemotePortForwardEmpty says "No forwarded ports active"
+// in the language of msgs.
+//
+// Empty state shown when no remote ports are currently forwarded.
+func (msgs Messages) RemotePortForwardEmpty() string {
+	return Catalog.Format(msgs.locale, "remotePortForwardEmpty", nil)
+}
+
+// RemotePortForwardMapping says "127.0.0.1:{local} → {remote}"
+// in the language the app shows.
+//
+// Formatted row label showing a local loopback port mapped to a remote
+// target.
+func RemotePortForwardMapping(local int, remote string) string {
+	return In(i18n.Locale()).RemotePortForwardMapping(local, remote)
+}
+
+// RemotePortForwardMapping says "127.0.0.1:{local} → {remote}"
+// in the language of msgs.
+//
+// Formatted row label showing a local loopback port mapped to a remote
+// target.
+func (msgs Messages) RemotePortForwardMapping(local int, remote string) string {
+	return Catalog.Format(msgs.locale, "remotePortForwardMapping", map[string]any{"local": local, "remote": remote})
+}
+
+// RemotePortForwardFailed says "Could not forward port: {error}"
+// in the language the app shows.
+//
+// Error banner or toast shown when establishing a port forward fails.
+func RemotePortForwardFailed(error string) string {
+	return In(i18n.Locale()).RemotePortForwardFailed(error)
+}
+
+// RemotePortForwardFailed says "Could not forward port: {error}"
+// in the language of msgs.
+//
+// Error banner or toast shown when establishing a port forward fails.
+func (msgs Messages) RemotePortForwardFailed(error string) string {
+	return Catalog.Format(msgs.locale, "remotePortForwardFailed", map[string]any{"error": error})
+}
+
+// RemotePortForwardInvalidPort says "Enter a valid port number between 1 and 65535"
+// in the language the app shows.
+//
+// Validation error when the user enters an invalid local port number.
+func RemotePortForwardInvalidPort() string { return In(i18n.Locale()).RemotePortForwardInvalidPort() }
+
+// RemotePortForwardInvalidPort says "Enter a valid port number between 1 and 65535"
+// in the language of msgs.
+//
+// Validation error when the user enters an invalid local port number.
+func (msgs Messages) RemotePortForwardInvalidPort() string {
+	return Catalog.Format(msgs.locale, "remotePortForwardInvalidPort", nil)
+}
+
+// RemotePortForwardInvalidTarget says "Enter a valid remote target as host:port or port"
+// in the language the app shows.
+//
+// Validation error when the user enters an invalid remote port forwarding
+// destination.
+func RemotePortForwardInvalidTarget() string {
+	return In(i18n.Locale()).RemotePortForwardInvalidTarget()
+}
+
+// RemotePortForwardInvalidTarget says "Enter a valid remote target as host:port or port"
+// in the language of msgs.
+//
+// Validation error when the user enters an invalid remote port forwarding
+// destination.
+func (msgs Messages) RemotePortForwardInvalidTarget() string {
+	return Catalog.Format(msgs.locale, "remotePortForwardInvalidTarget", nil)
+}
+
+// RemoteSSHConnectedToast says "Connected to {host}"
+// in the language the app shows.
+//
+// Toast notification shown when an SSH connection succeeds.
+func RemoteSSHConnectedToast(host string) string {
+	return In(i18n.Locale()).RemoteSSHConnectedToast(host)
+}
+
+// RemoteSSHConnectedToast says "Connected to {host}"
+// in the language of msgs.
+//
+// Toast notification shown when an SSH connection succeeds.
+func (msgs Messages) RemoteSSHConnectedToast(host string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHConnectedToast", map[string]any{"host": host})
+}
+
+// RemoteSSHReconnectedToast says "Reconnected to {host}"
+// in the language the app shows.
+//
+// Toast notification shown after reconnecting a dropped SSH session.
+func RemoteSSHReconnectedToast(host string) string {
+	return In(i18n.Locale()).RemoteSSHReconnectedToast(host)
+}
+
+// RemoteSSHReconnectedToast says "Reconnected to {host}"
+// in the language of msgs.
+//
+// Toast notification shown after reconnecting a dropped SSH session.
+func (msgs Messages) RemoteSSHReconnectedToast(host string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHReconnectedToast", map[string]any{"host": host})
+}
+
+// RemoteSSHDisconnectedToast says "Disconnected from {host}"
+// in the language the app shows.
+//
+// Toast notification shown when an SSH session disconnects.
+func RemoteSSHDisconnectedToast(host string) string {
+	return In(i18n.Locale()).RemoteSSHDisconnectedToast(host)
+}
+
+// RemoteSSHDisconnectedToast says "Disconnected from {host}"
+// in the language of msgs.
+//
+// Toast notification shown when an SSH session disconnects.
+func (msgs Messages) RemoteSSHDisconnectedToast(host string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHDisconnectedToast", map[string]any{"host": host})
+}
+
+// RemoteSSHReconnectBanner says "Connection to {host} was lost."
+// in the language the app shows.
+//
+// Banner message shown at the top of a remote window when the SSH
+// connection drops.
+func RemoteSSHReconnectBanner(host string) string {
+	return In(i18n.Locale()).RemoteSSHReconnectBanner(host)
+}
+
+// RemoteSSHReconnectBanner says "Connection to {host} was lost."
+// in the language of msgs.
+//
+// Banner message shown at the top of a remote window when the SSH
+// connection drops.
+func (msgs Messages) RemoteSSHReconnectBanner(host string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHReconnectBanner", map[string]any{"host": host})
+}
+
+// RemoteSSHReconnectAction says "Reconnect"
+// in the language the app shows.
+//
+// Button label on the disconnected banner to reconnect to the remote SSH
+// host.
+func RemoteSSHReconnectAction() string { return In(i18n.Locale()).RemoteSSHReconnectAction() }
+
+// RemoteSSHReconnectAction says "Reconnect"
+// in the language of msgs.
+//
+// Button label on the disconnected banner to reconnect to the remote SSH
+// host.
+func (msgs Messages) RemoteSSHReconnectAction() string {
+	return Catalog.Format(msgs.locale, "remoteSSHReconnectAction", nil)
+}
+
+// RemoteSSHConnectFailed says "Could not connect to {host}: {error}"
+// in the language the app shows.
+//
+// Error toast shown when connecting to an SSH host fails.
+func RemoteSSHConnectFailed(host string, error string) string {
+	return In(i18n.Locale()).RemoteSSHConnectFailed(host, error)
+}
+
+// RemoteSSHConnectFailed says "Could not connect to {host}: {error}"
+// in the language of msgs.
+//
+// Error toast shown when connecting to an SSH host fails.
+func (msgs Messages) RemoteSSHConnectFailed(host string, error string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHConnectFailed", map[string]any{"host": host, "error": error})
+}
+
+// RemoteSSHErrHostKeyChanged says "Remote host key has changed. Verify the server identity and update known_hosts before connecting."
+// in the language the app shows.
+//
+// Error message when SSH aborts because the remote host key differs from
+// known_hosts.
+func RemoteSSHErrHostKeyChanged() string { return In(i18n.Locale()).RemoteSSHErrHostKeyChanged() }
+
+// RemoteSSHErrHostKeyChanged says "Remote host key has changed. Verify the server identity and update known_hosts before connecting."
+// in the language of msgs.
+//
+// Error message when SSH aborts because the remote host key differs from
+// known_hosts.
+func (msgs Messages) RemoteSSHErrHostKeyChanged() string {
+	return Catalog.Format(msgs.locale, "remoteSSHErrHostKeyChanged", nil)
+}
+
+// RemoteSSHErrAuthFailed says "SSH authentication failed. Check your username, SSH keys, or password."
+// in the language the app shows.
+//
+// Error message when SSH authentication fails.
+func RemoteSSHErrAuthFailed() string { return In(i18n.Locale()).RemoteSSHErrAuthFailed() }
+
+// RemoteSSHErrAuthFailed says "SSH authentication failed. Check your username, SSH keys, or password."
+// in the language of msgs.
+//
+// Error message when SSH authentication fails.
+func (msgs Messages) RemoteSSHErrAuthFailed() string {
+	return Catalog.Format(msgs.locale, "remoteSSHErrAuthFailed", nil)
+}
+
+// RemoteSSHErrConnectionRefused says "Connection refused by the remote host. Check that the SSH server is running and the port is correct."
+// in the language the app shows.
+//
+// Error message when the remote host refuses the SSH TCP connection.
+func RemoteSSHErrConnectionRefused() string { return In(i18n.Locale()).RemoteSSHErrConnectionRefused() }
+
+// RemoteSSHErrConnectionRefused says "Connection refused by the remote host. Check that the SSH server is running and the port is correct."
+// in the language of msgs.
+//
+// Error message when the remote host refuses the SSH TCP connection.
+func (msgs Messages) RemoteSSHErrConnectionRefused() string {
+	return Catalog.Format(msgs.locale, "remoteSSHErrConnectionRefused", nil)
+}
+
+// RemoteSSHErrTimeout says "SSH connection timed out. Check network reachability or increase the connect timeout in settings."
+// in the language the app shows.
+//
+// Error message when establishing an SSH connection times out.
+func RemoteSSHErrTimeout() string { return In(i18n.Locale()).RemoteSSHErrTimeout() }
+
+// RemoteSSHErrTimeout says "SSH connection timed out. Check network reachability or increase the connect timeout in settings."
+// in the language of msgs.
+//
+// Error message when establishing an SSH connection times out.
+func (msgs Messages) RemoteSSHErrTimeout() string {
+	return Catalog.Format(msgs.locale, "remoteSSHErrTimeout", nil)
+}
+
+// RemoteSSHErrDNS says "Could not resolve the remote hostname. Check the host address and DNS settings."
+// in the language the app shows.
+//
+// Error message when DNS lookup for the remote SSH host fails.
+func RemoteSSHErrDNS() string { return In(i18n.Locale()).RemoteSSHErrDNS() }
+
+// RemoteSSHErrDNS says "Could not resolve the remote hostname. Check the host address and DNS settings."
+// in the language of msgs.
+//
+// Error message when DNS lookup for the remote SSH host fails.
+func (msgs Messages) RemoteSSHErrDNS() string {
+	return Catalog.Format(msgs.locale, "remoteSSHErrDNS", nil)
+}
+
+// RemoteSSHErrSSHNotFound says "OpenSSH client (ssh) was not found. Install OpenSSH or set remote.ssh.path in settings."
+// in the language the app shows.
+//
+// Error message when the local ssh executable cannot be found.
+func RemoteSSHErrSSHNotFound() string { return In(i18n.Locale()).RemoteSSHErrSSHNotFound() }
+
+// RemoteSSHErrSSHNotFound says "OpenSSH client (ssh) was not found. Install OpenSSH or set remote.ssh.path in settings."
+// in the language of msgs.
+//
+// Error message when the local ssh executable cannot be found.
+func (msgs Messages) RemoteSSHErrSSHNotFound() string {
+	return Catalog.Format(msgs.locale, "remoteSSHErrSSHNotFound", nil)
+}
+
+// RemoteSSHErrRestricted says "This operation is disabled in Restricted Mode. Trust this remote workspace to enable terminals, Git, LSP, and AI agents."
+// in the language the app shows.
+//
+// Error message when a privileged remote action is blocked by Restricted
+// Mode.
+func RemoteSSHErrRestricted() string { return In(i18n.Locale()).RemoteSSHErrRestricted() }
+
+// RemoteSSHErrRestricted says "This operation is disabled in Restricted Mode. Trust this remote workspace to enable terminals, Git, LSP, and AI agents."
+// in the language of msgs.
+//
+// Error message when a privileged remote action is blocked by Restricted
+// Mode.
+func (msgs Messages) RemoteSSHErrRestricted() string {
+	return Catalog.Format(msgs.locale, "remoteSSHErrRestricted", nil)
+}
+
+// RemoteSSHErrCanceled says "SSH connection canceled"
+// in the language the app shows.
+//
+// Message shown when the user cancels an in-progress SSH connection.
+func RemoteSSHErrCanceled() string { return In(i18n.Locale()).RemoteSSHErrCanceled() }
+
+// RemoteSSHErrCanceled says "SSH connection canceled"
+// in the language of msgs.
+//
+// Message shown when the user cancels an in-progress SSH connection.
+func (msgs Messages) RemoteSSHErrCanceled() string {
+	return Catalog.Format(msgs.locale, "remoteSSHErrCanceled", nil)
+}
