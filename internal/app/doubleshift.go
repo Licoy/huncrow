@@ -60,6 +60,7 @@ func (w *Workbench) hasModalOrOverlay() bool {
 		w.repoPicker.open ||
 		w.projects.open ||
 		w.lsp.defPicker.open ||
+		w.lsp.codeActions.open ||
 		w.ai.comp.open ||
 		w.ai.history.open
 }

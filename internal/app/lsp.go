@@ -39,6 +39,7 @@ type lspState struct {
 	defPicker     defPicker
 	def           defState
 	defCancel     context.CancelFunc
+	codeActions   codeActionState
 
 	settingsGen      uint64
 	settingsLoaded   bool
@@ -349,6 +350,9 @@ func (w *Workbench) startLSP() {
 			w.onLSPMessage(msg)
 		})
 	})
+	mgr.OnApplyEdit(func(label string, edit lsp.WorkspaceEdit) (bool, string) {
+		return w.handleLSPApplyEdit(gen, label, edit)
+	})
 
 	w.loadLSPWorkspaceSettings()
 }
@@ -369,6 +373,7 @@ func (w *Workbench) stopLSP() {
 	w.lsp.gen++
 	w.cancelDefinition()
 	w.lsp.defPicker.open = false
+	w.cancelAllCodeActions()
 	w.lsp.installDialog = nil
 	w.lsp.specs = nil
 	w.lsp.statuses = nil

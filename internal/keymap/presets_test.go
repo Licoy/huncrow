@@ -22,7 +22,7 @@ func TestPresetDefaults(t *testing.T) {
 		"editor.moveToBracket", "editor.toggleSoftWrap", "editor.toggleColumnSelection",
 		"editor.format", "editor.formatSelection", "editor.formatWith",
 		"snippets.insert", "snippets.surround", "snippets.manage",
-		"editor.toggleVimMode",
+		"editor.toggleVimMode", "editor.quickFix", "editor.organizeImports",
 	}
 	actions := Actions()
 	seen := make(map[string]bool)
@@ -222,6 +222,18 @@ func TestPresetPlatformShortcuts(t *testing.T) {
 		{PresetJetBrains, "darwin", "editor.toggleVimMode", nil},
 		{PresetJetBrains, "windows", "editor.toggleVimMode", nil},
 		{PresetJetBrains, "linux", "editor.toggleVimMode", nil},
+		{PresetVSCode, "darwin", "editor.quickFix", []string{"mod+."}},
+		{PresetVSCode, "windows", "editor.quickFix", []string{"ctrl+."}},
+		{PresetVSCode, "linux", "editor.quickFix", []string{"ctrl+."}},
+		{PresetJetBrains, "darwin", "editor.quickFix", []string{"alt+enter"}},
+		{PresetJetBrains, "windows", "editor.quickFix", []string{"alt+enter"}},
+		{PresetJetBrains, "linux", "editor.quickFix", []string{"alt+enter"}},
+		{PresetVSCode, "darwin", "editor.organizeImports", nil},
+		{PresetVSCode, "windows", "editor.organizeImports", nil},
+		{PresetVSCode, "linux", "editor.organizeImports", nil},
+		{PresetJetBrains, "darwin", "editor.organizeImports", nil},
+		{PresetJetBrains, "windows", "editor.organizeImports", nil},
+		{PresetJetBrains, "linux", "editor.organizeImports", nil},
 	} {
 		km := New(tc.goos, PresetDefaults(tc.preset, tc.goos), nil)
 		var want []Chord

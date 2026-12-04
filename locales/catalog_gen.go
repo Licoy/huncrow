@@ -36365,3 +36365,345 @@ func GitCommitAIErrProxyHTTP(code int) string { return In(i18n.Locale()).GitComm
 func (msgs Messages) GitCommitAIErrProxyHTTP(code int) string {
 	return Catalog.Format(msgs.locale, "gitCommitAIErrProxyHTTP", map[string]any{"code": code})
 }
+
+// ActionEditorQuickFix says "Quick Fix…"
+// in the language the app shows.
+//
+// Command, context menu item, and hover action for opening LSP code actions
+// and quick fixes.
+func ActionEditorQuickFix() string { return In(i18n.Locale()).ActionEditorQuickFix() }
+
+// ActionEditorQuickFix says "Quick Fix…"
+// in the language of msgs.
+//
+// Command, context menu item, and hover action for opening LSP code actions
+// and quick fixes.
+func (msgs Messages) ActionEditorQuickFix() string {
+	return Catalog.Format(msgs.locale, "actionEditorQuickFix", nil)
+}
+
+// ActionEditorOrganizeImports says "Organize Imports"
+// in the language the app shows.
+//
+// Command for running the LSP source.organizeImports code action on the
+// active document.
+func ActionEditorOrganizeImports() string { return In(i18n.Locale()).ActionEditorOrganizeImports() }
+
+// ActionEditorOrganizeImports says "Organize Imports"
+// in the language of msgs.
+//
+// Command for running the LSP source.organizeImports code action on the
+// active document.
+func (msgs Messages) ActionEditorOrganizeImports() string {
+	return Catalog.Format(msgs.locale, "actionEditorOrganizeImports", nil)
+}
+
+// LspCodeActionTitle says "Quick Fix"
+// in the language the app shows.
+//
+// Header and accessible title of the LSP code action picker overlay.
+func LspCodeActionTitle() string { return In(i18n.Locale()).LspCodeActionTitle() }
+
+// LspCodeActionTitle says "Quick Fix"
+// in the language of msgs.
+//
+// Header and accessible title of the LSP code action picker overlay.
+func (msgs Messages) LspCodeActionTitle() string {
+	return Catalog.Format(msgs.locale, "lspCodeActionTitle", nil)
+}
+
+// LspCodeActionPreferred says "Preferred"
+// in the language the app shows.
+//
+// Badge label marking a language server's preferred code action.
+func LspCodeActionPreferred() string { return In(i18n.Locale()).LspCodeActionPreferred() }
+
+// LspCodeActionPreferred says "Preferred"
+// in the language of msgs.
+//
+// Badge label marking a language server's preferred code action.
+func (msgs Messages) LspCodeActionPreferred() string {
+	return Catalog.Format(msgs.locale, "lspCodeActionPreferred", nil)
+}
+
+// LspCodeActionKindQuickFix says "Quick Fix"
+// in the language the app shows.
+//
+// Category label for quickfix code actions.
+func LspCodeActionKindQuickFix() string { return In(i18n.Locale()).LspCodeActionKindQuickFix() }
+
+// LspCodeActionKindQuickFix says "Quick Fix"
+// in the language of msgs.
+//
+// Category label for quickfix code actions.
+func (msgs Messages) LspCodeActionKindQuickFix() string {
+	return Catalog.Format(msgs.locale, "lspCodeActionKindQuickFix", nil)
+}
+
+// LspCodeActionKindRefactor says "Refactor"
+// in the language the app shows.
+//
+// Category label for refactor code actions.
+func LspCodeActionKindRefactor() string { return In(i18n.Locale()).LspCodeActionKindRefactor() }
+
+// LspCodeActionKindRefactor says "Refactor"
+// in the language of msgs.
+//
+// Category label for refactor code actions.
+func (msgs Messages) LspCodeActionKindRefactor() string {
+	return Catalog.Format(msgs.locale, "lspCodeActionKindRefactor", nil)
+}
+
+// LspCodeActionKindSource says "Source"
+// in the language the app shows.
+//
+// Category label for source code actions.
+func LspCodeActionKindSource() string { return In(i18n.Locale()).LspCodeActionKindSource() }
+
+// LspCodeActionKindSource says "Source"
+// in the language of msgs.
+//
+// Category label for source code actions.
+func (msgs Messages) LspCodeActionKindSource() string {
+	return Catalog.Format(msgs.locale, "lspCodeActionKindSource", nil)
+}
+
+// LspCodeActionNone says "No code actions available"
+// in the language the app shows.
+//
+// Toast shown when the language server returns no code actions at the
+// current position.
+func LspCodeActionNone() string { return In(i18n.Locale()).LspCodeActionNone() }
+
+// LspCodeActionNone says "No code actions available"
+// in the language of msgs.
+//
+// Toast shown when the language server returns no code actions at the
+// current position.
+func (msgs Messages) LspCodeActionNone() string {
+	return Catalog.Format(msgs.locale, "lspCodeActionNone", nil)
+}
+
+// LspCodeActionOrganizeImportsNone says "No import changes needed"
+// in the language the app shows.
+//
+// Toast shown when Organize Imports produces no edits.
+func LspCodeActionOrganizeImportsNone() string {
+	return In(i18n.Locale()).LspCodeActionOrganizeImportsNone()
+}
+
+// LspCodeActionOrganizeImportsNone says "No import changes needed"
+// in the language of msgs.
+//
+// Toast shown when Organize Imports produces no edits.
+func (msgs Messages) LspCodeActionOrganizeImportsNone() string {
+	return Catalog.Format(msgs.locale, "lspCodeActionOrganizeImportsNone", nil)
+}
+
+// LspCodeActionReadOnly says "Code actions cannot modify a read-only file"
+// in the language the app shows.
+//
+// Toast shown when a code action is requested on a read-only or
+// non-editable tab.
+func LspCodeActionReadOnly() string { return In(i18n.Locale()).LspCodeActionReadOnly() }
+
+// LspCodeActionReadOnly says "Code actions cannot modify a read-only file"
+// in the language of msgs.
+//
+// Toast shown when a code action is requested on a read-only or
+// non-editable tab.
+func (msgs Messages) LspCodeActionReadOnly() string {
+	return Catalog.Format(msgs.locale, "lspCodeActionReadOnly", nil)
+}
+
+// LspCodeActionUnavailable says "Language server is not ready for code actions"
+// in the language the app shows.
+//
+// Toast shown when no ready language server is available for code actions
+// on the active file.
+func LspCodeActionUnavailable() string { return In(i18n.Locale()).LspCodeActionUnavailable() }
+
+// LspCodeActionUnavailable says "Language server is not ready for code actions"
+// in the language of msgs.
+//
+// Toast shown when no ready language server is available for code actions
+// on the active file.
+func (msgs Messages) LspCodeActionUnavailable() string {
+	return Catalog.Format(msgs.locale, "lspCodeActionUnavailable", nil)
+}
+
+// LspCodeActionUnsupported says "The active language server does not support code actions"
+// in the language the app shows.
+//
+// Toast shown when the active language server does not advertise code
+// action support.
+func LspCodeActionUnsupported() string { return In(i18n.Locale()).LspCodeActionUnsupported() }
+
+// LspCodeActionUnsupported says "The active language server does not support code actions"
+// in the language of msgs.
+//
+// Toast shown when the active language server does not advertise code
+// action support.
+func (msgs Messages) LspCodeActionUnsupported() string {
+	return Catalog.Format(msgs.locale, "lspCodeActionUnsupported", nil)
+}
+
+// LspCodeActionTimeout says "Code action request timed out"
+// in the language the app shows.
+//
+// Toast shown when a code action request exceeds its timeout.
+func LspCodeActionTimeout() string { return In(i18n.Locale()).LspCodeActionTimeout() }
+
+// LspCodeActionTimeout says "Code action request timed out"
+// in the language of msgs.
+//
+// Toast shown when a code action request exceeds its timeout.
+func (msgs Messages) LspCodeActionTimeout() string {
+	return Catalog.Format(msgs.locale, "lspCodeActionTimeout", nil)
+}
+
+// LspCodeActionFailed says "Code action failed: {error}"
+// in the language the app shows.
+//
+// Toast shown when requesting, resolving, or executing a code action fails.
+func LspCodeActionFailed(error string) string { return In(i18n.Locale()).LspCodeActionFailed(error) }
+
+// LspCodeActionFailed says "Code action failed: {error}"
+// in the language of msgs.
+//
+// Toast shown when requesting, resolving, or executing a code action fails.
+func (msgs Messages) LspCodeActionFailed(error string) string {
+	return Catalog.Format(msgs.locale, "lspCodeActionFailed", map[string]any{"error": error})
+}
+
+// LspCodeActionApplyFailed says "Failed to apply edit: {error}"
+// in the language the app shows.
+//
+// Toast shown when applying a workspace edit fails.
+func LspCodeActionApplyFailed(error string) string {
+	return In(i18n.Locale()).LspCodeActionApplyFailed(error)
+}
+
+// LspCodeActionApplyFailed says "Failed to apply edit: {error}"
+// in the language of msgs.
+//
+// Toast shown when applying a workspace edit fails.
+func (msgs Messages) LspCodeActionApplyFailed(error string) string {
+	return Catalog.Format(msgs.locale, "lspCodeActionApplyFailed", map[string]any{"error": error})
+}
+
+// LspCodeActionOutsideWorkspace says "Edit target is outside the workspace"
+// in the language the app shows.
+//
+// Error reason when a workspace edit references a file outside the open
+// workspace.
+func LspCodeActionOutsideWorkspace() string { return In(i18n.Locale()).LspCodeActionOutsideWorkspace() }
+
+// LspCodeActionOutsideWorkspace says "Edit target is outside the workspace"
+// in the language of msgs.
+//
+// Error reason when a workspace edit references a file outside the open
+// workspace.
+func (msgs Messages) LspCodeActionOutsideWorkspace() string {
+	return Catalog.Format(msgs.locale, "lspCodeActionOutsideWorkspace", nil)
+}
+
+// LspCodeActionStale says "Document changed before the edit could be applied"
+// in the language the app shows.
+//
+// Error reason when the target document text no longer matches the snapshot
+// used to compute the edit.
+func LspCodeActionStale() string { return In(i18n.Locale()).LspCodeActionStale() }
+
+// LspCodeActionStale says "Document changed before the edit could be applied"
+// in the language of msgs.
+//
+// Error reason when the target document text no longer matches the snapshot
+// used to compute the edit.
+func (msgs Messages) LspCodeActionStale() string {
+	return Catalog.Format(msgs.locale, "lspCodeActionStale", nil)
+}
+
+// LspCodeActionConflict says "Target file changed on disk: {file}"
+// in the language the app shows.
+//
+// Error reason when saving a workspace edit to an unopened file encounters
+// a disk stamp conflict.
+func LspCodeActionConflict(file string) string { return In(i18n.Locale()).LspCodeActionConflict(file) }
+
+// LspCodeActionConflict says "Target file changed on disk: {file}"
+// in the language of msgs.
+//
+// Error reason when saving a workspace edit to an unopened file encounters
+// a disk stamp conflict.
+func (msgs Messages) LspCodeActionConflict(file string) string {
+	return Catalog.Format(msgs.locale, "lspCodeActionConflict", map[string]any{"file": file})
+}
+
+// LspCodeActionReadOnlyTarget says "Target file is read-only: {file}"
+// in the language the app shows.
+//
+// Error reason when a workspace edit targets a read-only or non-writable
+// file.
+func LspCodeActionReadOnlyTarget(file string) string {
+	return In(i18n.Locale()).LspCodeActionReadOnlyTarget(file)
+}
+
+// LspCodeActionReadOnlyTarget says "Target file is read-only: {file}"
+// in the language of msgs.
+//
+// Error reason when a workspace edit targets a read-only or non-writable
+// file.
+func (msgs Messages) LspCodeActionReadOnlyTarget(file string) string {
+	return Catalog.Format(msgs.locale, "lspCodeActionReadOnlyTarget", map[string]any{"file": file})
+}
+
+// LspCodeActionAppliedFiles says "{count, plural, one {Updated # file on disk} other {Updated # files on disk}}"
+// in the language the app shows.
+//
+// Toast shown after a workspace edit successfully updates unopened files on
+// disk.
+func LspCodeActionAppliedFiles(count int) string {
+	return In(i18n.Locale()).LspCodeActionAppliedFiles(count)
+}
+
+// LspCodeActionAppliedFiles says "{count, plural, one {Updated # file on disk} other {Updated # files on disk}}"
+// in the language of msgs.
+//
+// Toast shown after a workspace edit successfully updates unopened files on
+// disk.
+func (msgs Messages) LspCodeActionAppliedFiles(count int) string {
+	return Catalog.Format(msgs.locale, "lspCodeActionAppliedFiles", map[string]any{"count": count})
+}
+
+// LspCodeActionLogFailed says "Code action failed ({path}): {error}"
+// in the language the app shows.
+//
+// LSP output log entry when a code action request or command fails.
+func LspCodeActionLogFailed(path string, error string) string {
+	return In(i18n.Locale()).LspCodeActionLogFailed(path, error)
+}
+
+// LspCodeActionLogFailed says "Code action failed ({path}): {error}"
+// in the language of msgs.
+//
+// LSP output log entry when a code action request or command fails.
+func (msgs Messages) LspCodeActionLogFailed(path string, error string) string {
+	return Catalog.Format(msgs.locale, "lspCodeActionLogFailed", map[string]any{"path": path, "error": error})
+}
+
+// LspCodeActionLogApplyFailed says "Failed to apply workspace edit ({label}): {error}"
+// in the language the app shows.
+//
+// LSP output log entry when applying a workspace edit fails.
+func LspCodeActionLogApplyFailed(label string, error string) string {
+	return In(i18n.Locale()).LspCodeActionLogApplyFailed(label, error)
+}
+
+// LspCodeActionLogApplyFailed says "Failed to apply workspace edit ({label}): {error}"
+// in the language of msgs.
+//
+// LSP output log entry when applying a workspace edit fails.
+func (msgs Messages) LspCodeActionLogApplyFailed(label string, error string) string {
+	return Catalog.Format(msgs.locale, "lspCodeActionLogApplyFailed", map[string]any{"label": label, "error": error})
+}

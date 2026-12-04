@@ -677,6 +677,7 @@ func (w *Workbench) editorGroupPane(c *ui.Context, p *theme.Palette, gi int, wid
 			w.vimCommandBarFor(c, p, gi)
 			if !w.splitOpen || gi == w.activeGroup {
 				w.defPickerView(c, p, area)
+				w.codeActionPickerView(c, p, area)
 			}
 		}
 	})

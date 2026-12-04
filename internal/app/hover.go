@@ -8,7 +8,10 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
+	"github.com/Licoy/huncrow/internal/icons"
+	"github.com/Licoy/huncrow/internal/lsp"
 	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/locales"
 )
 
 const hoverTimeout = time.Second
@@ -79,6 +82,9 @@ func (w *Workbench) requestHover(t *docTab, req editor.HoverRequest) {
 // renderHover builds the hover popover card: diagnostics at the hovered offset
 // pinned to the top, followed by simplified Markdown rendering of LSP hover text.
 func (w *Workbench) renderHover(t *docTab, c *ui.Context, panel ui.Element, h *editor.HoverCard) {
+	if w.lsp.codeActions.open {
+		return
+	}
 	p := theme.Of(c)
 	if d := &w.lsp.def; t.hover.def && d.tab == t && d.showPopover() {
 		w.renderDefFeedback(c, p, panel)
@@ -89,14 +95,19 @@ func (w *Workbench) renderHover(t *docTab, c *ui.Context, panel ui.Element, h *e
 	if len(diags) == 0 && text == "" {
 		return
 	}
+	showQuickFix := len(diags) > 0 && w.canQuickFixTab(t)
+	padBottom := theme.Space8
+	if showQuickFix {
+		padBottom = theme.Space6
+	}
 
 	theme.ShadowPopover.On(panel, p).Background(p.Elev).Border(theme.Hairline, p.Line).
-		Radius(theme.RadiusL).Padding(theme.Space8, 0, theme.Space8, theme.Space10).MaxWidth(theme.HoverMaxWidth).
-		Margin(0, 0, theme.Space4, 0).Selectable()
+		Radius(theme.RadiusL).Padding(theme.Space8, 0, padBottom, theme.Space10).MaxWidth(theme.HoverMaxWidth).
+		Margin(0, 0, theme.Space4, 0)
 
 	panel.Children(func() {
 		ui.Scroll(c.Key("hover-scroll")).MaxHeight(theme.HoverMaxHeight).
-			Padding(0, theme.ScrollbarGutter, 0, 0).Children(func() {
+			Padding(0, theme.ScrollbarGutter, 0, 0).Selectable().Children(func() {
 			ui.Column(c).AlignItems(ui.Stretch).Gap(theme.Space8).Children(func() {
 				if len(diags) > 0 {
 					ui.Column(c).AlignItems(ui.Stretch).Gap(theme.Space6).Children(func() {
@@ -122,6 +133,35 @@ func (w *Workbench) renderHover(t *docTab, c *ui.Context, panel ui.Element, h *e
 				}
 			})
 		})
+		if showQuickFix {
+			ui.Box(c).Height(theme.Hairline).Background(p.Line).Margin(theme.Space6, theme.Space10, theme.Space4, 0)
+			shortcut := w.shortcut(actionQuickFix).Text
+			label := locales.ActionEditorQuickFix()
+			ui.Row(c).AlignItems(ui.Center).Padding(0, theme.Space10, 0, 0).Children(func() {
+				btn := ui.ButtonBase(c.Key("hover-quick-fix")).
+					Row().AlignItems(ui.Center).Gap(theme.Space6).
+					Padding(theme.Space3, theme.Space6).Radius(theme.RadiusS).
+					Cursor(ui.CursorPointer).Label(label).Background(ui.Transparent)
+				if btn.Hovered() {
+					btn.Background(p.Hover)
+				}
+				btn.Children(func() {
+					ui.Icon(c, icons.Thinking).FontSize(theme.IconSmall).TextColor(p.AccentText).Shrink(0)
+					ui.Text(c, label).FontSize(theme.FontSmall).FontWeight(theme.WeightMedium).TextColor(p.AccentText).SingleLine()
+					if shortcut != "" {
+						ui.Text(c, shortcut).Font(theme.CodeFont).FontSize(theme.FontKbd).TextColor(p.Text3).SingleLine()
+					}
+				})
+				if btn.Clicked() {
+					start, end := h.Range()
+					if end < start && len(diags) > 0 {
+						start, end = diags[0].Start, diags[0].End
+					}
+					span := lsp.Range{Start: start, End: end}
+					w.requestQuickFix(t, &span)
+				}
+			})
+		}
 	})
 }
 

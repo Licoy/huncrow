@@ -371,3 +371,41 @@ func TestGitCommitBindings(t *testing.T) {
 		}
 	}
 }
+
+func TestCodeActionBindings(t *testing.T) {
+	for _, preset := range Presets() {
+		for _, goos := range []string{"darwin", "linux", "windows"} {
+			t.Run(string(preset)+"/"+goos, func(t *testing.T) {
+				km := New(goos, PresetDefaults(preset, goos), nil)
+
+				wantKey := "ctrl+."
+				if goos == "darwin" {
+					wantKey = "mod+."
+				}
+				if preset == PresetJetBrains {
+					wantKey = "alt+enter"
+				}
+				chord := mustParse(t, wantKey, goos)
+				if km.PassToApp(chord) {
+					t.Errorf("PassToApp(%q) = true, want false", wantKey)
+				}
+				if action, pending := km.Resolve(chord, Context{"editorFocus": true}); action != "editor.quickFix" || pending {
+					t.Errorf("Resolve(%q, editorFocus) = (%q, %v), want (editor.quickFix, false)", wantKey, action, pending)
+				}
+				if action, pending := km.Resolve(chord, nil); action != "" || pending {
+					t.Errorf("Resolve(%q, nil) = (%q, %v), want empty", wantKey, action, pending)
+				}
+				if keys := km.KeysFor("editor.organizeImports"); len(keys) != 0 {
+					t.Errorf("KeysFor(editor.organizeImports) = %v, want no default shortcut", keys)
+				}
+				for _, group := range km.Conflicts() {
+					for _, binding := range group {
+						if binding.Action == "editor.quickFix" || binding.Action == "editor.organizeImports" {
+							t.Fatalf("code action shortcut conflict: %+v", group)
+						}
+					}
+				}
+			})
+		}
+	}
+}
