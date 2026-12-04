@@ -23,6 +23,8 @@ type initializeResult struct {
 		DocumentSymbolProvider          json.RawMessage `json:"documentSymbolProvider"`
 		DocumentFormattingProvider      json.RawMessage `json:"documentFormattingProvider"`
 		DocumentRangeFormattingProvider json.RawMessage `json:"documentRangeFormattingProvider"`
+		DiagnosticProvider              json.RawMessage `json:"diagnosticProvider"`
+		CodeActionProvider              json.RawMessage `json:"codeActionProvider"`
 	} `json:"capabilities"`
 	ServerInfo serverInfo `json:"serverInfo"`
 }
@@ -70,12 +72,20 @@ func initializeParamsFor(wslDistro, root string, options json.RawMessage) (map[s
 			{"uri": rootURI, "name": filepath.Base(root)},
 		},
 		"capabilities": map[string]any{
-			"general":   map[string]any{"positionEncodings": []PosEncoding{PositionUTF8, PositionUTF16}},
-			"workspace": map[string]any{"configuration": true},
-			"window":    map[string]any{"workDoneProgress": true},
+			"general": map[string]any{"positionEncodings": []PosEncoding{PositionUTF8, PositionUTF16}},
+			"workspace": map[string]any{
+				"configuration": true,
+				"diagnostics":   map[string]any{"refreshSupport": true},
+				"workspaceEdit": map[string]any{"documentChanges": true},
+			},
+			"window": map[string]any{"workDoneProgress": true},
 			"textDocument": map[string]any{
 				"synchronization":    map[string]any{"didSave": true},
 				"publishDiagnostics": map[string]any{"versionSupport": true},
+				"diagnostic": map[string]any{
+					"dynamicRegistration":    false,
+					"relatedDocumentSupport": true,
+				},
 				"completion": map[string]any{"completionItem": map[string]any{
 					"snippetSupport": true, "insertReplaceSupport": true,
 					"documentationFormat": []string{"markdown", "plaintext"},
@@ -87,6 +97,28 @@ func initializeParamsFor(wslDistro, root string, options json.RawMessage) (map[s
 				"documentSymbol": map[string]any{
 					"hierarchicalDocumentSymbolSupport": true,
 					"symbolKind":                        map[string]any{"valueSet": symbolKinds},
+				},
+				"codeAction": map[string]any{
+					"dynamicRegistration": false,
+					"codeActionLiteralSupport": map[string]any{
+						"codeActionKind": map[string]any{
+							"valueSet": []string{
+								"",
+								"quickfix",
+								"refactor",
+								"refactor.extract",
+								"refactor.inline",
+								"refactor.rewrite",
+								"source",
+								"source.organizeImports",
+								"source.fixAll",
+							},
+						},
+					},
+					"isPreferredSupport": true,
+					"disabledSupport":    true,
+					"dataSupport":        true,
+					"resolveSupport":     map[string]any{"properties": []string{"edit"}},
 				},
 			},
 		},
@@ -165,6 +197,14 @@ func (m *Manager) activate(ctx context.Context, s *server, session *serverSessio
 	session.documentSymbols = providerEnabled(result.Capabilities.DocumentSymbolProvider)
 	session.documentFormatting = providerEnabled(result.Capabilities.DocumentFormattingProvider)
 	session.rangeFormatting = providerEnabled(result.Capabilities.DocumentRangeFormattingProvider)
+	session.diagnosticProvider, session.diagnosticIdentifier, session.diagnosticInterFile, err = decodeDiagnosticProvider(result.Capabilities.DiagnosticProvider)
+	if err != nil {
+		return err
+	}
+	session.codeAction, session.codeActionResolve, err = decodeCodeActionProvider(result.Capabilities.CodeActionProvider)
+	if err != nil {
+		return err
+	}
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -190,12 +230,56 @@ func (m *Manager) activate(ctx context.Context, s *server, session *serverSessio
 	}
 	s.session, s.pending = session, nil
 	m.setStatus(s, Ready, session.redact(result.ServerInfo.displayVersion()), nil)
+	if session.diagnosticProvider {
+		m.pullServerDiagnosticsLocked(s, session)
+	}
 	return nil
 }
 
 func providerEnabled(raw json.RawMessage) bool {
 	provider := bytes.TrimSpace(raw)
 	return len(provider) > 0 && (provider[0] == '{' || bytes.Equal(provider, []byte("true")))
+}
+
+func decodeDiagnosticProvider(raw json.RawMessage) (enabled bool, identifier string, interFile bool, err error) {
+	raw = bytes.TrimSpace(raw)
+	switch {
+	case len(raw) == 0 || bytes.Equal(raw, []byte("null")) || bytes.Equal(raw, []byte("false")):
+		return false, "", false, nil
+	case bytes.Equal(raw, []byte("true")):
+		return true, "", false, nil
+	case raw[0] == '{':
+		var opts struct {
+			Identifier            string `json:"identifier"`
+			InterFileDependencies bool   `json:"interFileDependencies"`
+		}
+		if err := json.Unmarshal(raw, &opts); err != nil {
+			return false, "", false, fmt.Errorf("lsp: decode diagnosticProvider: %w", err)
+		}
+		return true, opts.Identifier, opts.InterFileDependencies, nil
+	default:
+		return false, "", false, fmt.Errorf("lsp: decode diagnosticProvider: unexpected value %s", raw)
+	}
+}
+
+func decodeCodeActionProvider(raw json.RawMessage) (enabled, resolve bool, err error) {
+	raw = bytes.TrimSpace(raw)
+	switch {
+	case len(raw) == 0 || bytes.Equal(raw, []byte("null")) || bytes.Equal(raw, []byte("false")):
+		return false, false, nil
+	case bytes.Equal(raw, []byte("true")):
+		return true, false, nil
+	case raw[0] == '{':
+		var opts struct {
+			ResolveProvider bool `json:"resolveProvider"`
+		}
+		if err := json.Unmarshal(raw, &opts); err != nil {
+			return false, false, fmt.Errorf("lsp: decode codeActionProvider: %w", err)
+		}
+		return true, opts.ResolveProvider, nil
+	default:
+		return false, false, fmt.Errorf("lsp: decode codeActionProvider: unexpected value %s", raw)
+	}
 }
 
 type textSync struct {

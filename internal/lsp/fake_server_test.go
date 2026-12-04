@@ -26,17 +26,23 @@ type fakeConfig struct {
 	Encoding                      PosEncoding
 	DefinitionURI                 string
 	Diagnostic                    *int
-	ConfigurationItems            json.RawMessage `json:",omitempty"`
-	ConfigurationDuringInitialize bool            `json:",omitempty"`
-	EnvironmentKeys               []string        `json:",omitempty"`
-	Capabilities                  json.RawMessage `json:",omitempty"`
-	DocumentSymbols               json.RawMessage `json:",omitempty"`
-	DocumentSymbolsGate           string          `json:",omitempty"`
-	Formatting                    json.RawMessage `json:",omitempty"`
-	FormattingGate                string          `json:",omitempty"`
-	InitializeEvents              []rpcMessage    `json:",omitempty"`
-	QueryEvents                   [][]rpcMessage  `json:",omitempty"`
-	ProbeMode                     string          `json:",omitempty"`
+	ConfigurationItems            json.RawMessage    `json:",omitempty"`
+	ConfigurationDuringInitialize bool               `json:",omitempty"`
+	EnvironmentKeys               []string           `json:",omitempty"`
+	Capabilities                  json.RawMessage    `json:",omitempty"`
+	DocumentSymbols               json.RawMessage    `json:",omitempty"`
+	DocumentSymbolsGate           string             `json:",omitempty"`
+	Formatting                    json.RawMessage    `json:",omitempty"`
+	FormattingGate                string             `json:",omitempty"`
+	PullDiagnostics               []fakePullResponse `json:",omitempty"`
+	CodeActions                   json.RawMessage    `json:",omitempty"`
+	CodeActionGate                string             `json:",omitempty"`
+	CodeActionResolve             json.RawMessage    `json:",omitempty"`
+	ExecuteCommandResult          json.RawMessage    `json:",omitempty"`
+	ExecuteCommandApplyEdit       json.RawMessage    `json:",omitempty"`
+	InitializeEvents              []rpcMessage       `json:",omitempty"`
+	QueryEvents                   [][]rpcMessage     `json:",omitempty"`
+	ProbeMode                     string             `json:",omitempty"`
 	CrashImmediately              bool
 	CrashAfterFirst               bool
 	CrashAt                       int
@@ -45,6 +51,14 @@ type fakeConfig struct {
 	ProxyDiagnostics              bool
 	LongDiagnostic                bool
 	ExpectedArguments             []string `json:",omitempty"`
+}
+
+type fakePullResponse struct {
+	URI    string          `json:",omitempty"`
+	Result json.RawMessage `json:",omitempty"`
+	Error  *rpcError       `json:",omitempty"`
+	Gate   string          `json:",omitempty"`
+	Events []rpcMessage    `json:",omitempty"`
 }
 
 type fakeEvent struct {
@@ -174,9 +188,20 @@ func runFakeServer(config fakeConfig) error {
 			}
 			continue
 		}
-		if message.Method == "" && (len(config.InitializeEvents) != 0 || len(config.QueryEvents) != 0) {
+		if message.Method == "" && (len(config.InitializeEvents) != 0 || len(config.QueryEvents) != 0 || len(config.ExecuteCommandApplyEdit) != 0 || len(config.PullDiagnostics) != 0) {
 			if err := server.record(fakeServerResponse, frame); err != nil {
 				return err
+			}
+			if server.pendingExecID != nil && string(message.ID) == `"apply-edit-1"` {
+				execID := server.pendingExecID
+				server.pendingExecID = nil
+				result := any(nil)
+				if len(config.ExecuteCommandResult) != 0 {
+					result = config.ExecuteCommandResult
+				}
+				if err := server.respond(execID, result); err != nil {
+					return err
+				}
 			}
 			continue
 		}
@@ -229,11 +254,14 @@ func fakeProxyDiagnostics() error {
 }
 
 type fakeServer struct {
-	config  fakeConfig
-	log     *json.Encoder
-	wire    *bufio.Writer
-	crashAt int
-	queries int
+	config        fakeConfig
+	log           *json.Encoder
+	wire          *bufio.Writer
+	crashAt       int
+	queries       int
+	pullCount     int
+	pullByURI     map[string]int
+	pendingExecID json.RawMessage
 }
 
 func (s *fakeServer) record(method string, params json.RawMessage) error {
@@ -273,7 +301,11 @@ func (s *fakeServer) handle(method string, id, raw json.RawMessage) error {
 	const documentSymbols = "textDocument/documentSymbol"
 	const formatting = "textDocument/formatting"
 	const rangeFormatting = "textDocument/rangeFormatting"
-	if slices.Contains([]string{completion, hover, definition, documentSymbols, formatting, rangeFormatting}, method) {
+	const codeAction = "textDocument/codeAction"
+	const codeActionResolve = "codeAction/resolve"
+	const executeCommand = "workspace/executeCommand"
+	const pullDiagnostic = "textDocument/diagnostic"
+	if slices.Contains([]string{completion, hover, definition, documentSymbols, formatting, rangeFormatting, codeAction, codeActionResolve, executeCommand}, method) {
 		s.queries++
 		if s.queries == s.crashAt {
 			if s.config.ProxyDiagnostics {
@@ -317,12 +349,97 @@ func (s *fakeServer) handle(method string, id, raw json.RawMessage) error {
 			return err
 		}
 		return s.respond(id, s.config.Formatting)
+	case pullDiagnostic:
+		return s.handlePullDiagnostic(id, params.TextDocument.URI)
+	case codeAction:
+		if err := waitFakeGate(s.config.CodeActionGate); err != nil {
+			return err
+		}
+		if len(s.config.CodeActions) == 0 {
+			return s.respond(id, nil)
+		}
+		return s.respond(id, s.config.CodeActions)
+	case codeActionResolve:
+		if len(s.config.CodeActionResolve) == 0 {
+			return s.respond(id, raw)
+		}
+		return s.respond(id, s.config.CodeActionResolve)
+	case executeCommand:
+		if len(s.config.ExecuteCommandApplyEdit) != 0 {
+			s.pendingExecID = slices.Clone(id)
+			return s.send(map[string]any{
+				"jsonrpc": "2.0",
+				"id":      "apply-edit-1",
+				"method":  "workspace/applyEdit",
+				"params":  s.config.ExecuteCommandApplyEdit,
+			})
+		}
+		if len(s.config.ExecuteCommandResult) != 0 {
+			return s.respond(id, s.config.ExecuteCommandResult)
+		}
+		return s.respond(id, nil)
 	case "shutdown":
 		if !s.config.IgnoreShutdown {
 			return s.respond(id, nil)
 		}
 	}
 	return nil
+}
+
+func (s *fakeServer) handlePullDiagnostic(id json.RawMessage, uri string) error {
+	var chosen *fakePullResponse
+	var matching []fakePullResponse
+	for _, resp := range s.config.PullDiagnostics {
+		if resp.URI != "" && resp.URI == uri {
+			matching = append(matching, resp)
+		}
+	}
+	if len(matching) > 0 {
+		if s.pullByURI == nil {
+			s.pullByURI = make(map[string]int)
+		}
+		idx := s.pullByURI[uri]
+		s.pullByURI[uri] = idx + 1
+		if idx >= len(matching) {
+			idx = len(matching) - 1
+		}
+		chosen = &matching[idx]
+	} else {
+		var generic []fakePullResponse
+		for _, resp := range s.config.PullDiagnostics {
+			if resp.URI == "" {
+				generic = append(generic, resp)
+			}
+		}
+		if len(generic) > 0 {
+			idx := s.pullCount
+			s.pullCount++
+			if idx >= len(generic) {
+				idx = len(generic) - 1
+			}
+			chosen = &generic[idx]
+		}
+	}
+	if chosen == nil {
+		return s.respond(id, map[string]any{"kind": "full", "items": []any{}})
+	}
+	if err := waitFakeGate(chosen.Gate); err != nil {
+		return err
+	}
+	if err := s.sendEvents(chosen.Events); err != nil {
+		return err
+	}
+	if chosen.Error != nil {
+		return s.send(map[string]any{
+			"jsonrpc": "2.0",
+			"id":      id,
+			"error":   chosen.Error,
+		})
+	}
+	if len(chosen.Result) == 0 {
+		return s.respond(id, map[string]any{"kind": "full", "items": []any{}})
+	}
+	return s.respond(id, chosen.Result)
 }
 
 func (s *fakeServer) initialize(id json.RawMessage) error {

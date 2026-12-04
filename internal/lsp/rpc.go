@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"sync"
 	"sync/atomic"
 )
@@ -28,10 +29,12 @@ type rpcClient struct {
 }
 
 type rpcOptions struct {
-	onNotification func(string, json.RawMessage)
-	configuration  func() map[string]any
-	redact         func(string) string
-	probe          bool
+	onNotification      func(string, json.RawMessage)
+	configuration       func() map[string]any
+	onDiagnosticRefresh func()
+	onApplyEdit         func(json.RawMessage) (bool, string)
+	redact              func(string) string
+	probe               bool
 }
 
 type rpcRequest struct {
@@ -236,12 +239,23 @@ func (c *rpcClient) readLoop(r *bufio.Reader, options rpcOptions) {
 			}
 			c.receiveResponse(msg)
 		case msg.ID != nil:
+			if msg.Method == "workspace/applyEdit" {
+				c.replyApplyEdit(msg, options.onApplyEdit)
+				continue
+			}
 			if err := c.replyTo(msg); err != nil {
 				c.fail(err)
 				return
 			}
-			if msg.Method == "window/showMessageRequest" && options.onNotification != nil {
-				options.onNotification(msg.Method, msg.Params)
+			switch msg.Method {
+			case "window/showMessageRequest":
+				if options.onNotification != nil {
+					options.onNotification(msg.Method, msg.Params)
+				}
+			case "workspace/diagnostic/refresh":
+				if options.onDiagnosticRefresh != nil {
+					options.onDiagnosticRefresh()
+				}
 			}
 		case options.onNotification != nil:
 			options.onNotification(msg.Method, msg.Params)
@@ -278,12 +292,38 @@ func (c *rpcClient) replyTo(msg rpcMessage) error {
 			}
 			reply.Result = result
 		}
-	case "window/workDoneProgress/create", "client/registerCapability", "window/showMessageRequest":
+	case "window/workDoneProgress/create", "client/registerCapability", "window/showMessageRequest", "workspace/diagnostic/refresh":
 		reply.Result = json.RawMessage("null")
 	default:
 		reply.Error = &rpcError{Code: -32601, Message: "Method not found"}
 	}
 	return c.enqueue(reply, 0, nil)
+}
+
+func (c *rpcClient) replyApplyEdit(msg rpcMessage, handler func(json.RawMessage) (bool, string)) {
+	id := slices.Clone(msg.ID)
+	params := slices.Clone(msg.Params)
+	c.workers.Go(func() {
+		reply := rpcMessage{Version: "2.0", ID: id}
+		if handler == nil {
+			reply.Result = json.RawMessage(`{"applied":false,"failureReason":"workspace/applyEdit is not supported"}`)
+		} else {
+			applied, reason := handler(params)
+			result, err := json.Marshal(struct {
+				Applied       bool   `json:"applied"`
+				FailureReason string `json:"failureReason,omitempty"`
+			}{
+				Applied:       applied,
+				FailureReason: reason,
+			})
+			if err != nil {
+				reply.Error = &rpcError{Code: -32603, Message: err.Error()}
+			} else {
+				reply.Result = result
+			}
+		}
+		_ = c.enqueue(reply, 0, nil)
+	})
 }
 
 func (c *rpcClient) configurationResults(items []json.RawMessage) []any {

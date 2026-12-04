@@ -109,21 +109,32 @@ func formattingRange(text string, selection Range, enc PosEncoding) (protocolRan
 	return wire, nil
 }
 
+type wirePosition struct {
+	Line      *int `json:"line"`
+	Character *int `json:"character"`
+}
+
+type wireTextEdit struct {
+	Range struct {
+		Start wirePosition `json:"start"`
+		End   wirePosition `json:"end"`
+	} `json:"range"`
+	NewText *string `json:"newText"`
+}
+
 func decodeFormattingEdits(raw json.RawMessage, text string, enc PosEncoding) ([]TextEdit, error) {
-	type wirePosition struct {
-		Line      *int `json:"line"`
-		Character *int `json:"character"`
-	}
-	var wireEdits []struct {
-		Range struct {
-			Start wirePosition `json:"start"`
-			End   wirePosition `json:"end"`
-		} `json:"range"`
-		NewText *string `json:"newText"`
-	}
+	return decodeTextEdits(raw, text, enc, "formatting")
+}
+
+func decodeTextEdits(raw json.RawMessage, text string, enc PosEncoding, kind string) ([]TextEdit, error) {
+	var wireEdits []wireTextEdit
 	if err := json.Unmarshal(raw, &wireEdits); err != nil {
-		return nil, fmt.Errorf("lsp: decode formatting edits: %w", err)
+		return nil, fmt.Errorf("lsp: decode %s edits: %w", kind, err)
 	}
+	return decodeWireTextEdits(wireEdits, text, enc, kind)
+}
+
+func decodeWireTextEdits(wireEdits []wireTextEdit, text string, enc PosEncoding, kind string) ([]TextEdit, error) {
 	if len(wireEdits) == 0 {
 		return nil, nil
 	}
@@ -132,12 +143,12 @@ func decodeFormattingEdits(raw json.RawMessage, text string, enc PosEncoding) ([
 	for i, edit := range wireEdits {
 		from, to := edit.Range.Start, edit.Range.End
 		if edit.NewText == nil || from.Line == nil || from.Character == nil || to.Line == nil || to.Character == nil {
-			return nil, fmt.Errorf("lsp: incomplete formatting edit %d", i)
+			return nil, fmt.Errorf("lsp: incomplete %s edit %d", kind, i)
 		}
 		start, startOK := positionToOffset(text, Position{Line: *from.Line, Character: *from.Character}, enc)
 		end, endOK := positionToOffset(text, Position{Line: *to.Line, Character: *to.Character}, enc)
 		if !startOK || !endOK || end < start {
-			return nil, fmt.Errorf("lsp: invalid range in formatting edit %d", i)
+			return nil, fmt.Errorf("lsp: invalid range in %s edit %d", kind, i)
 		}
 		edits[i] = TextEdit{Start: start, End: end, NewText: *edit.NewText}
 	}
@@ -146,7 +157,7 @@ func decodeFormattingEdits(raw json.RawMessage, text string, enc PosEncoding) ([
 	end := 0
 	for _, edit := range edits {
 		if edit.Start < end {
-			return nil, fmt.Errorf("lsp: overlapping formatting edits at byte %d", edit.Start)
+			return nil, fmt.Errorf("lsp: overlapping %s edits at byte %d", kind, edit.Start)
 		}
 		end = edit.End
 	}

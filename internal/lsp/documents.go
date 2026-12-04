@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"time"
 
 	documentfs "github.com/Licoy/huncrow/internal/document"
 )
@@ -21,6 +22,14 @@ type document struct {
 	lang   string
 	versionedText
 	history []versionedText
+
+	diagGen         uint64
+	diagTimer       *time.Timer
+	diagCancel      context.CancelFunc
+	diagResultID    string
+	rawDiags        []cachedDiagnostic
+	rawDiagsVersion int
+	rawDiagsSession *serverSession
 }
 
 type versionedText struct {
@@ -91,6 +100,9 @@ func (m *Manager) Open(path, lang string, version int, text string) {
 			m.startLocked(s)
 		} else {
 			m.sendLocked(s, openEvent(path, doc))
+			if s.session != nil && s.session.diagnosticProvider {
+				m.pullDocumentLocked(doc, s, s.session)
+			}
 		}
 		return
 	}
@@ -116,6 +128,9 @@ func (m *Manager) Change(path string, version int, edits []Edit, full string) {
 	doc.remember()
 	doc.versionedText = versionedText{version, full}
 	m.sendLocked(doc.server, event)
+	if s := doc.server; s.session != nil && s.session.diagnosticProvider {
+		m.scheduleDocumentPullLocked(doc, s, s.session, diagnosticPullDebounce)
+	}
 }
 
 // Save reports a save for an open document.
@@ -125,6 +140,12 @@ func (m *Manager) Save(path string, text string) {
 	defer m.mu.Unlock()
 	if doc := m.docs[path]; doc != nil && doc.server != nil {
 		m.sendLocked(doc.server, documentEvent{method: "textDocument/didSave", path: path, text: text})
+		if s := doc.server; s.session != nil && s.session.diagnosticProvider {
+			m.pullDocumentLocked(doc, s, s.session)
+			if s.session.diagnosticInterFile {
+				m.scheduleSiblingPullsLocked(s, s.session, doc)
+			}
+		}
 	}
 }
 
@@ -134,6 +155,7 @@ func (m *Manager) Close(path string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if doc := m.docs[path]; doc != nil {
+		doc.resetDiagnosticsLocked()
 		delete(m.docs, path)
 		if doc.server != nil {
 			doc.server.signalChanged()

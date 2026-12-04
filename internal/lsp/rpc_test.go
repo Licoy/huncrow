@@ -154,6 +154,7 @@ func TestRPCServerRequestDefaults(t *testing.T) {
 		{"workspace/configuration", `{"items":null}`, "", -32602},
 		{"window/workDoneProgress/create", `{"token":"test"}`, `null`, 0},
 		{"client/registerCapability", `{"registrations":[]}`, `null`, 0},
+		{"workspace/diagnostic/refresh", `null`, `null`, 0},
 		{"workspace/unknown", `{}`, "", -32601},
 	}
 	for _, c := range cases {
@@ -278,4 +279,106 @@ func TestRPCTransportEndPreservesCompletedResponse(t *testing.T) {
 	if err := waiting(nil); !errors.Is(err, io.EOF) {
 		t.Fatalf("pending request on closed pipe returned %v", err)
 	}
+}
+
+func TestRPCWorkspaceDiagnosticRefresh(t *testing.T) {
+	clientConn, serverConn := net.Pipe()
+	t.Cleanup(func() {
+		clientConn.Close()
+		serverConn.Close()
+	})
+	if err := serverConn.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	refreshed := make(chan struct{}, 1)
+	var client *rpcClient
+	client = newRPC(clientConn, clientConn, rpcOptions{
+		onDiagnosticRefresh: func() {
+			refreshed <- struct{}{}
+			_ = client.notify("after/refresh", nil)
+		},
+	})
+	server := rpcTestPeer{serverConn, bufio.NewReader(serverConn), bufio.NewWriter(serverConn)}
+	id := json.RawMessage(`"refresh-1"`)
+	server.send(t, rpcMessage{ID: id, Method: "workspace/diagnostic/refresh"})
+
+	// Reply to workspace/diagnostic/refresh must precede requests triggered by the callback.
+	reply := server.receive(t)
+	if reply.Version != "2.0" || string(reply.ID) != string(id) || reply.Error != nil || string(reply.Result) != "null" {
+		t.Fatalf("refresh reply = %+v, want null result for %s", reply, id)
+	}
+	followUp := server.receive(t)
+	if followUp.Method != "after/refresh" {
+		t.Fatalf("follow-up message = %+v, want after/refresh", followUp)
+	}
+	select {
+	case <-refreshed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("onDiagnosticRefresh was not invoked")
+	}
+}
+
+func TestRPCWorkspaceApplyEditOffReadLoop(t *testing.T) {
+	// Default rpcClient with no onApplyEdit handler replies applied:false.
+	t.Run("unconfigured", func(t *testing.T) {
+		_, server := newRPCPipe(t, nil, nil)
+		id := json.RawMessage(`"apply-unconfigured"`)
+		server.send(t, rpcMessage{ID: id, Method: "workspace/applyEdit", Params: json.RawMessage(`{"edit":{}}`)})
+		reply := server.receive(t)
+		if reply.Error != nil || string(reply.ID) != string(id) {
+			t.Fatalf("applyEdit reply = %+v", reply)
+		}
+		var result struct {
+			Applied       bool   `json:"applied"`
+			FailureReason string `json:"failureReason"`
+		}
+		if err := json.Unmarshal(reply.Result, &result); err != nil {
+			t.Fatal(err)
+		}
+		if result.Applied || result.FailureReason == "" {
+			t.Errorf("unconfigured applyEdit result = %+v, want applied=false with reason", result)
+		}
+	})
+
+	// Handler runs off readLoop so a nested RPC call inside onApplyEdit completes without deadlocking.
+	t.Run("nested RPC does not deadlock", func(t *testing.T) {
+		clientConn, serverConn := net.Pipe()
+		t.Cleanup(func() {
+			clientConn.Close()
+			serverConn.Close()
+		})
+		if err := serverConn.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+			t.Fatal(err)
+		}
+		var client *rpcClient
+		client = newRPC(clientConn, clientConn, rpcOptions{
+			onApplyEdit: func(params json.RawMessage) (bool, string) {
+				ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+				defer cancel()
+				var nested string
+				if err := client.call(ctx, "nested/ping", nil, &nested); err != nil {
+					return false, err.Error()
+				}
+				if nested != "pong" {
+					return false, "unexpected nested reply"
+				}
+				return true, ""
+			},
+		})
+		server := rpcTestPeer{serverConn, bufio.NewReader(serverConn), bufio.NewWriter(serverConn)}
+		id := json.RawMessage(`"apply-nested"`)
+		server.send(t, rpcMessage{ID: id, Method: "workspace/applyEdit", Params: json.RawMessage(`{"label":"fix","edit":{}}`)})
+
+		nestedReq := server.receive(t)
+		if nestedReq.Method != "nested/ping" {
+			t.Fatalf("nested request = %+v, want nested/ping", nestedReq)
+		}
+		server.send(t, rpcMessage{ID: nestedReq.ID, Result: json.RawMessage(`"pong"`)})
+
+		reply := server.receive(t)
+		if reply.Error != nil || string(reply.ID) != string(id) {
+			t.Fatalf("applyEdit reply = %+v", reply)
+		}
+		assertConfigurationJSON(t, reply.Result, `{"applied":true}`)
+	})
 }

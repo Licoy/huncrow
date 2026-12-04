@@ -74,3 +74,114 @@ func TestExpandWorkspaceFolderEscapesPath(t *testing.T) {
 		t.Errorf("quote in root was not escaped: %s", got)
 	}
 }
+
+func TestInitializeParamsAdvertisesPullDiagnosticsAndCodeActions(t *testing.T) {
+	params, err := initializeParamsFor("", t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded struct {
+		Capabilities struct {
+			Workspace struct {
+				Configuration bool            `json:"configuration"`
+				Diagnostics   json.RawMessage `json:"diagnostics"`
+				WorkspaceEdit json.RawMessage `json:"workspaceEdit"`
+			} `json:"workspace"`
+			TextDocument struct {
+				Diagnostic json.RawMessage `json:"diagnostic"`
+				CodeAction json.RawMessage `json:"codeAction"`
+			} `json:"textDocument"`
+		} `json:"capabilities"`
+	}
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if !decoded.Capabilities.Workspace.Configuration {
+		t.Error("workspace.configuration = false, want true")
+	}
+	assertConfigurationJSON(t, decoded.Capabilities.Workspace.Diagnostics, `{"refreshSupport":true}`)
+	assertConfigurationJSON(t, decoded.Capabilities.Workspace.WorkspaceEdit, `{"documentChanges":true}`)
+	assertConfigurationJSON(t, decoded.Capabilities.TextDocument.Diagnostic, `{"dynamicRegistration":false,"relatedDocumentSupport":true}`)
+	assertConfigurationJSON(t, decoded.Capabilities.TextDocument.CodeAction, `{
+		"dynamicRegistration": false,
+		"codeActionLiteralSupport": {
+			"codeActionKind": {
+				"valueSet": [
+					"",
+					"quickfix",
+					"refactor",
+					"refactor.extract",
+					"refactor.inline",
+					"refactor.rewrite",
+					"source",
+					"source.organizeImports",
+					"source.fixAll"
+				]
+			}
+		},
+		"isPreferredSupport": true,
+		"disabledSupport": true,
+		"dataSupport": true,
+		"resolveSupport": {"properties": ["edit"]}
+	}`)
+}
+
+func TestDecodeDiagnosticAndCodeActionProviders(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		raw        string
+		enabled    bool
+		identifier string
+		interFile  bool
+		wantErr    bool
+	}{
+		{"empty", "", false, "", false, false},
+		{"null", "null", false, "", false, false},
+		{"false", "false", false, "", false, false},
+		{"true", "true", true, "", false, false},
+		{"tsgo object", `{"identifier":"typescript","interFileDependencies":true,"workspaceDiagnostics":false}`, true, "typescript", true, false},
+		{"invalid", "42", false, "", false, true},
+	} {
+		t.Run("diagnostic/"+tc.name, func(t *testing.T) {
+			enabled, id, interFile, err := decodeDiagnosticProvider(json.RawMessage(tc.raw))
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("decodeDiagnosticProvider(%s) err = %v, wantErr %t", tc.raw, err, tc.wantErr)
+			}
+			if enabled != tc.enabled || id != tc.identifier || interFile != tc.interFile {
+				t.Errorf("decodeDiagnosticProvider(%s) = (%t, %q, %t), want (%t, %q, %t)",
+					tc.raw, enabled, id, interFile, tc.enabled, tc.identifier, tc.interFile)
+			}
+		})
+	}
+
+	for _, tc := range []struct {
+		name    string
+		raw     string
+		enabled bool
+		resolve bool
+		wantErr bool
+	}{
+		{"empty", "", false, false, false},
+		{"null", "null", false, false, false},
+		{"false", "false", false, false, false},
+		{"true", "true", true, false, false},
+		{"options without resolve", `{"codeActionKinds":["quickfix"]}`, true, false, false},
+		{"options with resolve", `{"codeActionKinds":["quickfix"],"resolveProvider":true}`, true, true, false},
+		{"invalid", `["bad"]`, false, false, true},
+	} {
+		t.Run("codeAction/"+tc.name, func(t *testing.T) {
+			enabled, resolve, err := decodeCodeActionProvider(json.RawMessage(tc.raw))
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("decodeCodeActionProvider(%s) err = %v, wantErr %t", tc.raw, err, tc.wantErr)
+			}
+			if enabled != tc.enabled || resolve != tc.resolve {
+				t.Errorf("decodeCodeActionProvider(%s) = (%t, %t), want (%t, %t)",
+					tc.raw, enabled, resolve, tc.enabled, tc.resolve)
+			}
+		})
+	}
+}

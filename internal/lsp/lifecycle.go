@@ -25,14 +25,19 @@ type serverRun struct {
 }
 
 type serverSession struct {
-	rpc                *rpcClient
-	enc                PosEncoding
-	sync               textSync
-	documentSymbols    bool
-	documentFormatting bool
-	rangeFormatting    bool
-	wslDistro          string
-	redact             func(string) string
+	rpc                  *rpcClient
+	enc                  PosEncoding
+	sync                 textSync
+	documentSymbols      bool
+	documentFormatting   bool
+	rangeFormatting      bool
+	diagnosticProvider   bool
+	diagnosticIdentifier string
+	diagnosticInterFile  bool
+	codeAction           bool
+	codeActionResolve    bool
+	wslDistro            string
+	redact               func(string) string
 
 	progress      []workProgress
 	progressTimer *time.Timer
@@ -86,6 +91,7 @@ func (m *Manager) reopenLocked(s *server) {
 	for _, path := range paths {
 		doc := m.docs[path]
 		doc.history = nil
+		doc.resetDiagnosticsLocked()
 		s.pending = append(s.pending, openEvent(path, doc))
 	}
 }
@@ -158,6 +164,7 @@ func (m *Manager) finishRun(s *server, run *serverRun, lookupErr error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	s.run, s.session, s.pending = nil, nil, nil
+	m.resetServerDiagnosticsLocked(s)
 	if lookupErr != nil && run.ctx.Err() == nil {
 		// The next Open can start a new run as soon as Missing is visible.
 		m.setStatus(s, Missing, "", lookupErr)
@@ -172,6 +179,7 @@ func (m *Manager) finishRun(s *server, run *serverRun, lookupErr error) {
 func (m *Manager) retry(s *server, run *serverRun, attempt int, cause error) bool {
 	m.mu.Lock()
 	s.session, s.pending = nil, nil
+	m.resetServerDiagnosticsLocked(s)
 	if run.ctx.Err() != nil {
 		m.mu.Unlock()
 		return false
@@ -213,14 +221,17 @@ func (m *Manager) serve(s *server, run *serverRun, cmd *exec.Cmd, root string, r
 	}
 	m.mu.Unlock()
 	session.rpc = newRPC(p.out, p.in, rpcOptions{
-		onNotification: func(method string, params json.RawMessage) { m.notification(s, session, method, params) },
-		configuration:  func() map[string]any { return m.configurationSnapshot(s) },
-		redact:         redact,
+		onNotification:      func(method string, params json.RawMessage) { m.notification(s, session, method, params) },
+		configuration:       func() map[string]any { return m.configurationSnapshot(s) },
+		onDiagnosticRefresh: func() { m.refreshDiagnostics(s, session) },
+		onApplyEdit:         func(params json.RawMessage) (bool, string) { return m.handleApplyEdit(s, session, params) },
+		redact:              redact,
 	})
 	defer func() {
 		m.mu.Lock()
 		if s.activeSession == session {
 			m.detachSession(s)
+			m.resetServerDiagnosticsLocked(s)
 		}
 		m.mu.Unlock()
 		if err := p.close(run.forced); err != nil {

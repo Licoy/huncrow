@@ -39,11 +39,12 @@ type Manager struct {
 	workspaceFiles *workspace.Workspace
 	configuration  map[string]any
 
-	diagFn    func(string, int, []Diagnostic)
-	statusFn  func([]ServerStatus)
-	messageFn func(ServerMessage)
-	events    []func()
-	event     *sync.Cond
+	diagFn      func(string, int, []Diagnostic)
+	statusFn    func([]ServerStatus)
+	messageFn   func(ServerMessage)
+	applyEditFn func(string, WorkspaceEdit) (bool, string)
+	events      []func()
+	event       *sync.Cond
 
 	logMu sync.Mutex
 	log   io.Writer
@@ -254,6 +255,7 @@ func (m *Manager) Restart(name string) error {
 			s.run.replaced = true
 			s.session, s.pending = nil, nil
 			m.detachSession(s)
+			m.resetServerDiagnosticsLocked(s)
 			m.updateStarting(s, 0, nil)
 			s.run.force()
 			s.run.stop()
@@ -269,6 +271,9 @@ func (m *Manager) Shutdown(ctx context.Context) error {
 	m.mu.Lock()
 	if !m.closing {
 		m.closing = true
+		for _, doc := range m.docs {
+			doc.resetDiagnosticsLocked()
+		}
 		clear(m.docs)
 		for _, s := range m.servers {
 			if s.run != nil {
