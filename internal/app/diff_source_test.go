@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -415,11 +416,16 @@ func TestDiffFocusKeymapResolution(t *testing.T) {
 	}
 	// Verify that on a regular text editor tab (diffFocus=false), JetBrains Mod+Down is NOT claimed by diff.editSource
 	// and goes to the editor itself (MoveDocEnd on darwin).
+	// The editor picks its bindings from the host platform, so only macOS maps
+	// Super+Down to MoveDocEnd.
 	srcTab.st.GoTo(editor.Pos{Line: 0, Col: 0})
 	tt.Frame()
 	tt.Key(modFor(w.goos), ui.KeyDown)
 	tt.Frame()
-	if pos := srcTab.st.CursorPos(); pos.Line == 0 && pos.Col == 0 {
+	if w.activeTab() != srcTab {
+		t.Fatalf("expected JetBrains Mod+Down in regular text editor to stay on srcTab, got %+v", w.activeTab())
+	}
+	if pos := srcTab.st.CursorPos(); runtime.GOOS == "darwin" && pos.Line == 0 && pos.Col == 0 {
 		t.Fatalf("expected JetBrains Mod+Down in regular text editor to move cursor toward doc end, stayed at %+v", pos)
 	}
 }
