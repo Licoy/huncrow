@@ -78,20 +78,20 @@ PAGES = [
 ]
 PAGE = {p.key: p for p in PAGES}
 
-# Release assets matching .github/release-download-notes.sh
+# Release assets matching .github/release-download-notes.sh; {v} is the release version without leading "v".
 ASSETS = {
-    "mac_arm64": (r"huncrow-.+-arm64\.dmg", "huncrow-{v}-arm64.dmg"),
-    "mac_amd64": (r"huncrow-.+-amd64\.dmg", "huncrow-{v}-amd64.dmg"),
-    "win_setup": (r"huncrow-setup-.+-amd64\.exe", "huncrow-setup-{v}-amd64.exe"),
-    "win_portable": (r"huncrow-.+-windows-amd64-portable\.zip", "huncrow-{v}-windows-amd64-portable.zip"),
-    "win_setup_arm64": (r"huncrow-setup-.+-arm64\.exe", "huncrow-setup-{v}-arm64.exe"),
-    "win_portable_arm64": (r"huncrow-.+-windows-arm64-portable\.zip", "huncrow-{v}-windows-arm64-portable.zip"),
-    "linux_deb": (r"huncrow_.+_amd64\.deb", "huncrow_{v}_amd64.deb"),
-    "linux_rpm": (r"huncrow-.+\.x86_64\.rpm", "huncrow-{v}-1.x86_64.rpm"),
-    "linux_tar": (r"huncrow-.+-linux-amd64\.tar\.gz", "huncrow-{v}-linux-amd64.tar.gz"),
-    "linux_deb_arm64": (r"huncrow_.+_arm64\.deb", "huncrow_{v}_arm64.deb"),
-    "linux_rpm_arm64": (r"huncrow-.+\.aarch64\.rpm", "huncrow-{v}-1.aarch64.rpm"),
-    "linux_tar_arm64": (r"huncrow-.+-linux-arm64\.tar\.gz", "huncrow-{v}-linux-arm64.tar.gz"),
+    "mac_arm64": (r"huncrow-{v}-arm64\.dmg", "huncrow-{v}-arm64.dmg"),
+    "mac_amd64": (r"huncrow-{v}-amd64\.dmg", "huncrow-{v}-amd64.dmg"),
+    "win_setup": (r"huncrow-setup-{v}-amd64\.exe", "huncrow-setup-{v}-amd64.exe"),
+    "win_portable": (r"huncrow-{v}-windows-amd64-portable\.zip", "huncrow-{v}-windows-amd64-portable.zip"),
+    "win_setup_arm64": (r"huncrow-setup-{v}-arm64\.exe", "huncrow-setup-{v}-arm64.exe"),
+    "win_portable_arm64": (r"huncrow-{v}-windows-arm64-portable\.zip", "huncrow-{v}-windows-arm64-portable.zip"),
+    "linux_deb": (r"huncrow_{v}_amd64\.deb", "huncrow_{v}_amd64.deb"),
+    "linux_rpm": (r"huncrow-{v}-\d+\.x86_64\.rpm", "huncrow-{v}-1.x86_64.rpm"),
+    "linux_tar": (r"huncrow-{v}-linux-amd64\.tar\.gz", "huncrow-{v}-linux-amd64.tar.gz"),
+    "linux_deb_arm64": (r"huncrow_{v}_arm64\.deb", "huncrow_{v}_arm64.deb"),
+    "linux_rpm_arm64": (r"huncrow-{v}-\d+\.aarch64\.rpm", "huncrow-{v}-1.aarch64.rpm"),
+    "linux_tar_arm64": (r"huncrow-{v}-linux-arm64\.tar\.gz", "huncrow-{v}-linux-arm64.tar.gz"),
     "install_sh": (r"install\.sh", "install.sh"),
     "sha256sums": (r"SHA256SUMS", "SHA256SUMS"),
 }
@@ -319,8 +319,11 @@ def read_release(path: str | None, strict: bool) -> dict:
         return fallback_release()
 
     tag = data["tag_name"]
+    version = tag.removeprefix("v")
+    escaped_version = re.escape(version)
     assets = {}
-    for key, (pattern, _) in ASSETS.items():
+    for key, (pattern_tmpl, _) in ASSETS.items():
+        pattern = pattern_tmpl.format(v=escaped_version)
         found = [a for a in data.get("assets", []) if re.fullmatch(pattern, a["name"])]
         if not found and key in OPTIONAL:
             continue
@@ -330,7 +333,7 @@ def read_release(path: str | None, strict: bool) -> dict:
         assets[key] = {"name": a["name"], "url": a["browser_download_url"], "size": a["size"]}
     published = dt.datetime.fromisoformat(data["published_at"].replace("Z", "+00:00"))
     return {
-        "version": tag.removeprefix("v"),
+        "version": version,
         "tag": tag,
         "date": published.date(),
         "url": data["html_url"],
