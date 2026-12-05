@@ -75,6 +75,7 @@ func (w *Workbench) viewActions(c *ui.Context, p *theme.Palette) {
 			At:        ui.AnchorBottomEnd,
 			Self:      ui.AnchorTopEnd,
 			MarginTop: theme.Space4,
+			MaxHeight: theme.MenuMaxHeight,
 		}, w.gitMenuEntries)
 		return
 	}

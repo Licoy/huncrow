@@ -62,7 +62,13 @@ func (w *Workbench) gitLogFilters(c *ui.Context, p *theme.Palette) {
 
 func (w *Workbench) gitLogFilterMenu(c *ui.Context, p *theme.Palette, id, label string, icon *ui.SVG, entries func() []menuEntry) {
 	btn := branchMenuButton(c.Key(id), p, menuEntry{Label: label, Icon: icon})
-	w.popupMenu(c, p, btn, popupMenuOptions{ID: id, At: ui.AnchorBottomStart, Self: ui.AnchorTopStart}, entries)
+	w.popupMenu(c, p, btn, popupMenuOptions{
+		ID:        id,
+		At:        ui.AnchorBottomStart,
+		Self:      ui.AnchorTopStart,
+		MarginTop: theme.Space4,
+		MaxHeight: theme.MenuMaxHeight,
+	}, entries)
 }
 
 func (w *Workbench) gitLogRepoFilterMenu(c *ui.Context, p *theme.Palette) {

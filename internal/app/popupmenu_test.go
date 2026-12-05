@@ -1,6 +1,8 @@
 package app
 
 import (
+	"os"
+	"os/exec"
 	"strconv"
 	"testing"
 
@@ -8,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/Licoy/huncrow/internal/document"
+	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -798,4 +801,383 @@ func TestSplitSettingsAndSnippetsRightPaneMenuAnchor(t *testing.T) {
 			t.Fatalf("snippets menu anchored at wrong position: menu=%+v leftBtn=%+v rightBtn=%+v", menuBounds, leftBtn.Bounds, rightBtn.Bounds)
 		}
 	})
+}
+
+func findMenuBounds(tt *ui.Tester) []ui.Rect {
+	var out []ui.Rect
+	for _, a := range tt.AccessAll() {
+		if a.Role == ui.RoleMenu {
+			out = append(out, a.Bounds)
+		}
+	}
+	return out
+}
+
+func TestEffectiveMenuMaxHeight(t *testing.T) {
+	if got := effectiveMenuMaxHeight(popupMenuOptions{}, 800, false); got != theme.MenuMaxHeight {
+		t.Fatalf("default maxH on 800px window = %v; want %v", got, theme.MenuMaxHeight)
+	}
+	if got := effectiveMenuMaxHeight(popupMenuOptions{MaxHeight: theme.StatusMenuMaxHeight}, 800, false); got != theme.StatusMenuMaxHeight {
+		t.Fatalf("explicit maxH on 800px window = %v; want %v", got, theme.StatusMenuMaxHeight)
+	}
+	small := effectiveMenuMaxHeight(popupMenuOptions{MarginTop: theme.Space4}, 240, false)
+	if small >= theme.MenuMaxHeight || small <= theme.MenuRowHeight {
+		t.Fatalf("small window maxH = %v; want between %v and %v", small, theme.MenuRowHeight, theme.MenuMaxHeight)
+	}
+	withSearch := effectiveMenuMaxHeight(popupMenuOptions{MarginTop: theme.Space4}, 240, true)
+	if withSearch >= small {
+		t.Fatalf("searchable menu maxH (%v) should reserve space below plain menu maxH (%v)", withSearch, small)
+	}
+}
+
+func TestPopupMenuDefaultMaxHeightAndScrollInteractions(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		count int
+	}{
+		{name: "scroll_path", count: 24},
+		{name: "virtual_list_path", count: menuVirtualListThreshold + 6},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := New(Options{})
+			var chosen string
+			disabledRuns := 0
+			entries := make([]menuEntry, 0, tc.count+2)
+			for i := range tc.count {
+				if i == 8 || i == 18 {
+					entries = append(entries, menuEntry{Sep: true})
+				}
+				label := "Action " + strconv.Itoa(i)
+				if i == 2 {
+					label = "Longer Git Action Label At Top"
+				}
+				if i == tc.count-1 {
+					label = "Bottom Action"
+				}
+				entry := menuEntry{
+					Key:   "act-" + strconv.Itoa(i),
+					Label: label,
+				}
+				if i == 1 {
+					entry.Shortcut = "⌘F"
+				}
+				if i == 3 {
+					entry.Disabled = true
+					entry.Do = func() { disabledRuns++ }
+				} else {
+					lbl := label
+					entry.Do = func() { chosen = lbl }
+				}
+				entries = append(entries, entry)
+			}
+
+			view := func(c *ui.Context) {
+				p := theme.Apply(c, theme.ModeLight)
+				ui.Column(c).Fill().Padding(theme.Space12).Children(func() {
+					btn := ui.ButtonBase(c.Key("trigger")).Size(100, 24).Label("Open Actions")
+					// Intentionally omit MaxHeight to verify default theme.MenuMaxHeight kicks in.
+					w.popupMenu(c, p, btn, popupMenuOptions{
+						ID:        "default-max-height-" + tc.name,
+						At:        ui.AnchorBottomStart,
+						Self:      ui.AnchorTopStart,
+						MarginTop: theme.Space4,
+					}, func() []menuEntry { return entries })
+				})
+			}
+
+			const winH = 800
+			tt := ui.NewTester(view, 600, winH)
+			if err := tt.Click("Open Actions"); err != nil {
+				t.Fatalf("Click(Open Actions): %v", err)
+			}
+			menus := findMenuBounds(tt)
+			if len(menus) != 1 {
+				t.Fatalf("expected 1 open RoleMenu, got %d", len(menus))
+			}
+			panel := menus[0]
+			maxExpectedH := theme.MenuMaxHeight + 2*theme.Space4 + 2*theme.Hairline + 1
+			if panel.H > maxExpectedH {
+				t.Fatalf("menu height %v exceeds MenuMaxHeight cap %v", panel.H, maxExpectedH)
+			}
+			if panel.Y+panel.H > winH {
+				t.Fatalf("menu overflows window bottom: panel=%+v winH=%d", panel, winH)
+			}
+
+			// Clicking a disabled row must neither trigger its handler nor close the menu.
+			rDisabled, ok := tt.Find("Action 3")
+			if !ok {
+				t.Fatalf("expected disabled item Action 3 visible, texts=%v", tt.Texts())
+			}
+			tt.ClickAt(rDisabled.X+rDisabled.W/2, rDisabled.Y+rDisabled.H/2)
+			if disabledRuns != 0 || w.menu.id == "" {
+				t.Fatalf("disabled item click: runs=%d menu.id=%q; want 0, open", disabledRuns, w.menu.id)
+			}
+
+			// Wheel scrolling reveals the bottom item while keeping panel width stable,
+			// and pointer hover + click on the revealed bottom item works cleanly.
+			initialW := panel.W
+			for range 12 {
+				tt.Scroll(panel.X+panel.W/2, panel.Y+panel.H/2, 0, 120)
+			}
+			rBottom, ok := tt.Find("Bottom Action")
+			if !ok {
+				t.Fatalf("expected Bottom Action after scrolling down, texts=%v", tt.Texts())
+			}
+			if rBottom.Y < panel.Y-1 || rBottom.Y+rBottom.H > panel.Y+panel.H+1 {
+				t.Fatalf("Bottom Action %+v outside scrolled panel %+v", rBottom, panel)
+			}
+			menusAfterScroll := findMenuBounds(tt)
+			if len(menusAfterScroll) != 1 {
+				t.Fatalf("expected 1 open RoleMenu after scroll, got %d", len(menusAfterScroll))
+			}
+			if diff := menusAfterScroll[0].W - initialW; diff < -1 || diff > 1 {
+				t.Fatalf("panel width changed during scroll: before=%v after=%v", initialW, menusAfterScroll[0].W)
+			}
+			tt.Move(rBottom.X+rBottom.W/2, rBottom.Y+rBottom.H/2)
+			if w.menu.kbNav || w.menu.hi != len(entries)-1 {
+				t.Fatalf("hovering scrolled Bottom Action: kbNav=%v hi=%d; want false, %d",
+					w.menu.kbNav, w.menu.hi, len(entries)-1)
+			}
+			tt.ClickAt(rBottom.X+rBottom.W/2, rBottom.Y+rBottom.H/2)
+			if chosen != "Bottom Action" || w.menu.id != "" {
+				t.Fatalf("clicking scrolled Bottom Action: chosen=%q menu.id=%q; want Bottom Action, empty", chosen, w.menu.id)
+			}
+
+			// Re-open, rest pointer on row 0, and press KeyUp to wrap to Bottom Action:
+			// stationary pointer must not steal highlight from keyboard navigation.
+			chosen = ""
+			if err := tt.Click("Open Actions"); err != nil {
+				t.Fatalf("re-open Click(Open Actions): %v", err)
+			}
+			rTop, ok := tt.Find("Action 0")
+			if !ok {
+				t.Fatalf("expected Action 0 after reopening, texts=%v", tt.Texts())
+			}
+			tt.Move(rTop.X+rTop.W/2, rTop.Y+rTop.H/2)
+			tt.Key(0, ui.KeyUp)
+			if !w.menu.kbNav || w.menu.hi != len(entries)-1 {
+				t.Fatalf("after KeyUp with stationary pointer on Action 0: kbNav=%v hi=%d; want true, %d",
+					w.menu.kbNav, w.menu.hi, len(entries)-1)
+			}
+			rBottom, ok = tt.Find("Bottom Action")
+			if !ok || rBottom.Y < panel.Y-1 || rBottom.Y+rBottom.H > panel.Y+panel.H+1 {
+				t.Fatalf("KeyUp reveal failed to bring Bottom Action into view: ok=%v rect=%+v panel=%+v", ok, rBottom, panel)
+			}
+
+			// Press Enter to activate the keyboard-highlighted bottom item.
+			tt.Key(0, ui.KeyEnter)
+			if chosen != "Bottom Action" || w.menu.id != "" {
+				t.Fatalf("Enter on Bottom Action: chosen=%q menu.id=%q; want Bottom Action, empty", chosen, w.menu.id)
+			}
+		})
+	}
+}
+
+func TestPopupMenuSmallWindowClampsToAvailableHeight(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		count      int
+		searchable bool
+		triggerY   float32
+		winH       int
+	}{
+		{name: "scroll_small_window", count: 20, triggerY: 20, winH: 240},
+		{name: "virtual_small_window", count: menuVirtualListThreshold + 6, triggerY: 20, winH: 240},
+		{name: "mid_window_anchor", count: 20, triggerY: 160, winH: 360},
+		{name: "searchable_small_window", count: 20, searchable: true, triggerY: 20, winH: 240},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := New(Options{})
+			query := ""
+			entries := make([]menuEntry, 0, tc.count+1)
+			if tc.searchable {
+				entries = append(entries, menuEntry{Search: &query, Label: "Filter…"})
+			}
+			for i := range tc.count {
+				entries = append(entries, menuEntry{
+					Key:   "item-" + strconv.Itoa(i),
+					Label: "Entry " + strconv.Itoa(i),
+				})
+			}
+			lastLabel := "Entry " + strconv.Itoa(tc.count-1)
+
+			view := func(c *ui.Context) {
+				p := theme.Apply(c, theme.ModeLight)
+				ui.Column(c).Fill().Padding(tc.triggerY, theme.Space12, 0, theme.Space12).Children(func() {
+					btn := ui.ButtonBase(c.Key("small-trigger")).Size(100, 24).Label("Open Small")
+					w.popupMenu(c, p, btn, popupMenuOptions{
+						ID:        "small-" + tc.name,
+						At:        ui.AnchorBottomStart,
+						Self:      ui.AnchorTopStart,
+						MarginTop: theme.Space4,
+					}, func() []menuEntry { return entries })
+				})
+			}
+
+			tt := ui.NewTester(view, 480, tc.winH)
+			if err := tt.Click("Open Small"); err != nil {
+				t.Fatalf("Click(Open Small): %v", err)
+			}
+			menus := findMenuBounds(tt)
+			if len(menus) != 1 {
+				t.Fatalf("expected 1 open RoleMenu, got %d", len(menus))
+			}
+			panel := menus[0]
+			if panel.Y < 0 || panel.Y+panel.H > float32(tc.winH) {
+				t.Fatalf("small window menu overflows viewport: panel=%+v winH=%d", panel, tc.winH)
+			}
+			if panel.H >= theme.MenuMaxHeight {
+				t.Fatalf("small window menu height %v should clamp below MenuMaxHeight %v", panel.H, theme.MenuMaxHeight)
+			}
+
+			// KeyUp jumps to the last item and scrolls it inside both the menu panel and window.
+			tt.Key(0, ui.KeyUp)
+			rLast, ok := tt.Find(lastLabel)
+			if !ok {
+				t.Fatalf("expected %s visible after KeyUp in small window, texts=%v", lastLabel, tt.Texts())
+			}
+			if rLast.Y < panel.Y-1 || rLast.Y+rLast.H > panel.Y+panel.H+1 || rLast.Y+rLast.H > float32(tc.winH) {
+				t.Fatalf("%s %+v outside panel %+v or window %d", lastLabel, rLast, panel, tc.winH)
+			}
+		})
+	}
+}
+
+func TestGitMoreMenuScrollsWithinMaxHeight(t *testing.T) {
+	w := newTestWorkbench(t, "")
+	root := attachTestWorkspace(t, w, map[string]string{"main.go": "package main\n"})
+	if bin, err := gitx.Detect(os.Environ(), ""); err == nil {
+		if out, err := exec.Command(bin.Path, "init", "-q", root).CombinedOutput(); err != nil {
+			t.Fatalf("git init: %v\n%s", err, out)
+		}
+		repo, err := bin.Open(root)
+		if err != nil {
+			t.Fatalf("git open: %v", err)
+		}
+		g := &w.git
+		g.repo = repo
+		g.loaded = true
+		g.wsRoot, g.real, g.sub, g.ctx = root, repo.Root(), ".", t.Context()
+		g.status.Branch = "main"
+		g.status.Files = []gitx.FileStatus{{Path: "main.go", Index: '.', Worktree: 'M'}}
+		g.fileHosting.remotes = []gitx.Remote{{Name: "origin", FetchURL: "https://github.com/example/demo.git", PushURL: "https://github.com/example/demo.git"}}
+		w.indexStatus()
+	}
+	w.showView(viewGit)
+	w.leftOpen = true
+
+	resolved := cleanMenuSeparators(resolvedMenuEntries(w.gitMenuEntries()))
+	if len(resolved) <= menuVirtualListThreshold {
+		t.Fatalf("expected realistic git-more menu to exceed %d entries, got %d", menuVirtualListThreshold, len(resolved))
+	}
+
+	tt := ui.NewTester(w.View, 1280, 800)
+	tt.Frame()
+
+	moreBtn, ok := tt.AccessByRole(ui.RoleButton, locales.ActionMore())
+	if !ok {
+		t.Fatalf("missing Git panel More button %q", locales.ActionMore())
+	}
+	tt.ClickAt(moreBtn.Bounds.X+moreBtn.Bounds.W/2, moreBtn.Bounds.Y+moreBtn.Bounds.H/2)
+	if w.menu.id != "git-more" {
+		t.Fatalf("menu.id = %q; want git-more", w.menu.id)
+	}
+	if tt.FramePending() {
+		t.Fatal("git-more menu should settle without continuously requesting frames")
+	}
+
+	menus := findMenuBounds(tt)
+	if len(menus) != 1 {
+		t.Fatalf("expected 1 open RoleMenu for git-more, got %d", len(menus))
+	}
+	panel := menus[0]
+	maxExpectedH := theme.MenuMaxHeight + 2*theme.Space4 + 2*theme.Hairline + 1
+	if panel.H > maxExpectedH {
+		t.Fatalf("git-more menu height %v exceeds fixed max height %v", panel.H, maxExpectedH)
+	}
+	if panel.Y+panel.H > 800 {
+		t.Fatalf("git-more menu overflows 800px window: panel=%+v", panel)
+	}
+	if !tt.HasText(locales.GitLogTitle()) {
+		t.Fatalf("git-more menu missing top entry %q, texts=%v", locales.GitLogTitle(), tt.Texts())
+	}
+
+	// Keyboard KeyUp wraps to the bottom enabled item (Discard All Changes) and reveals it inside the viewport.
+	tt.Key(0, ui.KeyUp)
+	rDiscard, ok := tt.Find(locales.GitDiscardAll())
+	if !ok {
+		t.Fatalf("expected %q visible after KeyUp in git-more menu, texts=%v", locales.GitDiscardAll(), tt.Texts())
+	}
+	if rDiscard.Y < panel.Y-1 || rDiscard.Y+rDiscard.H > panel.Y+panel.H+1 {
+		t.Fatalf("%q %+v is outside git-more panel %+v", locales.GitDiscardAll(), rDiscard, panel)
+	}
+
+	// Shrinking the window below MenuMaxHeight keeps git-more clamped inside the window.
+	tt.SetSize(900, 320)
+	tt.Frame()
+	smallMenus := findMenuBounds(tt)
+	if len(smallMenus) != 1 {
+		t.Fatalf("expected git-more open after resize, got %d menus", len(smallMenus))
+	}
+	smallPanel := smallMenus[0]
+	if smallPanel.Y < 0 || smallPanel.Y+smallPanel.H > 320 {
+		t.Fatalf("git-more overflows resized 320px window: panel=%+v", smallPanel)
+	}
+}
+
+func TestPopupMenuLongSubmenuScrolls(t *testing.T) {
+	w := New(Options{})
+	var chosen string
+	sub := make([]menuEntry, 0, 24)
+	for i := range 24 {
+		label := "Sub Item " + strconv.Itoa(i)
+		sub = append(sub, menuEntry{
+			Key:   "sub-" + strconv.Itoa(i),
+			Label: label,
+			Do:    func() { chosen = label },
+		})
+	}
+	entries := []menuEntry{
+		{Key: "parent", Label: "Open Submenu", Sub: sub},
+	}
+
+	view := func(c *ui.Context) {
+		p := theme.Apply(c, theme.ModeLight)
+		ui.Column(c).Fill().Padding(theme.Space12).Children(func() {
+			btn := ui.ButtonBase(c.Key("sub-trigger")).Size(100, 24).Label("Menu")
+			w.popupMenu(c, p, btn, popupMenuOptions{
+				ID:        "long-sub-test",
+				At:        ui.AnchorBottomStart,
+				Self:      ui.AnchorTopStart,
+				MarginTop: theme.Space4,
+			}, func() []menuEntry { return entries })
+		})
+	}
+
+	const winH = 300
+	tt := ui.NewTester(view, 600, winH)
+	if err := tt.Click("Menu"); err != nil {
+		t.Fatalf("Click(Menu): %v", err)
+	}
+	tt.Key(0, ui.KeyDown)
+	tt.Key(0, ui.KeyRight)
+	menus := findMenuBounds(tt)
+	if len(menus) != 2 {
+		t.Fatalf("expected main menu and submenu open, got %d menus", len(menus))
+	}
+	subPanel := menus[1]
+	if subPanel.Y < 0 || subPanel.Y+subPanel.H > winH {
+		t.Fatalf("long submenu overflows window: subPanel=%+v winH=%d", subPanel, winH)
+	}
+
+	// KeyUp wraps from Sub Item 0 to Sub Item 23 and scrolls it into view.
+	tt.Key(0, ui.KeyUp)
+	rLast, ok := tt.Find("Sub Item 23")
+	if !ok || rLast.Y < subPanel.Y-1 || rLast.Y+rLast.H > subPanel.Y+subPanel.H+1 {
+		t.Fatalf("Sub Item 23 not revealed inside submenu: ok=%v rect=%+v subPanel=%+v", ok, rLast, subPanel)
+	}
+	tt.Key(0, ui.KeyEnter)
+	if chosen != "Sub Item 23" || w.menu.id != "" {
+		t.Fatalf("Enter in long submenu: chosen=%q menu.id=%q; want Sub Item 23, empty", chosen, w.menu.id)
+	}
 }

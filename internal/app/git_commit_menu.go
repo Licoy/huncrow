@@ -454,7 +454,13 @@ func (w *Workbench) gitLogToolbar(c *ui.Context, p *theme.Palette) {
 	entries := w.git.log.selectedEntries(w.gitLogSingleRepo())
 	more := IconButton{Icon: icons.More, Label: locales.ActionMore(), Disabled: len(entries) == 0}.
 		Build(c.Key("git-log-actions"))
-	w.popupMenu(c, p, more, popupMenuOptions{ID: "git-log-actions", At: ui.AnchorBottomEnd, Self: ui.AnchorTopEnd}, func() []menuEntry {
+	w.popupMenu(c, p, more, popupMenuOptions{
+		ID:        "git-log-actions",
+		At:        ui.AnchorBottomEnd,
+		Self:      ui.AnchorTopEnd,
+		MarginTop: theme.Space4,
+		MaxHeight: theme.MenuMaxHeight,
+	}, func() []menuEntry {
 		return w.gitCommitMenuForEntries(w.git.log.selectedEntries(w.gitLogSingleRepo()))
 	})
 }
