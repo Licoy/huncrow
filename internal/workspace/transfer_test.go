@@ -1,6 +1,7 @@
 package workspace_test
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -248,4 +249,26 @@ func TestWorkspaceRenameKeepsExistingDirectory(t *testing.T) {
 		_, err := os.Stat(filepath.Join(w.Root(), dir))
 		workspaceRequire(t, err)
 	}
+}
+
+func TestWorkspaceCopyContext(t *testing.T) {
+	w := fileWorkspace(t, workspace.Options{})
+	workspaceRequire(t, w.CreateDir("dst"))
+	writeWorkspaceFile(t, w.Root(), "note.txt", "hello")
+
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if got, err := w.CopyContext(canceled, []string{"note.txt"}, "dst"); !errors.Is(err, context.Canceled) || len(got) != 0 {
+		t.Fatalf("CopyContext(canceled) = (%v, %v), want ([], context.Canceled)", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(w.Root(), "dst", "note.txt")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("canceled CopyContext created destination file: %v", err)
+	}
+
+	got, err := w.CopyContext(t.Context(), []string{"note.txt"}, "dst")
+	workspaceRequire(t, err)
+	if !slices.Equal(got, []string{filepath.Join(w.Root(), "dst", "note.txt")}) {
+		t.Fatalf("CopyContext paths = %v", got)
+	}
+	workspaceFileContents(t, got[0], "hello")
 }

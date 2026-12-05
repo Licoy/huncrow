@@ -216,18 +216,36 @@ func (w *Workspace) Move(srcs []string, dstDir string) ([]string, error) {
 	if !w.remote {
 		return w.backend.Move(context.Background(), srcs, dstDir)
 	}
-	return w.remoteTransfer(srcs, dstDir, false)
+	return w.remoteTransfer(context.Background(), srcs, dstDir, false)
 }
 
 // Copy copies entries into dstDir, adding copy suffixes on name conflicts.
 func (w *Workspace) Copy(srcs []string, dstDir string) ([]string, error) {
-	if !w.remote {
-		return w.backend.Copy(context.Background(), srcs, dstDir)
-	}
-	return w.remoteTransfer(srcs, dstDir, true)
+	return w.CopyContext(context.Background(), srcs, dstDir)
 }
 
-func (w *Workspace) remoteTransfer(srcs []string, dstDir string, copyFiles bool) ([]string, error) {
+// CopyContext copies entries into dstDir, respecting ctx cancellation and
+// adding copy suffixes on name conflicts.
+func (w *Workspace) CopyContext(ctx context.Context, srcs []string, dstDir string) ([]string, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if !w.remote {
+		return w.backend.Copy(ctx, srcs, dstDir)
+	}
+	return w.remoteTransfer(ctx, srcs, dstDir, true)
+}
+
+func (w *Workspace) remoteTransfer(ctx context.Context, srcs []string, dstDir string, copyFiles bool) ([]string, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	action := "move"
 	if copyFiles {
 		action = "copy"
@@ -250,9 +268,9 @@ func (w *Workspace) remoteTransfer(srcs []string, dstDir string, copyFiles bool)
 	if len(valid) > 0 {
 		var berr error
 		if copyFiles {
-			moved, berr = w.backend.Copy(context.Background(), valid, absDst)
+			moved, berr = w.backend.Copy(ctx, valid, absDst)
 		} else {
-			moved, berr = w.backend.Move(context.Background(), valid, absDst)
+			moved, berr = w.backend.Move(ctx, valid, absDst)
 		}
 		if berr != nil {
 			errs = append(errs, berr)

@@ -425,6 +425,14 @@
   "@actionRename": {
     "description": "The context menu item renaming a file or folder, and the name of its input."
   },
+  "actionCopy": "Copy",
+  "@actionCopy": {
+    "description": "The context menu item copying selected files or folders in the file tree."
+  },
+  "actionPaste": "Paste",
+  "@actionPaste": {
+    "description": "The context menu item pasting copied files or folders into a directory."
+  },
   "actionDelete": "Delete",
   "@actionDelete": {
     "description": "The context menu item moving a file or folder to the trash."
@@ -498,6 +506,16 @@
       "error": {
         "type": "String",
         "example": "it already exists"
+      }
+    }
+  },
+  "copyFailed": "Couldn't copy it: {error}",
+  "@copyFailed": {
+    "description": "A toast when copying or pasting files or folders fails.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "a folder can't go into itself"
       }
     }
   },
@@ -1080,6 +1098,14 @@
   "actionTreeCollapseAll": "Files: Collapse All",
   "@actionTreeCollapseAll": {
     "description": "The command collapsing every folder of the tree."
+  },
+  "actionTreeCopy": "Files: Copy",
+  "@actionTreeCopy": {
+    "description": "The command copying the files or folders selected in the tree."
+  },
+  "actionTreePaste": "Files: Paste",
+  "@actionTreePaste": {
+    "description": "The command pasting copied files or folders into the tree."
   },
   "actionOpenSettingsJSON": "Open settings.json",
   "@actionOpenSettingsJSON": {

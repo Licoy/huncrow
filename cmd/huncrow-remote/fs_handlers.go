@@ -685,7 +685,7 @@ func checkScopedWrite(
 	return nil
 }
 
-func (cs *clientSession) handleFSMutate(_ context.Context, raw json.RawMessage) (any, error) {
+func (cs *clientSession) handleFSMutate(ctx context.Context, raw json.RawMessage) (any, error) {
 	var p remoteproto.MutateParams
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return nil, remoteproto.NewRPCErrorf(remoteproto.CodeInvalidParams, "decode fs/mutate: %v", err)
@@ -722,7 +722,7 @@ func (cs *clientSession) handleFSMutate(_ context.Context, raw json.RawMessage) 
 		return remoteproto.MutateResult{Paths: paths}, nil
 
 	case remoteproto.MutateCopy:
-		paths, err := sess.ws.Copy(p.Sources, p.DstDir)
+		paths, err := sess.ws.CopyContext(ctx, p.Sources, p.DstDir)
 		if err != nil {
 			return nil, mapFSError(err)
 		}

@@ -96,11 +96,32 @@ func isReservedForAction(action string, chord keymap.Chord, goos string) bool {
 	if !keymap.IsReservedEditChord(chord, goos) {
 		return false
 	}
-	// git.log.copyHash uses Mod+C within gitLogTableFocus by default.
-	if action == "git.log.copyHash" && len(chord) == 1 && chord[0].Code == "c" {
+	// Scoped views that bind Mod+C / Mod+V by default allow recording those keys.
+	if (action == "git.log.copyHash" || action == actionTreeCopy) && len(chord) == 1 && chord[0].Code == "c" {
+		return false
+	}
+	if action == actionTreePaste && len(chord) == 1 && chord[0].Code == "v" {
 		return false
 	}
 	return true
+}
+
+func allowedCommandChord(action, name, goos string) (keymap.Chord, bool) {
+	mod := keymap.Ctrl
+	if goos == "darwin" {
+		mod = keymap.Meta
+	}
+	switch name {
+	case "copy":
+		if action == "git.log.copyHash" || action == actionTreeCopy {
+			return keymap.Chord{{Mods: mod, Code: "c"}}, true
+		}
+	case "paste", "pasteAndMatchStyle":
+		if action == actionTreePaste {
+			return keymap.Chord{{Mods: mod, Code: "v"}}, true
+		}
+	}
+	return nil, false
 }
 
 // handleEvent feeds a raw UI event into the recorder. It reports whether the
@@ -110,6 +131,14 @@ func (d *keyRecorderDialog) handleEvent(ev ui.InputEvent, goos string) (handled,
 	case ui.InputText, ui.InputCompose:
 		return true, false
 	case ui.InputCommand:
+		if chord, ok := allowedCommandChord(d.action, ev.Text, goos); ok {
+			d.modTap.Cancel()
+			d.tappedMod = 0
+			d.tappedAt = time.Time{}
+			d.chord = chord
+			d.err = ""
+			return true, false
+		}
 		if isReservedInputCommand(ev.Text) {
 			d.modTap.Cancel()
 			d.tappedMod = 0

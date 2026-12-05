@@ -286,7 +286,7 @@ func (w *Workbench) treeFocused(c *ui.Context) bool {
 	if c == nil || w.view != viewFiles || !w.leftOpen {
 		return false
 	}
-	if w.tree.state.List.FocusWithin(c) {
+	if w.tree.paneHandle.FocusWithin(c) || w.tree.state.List.FocusWithin(c) {
 		return true
 	}
 	return w.tree.edit != nil && w.tree.edit.input.FocusWithin(c)

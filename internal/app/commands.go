@@ -17,6 +17,8 @@ const (
 	actionToggleColumnSelection = "editor.toggleColumnSelection"
 	actionToggleVimMode         = "editor.toggleVimMode"
 	actionDiffEditSource        = "diff.editSource"
+	actionTreeCopy              = "tree.copy"
+	actionTreePaste             = "tree.paste"
 )
 
 // commands is the workbench's command table: what each action of the
@@ -171,10 +173,12 @@ func (w *Workbench) commands() map[string]func() {
 		"settings.open":             w.openSettingsPage,
 		"tree.rename":               func() { w.startRename(w.selectedPath()) },
 		"tree.open":                 w.openSelected,
-		"tree.delete":               func() { w.trash(w.selectedPath()) },
+		"tree.delete":               w.trashSelected,
 		"tree.newFile":              func() { w.startCreate(false) },
 		"tree.newFolder":            func() { w.startCreate(true) },
 		"tree.collapseAll":          w.collapseAll,
+		actionTreeCopy:              w.copySelectedTree,
+		actionTreePaste:             w.pasteTree,
 	}
 	if w.supportsAction(actionInstallShellCommand) {
 		cmds[actionInstallShellCommand] = func() { w.changeShellCommand(true) }

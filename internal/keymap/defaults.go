@@ -79,6 +79,8 @@ var actionDefaults = [...]struct {
 	{"tree.newFile", platformKeys{}, platformKeys{}, "treeFocus", false},
 	{"tree.newFolder", platformKeys{}, platformKeys{}, "treeFocus", false},
 	{"tree.collapseAll", platformKeys{}, platformKeys{nil, {"ctrl+-"}}, "treeFocus", false},
+	{"tree.copy", platformKeys{{"mod+c"}, {"ctrl+c"}}, platformKeys{{"mod+c"}, {"ctrl+c"}}, "treeFocus", false},
+	{"tree.paste", platformKeys{{"mod+v"}, {"ctrl+v"}}, platformKeys{{"mod+v"}, {"ctrl+v"}}, "treeFocus", false},
 	{"shell.installCommand", platformKeys{}, platformKeys{}, "", false},
 	{"shell.uninstallCommand", platformKeys{}, platformKeys{}, "", false},
 

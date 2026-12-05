@@ -1602,6 +1602,34 @@ func (msgs Messages) ActionRename() string {
 	return Catalog.Format(msgs.locale, "actionRename", nil)
 }
 
+// ActionCopy says "Copy"
+// in the language the app shows.
+//
+// The context menu item copying selected files or folders in the file tree.
+func ActionCopy() string { return In(i18n.Locale()).ActionCopy() }
+
+// ActionCopy says "Copy"
+// in the language of msgs.
+//
+// The context menu item copying selected files or folders in the file tree.
+func (msgs Messages) ActionCopy() string {
+	return Catalog.Format(msgs.locale, "actionCopy", nil)
+}
+
+// ActionPaste says "Paste"
+// in the language the app shows.
+//
+// The context menu item pasting copied files or folders into a directory.
+func ActionPaste() string { return In(i18n.Locale()).ActionPaste() }
+
+// ActionPaste says "Paste"
+// in the language of msgs.
+//
+// The context menu item pasting copied files or folders into a directory.
+func (msgs Messages) ActionPaste() string {
+	return Catalog.Format(msgs.locale, "actionPaste", nil)
+}
+
 // ActionDelete says "Delete"
 // in the language the app shows.
 //
@@ -1782,6 +1810,20 @@ func MoveFailed(error string) string { return In(i18n.Locale()).MoveFailed(error
 // A toast when moving or copying files by dragging fails.
 func (msgs Messages) MoveFailed(error string) string {
 	return Catalog.Format(msgs.locale, "moveFailed", map[string]any{"error": error})
+}
+
+// CopyFailed says "Couldn't copy it: {error}"
+// in the language the app shows.
+//
+// A toast when copying or pasting files or folders fails.
+func CopyFailed(error string) string { return In(i18n.Locale()).CopyFailed(error) }
+
+// CopyFailed says "Couldn't copy it: {error}"
+// in the language of msgs.
+//
+// A toast when copying or pasting files or folders fails.
+func (msgs Messages) CopyFailed(error string) string {
+	return Catalog.Format(msgs.locale, "copyFailed", map[string]any{"error": error})
 }
 
 // ErrorExists says "a file or folder of that name already exists"
@@ -3534,6 +3576,34 @@ func ActionTreeCollapseAll() string { return In(i18n.Locale()).ActionTreeCollaps
 // The command collapsing every folder of the tree.
 func (msgs Messages) ActionTreeCollapseAll() string {
 	return Catalog.Format(msgs.locale, "actionTreeCollapseAll", nil)
+}
+
+// ActionTreeCopy says "Files: Copy"
+// in the language the app shows.
+//
+// The command copying the files or folders selected in the tree.
+func ActionTreeCopy() string { return In(i18n.Locale()).ActionTreeCopy() }
+
+// ActionTreeCopy says "Files: Copy"
+// in the language of msgs.
+//
+// The command copying the files or folders selected in the tree.
+func (msgs Messages) ActionTreeCopy() string {
+	return Catalog.Format(msgs.locale, "actionTreeCopy", nil)
+}
+
+// ActionTreePaste says "Files: Paste"
+// in the language the app shows.
+//
+// The command pasting copied files or folders into the tree.
+func ActionTreePaste() string { return In(i18n.Locale()).ActionTreePaste() }
+
+// ActionTreePaste says "Files: Paste"
+// in the language of msgs.
+//
+// The command pasting copied files or folders into the tree.
+func (msgs Messages) ActionTreePaste() string {
+	return Catalog.Format(msgs.locale, "actionTreePaste", nil)
 }
 
 // ActionOpenSettingsJSON says "Open settings.json"

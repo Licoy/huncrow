@@ -175,6 +175,8 @@ var actionNames = map[string]func() string{
 	"tree.newFile":              locales.ActionTreeNewFile,
 	"tree.newFolder":            locales.ActionTreeNewFolder,
 	"tree.collapseAll":          locales.ActionTreeCollapseAll,
+	actionTreeCopy:              locales.ActionTreeCopy,
+	actionTreePaste:             locales.ActionTreePaste,
 }
 
 // actionName is the name of action, its ID for one without a name yet.

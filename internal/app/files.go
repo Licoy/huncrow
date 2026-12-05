@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/Licoy/huncrow/internal/fileicons"
+	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/internal/workspace"
@@ -51,11 +53,27 @@ type treeEdit struct {
 // treeDrag is the entries dragged in the tree, by their paths.
 type treeDrag []string
 
+// treeClipboard holds file tree entries copied within a single workspace.
+type treeClipboard struct {
+	wsID  string
+	paths []string
+}
+
 // fileTree is the state of the files view: the folders listed, by their
 // paths, and the rows.
 type fileTree struct {
-	state    ui.OutlineState[string]
-	selected int
+	paneHandle ui.Handle
+	state      ui.OutlineState[string]
+	selected   int
+	selection  ui.Selection[string]
+	// anchorOverride tracks a programmatically chosen single-selection anchor
+	// (such as right-clicking an unselected row or revealing a path) because
+	// ListState.Choose does not move the list's internal Shift pivot.
+	anchorOverride     string
+	shiftExtendPending bool
+	shiftExtend        bool
+	clearedByToggle    bool
+	clipboard          treeClipboard
 	// entries are the folders listed; kids their entries' paths; info the
 	// entries by path.
 	entries map[string][]workspace.Entry
@@ -72,8 +90,11 @@ type fileTree struct {
 	watched  string
 	edit     *treeEdit
 	changing map[string]bool
-	// reveal is an entry to choose and scroll to once its row shows.
-	reveal string
+	// reveal is an entry to choose and scroll to once its row shows;
+	// revealExtra holds companion entries (for example, after multi-file paste).
+	reveal       string
+	revealExtra  []string
+	focusOutline bool
 	// spring is the folder a drag rests over, since springAt; springSeen
 	// tells that a drag was over it in this frame.
 	spring     string
@@ -91,7 +112,10 @@ func (t *fileTree) forgetAll() {
 	t.reset()
 	t.state.Open.Clear()
 	t.state.List.ScrollTo(0, ui.Start)
-	t.reveal, t.spring, t.springSeen, t.doubled = "", "", false, false
+	t.clipboard = treeClipboard{}
+	t.reveal, t.revealExtra = "", nil
+	t.focusOutline = false
+	t.spring, t.springSeen, t.doubled = "", false, false
 	t.springAt = time.Time{}
 }
 
@@ -107,6 +131,9 @@ func (t *fileTree) reset() {
 	t.watched = ""
 	t.edit = nil
 	t.selected = -1
+	t.selection.Clear()
+	t.anchorOverride = ""
+	t.shiftExtendPending, t.shiftExtend, t.clearedByToggle = false, false, false
 	t.gen++
 }
 
@@ -133,11 +160,28 @@ func (t *fileTree) setEntries(dir string, entries []workspace.Entry) {
 // forget drops what the tree knows of path and what is in it, as it is
 // removed.
 func (t *fileTree) forget(path string) {
+	t.forgetWithStyle(fsutil.LocalStyle(), path)
+}
+
+func (t *fileTree) forgetWithStyle(style fsutil.PathStyle, path string) {
 	for dir := range t.entries {
-		if inside(dir, path) {
+		if insideWithStyle(style, dir, path) {
 			delete(t.entries, dir)
 			delete(t.kids, dir)
 		}
+	}
+	var drop []string
+	for k := range t.selection.All() {
+		if insideWithStyle(style, k, path) {
+			drop = append(drop, k)
+		}
+	}
+	for _, k := range drop {
+		t.selection.Remove(k)
+	}
+	if t.anchorOverride != "" && insideWithStyle(style, t.anchorOverride, path) {
+		t.anchorOverride = ""
+		t.shiftExtendPending, t.shiftExtend = false, false
 	}
 	t.gen++
 }
@@ -200,21 +244,185 @@ func (w *Workbench) listDir(dir string) {
 	}()
 }
 
-// selectRoot clears any child selection so creation actions target the
-// workspace root directory.
+// selectRoot clears any child selection so creation and paste actions target
+// the workspace root directory.
 func (t *fileTree) selectRoot() {
 	t.selected = -1
+	t.selection.Clear()
+	t.anchorOverride = ""
+	t.shiftExtendPending, t.shiftExtend, t.clearedByToggle = false, false, false
 	t.state.List.Choose(-1)
 }
 
-// selectedPath is the path of the row chosen, "" for none.
+func (t *fileTree) rowIndex(path string) int {
+	if path == "" || path == newItemKey {
+		return -1
+	}
+	for i := range t.state.Rows() {
+		if t.state.Item(i) == path {
+			return i
+		}
+	}
+	return -1
+}
+
+// selectOnly replaces the tree selection with path and records it as the
+// programmatic Shift-extension anchor.
+func (t *fileTree) selectOnly(path string) {
+	t.selection.Clear()
+	t.shiftExtendPending, t.shiftExtend, t.clearedByToggle = false, false, false
+	if path == "" || path == newItemKey {
+		t.selected = -1
+		t.anchorOverride = ""
+		t.state.List.Choose(-1)
+		return
+	}
+	t.selection.Add(path)
+	t.anchorOverride = path
+	if idx := t.rowIndex(path); idx >= 0 {
+		t.state.List.Choose(idx)
+	} else {
+		t.selected = -1
+		t.state.List.Choose(-1)
+	}
+}
+
+// selectVisible selects the visible subset of paths and positions the cursor
+// on active (falling back to the last visible selected path).
+func (t *fileTree) selectVisible(paths []string, active string) {
+	t.selection.Clear()
+	t.shiftExtendPending, t.shiftExtend, t.clearedByToggle = false, false, false
+	want := make(map[string]bool, len(paths))
+	for _, p := range paths {
+		if p != "" && p != newItemKey {
+			want[p] = true
+		}
+	}
+	lastIdx, lastPath, activeIdx := -1, "", -1
+	for i := range t.state.Rows() {
+		p := t.state.Item(i)
+		if !want[p] {
+			continue
+		}
+		t.selection.Add(p)
+		lastIdx, lastPath = i, p
+		if p == active {
+			activeIdx = i
+		}
+	}
+	switch {
+	case activeIdx >= 0:
+		t.state.List.Choose(activeIdx)
+		t.anchorOverride = active
+	case lastIdx >= 0:
+		t.state.List.Choose(lastIdx)
+		t.anchorOverride = lastPath
+	default:
+		t.selected = -1
+		t.anchorOverride = ""
+		t.state.List.Choose(-1)
+	}
+}
+
+func (t *fileTree) applyAnchorOverride(c *ui.Context) {
+	if !t.shiftExtend || t.anchorOverride == "" {
+		return
+	}
+	t.shiftExtend = false
+	anchorIdx := t.rowIndex(t.anchorOverride)
+	if anchorIdx < 0 || t.selected < 0 || t.selected >= t.state.Rows() {
+		t.anchorOverride = ""
+		return
+	}
+	lo, hi := min(anchorIdx, t.selected), max(anchorIdx, t.selected)
+	want := make(map[string]bool, hi-lo+1)
+	for i := lo; i <= hi; i++ {
+		if p := t.state.Item(i); p != "" && p != newItemKey {
+			want[p] = true
+		}
+	}
+	changed := t.selection.Len() != len(want)
+	if !changed {
+		for p := range want {
+			if !t.selection.Has(p) {
+				changed = true
+				break
+			}
+		}
+	}
+	if changed {
+		t.selection.Clear()
+		for i := lo; i <= hi; i++ {
+			if p := t.state.Item(i); p != "" && p != newItemKey {
+				t.selection.Add(p)
+			}
+		}
+		c.Invalidate()
+	}
+}
+
+// prepareTreeContextSelection preserves an existing multi-selection when
+// right-clicking one of its items, or switches to single-selecting path when
+// right-clicking an unselected item.
+func (w *Workbench) prepareTreeContextSelection(path string) {
+	if path == "" || path == newItemKey {
+		return
+	}
+	if !w.tree.selection.Has(path) {
+		w.tree.selectOnly(path)
+	}
+}
+
+// treeSelectedPaths returns all currently selected valid workspace entries
+// in visible tree order.
+func (w *Workbench) treeSelectedPaths() []string {
+	t := &w.tree
+	if w.ws == nil || t.selection.Len() == 0 {
+		return nil
+	}
+	var paths []string
+	for i := range t.state.Rows() {
+		p := t.state.Item(i)
+		if p == "" || p == newItemKey || t.info[p].Outside {
+			continue
+		}
+		if t.selection.Has(p) {
+			paths = append(paths, p)
+		}
+	}
+	return paths
+}
+
+// treeContextPaths returns the paths targeted by a context menu opened on
+// path: all selected tree entries in visible order when path is part of the
+// selection, or path alone otherwise.
+func (w *Workbench) treeContextPaths(path string) []string {
+	if w.ws == nil || path == "" || path == newItemKey || w.tree.info[path].Outside {
+		return nil
+	}
+	if w.tree.selection.Has(path) {
+		if paths := w.treeSelectedPaths(); len(paths) > 0 {
+			if !slices.Contains(paths, path) {
+				paths = append(paths, path)
+			}
+			return paths
+		}
+	}
+	return []string{path}
+}
+
+// selectedPath is the path of the active selected row, "" for none.
 func (w *Workbench) selectedPath() string {
 	t := &w.tree
-	if t.selected < 0 || t.selected >= t.state.Rows() {
-		return ""
+	if t.selected >= 0 && t.selected < t.state.Rows() {
+		if p := t.state.Item(t.selected); p != "" && p != newItemKey {
+			if t.selection.Has(p) || (t.selection.Len() == 0 && !t.clearedByToggle) {
+				return p
+			}
+		}
 	}
-	if p := t.state.Item(t.selected); p != newItemKey {
-		return p
+	if paths := w.treeSelectedPaths(); len(paths) > 0 {
+		return paths[len(paths)-1]
 	}
 	return ""
 }
@@ -243,6 +451,7 @@ func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
 	t := &w.tree
 	root := w.ws.Root()
 	t.state.List.Selected = &t.selected
+	t.state.List.Selection = &t.selection
 	t.state.Generation = t.gen
 	style := w.pathStyle()
 	t.state.List.Label = func(i int) string { return style.Base(t.state.Item(i)) }
@@ -260,45 +469,128 @@ func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
 	}
 	t.state.Prefix = func(r ui.OutlineRow) { treePrefix(c, p, r) }
 	t.springSeen, t.doubled = false, false
-	w.treeRootRow(c, p, root)
-	children := w.treeChildren(root)
-	if t.loaded(root) && !t.loading[root] && len(children) == 0 {
-		ui.Column(c).Shrink(0).Gap(theme.Space6).Padding(theme.Space12).Children(func() {
-			ui.Text(c, locales.FilesFolderEmpty()).FontSize(theme.FontSmall).TextColor(p.Text3)
-			textButton(c.Key("files-empty-create"), p, locales.ActionNewFile(), buttonNormal).
-				Tooltip(w.withKeys(locales.ActionNewFile(), "tree.newFile")).
-				OnClick(func() { w.startCreateAt(root, false) })
-		})
-	}
 	var outline ui.Element
-	ui.Themed(c, theme.Tree(c.Theme(), p)).Grow(1).MinHeight(0).AlignItems(ui.Stretch).
-		Background(ui.Transparent).Children(func() {
-		outline = ui.Outline(c, &t.state, children, w.treeChildren, func(path string) {
-			w.treeRow(c, p, path)
-		}).Grow(1).Padding(0, theme.ScrollbarGutter, theme.Space6, theme.Space6).Label(locales.ViewFiles())
-		if w.isRemote() {
-			if paths := outline.DroppedFiles(); len(paths) > 0 {
-				w.uploadDroppedLocalPaths(paths, root)
-			}
+	pane := ui.Column(c.Key("files-pane")).Bind(&t.paneHandle).Grow(1).MinHeight(0).AlignItems(ui.Stretch)
+	pane.Children(func() {
+		w.treeRootRow(c, p, root)
+		children := w.treeChildren(root)
+		if t.loaded(root) && !t.loading[root] && len(children) == 0 {
+			ui.Column(c).Shrink(0).Gap(theme.Space6).Padding(theme.Space12).Children(func() {
+				ui.Text(c, locales.FilesFolderEmpty()).FontSize(theme.FontSmall).TextColor(p.Text3)
+				textButton(c.Key("files-empty-create"), p, locales.ActionNewFile(), buttonNormal).
+					Tooltip(w.withKeys(locales.ActionNewFile(), "tree.newFile")).
+					OnClick(func() { w.startCreateAt(root, false) })
+			})
 		}
-		w.contextMenuWith(outline, t.selectRoot, func() []menuEntry {
-			return w.treeRootMenuEntries(root)
+		themed := ui.Themed(c, theme.Tree(c.Theme(), p)).Grow(1).MinHeight(0).AlignItems(ui.Stretch).
+			Background(ui.Transparent)
+		themed.ObserveInput(func(ev ui.InputEvent) {
+			switch ev.Kind {
+			case ui.InputPointerDown:
+				if ev.Button == 0 {
+					if ev.Mods&ui.Shift != 0 {
+						if t.anchorOverride != "" {
+							t.shiftExtendPending = true
+						}
+					} else {
+						t.anchorOverride = ""
+						t.shiftExtendPending, t.shiftExtend = false, false
+					}
+				}
+			case ui.InputPointerUp:
+				if ev.Button == 0 && t.shiftExtendPending {
+					t.shiftExtendPending = false
+					if t.anchorOverride != "" {
+						t.shiftExtend = true
+					}
+				}
+			case ui.InputKeyDown:
+				switch ev.Key {
+				case ui.KeyUp, ui.KeyDown, ui.KeyHome, ui.KeyEnd, ui.KeyPageUp, ui.KeyPageDown:
+					if ev.Mods&ui.Shift != 0 {
+						if t.anchorOverride != "" {
+							t.shiftExtend = true
+						}
+					} else if ev.Mods == 0 {
+						t.anchorOverride = ""
+						t.shiftExtendPending, t.shiftExtend = false, false
+					}
+				case ui.KeyLeft, ui.KeyRight:
+					t.anchorOverride = ""
+					t.shiftExtendPending, t.shiftExtend = false, false
+				case ui.KeyA:
+					if ev.Mods&ui.Cmd != 0 {
+						t.anchorOverride = ""
+						t.shiftExtendPending, t.shiftExtend = false, false
+					}
+				}
+			}
+		})
+		themed.Children(func() {
+			outline = ui.Outline(c, &t.state, children, w.treeChildren, func(path string) {
+				w.treeRow(c, p, path)
+			}).Grow(1).Padding(0, theme.ScrollbarGutter, theme.Space6, theme.Space6).Label(locales.ViewFiles())
+			if w.isRemote() {
+				if paths := outline.DroppedFiles(); len(paths) > 0 {
+					w.uploadDroppedLocalPaths(paths, root)
+				}
+			}
+			w.treeOutlineContextMenu(outline, root)
 		})
 	})
+	t.applyAnchorOverride(c)
+	if t.selection.Len() > 0 || t.selected < 0 {
+		t.clearedByToggle = false
+	} else if t.selected >= 0 {
+		t.clearedByToggle = true
+	}
 	if !t.springSeen {
 		t.spring = ""
 	}
-	w.treeKeys(c, outline)
-	w.afterTree(root)
+	w.treeKeys(c, pane, outline)
+	w.afterTree(c, root)
+}
+
+func (w *Workbench) treeOutlineContextMenu(outline ui.Element, root string) {
+	bounds := outline.Bounds()
+	isDarwin := w.goos == "darwin"
+	outline.HandleInput(func(ev ui.InputEvent) bool {
+		if ev.Kind == ui.InputPointerDown {
+			if ev.Button == 1 || (isDarwin && ev.Button == 0 && ev.Mods&ui.Ctrl != 0) {
+				w.tree.selectRoot()
+				w.openContextMenu(bounds.X+ev.X, bounds.Y+ev.Y, w.treeRootMenuEntries(root))
+				return true
+			}
+			if ev.Button == 0 {
+				w.tree.selectRoot()
+			}
+		}
+		if ev.Kind == ui.InputKeyDown && (ev.Key == ui.KeyContextMenu || (ev.Key == ui.KeyF10 && ev.Mods == ui.Shift)) {
+			w.openTreeKeyboardContextMenu(bounds, root)
+			return true
+		}
+		return false
+	})
+	if outline.Shortcut(ui.Shift, ui.KeyF10) || outline.Shortcut(0, ui.KeyContextMenu) {
+		w.openTreeKeyboardContextMenu(bounds, root)
+	}
+}
+
+func (w *Workbench) openTreeKeyboardContextMenu(bounds ui.Rect, root string) {
+	if sel := w.selectedPath(); sel != "" {
+		w.openKeyboardContextMenu(bounds, w.liveTreeRowMenu(sel))
+		return
+	}
+	w.openKeyboardContextMenu(bounds, w.treeRootMenuEntries(root))
 }
 
 // treeRootRow renders the clickable workspace root header above the file tree.
-// Clicking it clears child selection so new files and folders are created in
-// the workspace root.
+// Clicking it clears child selection so new files, folders, and paste actions
+// target the workspace root.
 func (w *Workbench) treeRootRow(c *ui.Context, p *theme.Palette, root string) {
 	t := &w.tree
 	name := w.projectName()
-	selected := t.selected < 0
+	selected := t.selected < 0 && t.selection.Len() == 0
 	row := ui.ButtonBase(c.Key("tree-root")).Height(theme.TreeRowHeight).Shrink(0).
 		Margin(0, theme.Space6, theme.Space2, theme.Space6).
 		Padding(0, theme.Space8, 0, theme.Space8).Gap(theme.Space6).
@@ -333,9 +625,13 @@ func (w *Workbench) treeRootRow(c *ui.Context, p *theme.Palette, root string) {
 		ui.Text(c, name).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).TextColor(color).
 			SingleLine().MinWidth(0).Shrink(1)
 	})
-	w.contextMenu(row, func() []menuEntry { return w.treeRootMenuEntries(root) })
+	w.contextMenu(row, func() []menuEntry {
+		t.selectRoot()
+		return w.treeRootMenuEntries(root)
+	})
 	if row.Clicked() {
 		t.selectRoot()
+		t.focusOutline = true
 	}
 }
 
@@ -412,7 +708,7 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 		if tab := w.tabFor(path); tab != nil && tab.dirty() {
 			dirty = true
 		}
-		style := resolveTreeRowStyle(p, e.IsDir, rowKind, w.git.treeIsIgnored(path), w.selectedPath() == path, dirty)
+		style := resolveTreeRowStyle(p, e.IsDir, rowKind, w.git.treeIsIgnored(path), t.selection.Has(path), dirty)
 		img := ui.Image(c, fileicons.Lookup(e.Name, e.IsDir, open)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
 		if style.dimIcon {
 			img.Opacity(theme.TreeIgnoredIconAlpha)
@@ -475,7 +771,7 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 		}
 	}
 	switch {
-	case row.RowDoubleClicked():
+	case row.RowDoubleClicked() && c.Modifiers()&(ui.Cmd|ui.Shift) == 0:
 		t.doubled = true
 		if !e.IsDir {
 			w.openFile(path, false)
@@ -492,7 +788,10 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 		}
 	}
 	itemPath := path
-	w.contextMenu(row, func() []menuEntry { return w.liveTreeRowMenu(itemPath) })
+	w.contextMenu(row, func() []menuEntry {
+		w.prepareTreeContextSelection(itemPath)
+		return w.liveTreeRowMenu(itemPath)
+	})
 }
 
 type treeRowStyle struct {
@@ -576,6 +875,9 @@ func (w *Workbench) treeRowMenuEntries(path string) []menuEntry {
 	if root {
 		return w.treeRootMenuEntries(path)
 	}
+	targets := w.treeContextPaths(path)
+	multi := len(targets) > 1
+	pasteDir := w.resolvePasteDir(path)
 	entries := []menuEntry{
 		w.treeGitMenu(path, w.isDir(path)),
 		{Sep: true},
@@ -610,9 +912,25 @@ func (w *Workbench) treeRowMenuEntries(path string) []menuEntry {
 	entries = append(entries,
 		menuEntry{Sep: true},
 		menuEntry{
+			Icon:     icons.Copy,
+			Label:    locales.ActionCopy(),
+			Shortcut: w.shortcut(actionTreeCopy).Text,
+			Disabled: len(targets) == 0,
+			Do:       func() { w.copyTreePaths(targets) },
+		},
+		menuEntry{
+			Icon:     icons.OpenFile,
+			Label:    locales.ActionPaste(),
+			Shortcut: w.shortcut(actionTreePaste).Text,
+			Disabled: !w.canPasteTree() || pasteDir == "",
+			Do:       func() { w.pasteTreeInto(pasteDir) },
+		},
+		menuEntry{Sep: true},
+		menuEntry{
 			Icon:     icons.Edit,
 			Label:    locales.ActionRename(),
 			Shortcut: w.shortcut("tree.rename").Text,
+			Disabled: multi,
 			Do:       func() { w.startRename(path) },
 		},
 		menuEntry{
@@ -620,18 +938,18 @@ func (w *Workbench) treeRowMenuEntries(path string) []menuEntry {
 			Label:    locales.ActionDelete(),
 			Shortcut: w.shortcut("tree.delete").Text,
 			Danger:   true,
-			Do:       func() { w.trash(path) },
+			Do:       func() { w.trashPaths(targets) },
 		},
 		menuEntry{Sep: true},
 		menuEntry{
 			Icon:  icons.Copy,
 			Label: w.copyPathLabel(),
-			Do:    func() { w.services.WriteClipboard(path) },
+			Do:    func() { w.copyTreePathText(targets, false) },
 		},
 		menuEntry{
 			Icon:  icons.Copy,
 			Label: locales.ActionCopyRelativePath(),
-			Do:    func() { w.services.WriteClipboard(w.relPath(path)) },
+			Do:    func() { w.copyTreePathText(targets, true) },
 		},
 		menuEntry{Sep: true},
 	)
@@ -676,18 +994,33 @@ func (w *Workbench) treeRootMenuEntries(root string) []menuEntry {
 			Do:    func() { w.pickUploadLocalFiles(root) },
 		})
 	}
-	entries = append(entries, menuEntry{Sep: true})
+	entries = append(entries,
+		menuEntry{Sep: true},
+		menuEntry{
+			Icon:     icons.OpenFile,
+			Label:    locales.ActionPaste(),
+			Shortcut: w.shortcut(actionTreePaste).Text,
+			Disabled: !w.canPasteTree(),
+			Do:       func() { w.pasteTreeInto(root) },
+		},
+		menuEntry{Sep: true},
+		menuEntry{
+			Icon:  icons.Copy,
+			Label: w.copyPathLabel(),
+			Do:    func() { w.services.WriteClipboard(root) },
+		},
+		menuEntry{
+			Icon:  icons.Copy,
+			Label: locales.ActionCopyRelativePath(),
+			Do:    func() { w.services.WriteClipboard(w.relPath(root)) },
+		},
+		menuEntry{Sep: true},
+	)
 	if !w.isRemote() {
 		entries = append(entries, menuEntry{
 			Icon:  icons.FolderOpen,
 			Label: w.revealLabel(),
 			Do:    func() { mygo.Shell.ShowItemInFolder(root) },
-		})
-	} else {
-		entries = append(entries, menuEntry{
-			Icon:  icons.Copy,
-			Label: locales.ActionCopyRemotePath(),
-			Do:    func() { w.services.WriteClipboard(root) },
 		})
 	}
 	entries = append(entries,
@@ -745,12 +1078,11 @@ func (w *Workbench) revealLabel() string {
 
 // treeKeys are the tree's own keys, while it has the focus: those the
 // keymap binds while the tree has the focus (treeFocus), as renaming,
-// opening and moving the entry chosen to the trash.
+// opening, copying, pasting and moving chosen entries to the trash.
 //
 // The outline takes Enter itself, which it reports as Submitted, as it
 // does a double click.
-func (w *Workbench) treeKeys(c *ui.Context, outline ui.Element) {
-	l := &w.tree.state.List
+func (w *Workbench) treeKeys(c *ui.Context, pane, outline ui.Element) {
 	if w.tree.edit != nil {
 		return
 	}
@@ -760,7 +1092,7 @@ func (w *Workbench) treeKeys(c *ui.Context, outline ui.Element) {
 		if p.mods == 0 && p.key == ui.KeyEnter {
 			pressed = enter
 		} else {
-			pressed = l.Shortcut(c, p.mods, p.key)
+			pressed = pane.Shortcut(p.mods, p.key)
 		}
 		if pressed {
 			w.pressTree(p.km)
@@ -788,9 +1120,9 @@ func (w *Workbench) openSelected() {
 }
 
 // afterTree follows the folders open once the tree is built: those opened
-// list again, those not listed yet list, the watch hears of them, and an
-// entry to reveal is chosen once its row shows.
-func (w *Workbench) afterTree(root string) {
+// list again, those not listed yet list, the watch hears of them, hidden
+// selections are pruned, and an entry to reveal is chosen once its row shows.
+func (w *Workbench) afterTree(c *ui.Context, root string) {
 	t := &w.tree
 	now := map[string]bool{}
 	for dir := range t.state.Open.All() {
@@ -809,15 +1141,63 @@ func (w *Workbench) afterTree(root string) {
 		t.watched = sig
 		w.watchDirs(dirs)
 	}
+	if t.loaded(root) && (t.selection.Len() > 0 || t.anchorOverride != "") {
+		w.pruneHiddenSelection(root)
+	}
 	if t.reveal != "" {
-		for i := range t.state.Rows() {
-			if t.state.Item(i) == t.reveal {
-				t.state.List.Choose(i)
-				t.state.List.ScrollIntoView(i)
-				t.reveal = ""
-				break
+		if idx := t.rowIndex(t.reveal); idx >= 0 {
+			if len(t.revealExtra) > 0 {
+				t.selectVisible(append(slices.Clone(t.revealExtra), t.reveal), t.reveal)
+			} else {
+				t.selectOnly(t.reveal)
+			}
+			t.state.List.ScrollIntoView(idx)
+			t.reveal = ""
+			t.revealExtra = nil
+		}
+	}
+	if t.focusOutline {
+		t.focusOutline = false
+		t.state.List.Focus(c)
+	}
+}
+
+func (w *Workbench) pruneHiddenSelection(root string) {
+	t := &w.tree
+	style := w.pathStyle()
+	visible := make(map[string]bool, t.state.Rows())
+	for i := range t.state.Rows() {
+		visible[t.state.Item(i)] = true
+	}
+	loadingAncestor := func(path string) bool {
+		loading := false
+		for d := style.Dir(path); ; d = style.Dir(d) {
+			if style.Equal(d, root) {
+				return loading || t.loading[d]
+			}
+			if !t.state.Open.Has(d) {
+				return false
+			}
+			if t.loading[d] {
+				loading = true
+			}
+			if d == style.Dir(d) {
+				return false
 			}
 		}
+	}
+	var drop []string
+	for k := range t.selection.All() {
+		if !visible[k] && !loadingAncestor(k) {
+			drop = append(drop, k)
+		}
+	}
+	for _, k := range drop {
+		t.selection.Remove(k)
+	}
+	if t.anchorOverride != "" && !visible[t.anchorOverride] && !loadingAncestor(t.anchorOverride) {
+		t.anchorOverride = ""
+		t.shiftExtendPending, t.shiftExtend = false, false
 	}
 }
 
@@ -851,6 +1231,7 @@ func (w *Workbench) revealPath(path string) {
 		w.tree.state.Open.Add(d)
 	}
 	w.tree.reveal = path
+	w.tree.revealExtra = nil
 }
 
 // startCreate shows the input of a new file or folder below the row
@@ -980,6 +1361,7 @@ func (w *Workbench) commitEdit() {
 					w.listDir(style.Dir(to))
 				}
 				w.tree.reveal = to
+				w.tree.revealExtra = nil
 			})
 		}()
 	default:
@@ -1011,6 +1393,239 @@ func (w *Workbench) commitEdit() {
 				}
 			})
 		}()
+	}
+}
+
+// copyTreePathText writes the absolute or workspace-relative paths of targets
+// to the system clipboard, one per line when multiple entries are selected.
+func (w *Workbench) copyTreePathText(targets []string, relative bool) {
+	if len(targets) == 0 {
+		return
+	}
+	lines := make([]string, len(targets))
+	for i, p := range targets {
+		if relative {
+			lines[i] = w.relPath(p)
+		} else {
+			lines[i] = p
+		}
+	}
+	w.services.WriteClipboard(strings.Join(lines, "\n"))
+}
+
+// pruneNestedPaths deduplicates paths while preserving order and removes any
+// path strictly inside another selected directory so recursive copy or delete
+// does not operate on descendants twice.
+func pruneNestedPaths(style fsutil.PathStyle, paths []string) []string {
+	clean := make([]string, 0, len(paths))
+	for _, p := range paths {
+		if p == "" {
+			continue
+		}
+		cp := style.Clean(p)
+		if slices.ContainsFunc(clean, func(other string) bool { return style.Equal(other, cp) }) {
+			continue
+		}
+		clean = append(clean, cp)
+	}
+	out := make([]string, 0, len(clean))
+	for _, p := range clean {
+		nested := false
+		for _, other := range clean {
+			if !style.Equal(p, other) && insideWithStyle(style, p, other) {
+				nested = true
+				break
+			}
+		}
+		if !nested {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func (w *Workbench) workspaceOpContext() context.Context {
+	if w.wsCtx != nil {
+		return w.wsCtx
+	}
+	if w.ctx != nil {
+		return w.ctx
+	}
+	return context.Background()
+}
+
+func (w *Workbench) canCopyTree() bool {
+	return w.ws != nil && len(w.treeSelectedPaths()) > 0
+}
+
+func (w *Workbench) canPasteTree() bool {
+	return w.ws != nil && len(w.tree.clipboard.paths) > 0 && w.tree.clipboard.wsID == w.ws.ID()
+}
+
+// resolvePasteDir resolves the destination directory for pasting onto target:
+// a directory (including the workspace root) receives the pasted entries
+// directly, while a regular file resolves to its parent directory.
+func (w *Workbench) resolvePasteDir(target string) string {
+	if w.ws == nil {
+		return ""
+	}
+	root := w.ws.Root()
+	if target == "" {
+		return root
+	}
+	if w.tree.info[target].Outside {
+		return ""
+	}
+	if w.isDir(target) {
+		return target
+	}
+	return w.pathStyle().Dir(target)
+}
+
+func (w *Workbench) copySelectedTree() {
+	paths := w.treeSelectedPaths()
+	if len(paths) == 0 {
+		if p := w.selectedPath(); p != "" {
+			paths = []string{p}
+		}
+	}
+	w.copyTreePaths(paths)
+}
+
+func (w *Workbench) copyTreePaths(paths []string) bool {
+	if w.ws == nil || len(paths) == 0 {
+		return false
+	}
+	style := w.pathStyle()
+	root := w.ws.Root()
+	valid := make([]string, 0, len(paths))
+	for _, p := range paths {
+		if p == "" || p == newItemKey || style.Equal(p, root) || w.tree.info[p].Outside {
+			continue
+		}
+		if !insideWithStyle(style, p, root) {
+			continue
+		}
+		valid = append(valid, p)
+	}
+	normalized := pruneNestedPaths(style, valid)
+	if len(normalized) == 0 {
+		return false
+	}
+	w.tree.clipboard = treeClipboard{
+		wsID:  w.ws.ID(),
+		paths: normalized,
+	}
+	return true
+}
+
+func (w *Workbench) pasteTree() {
+	if !w.canPasteTree() {
+		return
+	}
+	dir := w.resolvePasteDir(w.selectedPath())
+	if dir == "" {
+		return
+	}
+	w.pasteTreeInto(dir)
+}
+
+func (w *Workbench) pasteTreeInto(dir string) {
+	if !w.canPasteTree() || dir == "" || w.tree.info[dir].Outside {
+		return
+	}
+	style := w.pathStyle()
+	srcs := slices.Clone(w.tree.clipboard.paths)
+	changing := make([]string, 0, len(srcs)*2)
+	for _, src := range srcs {
+		changing = append(changing, src)
+		dst := style.Join(dir, style.Base(src))
+		if !style.Equal(dst, src) {
+			changing = append(changing, dst)
+		}
+	}
+	finish := w.beginFileChange(changing)
+	if finish == nil {
+		return
+	}
+	ws, gen, ctx := w.ws, w.wsGen, w.workspaceOpContext()
+	go func() {
+		copied, err := ws.CopyContext(ctx, srcs, dir)
+		w.update(func() {
+			defer finish()
+			if gen != w.wsGen || w.shutDown {
+				return
+			}
+			if err != nil {
+				w.toast(locales.CopyFailed(opError(err)))
+			}
+			if len(copied) > 0 && w.ws != nil && !style.Equal(dir, w.ws.Root()) {
+				w.tree.state.Open.Add(dir)
+			}
+			w.listDir(dir)
+			if len(copied) > 0 {
+				w.tree.reveal = copied[len(copied)-1]
+				if len(copied) > 1 {
+					w.tree.revealExtra = slices.Clone(copied[:len(copied)-1])
+				} else {
+					w.tree.revealExtra = nil
+				}
+			}
+		})
+	}()
+}
+
+func (w *Workbench) trashSelected() {
+	paths := w.treeSelectedPaths()
+	if len(paths) == 0 {
+		if p := w.selectedPath(); p != "" {
+			paths = []string{p}
+		}
+	}
+	w.trashPaths(paths)
+}
+
+func (w *Workbench) trashPaths(paths []string) {
+	if w.ws == nil || len(paths) == 0 {
+		return
+	}
+	style := w.pathStyle()
+	root := w.ws.Root()
+	valid := make([]string, 0, len(paths))
+	for _, p := range paths {
+		if p == "" || p == newItemKey || style.Equal(p, root) || w.tree.info[p].Outside {
+			continue
+		}
+		valid = append(valid, p)
+	}
+	targets := pruneNestedPaths(style, valid)
+	if len(targets) == 0 {
+		return
+	}
+	if len(targets) == 1 {
+		w.trash(targets[0])
+		return
+	}
+	if w.ws.IsRemote() {
+		w.confirmRemotePermanentDelete(targets)
+		return
+	}
+	names := make([]string, len(targets))
+	for i, p := range targets {
+		names[i] = style.Base(p)
+	}
+	gen := w.wsGen
+	w.ask = &askRequest{
+		title:   locales.ConfirmTrashTitle(strings.Join(names, ", ")),
+		body:    locales.ConfirmTrashBody(),
+		confirm: locales.ActionDelete(),
+		danger:  true,
+		open:    true,
+		do: func() {
+			if gen == w.wsGen {
+				w.movePathsToTrash(targets)
+			}
+		},
 	}
 }
 
@@ -1063,7 +1678,7 @@ func (w *Workbench) movePathsToTrash(paths []string) {
 				w.toast(locales.MovedToTrash())
 			}
 			for _, path := range paths {
-				w.tree.forget(path)
+				w.tree.forgetWithStyle(style, path)
 				w.listDir(style.Dir(path))
 				for _, t := range w.tabs {
 					if insideWithStyle(style, t.path, path) {
@@ -1103,21 +1718,25 @@ func (w *Workbench) dropOn(paths treeDrag, dir string, copying bool) {
 	if finish == nil {
 		return
 	}
-	ws, gen := w.ws, w.wsGen
+	ws, gen, ctx := w.ws, w.wsGen, w.workspaceOpContext()
 	go func() {
 		var err error
 		if copying {
-			_, err = ws.Copy(srcs, dir)
+			_, err = ws.CopyContext(ctx, srcs, dir)
 		} else {
 			_, err = ws.Move(srcs, dir)
 		}
 		w.update(func() {
 			defer finish()
-			if gen != w.wsGen {
+			if gen != w.wsGen || w.shutDown {
 				return
 			}
 			if err != nil {
-				w.toast(locales.MoveFailed(opError(err)))
+				if copying {
+					w.toast(locales.CopyFailed(opError(err)))
+				} else {
+					w.toast(locales.MoveFailed(opError(err)))
+				}
 			}
 			if !copying && err == nil {
 				for _, src := range srcs {
@@ -1126,7 +1745,7 @@ func (w *Workbench) dropOn(paths treeDrag, dir string, copying bool) {
 			}
 			for _, src := range srcs {
 				if !copying {
-					w.tree.forget(src)
+					w.tree.forgetWithStyle(style, src)
 					w.listDir(style.Dir(src))
 				}
 			}
@@ -1274,7 +1893,7 @@ func (w *Workbench) moved(old, new string) {
 		w.tree.state.Open.Remove(reopen[i])
 		w.tree.state.Open.Add(reopen[i+1])
 	}
-	w.tree.forget(old)
+	w.tree.forgetWithStyle(style, old)
 }
 
 // collapseAll closes every folder of the tree.

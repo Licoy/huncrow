@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -12,17 +13,20 @@ import (
 	"strings"
 )
 
-func copyWithName(files *os.Root, source, dst string, info fs.FileInfo) (string, error) {
+func copyWithName(ctx context.Context, files *os.Root, source, dst string, info fs.FileInfo) (string, error) {
 	name := filepath.Base(source)
 	stem, ext := copyNameParts(name, info.IsDir())
 	for number := 0; ; number++ {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
 		target := filepath.Join(dst, copyName(name, stem, ext, number))
 		_, err := files.Lstat(target)
 		switch {
 		case err == nil:
 			continue
 		case errors.Is(err, fs.ErrNotExist):
-			return target, copyEntry(files, source, target, info)
+			return target, copyEntry(ctx, files, source, target, info)
 		default:
 			return "", err
 		}
@@ -57,13 +61,16 @@ func copyName(name, stem, ext string, number int) string {
 	}
 }
 
-func copyEntry(files *os.Root, source, target string, info fs.FileInfo) error {
+func copyEntry(ctx context.Context, files *os.Root, source, target string, info fs.FileInfo) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	switch {
 	case info.IsDir():
 		if err := files.Mkdir(target, 0o777); err != nil {
 			return existingError(err)
 		}
-		if err := copyChildren(files, source, target); err != nil {
+		if err := copyChildren(ctx, files, source, target); err != nil {
 			return errors.Join(err, files.RemoveAll(target))
 		}
 		return nil
@@ -77,13 +84,16 @@ func copyEntry(files *os.Root, source, target string, info fs.FileInfo) error {
 		// no flag to retain the directory type of absolute or unresolved links.
 		return existingError(files.Symlink(link, target))
 	case info.Mode().IsRegular():
-		return copyRegular(files, source, target, info.Mode().Perm())
+		return copyRegular(ctx, files, source, target, info.Mode().Perm())
 	default:
 		return fmt.Errorf("copy %q: unsupported mode %s", source, info.Mode())
 	}
 }
 
-func copyChildren(files *os.Root, source, target string) error {
+func copyChildren(ctx context.Context, files *os.Root, source, target string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	entries, err := fs.ReadDir(files.FS(), filepath.ToSlash(source))
 	if err != nil {
 		return err
@@ -94,19 +104,37 @@ func copyChildren(files *os.Root, source, target string) error {
 		return int(a.Type()&fs.ModeSymlink) - int(b.Type()&fs.ModeSymlink)
 	})
 	for _, entry := range entries {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		from, to := filepath.Join(source, entry.Name()), filepath.Join(target, entry.Name())
 		info, err := files.Lstat(from)
 		if err != nil {
 			return err
 		}
-		if err := copyEntry(files, from, to, info); err != nil {
+		if err := copyEntry(ctx, files, from, to, info); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func copyRegular(files *os.Root, source, target string, mode fs.FileMode) error {
+type copyContextReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (r copyContextReader) Read(p []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.r.Read(p)
+}
+
+func copyRegular(ctx context.Context, files *os.Root, source, target string, mode fs.FileMode) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	input, err := files.Open(source)
 	if err != nil {
 		return err
@@ -117,7 +145,7 @@ func copyRegular(files *os.Root, source, target string, mode fs.FileMode) error 
 	if err != nil {
 		return existingError(err)
 	}
-	_, err = io.Copy(output, input)
+	_, err = io.Copy(output, copyContextReader{ctx: ctx, r: input})
 	if err := errors.Join(err, output.Close()); err != nil {
 		return errors.Join(err, files.Remove(target))
 	}

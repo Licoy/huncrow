@@ -54,6 +54,8 @@ func TestDefaults(t *testing.T) {
 		{"tree.newFile", nil, nil, "treeFocus", false},
 		{"tree.newFolder", nil, nil, "treeFocus", false},
 		{"tree.collapseAll", nil, nil, "treeFocus", false},
+		{"tree.copy", []string{"mod+c"}, []string{"ctrl+c"}, "treeFocus", false},
+		{"tree.paste", []string{"mod+v"}, []string{"ctrl+v"}, "treeFocus", false},
 		{"shell.installCommand", nil, nil, "", false},
 		{"shell.uninstallCommand", nil, nil, "", false},
 	}
@@ -172,11 +174,17 @@ func checkStandardKeys(t *testing.T, goos string, bindings []Binding) {
 		chord := mustParse(t, reserved, goos)
 		for _, binding := range bindings {
 			keys := mustParse(t, binding.Keys, goos)
-			if slices.Equal(keys[:1], chord) && !(reserved == "mod+c" && binding.Action == "git.log.copyHash" && binding.When == "gitLogTableFocus") {
+			if slices.Equal(keys[:1], chord) && !isAllowedScopedStandardKey(reserved, binding) {
 				t.Errorf("standard key %q begins default binding %+v", reserved, binding)
 			}
 		}
 	}
+}
+
+func isAllowedScopedStandardKey(reserved string, binding Binding) bool {
+	return (reserved == "mod+c" && binding.Action == "git.log.copyHash" && binding.When == "gitLogTableFocus") ||
+		(reserved == "mod+c" && binding.Action == "tree.copy" && binding.When == "treeFocus") ||
+		(reserved == "mod+v" && binding.Action == "tree.paste" && binding.When == "treeFocus")
 }
 
 // Editor Find remains globally available, with the Git log taking precedence in its own view.
@@ -453,6 +461,50 @@ func TestRemoteSSHActions(t *testing.T) {
 				for _, action := range remoteActions[1:] {
 					if keys := km.KeysFor(action); len(keys) != 0 {
 						t.Errorf("KeysFor(%q) = %v, want no default shortcut", action, keys)
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestTreeCopyPasteBindings(t *testing.T) {
+	for _, preset := range Presets() {
+		for _, goos := range []string{"darwin", "linux", "windows"} {
+			t.Run(string(preset)+"/"+goos, func(t *testing.T) {
+				km := New(goos, PresetDefaults(preset, goos), nil)
+				copyKey, pasteKey := "ctrl+c", "ctrl+v"
+				if goos == "darwin" {
+					copyKey, pasteKey = "mod+c", "mod+v"
+				}
+				for _, tc := range []struct {
+					key, action string
+				}{
+					{copyKey, "tree.copy"},
+					{pasteKey, "tree.paste"},
+				} {
+					chord := mustParse(t, tc.key, goos)
+					if km.PassToApp(chord) {
+						t.Errorf("PassToApp(%q) = true, want false", tc.key)
+					}
+					if action, pending := km.Resolve(chord, Context{"treeFocus": true}); action != tc.action || pending {
+						t.Errorf("Resolve(%q, treeFocus) = (%q, %v), want (%q, false)", tc.key, action, pending, tc.action)
+					}
+					if action, pending := km.Resolve(chord, Context{"editorFocus": true}); action != "" || pending {
+						t.Errorf("Resolve(%q, editorFocus) = (%q, %v), want empty", tc.key, action, pending)
+					}
+					if action, pending := km.Resolve(chord, Context{"terminalFocus": true}); action != "" || pending {
+						t.Errorf("Resolve(%q, terminalFocus) = (%q, %v), want empty", tc.key, action, pending)
+					}
+					if action, pending := km.Resolve(chord, nil); action != "" || pending {
+						t.Errorf("Resolve(%q, nil) = (%q, %v), want empty", tc.key, action, pending)
+					}
+				}
+				for _, group := range km.Conflicts() {
+					for _, binding := range group {
+						if binding.Action == "tree.copy" || binding.Action == "tree.paste" {
+							t.Fatalf("tree copy/paste shortcut conflict: %+v", group)
+						}
 					}
 				}
 			})

@@ -209,9 +209,16 @@ func (w *localBackend) transfer(ctx context.Context, srcs []string, dstDir strin
 	paths := make([]string, 0, len(srcs))
 	var errs []error
 	for _, path := range srcs {
-		result, err := w.transferOne(files, path, dst, copyFiles)
+		if err := ctx.Err(); err != nil {
+			errs = append(errs, err)
+			break
+		}
+		result, err := w.transferOne(ctx, files, path, dst, copyFiles)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s %q: %w", action, path, err))
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				break
+			}
 			continue
 		}
 		paths = append(paths, filepath.Join(w.root, result))
@@ -219,7 +226,10 @@ func (w *localBackend) transfer(ctx context.Context, srcs []string, dstDir strin
 	return paths, errors.Join(errs...)
 }
 
-func (w *localBackend) transferOne(files *os.Root, path, dst string, copyFiles bool) (string, error) {
+func (w *localBackend) transferOne(ctx context.Context, files *os.Root, path, dst string, copyFiles bool) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	source, err := w.checkedRelative(path)
 	if err != nil {
 		return "", err
@@ -232,7 +242,7 @@ func (w *localBackend) transferOne(files *os.Root, path, dst string, copyFiles b
 		return "", err
 	}
 	if copyFiles {
-		return copyWithName(files, source, dst, info)
+		return copyWithName(ctx, files, source, dst, info)
 	}
 	same, err := sameDirectory(files, filepath.Dir(source), dst)
 	if err != nil {

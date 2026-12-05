@@ -716,6 +716,15 @@ func TestRemoteWorkspaceFilesystemAndIO(t *testing.T) {
 	if err != nil || !slices.Equal(copied, []string{root + "/dst/README.md"}) {
 		t.Fatalf("Copy = (%v, %v)", copied, err)
 	}
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if got, err := ws.CopyContext(canceled, []string{"README.md"}, "dst"); !errors.Is(err, context.Canceled) || len(got) != 0 {
+		t.Fatalf("CopyContext(canceled) = (%v, %v), want ([], context.Canceled)", got, err)
+	}
+	copiedCtx, err := ws.CopyContext(t.Context(), []string{"README.md"}, "dst")
+	if err != nil || !slices.Equal(copiedCtx, []string{root + "/dst/README.md"}) {
+		t.Fatalf("CopyContext = (%v, %v)", copiedCtx, err)
+	}
 	if err := ws.Trash([]string{"dst/README.md", "../escape"}); !errors.Is(err, workspace.ErrOutsideWorkspace) {
 		t.Fatalf("Trash partial = %v", err)
 	}

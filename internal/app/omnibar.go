@@ -355,6 +355,10 @@ func (w *Workbench) omniCommands() []omniCommand {
 			disabled = !tabHasNonEmptySelection(w.activeTab())
 		case actionDiffEditSource:
 			disabled = !w.canEditDiffSource(w.activeTab())
+		case actionTreeCopy:
+			disabled = !w.canCopyTree()
+		case actionTreePaste:
+			disabled = !w.canPasteTree()
 		}
 		cmds = append(cmds, omniCommand{name: actionName(a), action: a, detail: note, disabled: disabled, run: func() { w.run(a) }})
 	}
