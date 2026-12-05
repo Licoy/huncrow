@@ -211,6 +211,7 @@ type Workbench struct {
 	recentFolders     []session.RecentEntry
 	recentGen         uint64
 	recentJobs        sync.WaitGroup
+	settingsJobs      sync.WaitGroup
 	projects          projectPicker
 	shutDown          bool
 

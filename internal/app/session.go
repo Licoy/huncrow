@@ -298,6 +298,8 @@ func (w *Workbench) shutdown() {
 	w.lsp.wordIdx.stop()
 	w.recentGen++
 	w.recentJobs.Wait()
+	w.settingsGen++
+	w.settingsJobs.Wait()
 }
 
 // restoreSession applies a loaded session.State to the freshly opened

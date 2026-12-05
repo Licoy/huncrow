@@ -132,10 +132,18 @@ func (w *Workbench) enqueueSettingsWriteOp(op settingsWriteOp) {
 }
 
 func (w *Workbench) runSettingsWriteOp(op settingsWriteOp) {
+	if w.shutDown {
+		return
+	}
 	w.settingsSaving = true
 	path := w.settingsPath()
+	w.settingsJobs.Add(1)
 	go func() {
-		err := op.run(path)
+		var err error
+		func() {
+			defer w.settingsJobs.Done()
+			err = op.run(path)
+		}()
 		w.update(func() {
 			w.settingsSaving = false
 			if op.done != nil {
@@ -151,6 +159,11 @@ func (w *Workbench) runSettingsWriteOp(op settingsWriteOp) {
 				// The first save may have made the directory to watch.
 				w.watchSettings()
 			}
+			if w.shutDown {
+				w.settingsWrites = nil
+				w.settingsResave = false
+				return
+			}
 			if len(w.settingsWrites) > 0 {
 				next := w.settingsWrites[0]
 				w.settingsWrites = w.settingsWrites[1:]
@@ -164,7 +177,7 @@ func (w *Workbench) runSettingsWriteOp(op settingsWriteOp) {
 					return
 				}
 			}
-			if w.settingsReloadPending && !w.shutDown {
+			if w.settingsReloadPending {
 				w.settingsReloadPending = false
 				afters := w.settingsReloadAfter
 				w.settingsReloadAfter = nil
@@ -337,12 +350,21 @@ func (w *Workbench) reloadSettingsAfter(after func()) {
 	}
 	gen := w.settingsGen
 	path, ctx, proxy := w.settingsPath(), w.ctx, w.opts.Proxy
+	w.settingsJobs.Add(1)
 	go func() {
-		s, warnings, err := settings.Load(path)
-		var proxyErr error
-		if proxy != nil {
-			proxyErr = proxy.Reload(ctx)
-		}
+		var (
+			s        settings.Settings
+			warnings []settings.Warning
+			err      error
+			proxyErr error
+		)
+		func() {
+			defer w.settingsJobs.Done()
+			s, warnings, err = settings.Load(path)
+			if proxy != nil {
+				proxyErr = proxy.Reload(ctx)
+			}
+		}()
 		w.update(func() {
 			// A write of the settings changes the file again as it ends,
 			// which loads it again.
