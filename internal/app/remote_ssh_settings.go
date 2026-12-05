@@ -18,21 +18,21 @@ import (
 func sortRemoteSettingKeys(keys []settings.KeyInfo) []settings.KeyInfo {
 	order := func(key string) int {
 		switch key {
-		case "remote.ssh.hostAuth":
-			return 0
 		case "remote.ssh.path":
-			return 1
+			return 0
 		case "remote.ssh.configFile":
-			return 2
+			return 1
 		case "remote.ssh.connectTimeout":
-			return 3
+			return 2
 		case "remote.ssh.keepAliveInterval":
-			return 4
+			return 3
 		case "remote.ssh.serverInstallMode":
-			return 5
+			return 4
 		case "remote.ssh.serverDownloadURL":
-			return 6
+			return 5
 		case "remote.ssh.daemonIdleTimeout":
+			return 6
+		case "remote.ssh.hostAuth":
 			return 7
 		default:
 			return 8
