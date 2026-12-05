@@ -1,6 +1,7 @@
 package app
 
 import (
+	"log/slog"
 	"maps"
 	"path/filepath"
 	"reflect"
@@ -132,9 +133,6 @@ func (w *Workbench) enqueueSettingsWriteOp(op settingsWriteOp) {
 }
 
 func (w *Workbench) runSettingsWriteOp(op settingsWriteOp) {
-	if w.shutDown {
-		return
-	}
 	w.settingsSaving = true
 	path := w.settingsPath()
 	w.settingsJobs.Add(1)
@@ -159,11 +157,6 @@ func (w *Workbench) runSettingsWriteOp(op settingsWriteOp) {
 				// The first save may have made the directory to watch.
 				w.watchSettings()
 			}
-			if w.shutDown {
-				w.settingsWrites = nil
-				w.settingsResave = false
-				return
-			}
 			if len(w.settingsWrites) > 0 {
 				next := w.settingsWrites[0]
 				w.settingsWrites = w.settingsWrites[1:]
@@ -177,7 +170,7 @@ func (w *Workbench) runSettingsWriteOp(op settingsWriteOp) {
 					return
 				}
 			}
-			if w.settingsReloadPending {
+			if w.settingsReloadPending && !w.shutDown {
 				w.settingsReloadPending = false
 				afters := w.settingsReloadAfter
 				w.settingsReloadAfter = nil
@@ -193,6 +186,33 @@ func (w *Workbench) runSettingsWriteOp(op settingsWriteOp) {
 			}
 		})
 	}()
+}
+
+// flushSettingsWrites waits for any in-flight settings I/O and synchronously
+// drains queued writes during shutdown so no background file operations outlive
+// Workbench.shutdown.
+func (w *Workbench) flushSettingsWrites() {
+	w.settingsGen++
+	w.settingsJobs.Wait()
+	if w.opts.UserData == "" {
+		w.settingsWrites = nil
+		w.settingsResave = false
+		return
+	}
+	path := w.settingsPath()
+	for len(w.settingsWrites) > 0 {
+		op := w.settingsWrites[0]
+		w.settingsWrites = w.settingsWrites[1:]
+		if err := op.run(path); err != nil {
+			slog.Error("flush settings write on shutdown", "error", err)
+		}
+	}
+	if w.settingsResave {
+		w.settingsResave = false
+		if err := settings.Save(path, cloneSettings(w.set)); err != nil {
+			slog.Error("flush settings save on shutdown", "error", err)
+		}
+	}
 }
 
 func (w *Workbench) saveAIAgent(id string, agent settings.AIAgent) {
