@@ -131,6 +131,26 @@ func TestWatchBatches(t *testing.T) {
 			{Op: Removed, Path: filepath.Join(root, "was-visible")},
 		})
 
+		opened.watcher.replies <- watchReply{events: []WatchEvent{
+			{Op: Created, Path: "written.txt"},
+			{Op: Modified, Path: "written.txt"},
+			{Op: Modified, Path: "written.txt"},
+			{Op: Renamed, Path: "moved.txt", OldPath: "orig.txt"},
+			{Op: Modified, Path: "moved.txt"},
+			{Op: Created, Path: "ephemeral.txt"},
+			{Op: Modified, Path: "ephemeral.txt"},
+			{Op: Removed, Path: "ephemeral.txt"},
+			{Op: Removed, Path: "recreated.txt"},
+			{Op: Created, Path: "recreated.txt"},
+			{Op: Modified, Path: "recreated.txt"},
+		}}
+		assertWatchBatch(t, <-batches, []Change{
+			{Op: Created, Path: filepath.Join(root, "written.txt")},
+			{Op: Renamed, Path: filepath.Join(root, "moved.txt"), OldPath: filepath.Join(root, "orig.txt")},
+			{Op: Removed, Path: filepath.Join(root, "ephemeral.txt")},
+			{Op: Created, Path: filepath.Join(root, "recreated.txt")},
+		})
+
 		opened.watcher.replies <- watchReply{events: []WatchEvent{{Op: Created, Path: "hidden.tmp"}}}
 		synctest.Wait()
 		if len(batches) != 0 {

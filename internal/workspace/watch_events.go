@@ -3,28 +3,51 @@ package workspace
 import (
 	"path"
 	"path/filepath"
-	"slices"
 	"strings"
 )
 
 func (w *localBackend) watchChanges(dir string, events []WatchEvent, hintsOnly bool) []Change {
-	changes := make([]Change, 0, len(events))
-	seen := make(map[string]struct{}, len(events))
-	for i := len(events) - 1; i >= 0; i-- {
-		event := events[i]
+	type slot struct {
+		change Change
+		alive  bool
+	}
+	slots := make([]slot, 0, len(events))
+	index := make(map[string]int, len(events))
+	for _, event := range events {
 		if hintsOnly && event.Op == Removed && event.Path == "." {
 			event.Op = Hint
 		}
 		change, ok := w.watchChange(dir, event)
-		if ok {
-			if _, duplicate := seen[change.Path]; !duplicate {
-				seen[change.Path] = struct{}{}
-				changes = append(changes, change)
-			}
+		if !ok {
+			continue
+		}
+		if prevIdx, exists := index[change.Path]; exists {
+			change = mergeWatchChange(slots[prevIdx].change, change)
+			slots[prevIdx].alive = false
+		}
+		index[change.Path] = len(slots)
+		slots = append(slots, slot{change: change, alive: true})
+	}
+	changes := make([]Change, 0, len(index))
+	for _, s := range slots {
+		if s.alive {
+			changes = append(changes, s.change)
 		}
 	}
-	slices.Reverse(changes)
 	return changes
+}
+
+// mergeWatchChange combines consecutive events for the same path within one
+// watcher batch. A trailing Modified after Created or Renamed (common on Linux
+// inotify when a new file is created, written, and closed in one read) keeps
+// the structural Created or Renamed op so consumers do not miss file creation
+// or renames.
+func mergeWatchChange(prev, cur Change) Change {
+	if cur.Op == Modified && (prev.Op == Created || prev.Op == Renamed) {
+		prev.IsDir = prev.IsDir || cur.IsDir
+		return prev
+	}
+	return cur
 }
 
 func (w *localBackend) watchChange(dir string, event WatchEvent) (Change, bool) {
