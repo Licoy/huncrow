@@ -152,6 +152,14 @@ func (w *Workbench) diffOverviewStrip(c *ui.Context, p *theme.Palette, st *edito
 		return
 	}
 	if st == nil || st.Comparing() || st.Old == nil || st.New == nil {
+		tr.resetHover()
+		tr.dragging = false
+		ui.Box(c.Key(key)).
+			Width(theme.DiffOverviewWidth).FillHeight().Shrink(0).
+			Background(p.Base).
+			Draw(func(painter *ui.Painter, r ui.Rect) {
+				painter.Fill(ui.Rect{X: r.X, Y: r.Y, W: theme.Hairline, H: r.H}, p.Line, 0)
+			})
 		return
 	}
 	box := ui.Box(c.Key(key)).

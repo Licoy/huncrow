@@ -92,7 +92,7 @@ func (w *Workbench) diffToolbar(c *ui.Context, p *theme.Palette, t *docTab, show
 			if ready && !comparing {
 				total = snap.total
 			}
-			navDisabled := d.loading || comparing || total == 0
+			navDisabled := d.blocking || comparing || total == 0
 			w.diffNavButton(c, "diff-prev", icons.ChevronUp, locales.GitPrevChange(), "git.prevChange", editor.PreviousHunk, navDisabled, t)
 			w.diffNavButton(c, "diff-next", icons.ChevronDown, locales.GitNextChange(), "git.nextChange", editor.NextHunk, navDisabled, t)
 			posText := locales.DiffChangePositionNone(total)
@@ -122,7 +122,7 @@ func (w *Workbench) diffToolbar(c *ui.Context, p *theme.Palette, t *docTab, show
 			if mode := diffMode(d.modeChoice); mode != d.mode {
 				w.switchDiff(t, mode)
 			}
-			if showViewer && !d.loading {
+			if showViewer && !d.blocking {
 				if r, ok := d.st.SelectedLines(); ok {
 					ui.Spacer(c)
 					w.gitLineButtons(c, p, t, lineSelection(r), nil)
@@ -139,7 +139,7 @@ func (w *Workbench) gitLineButtons(c *ui.Context, p *theme.Palette, t *docTab, s
 	button := func(key, label string, action gitLineAction) {
 		b := ui.ButtonBase(c.Key(key)).Height(theme.GitDiffActionHeight).Padding(0, theme.Space8).
 			Radius(theme.RadiusS).Border(theme.Hairline, p.Line).Background(p.Elev).Label(label)
-		setButtonDisabled(b, busy || d.loading)
+		setButtonDisabled(b, busy || d.blocking)
 		if !b.IsDisabled() && (b.Hovered() || b.Pressed()) {
 			b.Background(p.Hover.Over(p.Elev))
 		}
@@ -239,7 +239,7 @@ var errNoUnstagedLines = errors.New("git: no unstaged lines in this change")
 func (w *Workbench) applyDiffLines(t *docTab, action gitLineAction, sel gitx.LineSelection, hunk *editor.DiffHunk) {
 	d := t.diff
 	rs, closed := w.diffRepo(d)
-	if d == nil || d.st == nil || d.loading || closed || rs == nil || rs.busy || d.err != "" || d.notText {
+	if d == nil || d.st == nil || d.blocking || closed || rs == nil || rs.busy || d.err != "" || d.notText {
 		return
 	}
 	rel, _ := rs.relPath(w.git.discovery.Repos, d.file)

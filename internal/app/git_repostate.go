@@ -1366,7 +1366,7 @@ func (w *Workbench) closeRepoState(rs *repoState) {
 				}
 			} else if d.repo == rs || (d.repo == nil && wasActive && (d.mode == diffCompareFile || d.mode == diffRevisionWorking)) {
 				if d.loading {
-					d.loading = false
+					d.loading, d.blocking = false, false
 					d.err = locales.GitNotRepoTitle()
 				}
 			}

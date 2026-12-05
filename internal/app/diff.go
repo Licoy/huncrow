@@ -76,6 +76,7 @@ type diffDoc struct {
 	newVersion uint64
 	modeChoice int
 	loading    bool
+	blocking   bool
 	switching  bool
 	drag       diffLineDrag
 	lineGen    uint64
@@ -341,6 +342,10 @@ func revisionDiffPaths(path, original string, status byte) (left, right string) 
 // loadDiff reads the texts t compares in the background, and shows them:
 // its viewer keeps its place, as they are read again.
 func (w *Workbench) loadDiff(t *docTab) {
+	w.loadDiffWith(t, true)
+}
+
+func (w *Workbench) loadDiffWith(t *docTab, blocking bool) {
 	d := t.diff
 	w.gen++
 	gen := w.gen
@@ -350,6 +355,9 @@ func (w *Workbench) loadDiff(t *docTab) {
 		return
 	}
 	d.loading = true
+	if blocking || d.st == nil {
+		d.blocking = true
+	}
 	var buf *editor.Buffer
 	diskFile := document.File{Path: d.file, Workspace: w.ws}
 	if ft := w.diffEditorSource(d); ft != nil {
@@ -360,7 +368,7 @@ func (w *Workbench) loadDiff(t *docTab) {
 	}
 	rs, repoClosed := w.diffRepo(d)
 	if repoClosed {
-		d.loading = false
+		d.loading, d.blocking = false, false
 		d.err = locales.GitNotRepoTitle()
 		return
 	}
@@ -371,7 +379,7 @@ func (w *Workbench) loadDiff(t *docTab) {
 	boundRepo := d.repo != nil
 	commitHash, parentHash, commitRel, commitOrig, fileStatus := d.commitHash, d.parentHash, d.relPath, d.origPath, d.fileStatus
 	if mode == diffDisk && buf == nil {
-		d.loading = false
+		d.loading, d.blocking = false, false
 		d.err = locales.FileReadMissing()
 		return
 	}
@@ -506,7 +514,7 @@ func (w *Workbench) loadDiff(t *docTab) {
 			if mode == diffCompareFile || mode == diffRevisionWorking {
 				if boundRepo {
 					if !w.git.repoValid(rs, repoGen) {
-						d.loading = false
+						d.loading, d.blocking = false, false
 						d.err = locales.GitNotRepoTitle()
 						return
 					}
@@ -515,7 +523,7 @@ func (w *Workbench) loadDiff(t *docTab) {
 				}
 			}
 			if boundRepo && !w.git.repoValid(rs, repoGen) {
-				d.loading = false
+				d.loading, d.blocking = false, false
 				d.err = locales.GitNotRepoTitle()
 				return
 			}
@@ -538,7 +546,7 @@ func (w *Workbench) loadDiff(t *docTab) {
 // place where the texts are as they were.
 func (w *Workbench) diffLoaded(t *docTab, s diffSides, buf *editor.Buffer) {
 	d := t.diff
-	d.err, d.notText, d.loading, d.switching = "", s.notText, false, false
+	d.err, d.notText, d.loading, d.blocking, d.switching = "", s.notText, false, false, false
 	if s.err != nil {
 		d.err = locales.DiffFailed(gitMessage(s.err))
 		return
@@ -607,15 +615,15 @@ func (w *Workbench) refreshDiffsFor(rs *repoState) {
 		switch t.diff.mode {
 		case diffWorking, diffStaged:
 			if t.diff.repo == rs || (t.diff.repo == nil && active) {
-				w.loadDiff(t)
+				w.loadDiffWith(t, false)
 			}
 		case diffDisk:
 			if active {
-				w.loadDiff(t)
+				w.loadDiffWith(t, false)
 			}
 		case diffRevisionWorking:
 			if (t.diff.repo == rs || (t.diff.repo == nil && active)) && (t.diff.parentHash == "" || t.diff.parentHash == "HEAD") {
-				w.loadDiff(t)
+				w.loadDiffWith(t, false)
 			}
 		}
 	}
@@ -713,7 +721,7 @@ func (w *Workbench) diffEditor(c *ui.Context, p *theme.Palette, t *docTab) {
 	if rs != nil {
 		rel, _ = rs.relPath(w.git.discovery.Repos, d.file)
 	}
-	lineOps := gitDiff && !repoClosed && rs != nil && !d.loading && !rs.byRel[rel].Conflict
+	lineOps := gitDiff && !repoClosed && rs != nil && !d.blocking && !rs.byRel[rel].Conflict
 	st.HunkActions, st.LineSelection = lineOps, lineOps
 	if lineOps {
 		st.OnLineSelection = d.drag.selectLines
@@ -728,16 +736,14 @@ func (w *Workbench) diffEditor(c *ui.Context, p *theme.Palette, t *docTab) {
 	}
 	key := "diff-" + strconv.Itoa(t.id)
 	if d.mode == diffStash {
-		w.stashDiffView(c.Key(key), p, st, &d.overview, d.loading)
+		w.stashDiffView(c.Key(key), p, st, &d.overview)
 	} else {
 		ui.Row(c.Key(key + "-row")).Grow(1).MinHeight(0).MinWidth(0).AlignItems(ui.Stretch).Children(func() {
 			view := editor.DiffView(c.Key(key), st).Grow(1).MinHeight(0).MinWidth(0)
 			if st.LineSelection {
 				d.trackLineSelection(view, c.Services().Invalidate)
 			}
-			if !d.loading {
-				w.diffOverviewStrip(c, p, st, &d.overview, key+"-overview")
-			}
+			w.diffOverviewStrip(c, p, st, &d.overview, key+"-overview")
 		})
 	}
 	if d.goLine >= 0 && !st.Comparing() {
