@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	stdpath "path"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -270,12 +271,14 @@ func knownFileTypeLanguage(name string, languages []string) string {
 // LanguageFor returns the language ID for path under specs. Exact base names
 // precede extensions, and configured mappings precede built-in mappings.
 func LanguageFor(specs []ServerSpec, path string) string {
-	if base := filepath.Base(path); !strings.HasPrefix(base, ".") {
+	slash := strings.ReplaceAll(path, `\`, "/")
+	base := stdpath.Base(slash)
+	if base != "" && base != "." && base != "/" && !strings.HasPrefix(base, ".") {
 		if lang := languageForFileType(specs, base); lang != "" {
 			return lang
 		}
 	}
-	if ext := filepath.Ext(path); ext != "" {
+	if ext := stdpath.Ext(base); ext != "" {
 		return languageForFileType(specs, strings.ToLower(ext))
 	}
 	return ""

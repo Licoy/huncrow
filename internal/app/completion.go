@@ -210,7 +210,7 @@ func (w *Workbench) requestCompletion(t *docTab, req editor.CompletionRequest) {
 	path := t.path
 	lspLang := w.lspLanguageForPath(path)
 	lang := completionLanguageForPath(path, lspLang)
-	snippetLang := resolveSnippetLanguage(path, lang)
+	snippetLang := resolveSnippetLanguageWithStyle(path, lang, w.pathStyle())
 	snippetLib := w.snippetLibrary()
 	snippetStateGen := w.snippets.stateGen
 	wsGen := w.wsGen

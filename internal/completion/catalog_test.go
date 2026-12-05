@@ -204,3 +204,19 @@ func TestSnippetItems(t *testing.T) {
 		t.Errorf("empty prefix returned %d snippets, want %d", got, want)
 	}
 }
+
+func TestShellScriptAliases(t *testing.T) {
+	wantKeywords := Keywords("shell")
+	if len(wantKeywords) == 0 {
+		t.Fatal("shell keyword catalog is empty")
+	}
+	for _, alias := range []string{"shellscript", "bash", "sh", "zsh"} {
+		if got := Keywords(alias); !slices.Equal(got, wantKeywords) {
+			t.Errorf("Keywords(%q) = %v, want shell keywords", alias, got)
+		}
+		items := KeywordItems(alias, "ec")
+		if !slices.ContainsFunc(items, func(it Item) bool { return it.Label == "echo" }) {
+			t.Errorf("KeywordItems(%q, \"ec\") missing echo: %+v", alias, items)
+		}
+	}
+}

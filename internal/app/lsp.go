@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"path/filepath"
+	stdpath "path"
 	"slices"
 	"strings"
 	"sync"
@@ -278,7 +278,8 @@ func completionLanguageForPath(path, lang string) string {
 	if lang != "" {
 		return lang
 	}
-	switch strings.ToLower(filepath.Ext(path)) {
+	base := stdpath.Base(strings.ReplaceAll(path, `\`, "/"))
+	switch strings.ToLower(stdpath.Ext(base)) {
 	case ".json", ".jsonc":
 		return "json"
 	case ".yaml", ".yml":

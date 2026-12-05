@@ -4,7 +4,6 @@ import (
 	"image"
 	"image/color"
 	"math"
-	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -254,7 +253,7 @@ func (w *Workbench) markdownTheme(p *theme.Palette) *mygomd.Theme {
 func (w *Workbench) markdownOptions(p *theme.Palette, t *docTab) *mygomd.Options {
 	dir := ""
 	if t.path != "" {
-		dir = filepath.Dir(t.path)
+		dir = t.pathStyle().Dir(t.path)
 	}
 	if t.mdOpts == nil || t.mdDir != dir || t.mdImageRoot != w.ws {
 		t.mdOpts = &mygomd.Options{}

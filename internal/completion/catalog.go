@@ -80,11 +80,13 @@ func SnippetItems(lang, prefix string) []Item {
 }
 
 func baseLanguage(lang string) string {
-	switch lang {
+	switch strings.ToLower(strings.TrimSpace(lang)) {
 	case "typescriptreact":
 		return "typescript"
 	case "javascriptreact":
 		return "javascript"
+	case "shellscript", "bash", "sh", "zsh":
+		return "shell"
 	default:
 		return lang
 	}

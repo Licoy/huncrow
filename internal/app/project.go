@@ -429,6 +429,11 @@ func (w *Workbench) applyChanges(changes []workspace.Change) {
 		w.reloadSnippets()
 	}
 	style := w.pathStyle()
+	for _, ch := range changes {
+		if ch.Op == workspace.Renamed && ch.OldPath != "" && ch.Path != "" && !style.Equal(ch.OldPath, ch.Path) {
+			w.followExternalRename(ch.OldPath, ch.Path)
+		}
+	}
 	dirs := map[string]bool{}
 	files := map[string]bool{}
 	for _, ch := range changes {
@@ -480,6 +485,37 @@ func (w *Workbench) applyChanges(changes []workspace.Change) {
 			w.check(t)
 		}
 	}
+}
+
+// followExternalRename updates open workspace tabs when the watcher reports an
+// explicit OldPath -> Path rename (for example, `mv a.txt a.sh` in a remote
+// terminal or an early inotify event arriving before the tree rename RPC
+// completes), unless a distinct tab is already open at the destination path.
+func (w *Workbench) followExternalRename(old, new string) {
+	style := w.pathStyle()
+	moving := make(map[*docTab]string)
+	for _, t := range w.tabs {
+		if t.access != workspaceDocument || t.path == "" {
+			continue
+		}
+		if nextPath, ok := movedPathWithStyle(style, t.path, old, new); ok {
+			moving[t] = nextPath
+		}
+	}
+	if len(moving) == 0 {
+		return
+	}
+	for _, t := range w.tabs {
+		if _, isMoving := moving[t]; isMoving || t.path == "" {
+			continue
+		}
+		for _, dest := range moving {
+			if style.Equal(t.path, dest) {
+				return
+			}
+		}
+	}
+	w.moved(old, new)
 }
 
 // opError is the message of an error of a file operation.

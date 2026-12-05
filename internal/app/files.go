@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/icons"
@@ -1141,22 +1142,127 @@ func (w *Workbench) dropOn(paths treeDrag, dir string, copying bool) {
 // the history in it, and the folders open in it.
 func (w *Workbench) moved(old, new string) {
 	style := w.pathStyle()
+	type movedTab struct {
+		tab        *docTab
+		nextPath   string
+		wasDeleted bool
+	}
+	var movedTabs []movedTab
+	var textGroups [][]*docTab
+	groupByBuf := make(map[*editor.Buffer]int)
 	for _, t := range w.tabs {
-		if p, ok := movedPathWithStyle(style, t.path, old, new); ok {
-			if t.scope != nil && t.stamp.WorkspaceTarget != "" {
-				ts := t.scope.Style()
-				base := t.scope.Root()
-				if target, ok := movedPathWithStyle(ts, ts.Join(base, t.stamp.WorkspaceTarget), old, new); ok {
-					t.stamp.WorkspaceTarget, _ = ts.Rel(base, target)
-				}
-			}
-			t.path = p
-			t.pathGen++
-			if t.kind == kindLoading || t.isPlaybackMedia() {
-				w.load(t, false)
+		p, ok := movedPathWithStyle(style, t.path, old, new)
+		if !ok {
+			continue
+		}
+		movedTabs = append(movedTabs, movedTab{
+			tab:        t,
+			nextPath:   p,
+			wasDeleted: t.deleted,
+		})
+		if t.kind == kindText && t.st != nil && t.st.Buffer != nil {
+			if idx, exists := groupByBuf[t.st.Buffer]; exists {
+				textGroups[idx] = append(textGroups[idx], t)
+			} else {
+				groupByBuf[t.st.Buffer] = len(textGroups)
+				textGroups = append(textGroups, []*docTab{t})
 			}
 		}
 	}
+
+	// 1. Before mutating paths, detach old-path LSP documents, diagnostics,
+	// word index entries, completion popups, and cached outlines.
+	for _, group := range textGroups {
+		primary := group[0]
+		for _, tab := range group {
+			w.clearTabCompletionState(tab)
+			if tab.st != nil {
+				tab.st.ShowCompletions(-1, nil)
+			}
+			w.invalidateTabStructure(tab)
+		}
+		w.lspCloseTab(primary)
+		for _, peer := range group[1:] {
+			w.cancelTabRequests(peer)
+			peer.lspOpen = false
+			peer.lspLang = ""
+			peer.lspText = ""
+			peer.diagVer = 0
+			peer.wordsReady = false
+		}
+	}
+
+	// 2. Apply the new path to all matching tabs.
+	activeMoved := false
+	for _, mt := range movedTabs {
+		t := mt.tab
+		if t.scope != nil && t.stamp.WorkspaceTarget != "" {
+			ts := t.scope.Style()
+			base := t.scope.Root()
+			if target, ok := movedPathWithStyle(ts, ts.Join(base, t.stamp.WorkspaceTarget), old, new); ok {
+				t.stamp.WorkspaceTarget, _ = ts.Rel(base, target)
+			}
+		}
+		t.path = mt.nextPath
+		t.pathGen++
+		if mt.wasDeleted {
+			w.markDiskDeleted(t, false)
+		}
+		if t.id == w.active || t.id == w.activeTabIDIn(0) || t.id == w.activeTabIDIn(1) {
+			activeMoved = true
+		}
+		if t.kind == kindLoading || t.isPlaybackMedia() {
+			w.load(t, false)
+			continue
+		}
+		if t.kind == kindText && t.st != nil && t.st.Buffer != nil {
+			t.st.Label = t.name()
+			t.st.SetDiagnostics(t.st.Buffer.Version(), nil)
+			t.syncGitEditorInlays()
+			t.st.LineBackgrounds = nil
+			t.mdDir = ""
+		}
+	}
+
+	// 3. Refresh syntax highlighting, Markdown mode, LSP registration, word
+	// index, and Git gutter base for the renamed text buffers.
+	for _, group := range textGroups {
+		primary := group[0]
+		if !primary.langOverride && primary.info != infoLongLine && primary.info != infoLarge && primary.info != infoNoHighlight {
+			primary.st.Buffer.SetLanguage(languageFor(primary.path))
+		}
+		for _, tab := range group {
+			if !isMarkdownTab(tab) {
+				tab.mdMode = mdModeEdit
+			}
+		}
+		if lspEligible(primary) {
+			w.lspOpenTab(primary)
+			for _, peer := range group[1:] {
+				peer.lspOpen = primary.lspOpen
+				peer.lspLang = primary.lspLang
+				peer.lspVer = primary.lspVer
+				peer.lspText = primary.lspText
+				peer.wordsReady = primary.wordsReady
+				peer.wordsVer = primary.wordsVer
+			}
+		}
+		for _, tab := range group {
+			w.loadBase(tab)
+		}
+	}
+
+	// Re-check any tab that was optimistically marked deleted by an early
+	// remote watch event before the rename RPC completed.
+	for _, mt := range movedTabs {
+		if mt.wasDeleted && mt.tab.kind != kindLoading && !mt.tab.isPlaybackMedia() {
+			w.check(mt.tab)
+		}
+	}
+	if activeMoved {
+		w.noteActiveEditorChanged()
+	}
+
 	w.nav.MovedWithStyle(style, old, new)
 	var reopen []string
 	for dir := range w.tree.state.Open.All() {
