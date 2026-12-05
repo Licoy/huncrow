@@ -7,10 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -371,9 +373,12 @@ func loadLanguagePacks(dir string) (langpack.Result, error) {
 	return result, nil
 }
 
-var _ mygo.UpdateSource = (*appupdate.Source)(nil)
+var (
+	_ mygo.UpdateSource = (*appupdate.Source)(nil)
+	_ app.Updates       = (*appUpdates)(nil)
+)
 
-func configureUpdates(dataDir string, proxy *netproxy.Service, proxyErr error) appUpdates {
+func configureUpdates(dataDir string, proxy *netproxy.Service, proxyErr error) *appUpdates {
 	s := settings.Defaults()
 	if dataDir != "" {
 		var err error
@@ -382,14 +387,148 @@ func configureUpdates(dataDir string, proxy *netproxy.Service, proxyErr error) a
 			log.Printf("load update settings: %v", err)
 		}
 	}
-	if stop := configureUpdateSource(proxy, proxyErr, mygo.Updater.SetSource); stop != nil {
-		mygo.App.OnQuit(stop)
+	stopSource := configureUpdateSource(proxy, proxyErr, mygo.Updater.SetSource)
+	mygo.Use(native.New(updater.Options{
+		DisableAutomaticChecks: true,
+	}))
+	// Use registers the updater synchronously. Turn off any previously saved
+	// plugin auto-check flag before App.Run so appupdate.Service owns immediate
+	// startup and periodic silent checks without duplicate requests.
+	if updater.AutomaticChecks() {
+		updater.SetAutomaticChecks(false)
 	}
-	mygo.Use(native.New(updater.Options{Interval: s.UpdateInterval()}))
-	// Use registers the updater synchronously. Override its saved switch
-	// before App.Run lets the ready callback start automatic scheduling.
-	updater.SetAutomaticChecks(s.UpdateAutoCheck)
-	return appUpdates{enabled: mygo.Updater.Enabled()}
+	return newAppUpdates(stateDir(dataDir), s, nativeUpdaterHooks{
+		enabled: mygo.Updater.Enabled,
+		check: func(ctx context.Context) (string, error) {
+			up, err := mygo.Updater.Check(ctx)
+			if err != nil || up == nil {
+				return "", err
+			}
+			return up.Version, nil
+		},
+		manualCheck:    updater.CheckForUpdates,
+		available:      updater.AvailableVersion,
+		lastCheck:      updater.LastCheck,
+		onChange:       updater.OnChange,
+		onInstalled:    updater.OnInstalled,
+		onPowerResume:  mygo.Power.OnResume,
+		dispatch:       func(fn func()) { go mygo.RunOnMain(fn) },
+		skippedVersion: func() string { return readPluginSkippedVersion(dataDir, log.Printf) },
+		stopSource:     stopSource,
+		logf:           log.Printf,
+	})
+}
+
+type nativeUpdaterHooks struct {
+	enabled        func() bool
+	check          func(context.Context) (string, error)
+	manualCheck    func()
+	available      func() string
+	lastCheck      func() time.Time
+	onChange       func(func()) func()
+	onInstalled    func(func()) func()
+	onPowerResume  func(func()) func()
+	dispatch       func(func())
+	skippedVersion func() string
+	stopSource     func()
+	logf           func(string, ...any)
+}
+
+func newAppUpdates(appStateDir string, s settings.Settings, h nativeUpdaterHooks) *appUpdates {
+	var checkStatePath string
+	if appStateDir != "" {
+		checkStatePath = filepath.Join(appStateDir, "update-check.json")
+	}
+	var initialLastCheck time.Time
+	if h.lastCheck != nil {
+		initialLastCheck = h.lastCheck()
+	}
+	enabled := false
+	if h.enabled != nil {
+		enabled = h.enabled()
+	}
+	skipped := h.skippedVersion
+	svc := appupdate.NewService(appupdate.ServiceOptions{
+		Enabled:          enabled,
+		AutomaticChecks:  s.UpdateAutoCheck,
+		Interval:         s.UpdateInterval(),
+		StatePath:        checkStatePath,
+		InitialLastCheck: initialLastCheck,
+		Check:            h.check,
+		ManualCheck:      h.manualCheck,
+		SkippedVersion:   skipped,
+		Dispatch:         h.dispatch,
+		Logf:             h.logf,
+	})
+
+	var offChange, offInstalled, offResume func()
+	if h.onChange != nil {
+		offChange = h.onChange(func() {
+			var avail string
+			if h.available != nil {
+				avail = h.available()
+			}
+			var last time.Time
+			if h.lastCheck != nil {
+				last = h.lastCheck()
+			}
+			var skippedVer string
+			if skipped != nil {
+				skippedVer = skipped()
+			}
+			svc.SyncExternal(avail, last, skippedVer)
+		})
+	}
+	if h.onInstalled != nil {
+		offInstalled = h.onInstalled(func() {
+			var avail string
+			if h.available != nil {
+				avail = h.available()
+			}
+			svc.MarkInstalled(avail)
+		})
+	}
+	if h.onPowerResume != nil {
+		offResume = h.onPowerResume(svc.Resume)
+	}
+	return &appUpdates{
+		svc: svc,
+		beforeStop: func() {
+			if offResume != nil {
+				offResume()
+			}
+			if offChange != nil {
+				offChange()
+			}
+			if offInstalled != nil {
+				offInstalled()
+			}
+		},
+		afterStop: h.stopSource,
+	}
+}
+
+func readPluginSkippedVersion(dataDir string, logf func(string, ...any)) string {
+	if dataDir == "" {
+		return ""
+	}
+	data, err := os.ReadFile(filepath.Join(dataDir, "updater.json"))
+	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) && logf != nil {
+			logf("read updater state: %v", err)
+		}
+		return ""
+	}
+	var st struct {
+		SkippedVersion string `json:"skippedVersion"`
+	}
+	if err := json.Unmarshal(data, &st); err != nil {
+		if logf != nil {
+			logf("parse updater state: %v", err)
+		}
+		return ""
+	}
+	return st.SkippedVersion
 }
 
 func configureUpdateSource(proxy *netproxy.Service, proxyErr error, setSource func(mygo.UpdateSource)) func() {
@@ -497,20 +636,31 @@ func updateErrorText(err error) string {
 	}
 }
 
-type appUpdates struct{ enabled bool }
+type appUpdates struct {
+	svc        *appupdate.Service
+	beforeStop func()
+	afterStop  func()
+	closeOnce  sync.Once
+}
 
-func (u appUpdates) Enabled() bool           { return u.enabled }
-func (appUpdates) Check()                    { updater.CheckForUpdates() }
-func (appUpdates) Available() string         { return updater.AvailableVersion() }
-func (appUpdates) LastCheck() time.Time      { return updater.LastCheck() }
-func (appUpdates) OnChange(fn func()) func() { return updater.OnChange(fn) }
+func (u *appUpdates) Enabled() bool              { return u.svc.Enabled() }
+func (u *appUpdates) Start()                     { u.svc.Start() }
+func (u *appUpdates) Check()                     { u.svc.Check() }
+func (u *appUpdates) Available() string          { return u.svc.Available() }
+func (u *appUpdates) LastCheck() time.Time       { return u.svc.LastCheck() }
+func (u *appUpdates) SetAutomaticChecks(on bool) { u.svc.SetAutomaticChecks(on) }
+func (u *appUpdates) OnChange(fn func()) func()  { return u.svc.OnChange(fn) }
 
-func (appUpdates) SetAutomaticChecks(on bool) {
-	// Each workbench can receive the same settings change. The plugin's
-	// setter writes and reschedules even when its state is already current.
-	if updater.AutomaticChecks() != on {
-		updater.SetAutomaticChecks(on)
-	}
+func (u *appUpdates) Close() {
+	u.closeOnce.Do(func() {
+		if u.beforeStop != nil {
+			u.beforeStop()
+		}
+		u.svc.Close()
+		if u.afterStop != nil {
+			u.afterStop()
+		}
+	})
 }
 
 // userData is the application data directory, with the automation

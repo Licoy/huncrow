@@ -1,11 +1,15 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
@@ -13,6 +17,7 @@ import (
 	"github.com/Licoy/huncrow/internal/app"
 	"github.com/Licoy/huncrow/internal/appupdate"
 	"github.com/Licoy/huncrow/internal/netproxy"
+	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -116,3 +121,156 @@ type updateTestBody struct{ err error }
 
 func (b updateTestBody) Read([]byte) (int, error) { return 0, b.err }
 func (updateTestBody) Close() error               { return nil }
+
+func TestNewAppUpdatesLifecycleAndExternalSync(t *testing.T) {
+	dataDir := t.TempDir()
+	appStateDir := filepath.Join(dataDir, "state")
+
+	var (
+		mu                                                sync.Mutex
+		pluginAvail                                       string
+		pluginLast                                        time.Time
+		pluginOnChange, pluginOnInstalled, powerOnResume  func()
+		offChangeCalls, offInstalledCalls, offResumeCalls int
+		stopSourceCalls                                   int
+		manualChecks, backgroundChecks                    atomic.Int32
+		cleanupOrder                                      []string
+	)
+	s := settings.Defaults()
+	s.UpdateAutoCheck = true
+	s.UpdateCheckInterval = "6h"
+
+	u := newAppUpdates(appStateDir, s, nativeUpdaterHooks{
+		enabled: func() bool { return true },
+		check: func(context.Context) (string, error) {
+			backgroundChecks.Add(1)
+			return "0.5.0", nil
+		},
+		manualCheck: func() { manualChecks.Add(1) },
+		available: func() string {
+			mu.Lock()
+			defer mu.Unlock()
+			return pluginAvail
+		},
+		lastCheck: func() time.Time {
+			mu.Lock()
+			defer mu.Unlock()
+			return pluginLast
+		},
+		onChange: func(fn func()) func() {
+			pluginOnChange = fn
+			return func() {
+				offChangeCalls++
+				cleanupOrder = append(cleanupOrder, "change")
+			}
+		},
+		onInstalled: func(fn func()) func() {
+			pluginOnInstalled = fn
+			return func() {
+				offInstalledCalls++
+				cleanupOrder = append(cleanupOrder, "installed")
+			}
+		},
+		onPowerResume: func(fn func()) func() {
+			powerOnResume = fn
+			return func() {
+				offResumeCalls++
+				cleanupOrder = append(cleanupOrder, "resume")
+			}
+		},
+		skippedVersion: func() string { return readPluginSkippedVersion(dataDir, nil) },
+		stopSource: func() {
+			stopSourceCalls++
+			cleanupOrder = append(cleanupOrder, "source")
+		},
+		logf: func(string, ...any) {},
+	})
+
+	changed := make(chan string, 4)
+	off := u.OnChange(func() { changed <- u.Available() })
+	defer off()
+
+	u.Start()
+	select {
+	case got := <-changed:
+		if got != "0.5.0" {
+			t.Fatalf("startup available = %q, want 0.5.0", got)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("startup check did not deliver update availability")
+	}
+	if backgroundChecks.Load() != 1 || manualChecks.Load() != 0 {
+		t.Fatalf("checks: background=%d manual=%d", backgroundChecks.Load(), manualChecks.Load())
+	}
+
+	// Simulate user skipping 0.5.0 in the native updater window.
+	if err := os.WriteFile(filepath.Join(dataDir, "updater.json"), []byte(`{"skippedVersion":"0.5.0"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	pluginAvail = ""
+	mu.Unlock()
+	pluginOnChange()
+	select {
+	case got := <-changed:
+		if got != "" {
+			t.Fatalf("available after skip = %q, want empty", got)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("skip did not clear available version")
+	}
+
+	// Simulate native plugin installing 0.6.0.
+	mu.Lock()
+	pluginAvail = "0.6.0"
+	pluginLast = time.Now()
+	mu.Unlock()
+	pluginOnInstalled()
+	select {
+	case got := <-changed:
+		if got != "0.6.0" {
+			t.Fatalf("available after install = %q, want 0.6.0", got)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("install did not retain available version")
+	}
+
+	if powerOnResume == nil {
+		t.Fatal("power resume listener was not registered")
+	}
+	u.Close()
+	u.Close() // idempotent
+	if offResumeCalls != 1 || offChangeCalls != 1 || offInstalledCalls != 1 || stopSourceCalls != 1 {
+		t.Fatalf("cleanup counts: resume=%d change=%d installed=%d source=%d",
+			offResumeCalls, offChangeCalls, offInstalledCalls, stopSourceCalls)
+	}
+	if len(cleanupOrder) != 4 || cleanupOrder[len(cleanupOrder)-1] != "source" {
+		t.Fatalf("cleanup order = %v, want source stopped last", cleanupOrder)
+	}
+}
+
+func TestReadPluginSkippedVersion(t *testing.T) {
+	dir := t.TempDir()
+	var logged int
+	logf := func(string, ...any) { logged++ }
+
+	if got := readPluginSkippedVersion("", logf); got != "" || logged != 0 {
+		t.Fatalf("empty dir: got=%q logged=%d", got, logged)
+	}
+	if got := readPluginSkippedVersion(dir, logf); got != "" || logged != 0 {
+		t.Fatalf("missing file: got=%q logged=%d", got, logged)
+	}
+	path := filepath.Join(dir, "updater.json")
+	if err := os.WriteFile(path, []byte(`{"skippedVersion":"1.4.0"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := readPluginSkippedVersion(dir, logf); got != "1.4.0" || logged != 0 {
+		t.Fatalf("valid file: got=%q logged=%d", got, logged)
+	}
+	if err := os.WriteFile(path, []byte(`{bad json`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := readPluginSkippedVersion(dir, logf); got != "" || logged != 1 {
+		t.Fatalf("corrupt file: got=%q logged=%d", got, logged)
+	}
+}

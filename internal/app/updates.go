@@ -7,10 +7,13 @@ import (
 	"github.com/Licoy/huncrow/locales"
 )
 
-// Updates connects the workbench to the native update window. OnChange
-// notifies on the main thread and returns the unsubscribe function.
+// Updates connects the workbench to the background update service and native
+// update window. OnChange notifies on the main thread and returns the
+// unsubscribe function.
 type Updates interface {
 	Enabled() bool
+	Start()
+	Close()
 	Check()
 	Available() string
 	SetAutomaticChecks(on bool)

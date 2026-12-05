@@ -1,18 +1,24 @@
 package app
 
 import (
+	"context"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo"
 
+	"github.com/Licoy/huncrow/internal/appupdate"
+	"github.com/Licoy/huncrow/internal/cli"
 	"github.com/Licoy/huncrow/locales"
 )
 
 type fakeUpdates struct {
 	enabled   bool
 	version   string
+	starts    int
+	closes    int
 	checks    int
 	autoCheck []bool
 	lastCheck time.Time
@@ -20,6 +26,8 @@ type fakeUpdates struct {
 }
 
 func (u *fakeUpdates) Enabled() bool     { return u.enabled }
+func (u *fakeUpdates) Start()            { u.starts++ }
+func (u *fakeUpdates) Close()            { u.closes++ }
 func (u *fakeUpdates) Check()            { u.checks++ }
 func (u *fakeUpdates) Available() string { return u.version }
 func (u *fakeUpdates) LastCheck() time.Time {
@@ -127,4 +135,86 @@ func TestSettingsSyncAutomaticUpdates(t *testing.T) {
 	if want := []bool{false, true}; !slices.Equal(u.autoCheck, want) {
 		t.Fatalf("SetAutomaticChecks calls = %v, want %v", u.autoCheck, want)
 	}
+}
+
+func TestAppStartTriggersUpdatesLifecycleOnce(t *testing.T) {
+	u := &fakeUpdates{enabled: true}
+	a := makeWindowTestApp(Options{Updates: u})
+	a.Start(cli.Request{})
+	a.newWindow()
+	if u.starts != 1 {
+		t.Fatalf("Updates.Start calls = %d, want 1", u.starts)
+	}
+	a.stopUpdates()
+	if u.closes != 1 {
+		t.Fatalf("Updates.Close calls = %d, want 1", u.closes)
+	}
+}
+
+func TestAppStartupSilentCheckUpdatesWorkbenchIndicator(t *testing.T) {
+	var manualChecks atomic.Int32
+	redraw := make(chan struct{}, 4)
+	svc := appupdate.NewService(appupdate.ServiceOptions{
+		Enabled:         true,
+		AutomaticChecks: true,
+		Interval:        6 * time.Hour,
+		Check: func(context.Context) (string, error) {
+			return "0.5.0", nil
+		},
+		ManualCheck: func() { manualChecks.Add(1) },
+	})
+	t.Cleanup(svc.Close)
+
+	w := New(Options{Updates: svc})
+	t.Cleanup(w.shutdown)
+	w.watchUpdates(func() { redraw <- struct{}{} })
+
+	a := makeWindowTestApp(Options{Updates: svc})
+	a.Start(cli.Request{})
+
+	select {
+	case <-redraw:
+	case <-time.After(3 * time.Second):
+		t.Fatal("startup check did not notify the workbench to redraw")
+	}
+	button := w.updateButton()
+	if !button.Dot || button.Label != locales.UpdateVersionAvailable("0.5.0") {
+		t.Fatalf("update button after startup check: label=%q dot=%t", button.Label, button.Dot)
+	}
+	if svc.LastCheck().IsZero() {
+		t.Fatal("startup check did not record LastCheck")
+	}
+	if manualChecks.Load() != 0 {
+		t.Fatalf("startup check triggered interactive manual check %d times", manualChecks.Load())
+	}
+	a.stopUpdates()
+}
+
+func TestAppStartupSkipsCheckWhenAutoCheckDisabled(t *testing.T) {
+	checked := make(chan struct{}, 1)
+	svc := appupdate.NewService(appupdate.ServiceOptions{
+		Enabled:         true,
+		AutomaticChecks: false,
+		Interval:        6 * time.Hour,
+		Check: func(context.Context) (string, error) {
+			checked <- struct{}{}
+			return "0.5.0", nil
+		},
+	})
+	t.Cleanup(svc.Close)
+
+	w := New(Options{Updates: svc})
+	t.Cleanup(w.shutdown)
+	a := makeWindowTestApp(Options{Updates: svc})
+	a.Start(cli.Request{})
+
+	select {
+	case <-checked:
+		t.Fatal("startup triggered an update check with automatic checks disabled")
+	case <-time.After(50 * time.Millisecond):
+	}
+	if button := w.updateButton(); button.Dot {
+		t.Fatalf("unexpected update indicator dot with automatic checks disabled: %+v", button)
+	}
+	a.stopUpdates()
 }

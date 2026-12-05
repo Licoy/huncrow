@@ -99,10 +99,12 @@ func NewApp(opts Options) *App {
 	}
 	mygo.App.OnBeforeQuit(a.beforeQuit)
 	mygo.App.OnQuit(a.lspInstall.stop)
+	mygo.App.OnQuit(a.stopUpdates)
 	return a
 }
 
-// Start opens the first window and then handles any commands received during launch.
+// Start opens the first window, handles any commands received during launch,
+// and starts background update checks when configured.
 func (a *App) Start(req cli.Request) {
 	a.started = true
 	switch {
@@ -122,6 +124,19 @@ func (a *App) Start(req cli.Request) {
 		a.route(queued)
 	}
 	a.pending = nil
+	a.startUpdates()
+}
+
+func (a *App) startUpdates() {
+	if a.opts.Updates != nil {
+		a.opts.Updates.Start()
+	}
+}
+
+func (a *App) stopUpdates() {
+	if a.opts.Updates != nil {
+		a.opts.Updates.Close()
+	}
 }
 
 // Open routes a command sent to the already running application.
