@@ -34,6 +34,7 @@ const (
 	remoteSSHServerInstallModeKey = "remote.ssh.serverInstallMode"
 	remoteSSHServerDownloadURLKey = "remote.ssh.serverDownloadURL"
 	remoteSSHDaemonIdleTimeoutKey = "remote.ssh.daemonIdleTimeout"
+	remoteSSHHostAuthKey          = "remote.ssh.hostAuth"
 	defaultUpdateCheckInterval    = "6h"
 )
 
@@ -136,6 +137,7 @@ var fields = [...]settingField{
 	enumField(remoteSSHServerInstallModeKey, func(s *Settings) *string { return &s.RemoteSSHServerInstallMode }, RemoteSSHServerInstallLocalUpload, RemoteSSHServerInstallRemoteDownload),
 	field(remoteSSHServerDownloadURLKey, func(s *Settings) *string { return &s.RemoteSSHServerDownloadURL }, validateRemoteSSHServerDownloadURL),
 	field(remoteSSHDaemonIdleTimeoutKey, func(s *Settings) *int { return &s.RemoteSSHDaemonIdleTimeout }, intRange(MinRemoteSSHDaemonIdleTimeout, MaxRemoteSSHDaemonIdleTimeout)),
+	remoteSSHHostAuthField(),
 }
 
 var fieldsByKey = func() map[string]settingField {

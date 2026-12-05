@@ -44,13 +44,17 @@ const (
 // PromptRequest describes a classified SSH_ASKPASS prompt sent to a Prompter.
 // It is a plain value type; mutate on a single goroutine.
 type PromptRequest struct {
-	Kind        PromptKind
-	RawPrompt   string
-	Host        string
-	KeyType     string
-	Fingerprint string
-	KeyPath     string
-	Secret      bool
+	Kind           PromptKind
+	RawPrompt      string
+	Host           string
+	KeyType        string
+	Fingerprint    string
+	KeyPath        string
+	Secret         bool
+	Attempt        int
+	AuthRetry      bool
+	CanSaveSession bool
+	HasPersisted   bool
 }
 
 // PromptResponse carries the user's decision for an SSH_ASKPASS prompt.
@@ -58,8 +62,17 @@ type PromptRequest struct {
 // an empty Value defaults to "yes"). AskPassServer zeros Value after sending it.
 // It is a plain value type; mutate on a single goroutine.
 type PromptResponse struct {
-	Approved bool
-	Value    []byte
+	Approved        bool
+	Value           []byte
+	RememberSession bool
+	UpdatePersisted bool
+}
+
+// AuthOutcomeObserver may optionally be implemented by a Prompter to receive
+// the authentication result of an SSH process or handshake that used it.
+// Implementations must be safe for concurrent use.
+type AuthOutcomeObserver interface {
+	OnSSHAuthOutcome(err error)
 }
 
 // Prompter handles interactive SSH prompts (host key confirmation, passwords,
@@ -113,6 +126,7 @@ func ClassifyPrompt(raw string) PromptRequest {
 	if strings.Contains(lower, "passphrase") || strings.Contains(lower, "enter pin for") {
 		req.Kind = PromptPassphrase
 		req.Secret = true
+		req.CanSaveSession = true
 		if m := rePassphraseKey.FindStringSubmatch(raw); len(m) == 2 {
 			req.KeyPath = m[1]
 		}
@@ -135,6 +149,7 @@ func ClassifyPrompt(raw string) PromptRequest {
 	if strings.Contains(lower, "password") {
 		req.Kind = PromptPassword
 		req.Secret = true
+		req.CanSaveSession = true
 		return req
 	}
 
@@ -173,6 +188,11 @@ type askPassWireResponse struct {
 	Value    []byte `json:"value,omitempty"`
 }
 
+type promptAttemptKey struct {
+	kind    PromptKind
+	keyPath string
+}
+
 // AskPassServer hosts an authenticated local IPC endpoint for a single SSH
 // process invocation and forwards SSH_ASKPASS prompts to a Prompter.
 // AskPassServer is safe for concurrent use.
@@ -186,10 +206,12 @@ type AskPassServer struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 
-	mu          sync.Mutex
-	activeConns map[net.Conn]struct{}
-	closed      bool
+	mu             sync.Mutex
+	activeConns    map[net.Conn]struct{}
+	promptAttempts map[promptAttemptKey]int
+	closed         bool
 
+	hadPrompt    atomic.Bool
 	userCanceled atomic.Bool
 	closeOnce    sync.Once
 	closeErr     error
@@ -216,14 +238,15 @@ func NewAskPassServer(ctx context.Context, prompter Prompter) (*AskPassServer, e
 	}
 	srvCtx, cancel := context.WithCancel(ctx)
 	s := &AskPassServer{
-		prompter:    prompter,
-		listener:    ln,
-		addr:        addr,
-		token:       token,
-		cleanup:     cleanup,
-		ctx:         srvCtx,
-		cancel:      cancel,
-		activeConns: make(map[net.Conn]struct{}),
+		prompter:       prompter,
+		listener:       ln,
+		addr:           addr,
+		token:          token,
+		cleanup:        cleanup,
+		ctx:            srvCtx,
+		cancel:         cancel,
+		activeConns:    make(map[net.Conn]struct{}),
+		promptAttempts: make(map[promptAttemptKey]int),
 	}
 	s.wg.Add(1)
 	go s.acceptLoop()
@@ -239,6 +262,12 @@ func (s *AskPassServer) Addr() string {
 // handled by this server.
 func (s *AskPassServer) UserCanceled() bool {
 	return s.userCanceled.Load()
+}
+
+// HadPrompt reports whether this server received at least one authenticated
+// SSH_ASKPASS request from OpenSSH.
+func (s *AskPassServer) HadPrompt() bool {
+	return s.hadPrompt.Load()
 }
 
 // AskPassEnv builds the environment variables required to force OpenSSH to
@@ -334,6 +363,12 @@ func (s *AskPassServer) handleConn(conn net.Conn) {
 	}
 
 	promptReq := ClassifyPrompt(req.Prompt)
+	s.hadPrompt.Store(true)
+	attemptKey := promptAttemptKey{kind: promptReq.Kind, keyPath: promptReq.KeyPath}
+	s.mu.Lock()
+	s.promptAttempts[attemptKey]++
+	promptReq.Attempt = s.promptAttempts[attemptKey]
+	s.mu.Unlock()
 	resp, err := s.prompter.Prompt(s.ctx, promptReq)
 	defer clear(resp.Value)
 

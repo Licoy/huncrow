@@ -169,8 +169,20 @@ func BuildSSHArgs(opts CommandOptions, remoteCmd string) ([]string, error) {
 	if configFile != "" {
 		args = append(args, "-F", configFile)
 	}
-	if opts.Target.IdentityFile != "" {
-		args = append(args, "-i", opts.Target.IdentityFile)
+	switch opts.Target.AuthType {
+	case AuthPassword:
+		args = append(args,
+			"-o", "PubkeyAuthentication=no",
+			"-o", "PreferredAuthentications=password,keyboard-interactive",
+		)
+	case AuthKey:
+		if opts.Target.IdentityFile != "" {
+			args = append(args, "-i", opts.Target.IdentityFile, "-o", "IdentitiesOnly=yes")
+		}
+	default:
+		if opts.Target.IdentityFile != "" {
+			args = append(args, "-i", opts.Target.IdentityFile)
+		}
 	}
 	if opts.Target.ProxyJump != "" {
 		args = append(args, "-J", opts.Target.ProxyJump)
@@ -449,11 +461,18 @@ func StartSSH(ctx context.Context, opts CommandOptions, remoteCmd string) (*Proc
 		timer.Stop()
 
 		userCanceled := false
+		hadPrompt := false
 		if p.askPass != nil {
 			userCanceled = p.askPass.UserCanceled()
+			hadPrompt = p.askPass.HadPrompt()
 			_ = p.askPass.Close()
 		}
 		p.finalErr = classifySSHError(p.tail.String(), waitErr, ctx.Err(), userCanceled)
+		if hadPrompt {
+			if obs, ok := opts.Prompter.(AuthOutcomeObserver); ok {
+				obs.OnSSHAuthOutcome(p.finalErr)
+			}
+		}
 		close(p.done)
 	}()
 

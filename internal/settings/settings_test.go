@@ -40,7 +40,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 		`remote.ssh.path=""`, `remote.ssh.configFile=""`,
 		`remote.ssh.connectTimeout=15`, `remote.ssh.keepAliveInterval=15`,
 		`remote.ssh.serverInstallMode="localUpload"`, `remote.ssh.serverDownloadURL=""`,
-		`remote.ssh.daemonIdleTimeout=30`,
+		`remote.ssh.daemonIdleTimeout=30`, `remote.ssh.hostAuth={}`,
 	}
 	enums := map[string][]string{
 		"workbench.theme":              {"system", "light", "dark"},

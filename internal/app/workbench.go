@@ -66,6 +66,8 @@ type Options struct {
 	Proxy *netproxy.Service
 	// AISecrets stores custom AI provider API keys in the system credential store.
 	AISecrets llm.SecretStore
+	// SSHSecrets stores persisted Remote SSH passwords in the system credential store.
+	SSHSecrets remotessh.SecretStore
 	// Open is a folder to open as the window opens, "" for none.
 	Open string
 	// SkipOnboarding suppresses the automatic first-run walkthrough.
@@ -171,12 +173,13 @@ type Workbench struct {
 	structureWidth float32
 	structure      structurePanelState
 
-	aiOpen      bool
-	aiWidth     float32
-	aiAgents    aiAgentsState
-	aiProviders aiProvidersState
-	aiKeyStore  lazyAIKeyStore
-	ai          aiChatState
+	aiOpen       bool
+	aiWidth      float32
+	aiAgents     aiAgentsState
+	aiProviders  aiProvidersState
+	aiKeyStore   lazyAIKeyStore
+	sshCredStore lazySSHCredStore
+	ai           aiChatState
 
 	bottomOpen   bool
 	bottomMax    bool
@@ -491,6 +494,7 @@ func (w *Workbench) stopWindowCallbacks() {
 	}
 	w.resetProxySettings()
 	w.stopAIProviders()
+	w.clearRemoteSessionSecrets()
 }
 
 type lazyAIKeyStore struct {
@@ -511,6 +515,23 @@ func (l *lazyAIKeyStore) get(userData string, secrets llm.SecretStore) (*llm.Key
 // goroutines because NewKeyStore resolves paths on the filesystem.
 func (w *Workbench) aiProviderKeyStore() (*llm.KeyStore, error) {
 	return w.aiKeyStore.get(w.opts.UserData, w.opts.AISecrets)
+}
+
+type lazySSHCredStore struct {
+	once  sync.Once
+	store *remotessh.CredentialStore
+	err   error
+}
+
+func (l *lazySSHCredStore) get(userData string, secrets remotessh.SecretStore) (*remotessh.CredentialStore, error) {
+	l.once.Do(func() {
+		l.store, l.err = remotessh.NewCredentialStore(userData, secrets)
+	})
+	return l.store, l.err
+}
+
+func (w *Workbench) sshCredentialStore() (*remotessh.CredentialStore, error) {
+	return w.sshCredStore.get(w.opts.UserData, w.opts.SSHSecrets)
 }
 
 // focusControl requests focus for a control inside rootHandle and tracks its

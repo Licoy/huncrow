@@ -284,3 +284,105 @@ func TestSaveRemoteSSHRoundTripAndCommentPreservation(t *testing.T) {
 		assertLoadedSettings(t, path, s, nil)
 	})
 }
+
+func TestRemoteSSHHostAuthLoadSaveAndValidation(t *testing.T) {
+	t.Run("defaults and clone", func(t *testing.T) {
+		d := Defaults()
+		if d.RemoteSSHHostAuth == nil || len(d.RemoteSSHHostAuth) != 0 {
+			t.Fatalf("RemoteSSHHostAuth default = %#v, want empty non-nil map", d.RemoteSSHHostAuth)
+		}
+		d.RemoteSSHHostAuth["prod"] = RemoteSSHHostAuth{AuthType: RemoteSSHAuthPassword, CredentialRef: "deadbeef"}
+		cloned := d.Clone()
+		cloned.RemoteSSHHostAuth["prod"] = RemoteSSHHostAuth{AuthType: RemoteSSHAuthKey}
+		if d.RemoteSSHHostAuth["prod"].AuthType != RemoteSSHAuthPassword {
+			t.Fatalf("Clone mutated original RemoteSSHHostAuth: %+v", d.RemoteSSHHostAuth)
+		}
+	})
+
+	t.Run("rejects plaintext password and invalid entries", func(t *testing.T) {
+		for _, tc := range []struct {
+			name string
+			raw  string
+		}{
+			{"plaintext password", `{"remote.ssh.hostAuth": {"prod": {"authType": "password", "password": "secret"}}}`},
+			{"invalid authType", `{"remote.ssh.hostAuth": {"prod": {"authType": "token"}}}`},
+			{"invalid credentialRef", `{"remote.ssh.hostAuth": {"prod": {"authType": "password", "credentialRef": "not-hex!"}}}`},
+			{"null entry", `{"remote.ssh.hostAuth": {"prod": {"authType": null}}}`},
+			{"invalid host key", `{"remote.ssh.hostAuth": {"bad host": {"authType": "key"}}}`},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				got, warnings, err := Load(writeSettings(t, tc.raw))
+				if err != nil {
+					t.Fatalf("Load err = %v", err)
+				}
+				if len(warnings) != 1 || warnings[0].Key != "remote.ssh.hostAuth" {
+					t.Fatalf("warnings = %+v, want 1 warning for remote.ssh.hostAuth", warnings)
+				}
+				if len(got.RemoteSSHHostAuth) != 0 {
+					t.Fatalf("RemoteSSHHostAuth = %+v, want reset to empty", got.RemoteSSHHostAuth)
+				}
+			})
+		}
+	})
+
+	t.Run("save remove preserves comments and ordinary Save keeps hostAuth", func(t *testing.T) {
+		const initial = `// Keep top comment
+{
+  "workbench.theme": "dark" // theme comment
+}
+`
+		path := writeSettings(t, initial)
+		if err := SaveRemoteSSHHostAuth(path, "Alice@Prod-Box:2222", RemoteSSHHostAuth{
+			AuthType:      RemoteSSHAuthPassword,
+			CredentialRef: "0123456789abcdef",
+		}); err != nil {
+			t.Fatalf("SaveRemoteSSHHostAuth err = %v", err)
+		}
+
+		// Ordinary Save must not clobber locally saved remote.ssh.hostAuth.
+		s := Defaults()
+		s.Theme = ThemeLight
+		if err := Save(path, s); err != nil {
+			t.Fatalf("Save err = %v", err)
+		}
+
+		loaded, warnings, err := Load(path)
+		if err != nil || len(warnings) != 0 {
+			t.Fatalf("Load err=%v warnings=%+v", err, warnings)
+		}
+		got, ok := loaded.RemoteSSHHostAuth["Alice@prod-box:2222"]
+		if !ok || got.AuthType != RemoteSSHAuthPassword || got.CredentialRef != "0123456789abcdef" {
+			t.Fatalf("loaded hostAuth = %+v, want Alice@prod-box:2222 password ref", loaded.RemoteSSHHostAuth)
+		}
+
+		// Key mode normalizes credentialRef to empty.
+		if err := SaveRemoteSSHHostAuth(path, "Alice@Prod-Box:2222", RemoteSSHHostAuth{
+			AuthType:      RemoteSSHAuthKey,
+			CredentialRef: "0123456789abcdef",
+		}); err != nil {
+			t.Fatalf("SaveRemoteSSHHostAuth(key) err = %v", err)
+		}
+		loaded, warnings, err = Load(path)
+		if err != nil || len(warnings) != 0 {
+			t.Fatalf("Load after key update err=%v warnings=%+v", err, warnings)
+		}
+		if got := loaded.RemoteSSHHostAuth["Alice@prod-box:2222"]; got.AuthType != RemoteSSHAuthKey || got.CredentialRef != "" {
+			t.Fatalf("key auth = %+v, want key with empty ref", got)
+		}
+
+		if err := RemoveRemoteSSHHostAuth(path, "Alice@Prod-Box:2222"); err != nil {
+			t.Fatalf("RemoveRemoteSSHHostAuth err = %v", err)
+		}
+		loaded, warnings, err = Load(path)
+		if err != nil || len(warnings) != 0 {
+			t.Fatalf("Load after remove err=%v warnings=%+v", err, warnings)
+		}
+		if len(loaded.RemoteSSHHostAuth) != 0 {
+			t.Fatalf("RemoteSSHHostAuth after remove = %+v, want empty", loaded.RemoteSSHHostAuth)
+		}
+		raw, _ := os.ReadFile(path)
+		if !strings.Contains(string(raw), "// Keep top comment") || !strings.Contains(string(raw), "// theme comment") {
+			t.Fatalf("comments were lost:\n%s", raw)
+		}
+	})
+}

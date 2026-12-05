@@ -70,7 +70,7 @@ func marshalSettings(values map[string]json.RawMessage) ([]byte, error) {
 }
 
 func isLocallySavedSetting(key string) bool {
-	return key == proxyKey || key == aiProvidersKey || key == aiCommitMessageKey
+	return key == proxyKey || key == aiProvidersKey || key == aiCommitMessageKey || key == remoteSSHHostAuthKey
 }
 
 func nonDefaultValues(settings *Settings) (map[string]json.RawMessage, error) {
@@ -162,6 +162,8 @@ func (file document) editProperty(property property, field settingField, value j
 		return file.editAIProviders(property, value)
 	case aiCommitMessageKey:
 		return file.editAIObject(property, value, aiCommitMessageFields)
+	case remoteSSHHostAuthKey:
+		return file.editRemoteSSHHostAuth(property, value)
 	case colorThemeKey, colorCustomizationsKey, gitHostingKindKey, lspServersKey, aiEnabledKey, aiDefaultAgentKey, aiAgentsKey,
 		gitCommitMessagePromptKey, gitCommitMessageHistoryKey:
 		return file.editCommentedSetting(property, value)

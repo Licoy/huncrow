@@ -198,6 +198,7 @@ var settingTexts = map[string][2]func() string{
 	"remote.ssh.serverInstallMode": {locales.SettingRemoteSSHServerInstallMode, locales.SettingRemoteSSHServerInstallModeHint},
 	"remote.ssh.serverDownloadURL": {locales.SettingRemoteSSHServerDownloadURL, locales.SettingRemoteSSHServerDownloadURLHint},
 	"remote.ssh.daemonIdleTimeout": {locales.SettingRemoteSSHDaemonIdleTimeout, locales.SettingRemoteSSHDaemonIdleTimeoutHint},
+	"remote.ssh.hostAuth":          {locales.SettingRemoteSSHHostAuth, locales.SettingRemoteSSHHostAuthHint},
 }
 
 func settingName(key string) string {
@@ -552,6 +553,7 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 			keys = sortGitSettingKeys(keys)
 		}
 		if cat == catRemote {
+			w.ensureRemoteSSHHostsLoaded()
 			keys = sortRemoteSettingKeys(keys)
 		}
 		if cat == catLSP {
@@ -635,8 +637,8 @@ func (w *Workbench) settingMatches(key string, matches func(...string) bool) boo
 		return gitCommitIncludeHistoryMatch(matches)
 	case "git.commitMessagePrompt":
 		return gitCommitPromptMatch(w.set.GitCommitMessagePrompt, matches)
-	case "remote.ssh.serverInstallMode", "remote.ssh.configFile":
-		return remoteSSHSettingMatches(key, matches)
+	case "remote.ssh.hostAuth", "remote.ssh.serverInstallMode", "remote.ssh.configFile":
+		return w.remoteSSHSettingMatches(key, matches)
 	}
 	return false
 }
@@ -644,7 +646,7 @@ func (w *Workbench) settingMatches(key string, matches func(...string) bool) boo
 // settingItem is a setting: its name, key and description, and the
 // control changing it, which applies at once.
 func (w *Workbench) settingItem(c *ui.Context, p *theme.Palette, k settings.KeyInfo) {
-	wide := strings.HasPrefix(k.Default, "[") || k.Key == "workbench.colorTheme" || k.Key == "lsp.servers" || k.Key == "format.formatters" || k.Key == "format.default" || k.Key == "ai.agents" || k.Key == "ai.providers" || k.Key == "ai.commitMessage" || k.Key == "git.commitMessagePrompt"
+	wide := strings.HasPrefix(k.Default, "[") || k.Key == "workbench.colorTheme" || k.Key == "lsp.servers" || k.Key == "format.formatters" || k.Key == "format.default" || k.Key == "ai.agents" || k.Key == "ai.providers" || k.Key == "ai.commitMessage" || k.Key == "git.commitMessagePrompt" || k.Key == "remote.ssh.hostAuth"
 	item := ui.Column(c).Padding(theme.Space12, 0).Gap(theme.Space8).AlignItems(ui.Stretch).
 		BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line)
 	if w.page.revealKey == k.Key {
@@ -697,6 +699,10 @@ func (w *Workbench) settingHeaderActions(c *ui.Context, p *theme.Palette, key st
 	case "git.commitMessagePrompt":
 		ui.Row(c.Key("actions")).Shrink(0).Gap(theme.Space4).AlignItems(ui.Center).AlignSelf(ui.Start).Children(func() {
 			w.gitCommitPromptHeaderActions(c, p)
+		})
+	case "remote.ssh.hostAuth":
+		ui.Row(c.Key("actions")).Shrink(0).Gap(theme.Space4).AlignItems(ui.Center).AlignSelf(ui.Start).Children(func() {
+			w.remoteSSHHostsHeaderActions(c)
 		})
 	}
 }

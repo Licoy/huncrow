@@ -84,6 +84,13 @@ func Equal(a, b string) bool {
 	return okA && okB && ta == tb
 }
 
+// NormalizeAuthority validates and canonicalizes an SSH authority (such as
+// "dev-box", "alice@10.0.0.5:2222", or "[::1]:2222"), normalizing the host
+// part to lowercase while preserving username case.
+func NormalizeAuthority(raw string) (string, bool) {
+	return normalizeAuthority(raw)
+}
+
 // ParseRemoteAuthority parses a CLI --remote value of the form
 // ssh-remote+<authority> and returns the normalized authority.
 func ParseRemoteAuthority(flag string) (string, bool) {

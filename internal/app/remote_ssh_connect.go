@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -14,6 +15,7 @@ import (
 	"github.com/Licoy/huncrow/internal/remoteproto"
 	"github.com/Licoy/huncrow/internal/remotessh"
 	"github.com/Licoy/huncrow/internal/remoteuri"
+	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -44,6 +46,50 @@ func formatRemoteStageProgress(p remotessh.BootstrapProgress) string {
 		return fmt.Sprintf("%s (%d%%)", msg, pct)
 	}
 	return msg
+}
+
+func (w *Workbench) persistUpdatedSSHPassword(
+	ctx context.Context,
+	hostKey, oldRef string,
+	newPassword []byte,
+	userData string,
+	sshSecrets remotessh.SecretStore,
+) (string, error) {
+	if userData == "" {
+		return "", errors.New("user data directory is unavailable")
+	}
+	cs, err := w.sshCredStore.get(userData, sshSecrets)
+	if err != nil {
+		return "", err
+	}
+	settingsPath := SettingsPath(userData)
+	var saved settings.RemoteSSHHostAuth
+	newRef, err := cs.ReplacePassword(ctx, hostKey, oldRef, newPassword, false, func(ref string) error {
+		entry := settings.RemoteSSHHostAuth{
+			AuthType:      settings.RemoteSSHAuthPassword,
+			CredentialRef: ref,
+		}
+		if err := settings.SaveRemoteSSHHostAuth(settingsPath, hostKey, entry); err != nil {
+			return err
+		}
+		saved = entry
+		return nil
+	})
+	if err != nil && !errors.Is(err, remotessh.ErrSecretCleanupFailed) {
+		return "", err
+	}
+	w.updateLive(func() {
+		if w.set.RemoteSSHHostAuth == nil {
+			w.set.RemoteSSHHostAuth = make(map[string]settings.RemoteSSHHostAuth)
+		}
+		if w.applied.RemoteSSHHostAuth == nil {
+			w.applied.RemoteSSHHostAuth = make(map[string]settings.RemoteSSHHostAuth)
+		}
+		w.set.RemoteSSHHostAuth[hostKey] = saved
+		w.applied.RemoteSSHHostAuth[hostKey] = saved
+		w.watchSettings()
+	})
+	return newRef, nil
 }
 
 func remoteSSHErrorText(err error) string {
@@ -121,6 +167,11 @@ func (w *Workbench) connectSSHHost(target remotessh.HostTarget, remotePath strin
 		cfgFile = w.set.RemoteSSHConfigFile
 	}
 	target.ConfigFile = cfgFile
+	hostKey := settings.NormalizeRemoteSSHHostKey(authority)
+	hostAuth, hasHostAuth := w.remoteSSHHostAuthFor(authority)
+	if target.AuthType == remotessh.AuthAuto && hasHostAuth && hostAuth.AuthType != "" {
+		target.AuthType = remotessh.AuthType(hostAuth.AuthType)
+	}
 	connectTimeout := w.set.RemoteSSHConnectTimeout
 	keepAliveSec := w.set.RemoteSSHKeepAliveInterval
 	installMode := remotessh.InstallMode(w.set.RemoteSSHServerInstallMode)
@@ -129,6 +180,8 @@ func (w *Workbench) connectSSHHost(target remotessh.HostTarget, remotePath strin
 	appVersion := w.opts.AppVersion
 	appConfig := slices.Clone(w.opts.AppConfig)
 	userData := w.opts.UserData
+	sshSecrets := w.opts.SSHSecrets
+	credStore := &w.sshCredStore
 	proxy := w.opts.Proxy
 	exeFn := w.opts.Executable
 	devProvider := w.opts.RemoteDevProvider
@@ -138,11 +191,61 @@ func (w *Workbench) connectSSHHost(target remotessh.HostTarget, remotePath strin
 		connectFn = remotessh.Connect
 	}
 
-	prompter := remotessh.PrompterFunc(func(pctx context.Context, req remotessh.PromptRequest) (remotessh.PromptResponse, error) {
+	sessionCache := w.sshSessionSecrets()
+	handshakeCache := remotessh.NewSessionSecretCache()
+	var persistedRef atomic.Value
+	persistedRef.Store(hostAuth.CredentialRef)
+
+	uiPrompter := remotessh.PrompterFunc(func(pctx context.Context, req remotessh.PromptRequest) (remotessh.PromptResponse, error) {
 		return w.promptRemoteAskPass(pctx, gen, authority, req)
 	})
+	prompter := remotessh.NewCachingPrompter(remotessh.CachingPrompterOptions{
+		HostKey:        hostKey,
+		SessionCache:   sessionCache,
+		HandshakeCache: handshakeCache,
+		HasPersisted: func() bool {
+			ref, _ := persistedRef.Load().(string)
+			return ref != ""
+		},
+		LoadPersisted: func(pctx context.Context) ([]byte, error) {
+			ref, _ := persistedRef.Load().(string)
+			if ref == "" {
+				return nil, remotessh.ErrSecretNotFound
+			}
+			cs, err := credStore.get(userData, sshSecrets)
+			if err != nil {
+				return nil, err
+			}
+			return cs.Load(pctx, hostKey, ref)
+		},
+		UpdatePersisted: func(pctx context.Context, newPassword []byte) error {
+			oldRef, _ := persistedRef.Load().(string)
+			newRef, err := w.persistUpdatedSSHPassword(pctx, hostKey, oldRef, newPassword, userData, sshSecrets)
+			if err != nil {
+				return err
+			}
+			persistedRef.Store(newRef)
+			w.updateLive(func() {
+				w.toast(locales.RemoteSSHAskPassUpdatedSaved(authority))
+			})
+			return nil
+		},
+		OnPersistError: func(err error) {
+			w.updateLive(func() {
+				msg := locales.RemoteSSHAskPassUpdateSavedFailed(err.Error())
+				w.logf(outputRemote, true, msg)
+				w.toast(msg)
+			})
+		},
+		UI: uiPrompter,
+	})
+	if prev := w.remote.activePrompter; prev != nil {
+		prev.ClearHandshake()
+	}
+	w.remote.activePrompter = prompter
 
 	go func() {
+		defer prompter.ClearHandshake()
 		var rel remotessh.ReleaseConfig
 		if len(appConfig) > 0 {
 			if parsed, err := remotessh.ReleaseConfigFromAppConfig(appConfig); err == nil {
@@ -445,7 +548,11 @@ func (w *Workbench) startAutoReconnect(sess *remotessh.Session, authority string
 				return
 			}
 			lastErr = err
-			if errors.Is(err, remotessh.ErrReconnectUnsupported) || errors.Is(err, remotessh.ErrSessionClosed) || ctx.Err() != nil {
+			if errors.Is(err, remotessh.ErrReconnectUnsupported) ||
+				errors.Is(err, remotessh.ErrSessionClosed) ||
+				errors.Is(err, remotessh.ErrCanceled) ||
+				errors.Is(err, remotessh.ErrAuthFailed) ||
+				ctx.Err() != nil {
 				break
 			}
 		}
@@ -619,6 +726,7 @@ func (w *Workbench) teardownRemoteSession(syncClose bool) {
 	w.stopRemoteReconnectTask()
 	w.unsubscribeRemoteSession()
 	w.dismissAskPassForCancel()
+	w.clearRemoteSessionSecrets()
 	w.closeRemotePathPicker(false)
 	w.closeRemotePortForwardDialog()
 	w.remote.addHost = nil

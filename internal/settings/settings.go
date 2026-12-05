@@ -168,6 +168,7 @@ type Settings struct {
 	RemoteSSHServerInstallMode string
 	RemoteSSHServerDownloadURL string
 	RemoteSSHDaemonIdleTimeout int // Minutes; zero exits immediately on disconnect.
+	RemoteSSHHostAuth          map[string]RemoteSSHHostAuth
 }
 
 // Defaults returns a fresh snapshot with the application's default settings.
@@ -238,6 +239,7 @@ func Defaults() Settings {
 		RemoteSSHKeepAliveInterval: DefaultRemoteSSHKeepAliveInterval,
 		RemoteSSHServerInstallMode: RemoteSSHServerInstallLocalUpload,
 		RemoteSSHDaemonIdleTimeout: DefaultRemoteSSHDaemonIdleTimeout,
+		RemoteSSHHostAuth:          map[string]RemoteSSHHostAuth{},
 	}
 }
 
@@ -267,6 +269,7 @@ func (s Settings) Clone() Settings {
 	for id, provider := range s.AIProviders {
 		s.AIProviders[id] = provider.Clone()
 	}
+	s.RemoteSSHHostAuth = maps.Clone(s.RemoteSSHHostAuth)
 	return s
 }
 

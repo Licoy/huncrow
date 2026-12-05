@@ -19,6 +19,7 @@ import (
 	"github.com/Licoy/huncrow/internal/remotessh"
 	"github.com/Licoy/huncrow/internal/remoteuri"
 	"github.com/Licoy/huncrow/internal/search"
+	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -36,37 +37,76 @@ const (
 // remoteSSHState tracks the active SSH-Remote session, connection lifecycle,
 // and interactive dialogs for one Workbench window.
 type remoteSSHState struct {
-	session            *remotessh.Session
-	wsBackend          *remotessh.WorkspaceBackend
-	searchBackend      search.RemoteBackend
-	authority          string
-	remoteRoot         string
-	connecting         bool
-	stage              remotessh.BootstrapStage
-	progressMsg        string
-	connectCancel      context.CancelFunc
-	connectGen         uint64
-	disconnected       bool
-	manualClose        bool
-	reconnecting       bool
-	autoReconnecting   bool
-	reconnectAttempt   int
-	reconnectMax       int
-	reconnectBackoffs  []time.Duration
-	reconnectCancel    context.CancelFunc
-	reconnectGen       uint64
-	unsubState         func()
-	unsubDisc          func()
-	pendingFiles       []cli.Target
-	connectFn          func(context.Context, remotessh.ConnectOptions) (*remotessh.Session, error)
-	pickUploadFilesFn  func(mygo.OpenDialogOptions) ([]string, error)
-	pickDownloadSaveFn func(mygo.SaveDialogOptions) (string, error)
-	acpEnv             []string
-	askPass            *remoteAskPassModal
-	picker             remotePathPickerState
-	hostPicker         remoteHostPickerState
-	addHost            *remoteAddHostDialog
-	ports              remotePortForwardState
+	session             *remotessh.Session
+	wsBackend           *remotessh.WorkspaceBackend
+	searchBackend       search.RemoteBackend
+	authority           string
+	remoteRoot          string
+	connecting          bool
+	stage               remotessh.BootstrapStage
+	progressMsg         string
+	connectCancel       context.CancelFunc
+	connectGen          uint64
+	disconnected        bool
+	manualClose         bool
+	reconnecting        bool
+	autoReconnecting    bool
+	reconnectAttempt    int
+	reconnectMax        int
+	reconnectBackoffs   []time.Duration
+	reconnectCancel     context.CancelFunc
+	reconnectGen        uint64
+	unsubState          func()
+	unsubDisc           func()
+	pendingFiles        []cli.Target
+	connectFn           func(context.Context, remotessh.ConnectOptions) (*remotessh.Session, error)
+	pickUploadFilesFn   func(mygo.OpenDialogOptions) ([]string, error)
+	pickDownloadSaveFn  func(mygo.SaveDialogOptions) (string, error)
+	pickIdentityFileFn  func(mygo.OpenDialogOptions) ([]string, error)
+	sessionSecrets      *remotessh.SessionSecretCache
+	activePrompter      *remotessh.CachingPrompter
+	settingsHostsLoaded bool
+	settingsHostsConfig string
+	deletingHosts       map[string]bool
+	acpEnv              []string
+	askPass             *remoteAskPassModal
+	picker              remotePathPickerState
+	hostPicker          remoteHostPickerState
+	addHost             *remoteAddHostDialog
+	ports               remotePortForwardState
+}
+
+func (w *Workbench) sshSessionSecrets() *remotessh.SessionSecretCache {
+	if w.remote.sessionSecrets == nil {
+		w.remote.sessionSecrets = remotessh.NewSessionSecretCache()
+	}
+	return w.remote.sessionSecrets
+}
+
+func (w *Workbench) clearRemoteSessionSecrets() {
+	if w.remote.sessionSecrets != nil {
+		w.remote.sessionSecrets.ClearAll()
+	}
+	if w.remote.activePrompter != nil {
+		w.remote.activePrompter.ClearHandshake()
+		w.remote.activePrompter = nil
+	}
+}
+
+func (w *Workbench) remoteSSHHostAuthFor(authority string) (settings.RemoteSSHHostAuth, bool) {
+	canon := settings.NormalizeRemoteSSHHostKey(authority)
+	if canon == "" || len(w.set.RemoteSSHHostAuth) == 0 {
+		return settings.RemoteSSHHostAuth{}, false
+	}
+	if auth, ok := w.set.RemoteSSHHostAuth[canon]; ok {
+		return auth, true
+	}
+	for k, auth := range w.set.RemoteSSHHostAuth {
+		if settings.NormalizeRemoteSSHHostKey(k) == canon {
+			return auth, true
+		}
+	}
+	return settings.RemoteSSHHostAuth{}, false
 }
 
 // isRemote reports whether this window is connected to or targeting a remote

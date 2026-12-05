@@ -220,6 +220,7 @@ func launchOptions(version string) app.Options {
 		Watcher:           watchFiles,
 		Proxy:             proxy,
 		AISecrets:         aiSecrets{mygo.Secrets},
+		SSHSecrets:        sshSecrets{mygo.Secrets},
 		AppVersion:        version,
 		AppConfig:         appConfig,
 		Executable:        os.Executable,
@@ -333,6 +334,16 @@ func (s aiSecrets) Get(key string) ([]byte, error) {
 	value, err := s.SecretsModule.Get(key)
 	if errors.Is(err, mygo.ErrSecretNotFound) {
 		return nil, llm.ErrSecretNotFound
+	}
+	return value, err
+}
+
+type sshSecrets struct{ mygo.SecretsModule }
+
+func (s sshSecrets) Get(key string) ([]byte, error) {
+	value, err := s.SecretsModule.Get(key)
+	if errors.Is(err, mygo.ErrSecretNotFound) {
+		return nil, remotessh.ErrSecretNotFound
 	}
 	return value, err
 }

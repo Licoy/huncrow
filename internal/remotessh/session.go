@@ -449,6 +449,10 @@ func (s *Session) attachAndHandshake(ctx context.Context, rwc io.ReadWriteCloser
 
 	go s.monitorTransport(monCtx, gen, mux, rpc)
 
+	if obs, ok := s.opts.Bootstrap.SSH.Prompter.(AuthOutcomeObserver); ok {
+		obs.OnSSHAuthOutcome(nil)
+	}
+
 	for _, l := range listeners {
 		l.fn(StateConnected, nil)
 	}

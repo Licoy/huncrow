@@ -39843,3 +39843,593 @@ func KeyRecorderSaveFailed(error string) string {
 func (msgs Messages) KeyRecorderSaveFailed(error string) string {
 	return Catalog.Format(msgs.locale, "keyRecorderSaveFailed", map[string]any{"error": error})
 }
+
+// SettingRemoteSSHHostAuth says "SSH Hosts"
+// in the language the app shows.
+//
+// Name of the remote.ssh.hostAuth setting section for managing SSH hosts
+// and authentication.
+func SettingRemoteSSHHostAuth() string { return In(i18n.Locale()).SettingRemoteSSHHostAuth() }
+
+// SettingRemoteSSHHostAuth says "SSH Hosts"
+// in the language of msgs.
+//
+// Name of the remote.ssh.hostAuth setting section for managing SSH hosts
+// and authentication.
+func (msgs Messages) SettingRemoteSSHHostAuth() string {
+	return Catalog.Format(msgs.locale, "settingRemoteSSHHostAuth", nil)
+}
+
+// SettingRemoteSSHHostAuthHint says "Manage SSH hosts, key or password authentication, and saved credentials."
+// in the language the app shows.
+//
+// Description of the remote.ssh.hostAuth setting section.
+func SettingRemoteSSHHostAuthHint() string { return In(i18n.Locale()).SettingRemoteSSHHostAuthHint() }
+
+// SettingRemoteSSHHostAuthHint says "Manage SSH hosts, key or password authentication, and saved credentials."
+// in the language of msgs.
+//
+// Description of the remote.ssh.hostAuth setting section.
+func (msgs Messages) SettingRemoteSSHHostAuthHint() string {
+	return Catalog.Format(msgs.locale, "settingRemoteSSHHostAuthHint", nil)
+}
+
+// RemoteSSHAuthMethod says "Authentication"
+// in the language the app shows.
+//
+// Field label for choosing SSH key or password authentication in the SSH
+// host form.
+func RemoteSSHAuthMethod() string { return In(i18n.Locale()).RemoteSSHAuthMethod() }
+
+// RemoteSSHAuthMethod says "Authentication"
+// in the language of msgs.
+//
+// Field label for choosing SSH key or password authentication in the SSH
+// host form.
+func (msgs Messages) RemoteSSHAuthMethod() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAuthMethod", nil)
+}
+
+// RemoteSSHAuthKey says "SSH Key"
+// in the language the app shows.
+//
+// Segmented option selecting SSH key authentication in the SSH host form.
+func RemoteSSHAuthKey() string { return In(i18n.Locale()).RemoteSSHAuthKey() }
+
+// RemoteSSHAuthKey says "SSH Key"
+// in the language of msgs.
+//
+// Segmented option selecting SSH key authentication in the SSH host form.
+func (msgs Messages) RemoteSSHAuthKey() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAuthKey", nil)
+}
+
+// RemoteSSHAuthPassword says "Password"
+// in the language the app shows.
+//
+// Segmented option selecting password authentication in the SSH host form.
+func RemoteSSHAuthPassword() string { return In(i18n.Locale()).RemoteSSHAuthPassword() }
+
+// RemoteSSHAuthPassword says "Password"
+// in the language of msgs.
+//
+// Segmented option selecting password authentication in the SSH host form.
+func (msgs Messages) RemoteSSHAuthPassword() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAuthPassword", nil)
+}
+
+// RemoteSSHAuthBadgeKey says "SSH key"
+// in the language the app shows.
+//
+// Short badge indicating a host uses SSH key authentication.
+func RemoteSSHAuthBadgeKey() string { return In(i18n.Locale()).RemoteSSHAuthBadgeKey() }
+
+// RemoteSSHAuthBadgeKey says "SSH key"
+// in the language of msgs.
+//
+// Short badge indicating a host uses SSH key authentication.
+func (msgs Messages) RemoteSSHAuthBadgeKey() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAuthBadgeKey", nil)
+}
+
+// RemoteSSHAuthBadgePasswordSaved says "Saved password"
+// in the language the app shows.
+//
+// Short badge indicating a host uses password authentication with a
+// persisted password.
+func RemoteSSHAuthBadgePasswordSaved() string {
+	return In(i18n.Locale()).RemoteSSHAuthBadgePasswordSaved()
+}
+
+// RemoteSSHAuthBadgePasswordSaved says "Saved password"
+// in the language of msgs.
+//
+// Short badge indicating a host uses password authentication with a
+// persisted password.
+func (msgs Messages) RemoteSSHAuthBadgePasswordSaved() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAuthBadgePasswordSaved", nil)
+}
+
+// RemoteSSHAuthBadgePassword says "Password"
+// in the language the app shows.
+//
+// Short badge indicating a host uses password authentication without a
+// persisted password.
+func RemoteSSHAuthBadgePassword() string { return In(i18n.Locale()).RemoteSSHAuthBadgePassword() }
+
+// RemoteSSHAuthBadgePassword says "Password"
+// in the language of msgs.
+//
+// Short badge indicating a host uses password authentication without a
+// persisted password.
+func (msgs Messages) RemoteSSHAuthBadgePassword() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAuthBadgePassword", nil)
+}
+
+// RemoteSSHAddHostEditTitle says "Edit SSH Host"
+// in the language the app shows.
+//
+// Dialog title when editing an existing SSH host configuration.
+func RemoteSSHAddHostEditTitle() string { return In(i18n.Locale()).RemoteSSHAddHostEditTitle() }
+
+// RemoteSSHAddHostEditTitle says "Edit SSH Host"
+// in the language of msgs.
+//
+// Dialog title when editing an existing SSH host configuration.
+func (msgs Messages) RemoteSSHAddHostEditTitle() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAddHostEditTitle", nil)
+}
+
+// RemoteSSHAddHostEditConfirm says "Save Host"
+// in the language the app shows.
+//
+// Primary confirm button label when saving changes to an existing SSH host.
+func RemoteSSHAddHostEditConfirm() string { return In(i18n.Locale()).RemoteSSHAddHostEditConfirm() }
+
+// RemoteSSHAddHostEditConfirm says "Save Host"
+// in the language of msgs.
+//
+// Primary confirm button label when saving changes to an existing SSH host.
+func (msgs Messages) RemoteSSHAddHostEditConfirm() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAddHostEditConfirm", nil)
+}
+
+// RemoteSSHAddHostPassword says "Password (optional)"
+// in the language the app shows.
+//
+// Field label for entering a persisted SSH password in the SSH host form.
+func RemoteSSHAddHostPassword() string { return In(i18n.Locale()).RemoteSSHAddHostPassword() }
+
+// RemoteSSHAddHostPassword says "Password (optional)"
+// in the language of msgs.
+//
+// Field label for entering a persisted SSH password in the SSH host form.
+func (msgs Messages) RemoteSSHAddHostPassword() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAddHostPassword", nil)
+}
+
+// RemoteSSHAddHostPasswordPlaceholder says "Enter password to save in system keychain"
+// in the language the app shows.
+//
+// Placeholder for the SSH password field when no saved password exists yet.
+func RemoteSSHAddHostPasswordPlaceholder() string {
+	return In(i18n.Locale()).RemoteSSHAddHostPasswordPlaceholder()
+}
+
+// RemoteSSHAddHostPasswordPlaceholder says "Enter password to save in system keychain"
+// in the language of msgs.
+//
+// Placeholder for the SSH password field when no saved password exists yet.
+func (msgs Messages) RemoteSSHAddHostPasswordPlaceholder() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAddHostPasswordPlaceholder", nil)
+}
+
+// RemoteSSHAddHostPasswordSavedPlaceholder says "Password saved (leave blank to keep)"
+// in the language the app shows.
+//
+// Placeholder for the SSH password field when editing a host that already
+// has a saved password.
+func RemoteSSHAddHostPasswordSavedPlaceholder() string {
+	return In(i18n.Locale()).RemoteSSHAddHostPasswordSavedPlaceholder()
+}
+
+// RemoteSSHAddHostPasswordSavedPlaceholder says "Password saved (leave blank to keep)"
+// in the language of msgs.
+//
+// Placeholder for the SSH password field when editing a host that already
+// has a saved password.
+func (msgs Messages) RemoteSSHAddHostPasswordSavedPlaceholder() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAddHostPasswordSavedPlaceholder", nil)
+}
+
+// RemoteSSHAddHostClearPassword says "Clear Saved Password"
+// in the language the app shows.
+//
+// Tooltip and accessible label for clearing the saved password of an SSH
+// host.
+func RemoteSSHAddHostClearPassword() string { return In(i18n.Locale()).RemoteSSHAddHostClearPassword() }
+
+// RemoteSSHAddHostClearPassword says "Clear Saved Password"
+// in the language of msgs.
+//
+// Tooltip and accessible label for clearing the saved password of an SSH
+// host.
+func (msgs Messages) RemoteSSHAddHostClearPassword() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAddHostClearPassword", nil)
+}
+
+// RemoteSSHAddHostPasswordCleared says "Saved password will be removed on save"
+// in the language the app shows.
+//
+// Notice shown in the SSH host form when the user marked the saved password
+// for removal.
+func RemoteSSHAddHostPasswordCleared() string {
+	return In(i18n.Locale()).RemoteSSHAddHostPasswordCleared()
+}
+
+// RemoteSSHAddHostPasswordCleared says "Saved password will be removed on save"
+// in the language of msgs.
+//
+// Notice shown in the SSH host form when the user marked the saved password
+// for removal.
+func (msgs Messages) RemoteSSHAddHostPasswordCleared() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAddHostPasswordCleared", nil)
+}
+
+// RemoteSSHAddHostBrowseIdentity says "Choose Private Key File"
+// in the language the app shows.
+//
+// Tooltip and accessible label for the file picker button beside the SSH
+// private key path field.
+func RemoteSSHAddHostBrowseIdentity() string {
+	return In(i18n.Locale()).RemoteSSHAddHostBrowseIdentity()
+}
+
+// RemoteSSHAddHostBrowseIdentity says "Choose Private Key File"
+// in the language of msgs.
+//
+// Tooltip and accessible label for the file picker button beside the SSH
+// private key path field.
+func (msgs Messages) RemoteSSHAddHostBrowseIdentity() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAddHostBrowseIdentity", nil)
+}
+
+// RemoteSSHAddHostProxyJump says "Jump Host (ProxyJump, optional)"
+// in the language the app shows.
+//
+// Field label for the optional OpenSSH ProxyJump setting in the SSH host
+// form.
+func RemoteSSHAddHostProxyJump() string { return In(i18n.Locale()).RemoteSSHAddHostProxyJump() }
+
+// RemoteSSHAddHostProxyJump says "Jump Host (ProxyJump, optional)"
+// in the language of msgs.
+//
+// Field label for the optional OpenSSH ProxyJump setting in the SSH host
+// form.
+func (msgs Messages) RemoteSSHAddHostProxyJump() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAddHostProxyJump", nil)
+}
+
+// RemoteSSHAddHostProxyJumpPlaceholder says "e.g. bastion or user@jump:22"
+// in the language the app shows.
+//
+// Placeholder example for the optional ProxyJump input field.
+func RemoteSSHAddHostProxyJumpPlaceholder() string {
+	return In(i18n.Locale()).RemoteSSHAddHostProxyJumpPlaceholder()
+}
+
+// RemoteSSHAddHostProxyJumpPlaceholder says "e.g. bastion or user@jump:22"
+// in the language of msgs.
+//
+// Placeholder example for the optional ProxyJump input field.
+func (msgs Messages) RemoteSSHAddHostProxyJumpPlaceholder() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAddHostProxyJumpPlaceholder", nil)
+}
+
+// RemoteSSHAddHostUpdated says "Updated SSH host {alias}"
+// in the language the app shows.
+//
+// Toast shown after updating an SSH host configuration.
+func RemoteSSHAddHostUpdated(alias string) string {
+	return In(i18n.Locale()).RemoteSSHAddHostUpdated(alias)
+}
+
+// RemoteSSHAddHostUpdated says "Updated SSH host {alias}"
+// in the language of msgs.
+//
+// Toast shown after updating an SSH host configuration.
+func (msgs Messages) RemoteSSHAddHostUpdated(alias string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHAddHostUpdated", map[string]any{"alias": alias})
+}
+
+// RemoteSSHHostRemoved says "Removed SSH host {alias}"
+// in the language the app shows.
+//
+// Toast shown after deleting an SSH host configuration.
+func RemoteSSHHostRemoved(alias string) string { return In(i18n.Locale()).RemoteSSHHostRemoved(alias) }
+
+// RemoteSSHHostRemoved says "Removed SSH host {alias}"
+// in the language of msgs.
+//
+// Toast shown after deleting an SSH host configuration.
+func (msgs Messages) RemoteSSHHostRemoved(alias string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHHostRemoved", map[string]any{"alias": alias})
+}
+
+// RemoteSSHHostRemoveFailed says "Could not remove SSH host: {error}"
+// in the language the app shows.
+//
+// Error toast shown when deleting an SSH host configuration fails.
+func RemoteSSHHostRemoveFailed(error string) string {
+	return In(i18n.Locale()).RemoteSSHHostRemoveFailed(error)
+}
+
+// RemoteSSHHostRemoveFailed says "Could not remove SSH host: {error}"
+// in the language of msgs.
+//
+// Error toast shown when deleting an SSH host configuration fails.
+func (msgs Messages) RemoteSSHHostRemoveFailed(error string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHHostRemoveFailed", map[string]any{"error": error})
+}
+
+// RemoteSSHHostDeleteTitle says "Delete SSH Host?"
+// in the language the app shows.
+//
+// Alert dialog title confirming removal of an SSH host.
+func RemoteSSHHostDeleteTitle() string { return In(i18n.Locale()).RemoteSSHHostDeleteTitle() }
+
+// RemoteSSHHostDeleteTitle says "Delete SSH Host?"
+// in the language of msgs.
+//
+// Alert dialog title confirming removal of an SSH host.
+func (msgs Messages) RemoteSSHHostDeleteTitle() string {
+	return Catalog.Format(msgs.locale, "remoteSSHHostDeleteTitle", nil)
+}
+
+// RemoteSSHHostDeleteBody says "Remove \"{alias}\" from your SSH config and delete any saved password?"
+// in the language the app shows.
+//
+// Alert dialog body confirming removal of an SSH host and its saved
+// password.
+func RemoteSSHHostDeleteBody(alias string) string {
+	return In(i18n.Locale()).RemoteSSHHostDeleteBody(alias)
+}
+
+// RemoteSSHHostDeleteBody says "Remove \"{alias}\" from your SSH config and delete any saved password?"
+// in the language of msgs.
+//
+// Alert dialog body confirming removal of an SSH host and its saved
+// password.
+func (msgs Messages) RemoteSSHHostDeleteBody(alias string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHHostDeleteBody", map[string]any{"alias": alias})
+}
+
+// RemoteSSHHostActionConnect says "Connect"
+// in the language the app shows.
+//
+// Menu action connecting to an SSH host from the Remote settings list.
+func RemoteSSHHostActionConnect() string { return In(i18n.Locale()).RemoteSSHHostActionConnect() }
+
+// RemoteSSHHostActionConnect says "Connect"
+// in the language of msgs.
+//
+// Menu action connecting to an SSH host from the Remote settings list.
+func (msgs Messages) RemoteSSHHostActionConnect() string {
+	return Catalog.Format(msgs.locale, "remoteSSHHostActionConnect", nil)
+}
+
+// RemoteSSHHostActionEdit says "Edit"
+// in the language the app shows.
+//
+// Menu action editing an SSH host from the Remote settings list.
+func RemoteSSHHostActionEdit() string { return In(i18n.Locale()).RemoteSSHHostActionEdit() }
+
+// RemoteSSHHostActionEdit says "Edit"
+// in the language of msgs.
+//
+// Menu action editing an SSH host from the Remote settings list.
+func (msgs Messages) RemoteSSHHostActionEdit() string {
+	return Catalog.Format(msgs.locale, "remoteSSHHostActionEdit", nil)
+}
+
+// RemoteSSHHostActionDelete says "Delete"
+// in the language the app shows.
+//
+// Menu action deleting an SSH host from the Remote settings list.
+func RemoteSSHHostActionDelete() string { return In(i18n.Locale()).RemoteSSHHostActionDelete() }
+
+// RemoteSSHHostActionDelete says "Delete"
+// in the language of msgs.
+//
+// Menu action deleting an SSH host from the Remote settings list.
+func (msgs Messages) RemoteSSHHostActionDelete() string {
+	return Catalog.Format(msgs.locale, "remoteSSHHostActionDelete", nil)
+}
+
+// RemoteSSHHostRefresh says "Refresh SSH Hosts"
+// in the language the app shows.
+//
+// Tooltip and accessible label for reloading SSH hosts from config in
+// settings.
+func RemoteSSHHostRefresh() string { return In(i18n.Locale()).RemoteSSHHostRefresh() }
+
+// RemoteSSHHostRefresh says "Refresh SSH Hosts"
+// in the language of msgs.
+//
+// Tooltip and accessible label for reloading SSH hosts from config in
+// settings.
+func (msgs Messages) RemoteSSHHostRefresh() string {
+	return Catalog.Format(msgs.locale, "remoteSSHHostRefresh", nil)
+}
+
+// RemoteSSHHostEmpty says "No SSH hosts configured yet."
+// in the language the app shows.
+//
+// Empty-state text in the Remote settings SSH host list.
+func RemoteSSHHostEmpty() string { return In(i18n.Locale()).RemoteSSHHostEmpty() }
+
+// RemoteSSHHostEmpty says "No SSH hosts configured yet."
+// in the language of msgs.
+//
+// Empty-state text in the Remote settings SSH host list.
+func (msgs Messages) RemoteSSHHostEmpty() string {
+	return Catalog.Format(msgs.locale, "remoteSSHHostEmpty", nil)
+}
+
+// RemoteSSHHostMultiPatternUnsupported says "This host belongs to a multi-pattern Host entry in SSH config; please edit the config file directly."
+// in the language the app shows.
+//
+// Error shown when attempting to edit or delete a host sharing a
+// multi-pattern Host line.
+func RemoteSSHHostMultiPatternUnsupported() string {
+	return In(i18n.Locale()).RemoteSSHHostMultiPatternUnsupported()
+}
+
+// RemoteSSHHostMultiPatternUnsupported says "This host belongs to a multi-pattern Host entry in SSH config; please edit the config file directly."
+// in the language of msgs.
+//
+// Error shown when attempting to edit or delete a host sharing a
+// multi-pattern Host line.
+func (msgs Messages) RemoteSSHHostMultiPatternUnsupported() string {
+	return Catalog.Format(msgs.locale, "remoteSSHHostMultiPatternUnsupported", nil)
+}
+
+// RemoteSSHHostSecretStoreUnavailable says "System credential store is unavailable; password cannot be saved."
+// in the language the app shows.
+//
+// Error shown when saving an SSH password fails because the platform
+// keychain is unavailable.
+func RemoteSSHHostSecretStoreUnavailable() string {
+	return In(i18n.Locale()).RemoteSSHHostSecretStoreUnavailable()
+}
+
+// RemoteSSHHostSecretStoreUnavailable says "System credential store is unavailable; password cannot be saved."
+// in the language of msgs.
+//
+// Error shown when saving an SSH password fails because the platform
+// keychain is unavailable.
+func (msgs Messages) RemoteSSHHostSecretStoreUnavailable() string {
+	return Catalog.Format(msgs.locale, "remoteSSHHostSecretStoreUnavailable", nil)
+}
+
+// RemoteSSHHostSecretCleanupFailed says "Host updated, but the previous saved password could not be removed from the system credential store."
+// in the language the app shows.
+//
+// Warning toast shown when an old SSH password could not be deleted from
+// the system credential store.
+func RemoteSSHHostSecretCleanupFailed() string {
+	return In(i18n.Locale()).RemoteSSHHostSecretCleanupFailed()
+}
+
+// RemoteSSHHostSecretCleanupFailed says "Host updated, but the previous saved password could not be removed from the system credential store."
+// in the language of msgs.
+//
+// Warning toast shown when an old SSH password could not be deleted from
+// the system credential store.
+func (msgs Messages) RemoteSSHHostSecretCleanupFailed() string {
+	return Catalog.Format(msgs.locale, "remoteSSHHostSecretCleanupFailed", nil)
+}
+
+// RemoteSSHAskPassRememberSession says "Remember for this session"
+// in the language the app shows.
+//
+// Checkbox label in the SSH AskPass dialog to keep the password in memory
+// for the current session.
+func RemoteSSHAskPassRememberSession() string {
+	return In(i18n.Locale()).RemoteSSHAskPassRememberSession()
+}
+
+// RemoteSSHAskPassRememberSession says "Remember for this session"
+// in the language of msgs.
+//
+// Checkbox label in the SSH AskPass dialog to keep the password in memory
+// for the current session.
+func (msgs Messages) RemoteSSHAskPassRememberSession() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAskPassRememberSession", nil)
+}
+
+// RemoteSSHAskPassUpdateSaved says "Update saved password"
+// in the language the app shows.
+//
+// Checkbox label in the SSH AskPass dialog to update the host's persisted
+// password after a failed auth retry.
+func RemoteSSHAskPassUpdateSaved() string { return In(i18n.Locale()).RemoteSSHAskPassUpdateSaved() }
+
+// RemoteSSHAskPassUpdateSaved says "Update saved password"
+// in the language of msgs.
+//
+// Checkbox label in the SSH AskPass dialog to update the host's persisted
+// password after a failed auth retry.
+func (msgs Messages) RemoteSSHAskPassUpdateSaved() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAskPassUpdateSaved", nil)
+}
+
+// RemoteSSHAskPassAuthRetry says "Authentication failed; please check your password and try again."
+// in the language the app shows.
+//
+// Error text shown in the SSH AskPass dialog when a previous password
+// attempt was rejected.
+func RemoteSSHAskPassAuthRetry() string { return In(i18n.Locale()).RemoteSSHAskPassAuthRetry() }
+
+// RemoteSSHAskPassAuthRetry says "Authentication failed; please check your password and try again."
+// in the language of msgs.
+//
+// Error text shown in the SSH AskPass dialog when a previous password
+// attempt was rejected.
+func (msgs Messages) RemoteSSHAskPassAuthRetry() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAskPassAuthRetry", nil)
+}
+
+// RemoteSSHAskPassSavedAuthRetry says "The saved password was rejected by the server; please enter a new password."
+// in the language the app shows.
+//
+// Error text shown in the SSH AskPass dialog when the host's persisted
+// password was rejected.
+func RemoteSSHAskPassSavedAuthRetry() string {
+	return In(i18n.Locale()).RemoteSSHAskPassSavedAuthRetry()
+}
+
+// RemoteSSHAskPassSavedAuthRetry says "The saved password was rejected by the server; please enter a new password."
+// in the language of msgs.
+//
+// Error text shown in the SSH AskPass dialog when the host's persisted
+// password was rejected.
+func (msgs Messages) RemoteSSHAskPassSavedAuthRetry() string {
+	return Catalog.Format(msgs.locale, "remoteSSHAskPassSavedAuthRetry", nil)
+}
+
+// RemoteSSHAskPassUpdateSavedFailed says "Connected, but could not update the saved password: {error}"
+// in the language the app shows.
+//
+// Error toast shown when updating a host's persisted SSH password after a
+// successful retry fails.
+func RemoteSSHAskPassUpdateSavedFailed(error string) string {
+	return In(i18n.Locale()).RemoteSSHAskPassUpdateSavedFailed(error)
+}
+
+// RemoteSSHAskPassUpdateSavedFailed says "Connected, but could not update the saved password: {error}"
+// in the language of msgs.
+//
+// Error toast shown when updating a host's persisted SSH password after a
+// successful retry fails.
+func (msgs Messages) RemoteSSHAskPassUpdateSavedFailed(error string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHAskPassUpdateSavedFailed", map[string]any{"error": error})
+}
+
+// RemoteSSHAskPassUpdatedSaved says "Updated saved password for {host}"
+// in the language the app shows.
+//
+// Toast shown after updating a host's persisted SSH password from an
+// AskPass retry.
+func RemoteSSHAskPassUpdatedSaved(host string) string {
+	return In(i18n.Locale()).RemoteSSHAskPassUpdatedSaved(host)
+}
+
+// RemoteSSHAskPassUpdatedSaved says "Updated saved password for {host}"
+// in the language of msgs.
+//
+// Toast shown after updating a host's persisted SSH password from an
+// AskPass retry.
+func (msgs Messages) RemoteSSHAskPassUpdatedSaved(host string) string {
+	return Catalog.Format(msgs.locale, "remoteSSHAskPassUpdatedSaved", map[string]any{"host": host})
+}

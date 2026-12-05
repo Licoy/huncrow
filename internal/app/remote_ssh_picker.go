@@ -2,12 +2,16 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Licoy/huncrow/internal/fileicons"
@@ -16,6 +20,7 @@ import (
 	"github.com/Licoy/huncrow/internal/remoteproto"
 	"github.com/Licoy/huncrow/internal/remotessh"
 	"github.com/Licoy/huncrow/internal/remoteuri"
+	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -30,18 +35,29 @@ type remoteHostPickerState struct {
 	gen     uint64
 }
 
-// remoteAddHostDialog holds the state of the "Add New SSH Host" modal form.
+// remoteAddHostDialog holds the state of the "Add / Edit SSH Host" modal form.
 type remoteAddHostDialog struct {
-	open        bool
-	alias       string
-	address     string
-	user        string
-	port        string
-	identity    string
-	errMsg      string
-	saving      bool
-	aliasHandle ui.Handle
-	focused     bool
+	open             bool
+	editing          bool
+	reopenPicker     bool
+	oldAlias         string
+	oldConfigFile    string
+	oldCredentialRef string
+	hasSavedPassword bool
+	clearPassword    bool
+	alias            string
+	address          string
+	user             string
+	port             string
+	authMode         int // 0 = key, 1 = password
+	identity         string
+	password         string
+	proxyJump        string
+	pickingKey       bool
+	errMsg           string
+	saving           bool
+	aliasHandle      ui.Handle
+	focused          bool
 }
 
 type remotePathPickerMode int
@@ -79,9 +95,9 @@ type remotePathPickerState struct {
 	onCancel     func()
 }
 
-// openRemoteHostPicker opens the omnibar in pickSSH mode and parses OpenSSH
-// configuration files asynchronously.
-func (w *Workbench) openRemoteHostPicker() {
+// refreshRemoteSSHHosts parses OpenSSH configuration files asynchronously and
+// updates w.remote.hostPicker for both pickSSH and the Remote settings page.
+func (w *Workbench) refreshRemoteSSHHosts() {
 	hp := &w.remote.hostPicker
 	hp.loading = true
 	hp.err = nil
@@ -89,7 +105,8 @@ func (w *Workbench) openRemoteHostPicker() {
 	gen := hp.gen
 	cfgFile := w.set.RemoteSSHConfigFile
 	home := w.opts.HomeDir
-	w.openPicker(pickSSH)
+	w.remote.settingsHostsLoaded = true
+	w.remote.settingsHostsConfig = cfgFile
 
 	go func() {
 		hosts, err := remotessh.ParseSSHConfigWithOptions(remotessh.ConfigOptions{
@@ -108,6 +125,13 @@ func (w *Workbench) openRemoteHostPicker() {
 			}
 		})
 	}()
+}
+
+// openRemoteHostPicker opens the omnibar in pickSSH mode and parses OpenSSH
+// configuration files asynchronously.
+func (w *Workbench) openRemoteHostPicker() {
+	w.openPicker(pickSSH)
+	w.refreshRemoteSSHHosts()
 }
 
 // sshHostPickerItems builds omnibar rows for pickSSH: recent SSH workspaces,
@@ -169,10 +193,11 @@ func (w *Workbench) sshHostPickerItems(query string) []omniItem {
 		}
 		seenAuth[key] = true
 		addr := formatSSHHostSummary(h)
+		source := w.remoteSSHHostAuthSourceLabel(h.Alias, h.IdentityFile, locales.RemoteSSHPickConfigLabel())
 		all = append(all, candidate{
 			title:      h.Alias,
 			targetText: addr,
-			source:     locales.RemoteSSHPickConfigLabel(),
+			source:     source,
 			authority:  h.Alias,
 			configFile: h.SourceFile,
 			order:      order,
@@ -293,10 +318,47 @@ func formatSSHHostSummary(h remotessh.HostConfig) string {
 	return b.String()
 }
 
+func (w *Workbench) remoteSSHHostAuthBadge(hostKey, identityFile string) string {
+	auth, ok := w.remoteSSHHostAuthFor(hostKey)
+	if ok {
+		switch auth.AuthType {
+		case settings.RemoteSSHAuthPassword:
+			if auth.CredentialRef != "" {
+				return locales.RemoteSSHAuthBadgePasswordSaved()
+			}
+			return locales.RemoteSSHAuthBadgePassword()
+		case settings.RemoteSSHAuthKey:
+			return locales.RemoteSSHAuthBadgeKey()
+		}
+		if auth.CredentialRef != "" {
+			return locales.RemoteSSHAuthBadgePasswordSaved()
+		}
+	}
+	if strings.TrimSpace(identityFile) != "" {
+		return locales.RemoteSSHAuthBadgeKey()
+	}
+	return ""
+}
+
+func (w *Workbench) remoteSSHHostAuthSourceLabel(hostKey, identityFile, fallback string) string {
+	if badge := w.remoteSSHHostAuthBadge(hostKey, identityFile); badge != "" {
+		return badge
+	}
+	return fallback
+}
+
 // openRemoteAddHostDialog opens the form dialog to append a new Host block to
 // the user's SSH config file, pre-populating fields if seed parses as a target.
 func (w *Workbench) openRemoteAddHostDialog(seed string) {
-	dlg := &remoteAddHostDialog{open: true}
+	w.openRemoteAddHostDialogWithOptions(seed, true)
+}
+
+func (w *Workbench) openRemoteAddHostDialogWithOptions(seed string, reopenPicker bool) {
+	dlg := &remoteAddHostDialog{
+		open:         true,
+		reopenPicker: reopenPicker,
+		authMode:     0,
+	}
 	if parsed, err := remotessh.ParseHostInput(seed); err == nil {
 		dlg.alias = parsed.Host
 		dlg.address = parsed.Host
@@ -305,8 +367,85 @@ func (w *Workbench) openRemoteAddHostDialog(seed string) {
 			dlg.port = strconv.Itoa(parsed.Port)
 		}
 		dlg.identity = parsed.IdentityFile
+		dlg.proxyJump = parsed.ProxyJump
 	}
 	w.remote.addHost = dlg
+}
+
+// openRemoteEditHostDialog opens the SSH host dialog pre-populated for editing
+// an existing OpenSSH config host and its authentication settings.
+func (w *Workbench) openRemoteEditHostDialog(host remotessh.HostConfig, reopenPicker bool) {
+	dlg := &remoteAddHostDialog{
+		open:          true,
+		editing:       true,
+		reopenPicker:  reopenPicker,
+		oldAlias:      host.Alias,
+		oldConfigFile: host.SourceFile,
+		alias:         host.Alias,
+		address:       host.HostName,
+		user:          host.User,
+		identity:      host.IdentityFile,
+		proxyJump:     host.ProxyJump,
+	}
+	if host.Port > 0 {
+		dlg.port = strconv.Itoa(host.Port)
+	}
+	if auth, ok := w.remoteSSHHostAuthFor(host.Alias); ok {
+		dlg.oldCredentialRef = auth.CredentialRef
+		dlg.hasSavedPassword = auth.CredentialRef != ""
+		if auth.AuthType == settings.RemoteSSHAuthPassword || (auth.AuthType == settings.RemoteSSHAuthAuto && auth.CredentialRef != "") {
+			dlg.authMode = 1
+		}
+	}
+	w.remote.addHost = dlg
+}
+
+func (w *Workbench) browseRemoteIdentityFile(dlg *remoteAddHostDialog) {
+	if w.shutDown || dlg == nil || dlg.pickingKey || dlg.saving {
+		return
+	}
+	dialogFn := w.remote.pickIdentityFileFn
+	if dialogFn == nil {
+		if w.win == nil {
+			return
+		}
+		dialogFn = mygo.Dialog.Open
+	}
+	home := w.opts.HomeDir
+	defaultDir := ""
+	if home != "" {
+		sshDir := filepath.Join(home, ".ssh")
+		if info, err := os.Stat(sshDir); err == nil && info.IsDir() {
+			defaultDir = sshDir
+		} else {
+			defaultDir = home
+		}
+	}
+	dlg.pickingKey = true
+	opts := mygo.OpenDialogOptions{
+		Parent:      w.win,
+		Title:       locales.RemoteSSHAddHostBrowseIdentity(),
+		DefaultPath: defaultDir,
+	}
+	go func() {
+		paths, err := dialogFn(opts)
+		w.updateLive(func() {
+			dlg.pickingKey = false
+			if w.remote.addHost != dlg || err != nil || len(paths) == 0 {
+				return
+			}
+			chosen := strings.TrimSpace(paths[0])
+			if chosen == "" {
+				return
+			}
+			if home != "" {
+				if rel, relErr := filepath.Rel(home, chosen); relErr == nil && rel != "." && !strings.HasPrefix(rel, "..") {
+					chosen = "~/" + filepath.ToSlash(rel)
+				}
+			}
+			dlg.identity = chosen
+		})
+	}()
 }
 
 func (w *Workbench) remoteAddHostDialogView(c *ui.Context, p *theme.Palette) {
@@ -314,13 +453,23 @@ func (w *Workbench) remoteAddHostDialogView(c *ui.Context, p *theme.Palette) {
 	if dlg == nil {
 		return
 	}
+	title := locales.RemoteSSHAddHostTitle()
+	confirmLabel := locales.RemoteSSHAddHostConfirm()
+	if dlg.editing {
+		title = locales.RemoteSSHAddHostEditTitle()
+		confirmLabel = locales.RemoteSSHAddHostEditConfirm()
+	}
+	closeDialog := func() {
+		dlg.password = ""
+		w.remote.addHost = nil
+	}
 	ui.DialogBase(c.Key("remote-add-host"), &dlg.open, func(backdrop, panel ui.Element) {
 		backdrop.Background(p.Shadow.Alpha(theme.ScrimAlpha))
 		theme.ShadowDialog.On(panel, p).Width(theme.DialogWidth).Padding(theme.Space20).Gap(theme.Space10).
 			Radius(theme.RadiusXL).Background(p.Elev).Border(theme.Hairline, p.Line).AlignItems(ui.Stretch).
-			Role(ui.RoleDialog).Label(locales.RemoteSSHAddHostTitle())
+			Role(ui.RoleDialog).Label(title)
 		panel.Children(func() {
-			ui.Text(c, locales.RemoteSSHAddHostTitle()).FontSize(theme.FontTitle).
+			ui.Text(c, title).FontSize(theme.FontTitle).
 				FontWeight(theme.WeightSemibold).TextColor(p.Text)
 
 			submit := func() { w.submitRemoteAddHost(dlg) }
@@ -347,7 +496,76 @@ func (w *Workbench) remoteAddHostDialogView(c *ui.Context, p *theme.Palette) {
 					}
 				})
 			})
-			remoteLabeledInput(c, p, "add-host-identity", locales.RemoteSSHAddHostIdentity(), &dlg.identity, nil, submit)
+
+			// Authentication method segmented selector: SSH Key / Password.
+			ui.Column(c).Gap(theme.Space4).AlignItems(ui.Stretch).Children(func() {
+				ui.Text(c, locales.RemoteSSHAuthMethod()).FontSize(theme.FontSmall).TextColor(p.Text2)
+				Pills(c.Key("add-host-auth-mode"), locales.RemoteSSHAuthMethod(), &dlg.authMode, []Pill{
+					{Text: locales.RemoteSSHAuthKey()},
+					{Text: locales.RemoteSSHAuthPassword()},
+				}).AlignSelf(ui.Start)
+			})
+
+			if dlg.authMode == 0 {
+				ui.Column(c).Gap(theme.Space4).AlignItems(ui.Stretch).Children(func() {
+					ui.Text(c, locales.RemoteSSHAddHostIdentity()).FontSize(theme.FontSmall).TextColor(p.Text2)
+					ui.Row(c).Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
+						in := ui.TextInput(c.Key("add-host-identity"), &dlg.identity).Grow(1).MinWidth(0).
+							Label(locales.RemoteSSHAddHostIdentity())
+						if in.Submitted() {
+							submit()
+						}
+						IconButton{
+							Icon:     icons.FolderOpen,
+							Label:    locales.RemoteSSHAddHostBrowseIdentity(),
+							Disabled: dlg.saving || dlg.pickingKey || (w.win == nil && w.remote.pickIdentityFileFn == nil),
+						}.Build(c.Key("add-host-browse-identity")).OnClick(func() {
+							w.browseRemoteIdentityFile(dlg)
+						})
+					})
+				})
+			} else {
+				ui.Column(c).Gap(theme.Space4).AlignItems(ui.Stretch).Children(func() {
+					ui.Text(c, locales.RemoteSSHAddHostPassword()).FontSize(theme.FontSmall).TextColor(p.Text2)
+					placeholder := locales.RemoteSSHAddHostPasswordPlaceholder()
+					if dlg.hasSavedPassword && !dlg.clearPassword {
+						placeholder = locales.RemoteSSHAddHostPasswordSavedPlaceholder()
+					}
+					ui.Row(c).Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
+						in := ui.TextInput(c.Key("add-host-password"), &dlg.password).Grow(1).MinWidth(0).
+							Password().Placeholder(placeholder).Label(locales.RemoteSSHAddHostPassword())
+						if in.Changed() && dlg.password != "" {
+							dlg.clearPassword = false
+						}
+						if in.Submitted() {
+							submit()
+						}
+						if dlg.hasSavedPassword && !dlg.clearPassword {
+							IconButton{
+								Icon:     icons.Clear,
+								Label:    locales.RemoteSSHAddHostClearPassword(),
+								Disabled: dlg.saving,
+							}.Build(c.Key("add-host-clear-password")).OnClick(func() {
+								dlg.clearPassword = true
+								dlg.password = ""
+							})
+						}
+					})
+					if dlg.clearPassword {
+						ui.Text(c, locales.RemoteSSHAddHostPasswordCleared()).FontSize(theme.FontSmall).TextColor(p.Warning)
+					}
+				})
+			}
+
+			ui.Column(c).Gap(theme.Space4).AlignItems(ui.Stretch).Children(func() {
+				ui.Text(c, locales.RemoteSSHAddHostProxyJump()).FontSize(theme.FontSmall).TextColor(p.Text2)
+				in := ui.TextInput(c.Key("add-host-proxyjump"), &dlg.proxyJump).
+					Placeholder(locales.RemoteSSHAddHostProxyJumpPlaceholder()).
+					Label(locales.RemoteSSHAddHostProxyJump())
+				if in.Submitted() {
+					submit()
+				}
+			})
 
 			if dlg.errMsg != "" {
 				ui.Text(c, dlg.errMsg).FontSize(theme.FontSmall).TextColor(p.Deleted).Role(ui.RoleAlert)
@@ -356,15 +574,15 @@ func (w *Workbench) remoteAddHostDialogView(c *ui.Context, p *theme.Palette) {
 			ui.Row(c).Gap(theme.Space8).Margin(theme.Space6, 0, 0, 0).Children(func() {
 				ui.Spacer(c)
 				textButton(c.Key("add-host-cancel"), p, locales.ActionCancel(), buttonNormal).
-					OnClick(func() { w.remote.addHost = nil })
-				saveBtn := textButton(c.Key("add-host-save"), p, locales.RemoteSSHAddHostConfirm(), buttonPrimary)
+					OnClick(closeDialog)
+				saveBtn := textButton(c.Key("add-host-save"), p, confirmLabel, buttonPrimary)
 				setButtonDisabled(saveBtn, dlg.saving || strings.TrimSpace(dlg.alias) == "")
 				saveBtn.OnClick(submit)
 			})
 		})
 	})
 	if !dlg.open && w.remote.addHost == dlg {
-		w.remote.addHost = nil
+		closeDialog()
 	}
 }
 
@@ -379,6 +597,17 @@ func remoteLabeledInput(c *ui.Context, p *theme.Palette, key, label string, val 
 			onSubmit()
 		}
 	})
+}
+
+func remoteSSHHostMutationErrorText(err error) string {
+	switch {
+	case errors.Is(err, remotessh.ErrMultiPatternHost):
+		return locales.RemoteSSHHostMultiPatternUnsupported()
+	case errors.Is(err, remotessh.ErrSecretStoreUnavailable):
+		return locales.RemoteSSHHostSecretStoreUnavailable()
+	default:
+		return err.Error()
+	}
 }
 
 func (w *Workbench) submitRemoteAddHost(dlg *remoteAddHostDialog) {
@@ -398,32 +627,293 @@ func (w *Workbench) submitRemoteAddHost(dlg *remoteAddHostDialog) {
 		}
 		port = n
 	}
+
+	isPassword := dlg.authMode == 1
+	identity := ""
+	authType := settings.RemoteSSHAuthPassword
+	if !isPassword {
+		identity = strings.TrimSpace(dlg.identity)
+		authType = settings.RemoteSSHAuthKey
+	}
 	entry := remotessh.HostConfig{
 		Alias:        alias,
 		HostName:     strings.TrimSpace(dlg.address),
 		User:         strings.TrimSpace(dlg.user),
 		Port:         port,
-		IdentityFile: strings.TrimSpace(dlg.identity),
+		IdentityFile: identity,
+		ProxyJump:    strings.TrimSpace(dlg.proxyJump),
 	}
+
+	editing := dlg.editing
+	oldAlias := dlg.oldAlias
+	oldHostKey := settings.NormalizeRemoteSSHHostKey(oldAlias)
+	newHostKey := settings.NormalizeRemoteSSHHostKey(alias)
+	renamed := editing && oldHostKey != "" && oldHostKey != newHostKey
+	oldRef := dlg.oldCredentialRef
+	clearOld := !isPassword || dlg.clearPassword
+	var submittedPass []byte
+	if isPassword && dlg.password != "" {
+		submittedPass = []byte(dlg.password)
+	}
+
 	cfgPath := w.remoteSSHConfigPath()
+	if editing && dlg.oldConfigFile != "" {
+		cfgPath = dlg.oldConfigFile
+	}
+
+	userData := w.opts.UserData
+	sshSecrets := w.opts.SSHSecrets
+	credStore := &w.sshCredStore
+	needsKeychain := len(submittedPass) > 0 || (renamed && isPassword && !clearOld && oldRef != "")
+	if needsKeychain && (userData == "" || sshSecrets == nil) {
+		clear(submittedPass)
+		dlg.errMsg = locales.RemoteSSHHostSecretStoreUnavailable()
+		return
+	}
+
 	dlg.saving = true
 	dlg.errMsg = ""
-	go func() {
-		err := remotessh.AddHostConfig(cfgPath, entry)
-		w.updateLive(func() {
-			if w.remote.addHost != dlg {
-				return
+	reopenPicker := dlg.reopenPicker
+	ctx := w.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+
+	var savedAuth settings.RemoteSSHHostAuth
+	runSave := func(settingsPath string) error {
+		defer clear(submittedPass)
+		writeConfig := func() error {
+			if editing {
+				return remotessh.UpdateHostConfig(cfgPath, oldAlias, entry)
 			}
-			dlg.saving = false
-			if err != nil {
-				dlg.errMsg = locales.RemoteSSHAddHostFailed(err.Error())
-				return
+			return remotessh.AddHostConfig(cfgPath, entry)
+		}
+
+		// When no user data directory is configured, fall back to SSH config only.
+		if settingsPath == "" {
+			if err := writeConfig(); err != nil {
+				return err
 			}
-			w.remote.addHost = nil
-			w.toast(locales.RemoteSSHAddHostSaved(alias))
-			w.openRemoteHostPicker()
+			savedAuth = settings.RemoteSSHHostAuth{AuthType: authType}
+			return nil
+		}
+
+		cs, err := credStore.get(userData, sshSecrets)
+		if err != nil {
+			return err
+		}
+
+		// If renaming a password-auth host while keeping the previously saved
+		// password, load the existing secret under oldHostKey so it migrates
+		// cleanly to newHostKey.
+		effectivePass := submittedPass
+		var migrated []byte
+		if renamed && isPassword && !clearOld && len(effectivePass) == 0 && oldRef != "" {
+			loaded, loadErr := cs.Load(ctx, oldHostKey, oldRef)
+			if loadErr != nil && !errors.Is(loadErr, remotessh.ErrSecretNotFound) {
+				return loadErr
+			}
+			migrated = loaded
+			effectivePass = migrated
+		}
+		defer clear(migrated)
+
+		replaceOldRef := oldRef
+		if renamed {
+			replaceOldRef = ""
+		}
+
+		_, err = cs.ReplacePassword(ctx, newHostKey, replaceOldRef, effectivePass, clearOld && !renamed, func(newRef string) error {
+			if err := writeConfig(); err != nil {
+				return err
+			}
+			candidate := settings.RemoteSSHHostAuth{
+				AuthType:      authType,
+				CredentialRef: newRef,
+			}
+			if !isPassword {
+				candidate.CredentialRef = ""
+			}
+			if err := settings.SaveRemoteSSHHostAuth(settingsPath, newHostKey, candidate); err != nil {
+				return err
+			}
+			savedAuth = candidate
+			return nil
 		})
-	}()
+		if err != nil && !errors.Is(err, remotessh.ErrSecretCleanupFailed) {
+			return err
+		}
+
+		// Retire the old host auth metadata and secret after a rename.
+		if renamed {
+			cleanupErr := cs.DeleteWithCommit(ctx, oldHostKey, oldRef, func() error {
+				return settings.RemoveRemoteSSHHostAuth(settingsPath, oldHostKey)
+			})
+			if cleanupErr != nil {
+				if err == nil {
+					err = cleanupErr
+				} else {
+					err = errors.Join(err, cleanupErr)
+				}
+			}
+		}
+		return err
+	}
+
+	finishSave := func(err error) {
+		cleanupWarn := errors.Is(err, remotessh.ErrSecretCleanupFailed)
+		committed := err == nil || cleanupWarn
+		if committed {
+			if w.set.RemoteSSHHostAuth == nil {
+				w.set.RemoteSSHHostAuth = make(map[string]settings.RemoteSSHHostAuth)
+			}
+			if w.applied.RemoteSSHHostAuth == nil {
+				w.applied.RemoteSSHHostAuth = make(map[string]settings.RemoteSSHHostAuth)
+			}
+			if renamed && oldHostKey != "" {
+				delete(w.set.RemoteSSHHostAuth, oldHostKey)
+				delete(w.applied.RemoteSSHHostAuth, oldHostKey)
+			}
+			if newHostKey != "" {
+				w.set.RemoteSSHHostAuth[newHostKey] = savedAuth
+				w.applied.RemoteSSHHostAuth[newHostKey] = savedAuth
+			}
+			if w.remote.sessionSecrets != nil {
+				if oldAlias != "" {
+					w.remote.sessionSecrets.ClearHost(oldAlias)
+				}
+				w.remote.sessionSecrets.ClearHost(alias)
+			}
+			w.refreshRemoteSSHHosts()
+			if cleanupWarn {
+				w.toast(locales.RemoteSSHHostSecretCleanupFailed())
+			} else if editing {
+				w.toast(locales.RemoteSSHAddHostUpdated(alias))
+			} else {
+				w.toast(locales.RemoteSSHAddHostSaved(alias))
+			}
+		}
+		if w.remote.addHost != dlg {
+			return
+		}
+		dlg.saving = false
+		if !committed {
+			dlg.errMsg = locales.RemoteSSHAddHostFailed(remoteSSHHostMutationErrorText(err))
+			return
+		}
+		dlg.password = ""
+		w.remote.addHost = nil
+		if reopenPicker {
+			w.openRemoteHostPicker()
+		}
+	}
+
+	if userData == "" {
+		go func() {
+			err := runSave("")
+			w.updateLive(func() { finishSave(err) })
+		}()
+		return
+	}
+	w.enqueueSettingsWriteOp(settingsWriteOp{
+		run:  runSave,
+		done: finishSave,
+	})
+}
+
+func (w *Workbench) confirmDeleteRemoteSSHHost(host remotessh.HostConfig) {
+	if host.Alias == "" {
+		return
+	}
+	w.ask = &askRequest{
+		title:   locales.RemoteSSHHostDeleteTitle(),
+		body:    locales.RemoteSSHHostDeleteBody(host.Alias),
+		confirm: locales.RemoteSSHHostActionDelete(),
+		danger:  true,
+		open:    true,
+		do: func() {
+			w.deleteRemoteSSHHost(host)
+		},
+	}
+}
+
+func (w *Workbench) deleteRemoteSSHHost(host remotessh.HostConfig) {
+	alias := strings.TrimSpace(host.Alias)
+	if alias == "" {
+		return
+	}
+	hostKey := settings.NormalizeRemoteSSHHostKey(alias)
+	if w.remote.deletingHosts == nil {
+		w.remote.deletingHosts = make(map[string]bool)
+	}
+	if w.remote.deletingHosts[hostKey] {
+		return
+	}
+	w.remote.deletingHosts[hostKey] = true
+
+	auth, _ := w.remoteSSHHostAuthFor(alias)
+	oldRef := auth.CredentialRef
+	cfgPath := host.SourceFile
+	if cfgPath == "" {
+		cfgPath = w.remoteSSHConfigPath()
+	}
+	userData := w.opts.UserData
+	sshSecrets := w.opts.SSHSecrets
+	credStore := &w.sshCredStore
+	ctx := w.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+
+	runDelete := func(settingsPath string) error {
+		if host.SourceFile != "" || host.HostName != "" || host.User != "" || host.Port > 0 || host.IdentityFile != "" {
+			if err := remotessh.RemoveHostConfig(cfgPath, alias); err != nil && !errors.Is(err, remotessh.ErrHostNotFound) {
+				return err
+			}
+		}
+		if settingsPath == "" {
+			return nil
+		}
+		cs, err := credStore.get(userData, sshSecrets)
+		if err != nil {
+			return err
+		}
+		return cs.DeleteWithCommit(ctx, hostKey, oldRef, func() error {
+			return settings.RemoveRemoteSSHHostAuth(settingsPath, hostKey)
+		})
+	}
+
+	finishDelete := func(err error) {
+		delete(w.remote.deletingHosts, hostKey)
+		cleanupWarn := errors.Is(err, remotessh.ErrSecretCleanupFailed)
+		if err != nil && !cleanupWarn {
+			w.toast(locales.RemoteSSHHostRemoveFailed(remoteSSHHostMutationErrorText(err)))
+			return
+		}
+		delete(w.set.RemoteSSHHostAuth, hostKey)
+		delete(w.applied.RemoteSSHHostAuth, hostKey)
+		if w.remote.sessionSecrets != nil {
+			w.remote.sessionSecrets.ClearHost(alias)
+		}
+		w.refreshRemoteSSHHosts()
+		if cleanupWarn {
+			w.toast(locales.RemoteSSHHostSecretCleanupFailed())
+		} else {
+			w.toast(locales.RemoteSSHHostRemoved(alias))
+		}
+	}
+
+	if userData == "" {
+		go func() {
+			err := runDelete("")
+			w.updateLive(func() { finishDelete(err) })
+		}()
+		return
+	}
+	w.enqueueSettingsWriteOp(settingsWriteOp{
+		run:  runDelete,
+		done: finishDelete,
+	})
 }
 
 // openRemotePathPicker opens the native remote filesystem browser for choosing

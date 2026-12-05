@@ -15,14 +15,16 @@ import (
 // user confirmation or secret entry on the UI thread. Secrets are never logged
 // and input is cleared immediately upon submission or dismissal.
 type remoteAskPassModal struct {
-	open        bool
-	req         remotessh.PromptRequest
-	host        string
-	input       string
-	inputHandle ui.Handle
-	focused     bool
-	respCh      chan remotessh.PromptResponse
-	answered    bool
+	open            bool
+	req             remotessh.PromptRequest
+	host            string
+	input           string
+	rememberSession bool
+	updatePersisted bool
+	inputHandle     ui.Handle
+	focused         bool
+	respCh          chan remotessh.PromptResponse
+	answered        bool
 }
 
 func (m *remoteAskPassModal) finish(resp remotessh.PromptResponse) {
@@ -58,10 +60,12 @@ func (w *Workbench) promptRemoteAskPass(ctx context.Context, gen uint64, authori
 			prev.finish(remotessh.PromptResponse{Approved: false})
 		}
 		w.remote.askPass = &remoteAskPassModal{
-			open:   true,
-			req:    req,
-			host:   host,
-			respCh: respCh,
+			open:            true,
+			req:             req,
+			host:            host,
+			rememberSession: req.CanSaveSession,
+			updatePersisted: req.HasPersisted && req.AuthRetry && req.Kind == remotessh.PromptPassword,
+			respCh:          respCh,
 		}
 	})
 
@@ -159,12 +163,24 @@ func (w *Workbench) remoteAskPassDialogView(c *ui.Context, p *theme.Palette) {
 				return
 			}
 
+			if m.req.AuthRetry {
+				retryMsg := locales.RemoteSSHAskPassAuthRetry()
+				if m.req.HasPersisted && m.req.Kind == remotessh.PromptPassword {
+					retryMsg = locales.RemoteSSHAskPassSavedAuthRetry()
+				}
+				ui.Text(c, retryMsg).FontSize(theme.FontSmall).TextColor(p.Deleted).Role(ui.RoleAlert)
+			}
 			if m.req.RawPrompt != "" {
 				ui.Text(c, m.req.RawPrompt).FontSize(theme.FontSmall).TextColor(p.Text2)
 			}
 			submit := func() {
 				val := []byte(m.input)
-				m.finish(remotessh.PromptResponse{Approved: true, Value: val})
+				m.finish(remotessh.PromptResponse{
+					Approved:        true,
+					Value:           val,
+					RememberSession: m.req.CanSaveSession && m.rememberSession,
+					UpdatePersisted: m.req.HasPersisted && m.req.Kind == remotessh.PromptPassword && m.updatePersisted,
+				})
 				w.remote.askPass = nil
 			}
 			in := ui.TextInput(c.Key("askpass-input"), &m.input).Bind(&m.inputHandle).
@@ -178,6 +194,12 @@ func (w *Workbench) remoteAskPassDialogView(c *ui.Context, p *theme.Palette) {
 			}
 			if in.Submitted() {
 				submit()
+			}
+			if m.req.CanSaveSession {
+				remoteCheckbox(c.Key("askpass-remember"), p, locales.RemoteSSHAskPassRememberSession(), &m.rememberSession, false)
+			}
+			if m.req.HasPersisted && m.req.Kind == remotessh.PromptPassword {
+				remoteCheckbox(c.Key("askpass-update-saved"), p, locales.RemoteSSHAskPassUpdateSaved(), &m.updatePersisted, false)
 			}
 			ui.Row(c).Gap(theme.Space8).Margin(theme.Space8, 0, 0, 0).Children(func() {
 				ui.Spacer(c)
@@ -195,6 +217,32 @@ func (w *Workbench) remoteAskPassDialogView(c *ui.Context, p *theme.Palette) {
 		m.finish(remotessh.PromptResponse{Approved: false})
 		w.remote.askPass = nil
 	}
+}
+
+// remoteCheckbox renders a standard interactive checkbox matching form dialogs.
+func remoteCheckbox(c *ui.Context, p *theme.Palette, label string, value *bool, disabled bool) ui.Element {
+	box := ui.CheckboxBase(c, value).Row().Gap(theme.Space8).Height(theme.ButtonHeight).
+		AlignItems(ui.Center).AlignSelf(ui.Start).Label(label)
+	setButtonDisabled(box, disabled)
+	box.Children(func() {
+		color := p.Text
+		if disabled {
+			color = p.Text3
+		}
+		mark := ui.Box(c).Size(theme.CheckSize, theme.CheckSize).Center().Radius(theme.RadiusS).
+			Background(p.Base).Border(theme.Hairline, p.Line)
+		if box.Hovered() && !disabled {
+			mark.Background(p.Hover)
+		}
+		if *value {
+			mark.Background(p.Select).BorderColor(p.Accent)
+			mark.Children(func() {
+				ui.Icon(c, icons.Check).FontSize(theme.IconSmall).TextColor(p.AccentText)
+			})
+		}
+		ui.Text(c, label).FontSize(theme.FontUI).TextColor(color)
+	})
+	return box
 }
 
 // remoteSSHDialogsView renders all active SSH-Remote modal dialogs.

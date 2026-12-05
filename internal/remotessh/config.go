@@ -21,6 +21,20 @@ var (
 	ErrInvalidHostInput = errors.New("remotessh: invalid host input")
 	// ErrHostExists indicates a Host alias already exists in the target SSH config file.
 	ErrHostExists = errors.New("remotessh: host alias already exists")
+	// ErrHostNotFound indicates a Host alias was not found in the target SSH config file.
+	ErrHostNotFound = errors.New("remotessh: host alias not found")
+	// ErrMultiPatternHost indicates the matching Host line defines multiple patterns
+	// or wildcards and cannot be safely edited or removed automatically.
+	ErrMultiPatternHost = errors.New("remotessh: host entry uses multiple patterns")
+)
+
+// AuthType selects the preferred SSH authentication strategy for a HostTarget.
+type AuthType string
+
+const (
+	AuthAuto     AuthType = ""
+	AuthKey      AuthType = "key"
+	AuthPassword AuthType = "password"
 )
 
 // HostConfig describes a concrete SSH Host entry resolved from OpenSSH config files.
@@ -60,6 +74,7 @@ type HostTarget struct {
 	IdentityFile string
 	ProxyJump    string
 	ConfigFile   string
+	AuthType     AuthType
 }
 
 // Authority formats the target as a canonical SSH authority (e.g. "alice@10.0.0.5:2222",
@@ -812,6 +827,11 @@ func validateHostTarget(t HostTarget) error {
 	if t.ConfigFile != "" && hasControlChars(t.ConfigFile) {
 		return fmt.Errorf("%w: invalid ConfigFile", ErrInvalidHostInput)
 	}
+	switch t.AuthType {
+	case AuthAuto, AuthKey, AuthPassword:
+	default:
+		return fmt.Errorf("%w: invalid AuthType %q", ErrInvalidHostInput, t.AuthType)
+	}
 	return nil
 }
 
@@ -914,13 +934,135 @@ func AddHostConfig(configFile string, entry HostConfig) error {
 		return fmt.Errorf("remotessh: stat ssh config %s: %w", targetPath, err)
 	}
 
-	var block strings.Builder
+	block := formatHostConfigBlock(entry)
+	var out strings.Builder
+	out.Grow(len(existing) + len(block) + 2)
+	out.Write(existing)
 	if len(existing) > 0 {
 		if existing[len(existing)-1] != '\n' {
-			block.WriteByte('\n')
+			out.WriteByte('\n')
 		}
-		block.WriteByte('\n')
+		out.WriteByte('\n')
 	}
+	out.WriteString(block)
+	return writeSSHConfigAtomic(targetPath, fileMode, []byte(out.String()))
+}
+
+// UpdateHostConfig updates an existing single-alias Host block named oldAlias
+// in configFile (defaulting to ~/.ssh/config) while preserving all other blocks
+// and comments. It returns ErrHostNotFound if oldAlias is absent, ErrHostExists
+// if renaming collides with another alias in the same file, and
+// ErrMultiPatternHost if the matching Host line contains multiple patterns.
+func UpdateHostConfig(configFile, oldAlias string, entry HostConfig) error {
+	if !isConcreteHostAlias(oldAlias) || strings.HasPrefix(oldAlias, "-") || hasControlChars(oldAlias) || strings.ContainsAny(oldAlias, " \t\"") {
+		return fmt.Errorf("%w: invalid host alias %q", ErrInvalidHostInput, oldAlias)
+	}
+	if err := validateHostConfigEntry(entry); err != nil {
+		return err
+	}
+	targetPath, homeDir, err := resolveSSHConfigTargetPath(configFile)
+	if err != nil {
+		return err
+	}
+	info, err := os.Stat(targetPath)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("%w: %s", ErrHostNotFound, oldAlias)
+		}
+		return fmt.Errorf("remotessh: stat ssh config %s: %w", targetPath, err)
+	}
+	if info.IsDir() {
+		return fmt.Errorf("remotessh: ssh config %s is a directory", targetPath)
+	}
+	existing, err := os.ReadFile(targetPath)
+	if err != nil {
+		return fmt.Errorf("remotessh: read ssh config %s: %w", targetPath, err)
+	}
+	if entry.Alias != oldAlias {
+		if parsed, parseErr := ParseSSHConfigWithOptions(ConfigOptions{
+			ConfigFile: targetPath,
+			HomeDir:    homeDir,
+		}); parseErr == nil {
+			for _, h := range parsed {
+				if h.Alias == entry.Alias && canonicalPath(h.SourceFile) == canonicalPath(targetPath) {
+					return fmt.Errorf("%w: %s", ErrHostExists, entry.Alias)
+				}
+			}
+		}
+	}
+
+	lines := splitConfigLines(string(existing))
+	start, end, err := findHostConfigBlock(lines, oldAlias)
+	if err != nil {
+		return err
+	}
+
+	newLines := splitConfigLines(formatHostConfigBlock(entry))
+	updated := make([]string, 0, len(lines)-(end-start)+len(newLines))
+	updated = append(updated, lines[:start]...)
+	updated = append(updated, newLines...)
+	updated = append(updated, lines[end:]...)
+	return writeSSHConfigAtomic(targetPath, info.Mode().Perm(), []byte(strings.Join(updated, "")))
+}
+
+// RemoveHostConfig removes a single-alias Host block named alias from
+// configFile (defaulting to ~/.ssh/config) while preserving all other blocks
+// and comments.
+func RemoveHostConfig(configFile, alias string) error {
+	if !isConcreteHostAlias(alias) || strings.HasPrefix(alias, "-") || hasControlChars(alias) || strings.ContainsAny(alias, " \t\"") {
+		return fmt.Errorf("%w: invalid host alias %q", ErrInvalidHostInput, alias)
+	}
+	targetPath, _, err := resolveSSHConfigTargetPath(configFile)
+	if err != nil {
+		return err
+	}
+	info, err := os.Stat(targetPath)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("%w: %s", ErrHostNotFound, alias)
+		}
+		return fmt.Errorf("remotessh: stat ssh config %s: %w", targetPath, err)
+	}
+	if info.IsDir() {
+		return fmt.Errorf("remotessh: ssh config %s is a directory", targetPath)
+	}
+	existing, err := os.ReadFile(targetPath)
+	if err != nil {
+		return fmt.Errorf("remotessh: read ssh config %s: %w", targetPath, err)
+	}
+
+	lines := splitConfigLines(string(existing))
+	start, end, err := findHostConfigBlock(lines, alias)
+	if err != nil {
+		return err
+	}
+	// Clean up a single separating blank line beside the removed block.
+	if end < len(lines) && strings.TrimSpace(lines[end]) == "" {
+		end++
+	} else if start > 0 && strings.TrimSpace(lines[start-1]) == "" {
+		start--
+	}
+
+	updated := make([]string, 0, len(lines)-(end-start))
+	updated = append(updated, lines[:start]...)
+	updated = append(updated, lines[end:]...)
+	return writeSSHConfigAtomic(targetPath, info.Mode().Perm(), []byte(strings.Join(updated, "")))
+}
+
+func resolveSSHConfigTargetPath(configFile string) (targetPath, homeDir string, err error) {
+	homeDir, err = os.UserHomeDir()
+	if err != nil && configFile == "" {
+		return "", "", fmt.Errorf("remotessh: determine home directory: %w", err)
+	}
+	targetPath = expandTilde(configFile, homeDir)
+	if targetPath == "" {
+		targetPath = filepath.Join(homeDir, ".ssh", "config")
+	}
+	return filepath.Clean(targetPath), homeDir, nil
+}
+
+func formatHostConfigBlock(entry HostConfig) string {
+	var block strings.Builder
 	block.WriteString("Host ")
 	block.WriteString(entry.Alias)
 	block.WriteByte('\n')
@@ -949,7 +1091,79 @@ func AddHostConfig(configFile string, entry HostConfig) error {
 		block.WriteString(entry.ProxyJump)
 		block.WriteByte('\n')
 	}
+	return block.String()
+}
 
+func splitConfigLines(s string) []string {
+	if s == "" {
+		return nil
+	}
+	return strings.SplitAfter(s, "\n")
+}
+
+// findHostConfigBlock locates the line range [start, end) belonging to the
+// single-alias Host block for alias, excluding trailing blank lines and
+// leading comments that belong to the following Host/Match section.
+func findHostConfigBlock(lines []string, alias string) (start, end int, err error) {
+	start = -1
+	for i, raw := range lines {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		keyword, rest := splitSSHDirective(trimmed)
+		if strings.EqualFold(keyword, "host") {
+			patterns := splitSSHArgs(rest)
+			if start >= 0 {
+				end = trimTrailingSectionPrefix(lines, start, i)
+				return start, end, nil
+			}
+			for _, pat := range patterns {
+				if pat == alias {
+					if len(patterns) != 1 {
+						return 0, 0, fmt.Errorf("%w: %s", ErrMultiPatternHost, alias)
+					}
+					start = i
+					break
+				}
+			}
+			continue
+		}
+		if strings.EqualFold(keyword, "match") && start >= 0 {
+			end = trimTrailingSectionPrefix(lines, start, i)
+			return start, end, nil
+		}
+	}
+	if start < 0 {
+		return 0, 0, fmt.Errorf("%w: %s", ErrHostNotFound, alias)
+	}
+	end = len(lines)
+	for end > start+1 && strings.TrimSpace(lines[end-1]) == "" {
+		end--
+	}
+	return start, end, nil
+}
+
+func trimTrailingSectionPrefix(lines []string, start, nextSection int) int {
+	end := nextSection
+	// Keep comments immediately preceding the next section with that section,
+	// along with trailing blank lines separating sections.
+	for end > start+1 {
+		trimmed := strings.TrimSpace(lines[end-1])
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			end--
+			continue
+		}
+		break
+	}
+	return end
+}
+
+func writeSSHConfigAtomic(targetPath string, fileMode os.FileMode, content []byte) error {
+	dir := filepath.Dir(targetPath)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("remotessh: create ssh config directory: %w", err)
+	}
 	tmp, err := os.CreateTemp(dir, ".config-tmp-*")
 	if err != nil {
 		return fmt.Errorf("remotessh: create temp ssh config: %w", err)
@@ -966,13 +1180,9 @@ func AddHostConfig(configFile string, entry HostConfig) error {
 		_ = tmp.Close()
 		return fmt.Errorf("remotessh: chmod temp ssh config: %w", err)
 	}
-	if _, err := tmp.Write(existing); err != nil {
+	if _, err := tmp.Write(content); err != nil {
 		_ = tmp.Close()
 		return fmt.Errorf("remotessh: write temp ssh config: %w", err)
-	}
-	if _, err := io.WriteString(tmp, block.String()); err != nil {
-		_ = tmp.Close()
-		return fmt.Errorf("remotessh: append ssh config block: %w", err)
 	}
 	if err := tmp.Sync(); err != nil {
 		_ = tmp.Close()
