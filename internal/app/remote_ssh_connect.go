@@ -378,6 +378,7 @@ func (w *Workbench) attachRemoteSession(sess *remotessh.Session, authority, remo
 	}
 	w.unsubscribeRemoteSession()
 	if old := w.remote.session; old != nil && old != sess {
+		w.closeRemoteSessions()
 		go func() { _ = old.Close() }()
 	}
 	w.remote.session = sess

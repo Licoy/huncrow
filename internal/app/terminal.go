@@ -60,7 +60,37 @@ type termSession struct {
 	code           int
 	// send is typed into the terminal once it starts.
 	send []byte
-	view ui.Handle
+	// startCancel aborts in-flight startup work (shell env, proxy, remote PTY)
+	// if the session closes before its terminal attaches.
+	startCancel context.CancelFunc
+	view        ui.Handle
+}
+
+func (s *termSession) cancelStart() {
+	if s.startCancel != nil {
+		s.startCancel()
+		s.startCancel = nil
+	}
+}
+
+func (s *termSession) closeHandle(syncClose bool) {
+	s.closed = true
+	s.cancelStart()
+	term, pty := s.term, s.remotePTY
+	s.term, s.remotePTY = nil, nil
+	if term != nil {
+		if syncClose {
+			_ = term.Close()
+		} else {
+			go func() { _ = term.Close() }()
+		}
+	} else if pty != nil {
+		if syncClose {
+			_ = pty.Close()
+		} else {
+			go func() { _ = pty.Close() }()
+		}
+	}
 }
 
 // label is the session's capsule's text: the user's name, else the
@@ -210,7 +240,13 @@ func (w *Workbench) newTerminalCommand(dir, title string, command, env []string)
 	customEnv := slices.Clone(env)
 	inherited := w.processEnv()
 	goos := w.goos
-	ctx, proxy := w.ctx, w.opts.Proxy
+	windowCtx := w.ctx
+	if windowCtx == nil {
+		windowCtx = context.Background()
+	}
+	startCtx, cancelStart := context.WithCancel(windowCtx)
+	s.startCancel = cancelStart
+	proxy := w.opts.Proxy
 	initTheme := w.terminalTheme(w.currentPalette())
 	o := terminal.Options{
 		Dir:              dir,
@@ -222,28 +258,36 @@ func (w *Workbench) newTerminalCommand(dir, title string, command, env []string)
 		OpenLink:         func(link string) bool { return w.openTerminalLink(s, link) },
 		MinimumContrast:  theme.TerminalMinContrast,
 		Padding:          terminal.Padding{X: theme.TerminalPadX, Y: theme.TerminalPadY},
-		OnTitle:          func(title string) { w.update(func() { s.title = title }) },
-		OnExit:           func(code int) { w.update(func() { w.termExited(s, code) }) },
-		OnKey:            func(mods ui.Modifiers, key ui.Key) bool { return w.termKey(s, mods, key) },
+		OnTitle: func(title string) {
+			w.updateLive(func() {
+				if !s.closed {
+					s.title = title
+				}
+			})
+		},
+		OnExit: func(code int) { w.updateLive(func() { w.termExited(s, code) }) },
+		OnKey:  func(mods ui.Modifiers, key ui.Key) bool { return w.termKey(s, mods, key) },
 	}
 	go func() {
+		defer cancelStart()
 		if len(customEnv) == 0 {
-			customEnv, _ = shellenv.Resolve(context.Background(), shellEnvTimeout)
+			customEnv, _ = shellenv.Resolve(startCtx, shellEnvTimeout)
 			if len(customEnv) == 0 {
 				customEnv = inherited
 			}
 		}
 		o.Command = cmd
-		effective, err := terminalProxyEnvironment(ctx, terminalProxySnapshot(proxy), customEnv)
+		effective, err := terminalProxyEnvironment(startCtx, terminalProxySnapshot(proxy), customEnv)
 		var term *terminal.Terminal
 		if err == nil {
 			o.Env = blankInherited(effective, inherited, goos)
 			term, err = terminal.New(o)
 		}
 		w.update(func() {
+			s.startCancel = nil
 			if s.closed {
 				if term != nil {
-					go term.Close()
+					go func() { _ = term.Close() }()
 				}
 				w.dropSession(s)
 				return
@@ -441,7 +485,13 @@ func (w *Workbench) startTerminal(s *termSession, check func() error) {
 	}
 	proxy := w.opts.Proxy
 	base := w.gitEnv.env
-	ctx, ws, trust := w.ctx, w.ws, w.trust.ctx
+	windowCtx := w.ctx
+	if windowCtx == nil {
+		windowCtx = context.Background()
+	}
+	startCtx, cancelStart := context.WithCancel(windowCtx)
+	s.startCancel = cancelStart
+	ws, trust := w.ws, w.trust.ctx
 	var root string
 	if ws != nil {
 		root = ws.Root()
@@ -460,13 +510,20 @@ func (w *Workbench) startTerminal(s *termSession, check func() error) {
 		OpenLink:         func(link string) bool { return w.openTerminalLink(s, link) },
 		MinimumContrast:  theme.TerminalMinContrast,
 		Padding:          terminal.Padding{X: theme.TerminalPadX, Y: theme.TerminalPadY},
-		OnTitle:          func(title string) { w.update(func() { s.title = title }) },
-		OnExit:           func(code int) { w.update(func() { w.termExited(s, code) }) },
-		OnKey:            func(mods ui.Modifiers, key ui.Key) bool { return w.termKey(s, mods, key) },
+		OnTitle: func(title string) {
+			w.updateLive(func() {
+				if !s.closed {
+					s.title = title
+				}
+			})
+		},
+		OnExit: func(code int) { w.updateLive(func() { w.termExited(s, code) }) },
+		OnKey:  func(mods ui.Modifiers, key ui.Key) bool { return w.termKey(s, mods, key) },
 	}
 	go func() {
+		defer cancelStart()
 		if len(base) == 0 {
-			base, _ = shellenv.Resolve(context.Background(), shellEnvTimeout)
+			base, _ = shellenv.Resolve(startCtx, shellEnvTimeout)
 			if len(base) == 0 {
 				base = env.inherited
 			}
@@ -476,6 +533,7 @@ func (w *Workbench) startTerminal(s *termSession, check func() error) {
 		if check != nil {
 			if err := check(); err != nil {
 				w.update(func() {
+					s.startCancel = nil
 					if !s.closed {
 						w.dropSession(s)
 						w.logf(outputApp, true, locales.TerminalStartFailed(err.Error()))
@@ -492,7 +550,7 @@ func (w *Workbench) startTerminal(s *termSession, check func() error) {
 		}
 		o.Dir = workDir
 		env.proxy, env.project = terminalProxySnapshot(proxy), workspaceEnv
-		launch, err := env.prepare(ctx, shell, base)
+		launch, err := env.prepare(startCtx, shell, base)
 		var term *terminal.Terminal
 		if err == nil {
 			o.Env, o.Command = launch.env, launch.command
@@ -507,26 +565,27 @@ func (w *Workbench) startTerminal(s *termSession, check func() error) {
 				}
 			}
 			if launch.cleanup != nil {
-				stopWindow = context.AfterFunc(ctx, closePending)
+				stopWindow = context.AfterFunc(windowCtx, closePending)
 			}
 			if len(workspaceEnv) > 0 {
 				stopTrust = context.AfterFunc(trust, closePending)
 			}
 		}
 		w.update(func() {
+			s.startCancel = nil
 			if stopWindow != nil {
 				stopWindow()
 			}
 			if stopTrust != nil {
 				stopTrust()
 			}
-			if !w.shutDown && ws == w.ws {
+			if !w.shutDown && !s.closed && ws == w.ws {
 				w.reportTerminalWorkspaceEnv(root, ignored, readErr)
 			}
 			if s.closed || len(workspaceEnv) > 0 && trust.Err() != nil &&
 				(err == nil || !env.proxy.Config.Terminal && errors.Is(err, context.Canceled)) {
 				if term != nil {
-					go term.Close()
+					go func() { _ = term.Close() }()
 				}
 				w.dropSession(s)
 				return
@@ -617,7 +676,12 @@ func (w *Workbench) startRemoteTerminal(s *termSession, check func() error) {
 	if version == "" {
 		version = mygo.App.Version()
 	}
-	ctx := w.ctx
+	windowCtx := w.ctx
+	if windowCtx == nil {
+		windowCtx = context.Background()
+	}
+	startCtx, cancelStart := context.WithCancel(windowCtx)
+	s.startCancel = cancelStart
 	initTheme := w.terminalTheme(w.currentPalette())
 	newTerm := w.term.newRemoteTermFn
 	if newTerm == nil {
@@ -632,18 +696,25 @@ func (w *Workbench) startRemoteTerminal(s *termSession, check func() error) {
 		OpenLink:         func(link string) bool { return w.openTerminalLink(s, link) },
 		MinimumContrast:  theme.TerminalMinContrast,
 		Padding:          terminal.Padding{X: theme.TerminalPadX, Y: theme.TerminalPadY},
-		OnTitle:          func(title string) { w.update(func() { s.title = title }) },
-		OnExit:           func(code int) { w.update(func() { w.termExited(s, code) }) },
-		OnKey:            func(mods ui.Modifiers, key ui.Key) bool { return w.termKey(s, mods, key) },
+		OnTitle: func(title string) {
+			w.updateLive(func() {
+				if !s.closed {
+					s.title = title
+				}
+			})
+		},
+		OnExit: func(code int) { w.updateLive(func() { w.termExited(s, code) }) },
+		OnKey:  func(mods ui.Modifiers, key ui.Key) bool { return w.termKey(s, mods, key) },
 	}
 	go func() {
+		defer cancelStart()
 		var wsEnv map[string]string
 		var envIgnored bool
 		var envReadErr error
 		wsRoot := ""
 		if ws != nil && ws.IsRemote() {
 			wsRoot = ws.Root()
-			wsEnv, envIgnored, envReadErr = readRemoteTerminalWorkspaceEnv(ctx, ws, remoteOS, trusted)
+			wsEnv, envIgnored, envReadErr = readRemoteTerminalWorkspaceEnv(startCtx, ws, remoteOS, trusted)
 			if check == nil && len(wsEnv) > 0 && guard() != nil {
 				wsEnv, envIgnored = nil, true
 			}
@@ -655,7 +726,7 @@ func (w *Workbench) startRemoteTerminal(s *termSession, check func() error) {
 			}
 			maps.Copy(ptyEnv, wsEnv)
 		}
-		ptyConn, err := sess.OpenPTY(ctx, remotessh.PTYOptions{
+		ptyConn, err := sess.OpenPTY(startCtx, remotessh.PTYOptions{
 			WorkspaceID: wsHandleID,
 			Dir:         dir,
 			Env:         ptyEnv,
@@ -674,12 +745,13 @@ func (w *Workbench) startRemoteTerminal(s *termSession, check func() error) {
 			}
 		}
 		w.update(func() {
-			if wsRoot != "" {
+			s.startCancel = nil
+			if !w.shutDown && !s.closed && ws == w.ws && wsRoot != "" {
 				w.reportTerminalWorkspaceEnv(wsRoot, envIgnored, envReadErr)
 			}
 			if s.closed {
 				if term != nil {
-					go term.Close()
+					go func() { _ = term.Close() }()
 				} else if ptyConn != nil {
 					go func() { _ = ptyConn.Close() }()
 				}
@@ -1037,12 +1109,7 @@ func (w *Workbench) closeSession(id int) {
 	if s == nil {
 		return
 	}
-	if s.term != nil {
-		go s.term.Close()
-	} else if s.remotePTY != nil {
-		pty := s.remotePTY
-		go func() { _ = pty.Close() }()
-	}
+	s.closeHandle(false)
 	w.dropSession(s)
 }
 
@@ -1078,20 +1145,39 @@ func (w *Workbench) dropSession(s *termSession) {
 		t.focus = true
 	} else {
 		t.focus = false
+		w.termHasFocus = false
 	}
 }
 
-// closeAllSessions ends every session, as the window closes.
+// closeAllSessions ends every session synchronously, as the window closes.
 func (w *Workbench) closeAllSessions() {
 	for _, s := range slices.Clone(w.term.sessions) {
-		s.closed = true
-		if s.term != nil {
-			_ = s.term.Close()
-		} else if s.remotePTY != nil {
-			_ = s.remotePTY.Close()
-		}
+		s.closeHandle(true)
 	}
-	w.term.sessions, w.term.active, w.term.rename = nil, 0, nil
+	w.term.sessions, w.term.active, w.term.focus, w.term.rename = nil, 0, false, nil
+	w.termHasFocus = false
+}
+
+// resetTerminalsOnWorkspaceChange closes every open terminal session
+// asynchronously and resets terminal session state when switching to a
+// different workspace or closing the current workspace.
+func (w *Workbench) resetTerminalsOnWorkspaceChange() {
+	for _, s := range slices.Clone(w.term.sessions) {
+		s.closeHandle(false)
+	}
+	w.term.sessions, w.term.active, w.term.focus, w.term.rename = nil, 0, false, nil
+	w.termHasFocus = false
+}
+
+// maybeAutoStartTerminal starts a clean default terminal in the active
+// workspace root when the terminal panel is visible, empty, and the workspace
+// is trusted.
+func (w *Workbench) maybeAutoStartTerminal() {
+	if w.ws == nil || !w.bottomOpen || w.section != sectionTerminal || len(w.term.sessions) > 0 || w.trust.ctx == nil {
+		return
+	}
+	w.newTerminalSession(w.ws.Root(), true)
+	w.term.focus = false
 }
 
 // clearSession clears session id's screen.

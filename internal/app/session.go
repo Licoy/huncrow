@@ -430,10 +430,7 @@ func (w *Workbench) restoreSession(st session.State) {
 	w.splitOpen = st.Split
 	w.reconcileGroups()
 
-	if w.bottomOpen && w.section == sectionTerminal && len(w.term.sessions) == 0 && w.trust.ctx != nil {
-		w.newTerminalSession(root, true)
-		w.term.focus = false
-	}
+	w.maybeAutoStartTerminal()
 }
 
 func (w *Workbench) noteWorkspaceOpened(root string) {
@@ -575,6 +572,10 @@ func (w *Workbench) finishCloseFolder() {
 	w.wsGen++
 	w.closeDrafts()
 	w.closeWorkspace()
+	w.resetTerminalsOnWorkspaceChange()
+	if w.section == sectionTerminal {
+		w.bottomOpen = false
+	}
 	w.tree.forgetAll()
 	w.nav = navHistory{}
 	w.recent = nil

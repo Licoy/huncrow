@@ -224,6 +224,7 @@ func (w *Workbench) saveWorkspaceTrust(id gitx.WorkspaceIdentity) {
 			} else if isRemote && w.settingsTabVisible() {
 				w.detectAIAgents()
 			}
+			w.maybeAutoStartTerminal()
 		})
 	}()
 }
@@ -267,7 +268,7 @@ func (w *Workbench) revokeWorkspaceTrust() {
 	w.closeAllRepos()
 	for _, term := range slices.Clone(w.term.sessions) {
 		if term.autoRoot == ws.Root() || term.autoRoot == wsID {
-			w.dropSession(term)
+			w.closeSession(term.id)
 		}
 	}
 	w.dropResults()

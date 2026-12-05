@@ -14,6 +14,7 @@ import (
 	"github.com/Licoy/huncrow/internal/remotessh"
 	"github.com/Licoy/huncrow/internal/remoteuri"
 	"github.com/Licoy/huncrow/internal/session"
+	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -268,6 +269,8 @@ func (w *Workbench) cancelFolderLoad(wait bool) {
 }
 
 func (w *Workbench) activateFolder(folder loadedFolder) {
+	keepTerminalOpen := !folder.same && w.bottomOpen && w.section == sectionTerminal
+	prevBottomHeight := w.bottomHeight
 	w.wsGen++
 	if !folder.ws.IsRemote() {
 		if w.remote.session != nil || w.remote.authority != "" {
@@ -291,6 +294,7 @@ func (w *Workbench) activateFolder(folder loadedFolder) {
 		w.resetRemoteAIRuntime()
 	}
 	if !folder.same {
+		w.resetTerminalsOnWorkspaceChange()
 		w.closeDrafts()
 		w.tree.forgetAll()
 		w.nav = navHistory{}
@@ -313,6 +317,15 @@ func (w *Workbench) activateFolder(folder loadedFolder) {
 		w.logf(outputApp, true, locales.WorkspaceTrustFailed(folder.trustErr.Error()))
 	}
 	w.setWorkspace(folder.ws, w.wsGen, folder.state, folder.same)
+	if keepTerminalOpen && !hasSavedSession(folder.state) {
+		w.bottomOpen = true
+		if prevBottomHeight >= theme.BottomPanelMin {
+			w.bottomHeight = prevBottomHeight
+		}
+		w.section = sectionTerminal
+		w.maybeAutoStartTerminal()
+		w.lastSession = w.sessionState()
+	}
 	if folder.drafts.owner != nil {
 		w.installDrafts(folder.drafts, false)
 	}
