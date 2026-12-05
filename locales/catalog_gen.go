@@ -39343,3 +39343,215 @@ func RemoteSSHAutoReconnectCancel() string { return In(i18n.Locale()).RemoteSSHA
 func (msgs Messages) RemoteSSHAutoReconnectCancel() string {
 	return Catalog.Format(msgs.locale, "remoteSSHAutoReconnectCancel", nil)
 }
+
+// DoubleShiftTitle says "Double-Shift"
+// in the language the app shows.
+//
+// Section title for configuring the Double-Shift shortcut in Keyboard
+// Shortcuts settings.
+func DoubleShiftTitle() string { return In(i18n.Locale()).DoubleShiftTitle() }
+
+// DoubleShiftTitle says "Double-Shift"
+// in the language of msgs.
+//
+// Section title for configuring the Double-Shift shortcut in Keyboard
+// Shortcuts settings.
+func (msgs Messages) DoubleShiftTitle() string {
+	return Catalog.Format(msgs.locale, "doubleShiftTitle", nil)
+}
+
+// DoubleShiftHint says "Action triggered by pressing Shift twice. Changes are saved to keybindings.json."
+// in the language the app shows.
+//
+// Description of the Double-Shift shortcut setting explaining that changes
+// sync with keybindings.json.
+func DoubleShiftHint() string { return In(i18n.Locale()).DoubleShiftHint() }
+
+// DoubleShiftHint says "Action triggered by pressing Shift twice. Changes are saved to keybindings.json."
+// in the language of msgs.
+//
+// Description of the Double-Shift shortcut setting explaining that changes
+// sync with keybindings.json.
+func (msgs Messages) DoubleShiftHint() string {
+	return Catalog.Format(msgs.locale, "doubleShiftHint", nil)
+}
+
+// DoubleShiftScopedHint says "{count, plural, one {# custom rule in keybindings.json; changing here replaces it with a global binding.} other {# cu…"
+// in the language the app shows.
+//
+// Warning note shown when keybindings.json defines scoped or multiple
+// Double-Shift rules.
+func DoubleShiftScopedHint(count int) string { return In(i18n.Locale()).DoubleShiftScopedHint(count) }
+
+// DoubleShiftScopedHint says "{count, plural, one {# custom rule in keybindings.json; changing here replaces it with a global binding.} other {# cu…"
+// in the language of msgs.
+//
+// Warning note shown when keybindings.json defines scoped or multiple
+// Double-Shift rules.
+func (msgs Messages) DoubleShiftScopedHint(count int) string {
+	return Catalog.Format(msgs.locale, "doubleShiftScopedHint", map[string]any{"count": count})
+}
+
+// DoubleShiftToggleLabel says "Enable Double-Shift shortcut"
+// in the language the app shows.
+//
+// Accessible label for the switch that enables or disables the Double-Shift
+// shortcut.
+func DoubleShiftToggleLabel() string { return In(i18n.Locale()).DoubleShiftToggleLabel() }
+
+// DoubleShiftToggleLabel says "Enable Double-Shift shortcut"
+// in the language of msgs.
+//
+// Accessible label for the switch that enables or disables the Double-Shift
+// shortcut.
+func (msgs Messages) DoubleShiftToggleLabel() string {
+	return Catalog.Format(msgs.locale, "doubleShiftToggleLabel", nil)
+}
+
+// DoubleShiftActionLabel says "Double-Shift action"
+// in the language the app shows.
+//
+// Accessible label for the dropdown selecting the action triggered by
+// Double-Shift.
+func DoubleShiftActionLabel() string { return In(i18n.Locale()).DoubleShiftActionLabel() }
+
+// DoubleShiftActionLabel says "Double-Shift action"
+// in the language of msgs.
+//
+// Accessible label for the dropdown selecting the action triggered by
+// Double-Shift.
+func (msgs Messages) DoubleShiftActionLabel() string {
+	return Catalog.Format(msgs.locale, "doubleShiftActionLabel", nil)
+}
+
+// DoubleShiftDisabled says "Disabled"
+// in the language the app shows.
+//
+// Trigger button text shown in the Double-Shift action picker when
+// Double-Shift is disabled.
+func DoubleShiftDisabled() string { return In(i18n.Locale()).DoubleShiftDisabled() }
+
+// DoubleShiftDisabled says "Disabled"
+// in the language of msgs.
+//
+// Trigger button text shown in the Double-Shift action picker when
+// Double-Shift is disabled.
+func (msgs Messages) DoubleShiftDisabled() string {
+	return Catalog.Format(msgs.locale, "doubleShiftDisabled", nil)
+}
+
+// DoubleShiftCustomRules says "{count, plural, one {Custom rule (#)} other {Custom rules (#)}}"
+// in the language the app shows.
+//
+// Trigger button text shown when multiple Double-Shift bindings are active
+// in keybindings.json.
+func DoubleShiftCustomRules(count int) string { return In(i18n.Locale()).DoubleShiftCustomRules(count) }
+
+// DoubleShiftCustomRules says "{count, plural, one {Custom rule (#)} other {Custom rules (#)}}"
+// in the language of msgs.
+//
+// Trigger button text shown when multiple Double-Shift bindings are active
+// in keybindings.json.
+func (msgs Messages) DoubleShiftCustomRules(count int) string {
+	return Catalog.Format(msgs.locale, "doubleShiftCustomRules", map[string]any{"count": count})
+}
+
+// DoubleShiftScopedAction says "{action} ({when})"
+// in the language the app shows.
+//
+// Display format for a single Double-Shift binding that has a when
+// condition.
+func DoubleShiftScopedAction(action string, when string) string {
+	return In(i18n.Locale()).DoubleShiftScopedAction(action, when)
+}
+
+// DoubleShiftScopedAction says "{action} ({when})"
+// in the language of msgs.
+//
+// Display format for a single Double-Shift binding that has a when
+// condition.
+func (msgs Messages) DoubleShiftScopedAction(action string, when string) string {
+	return Catalog.Format(msgs.locale, "doubleShiftScopedAction", map[string]any{"action": action, "when": when})
+}
+
+// DoubleShiftSearchPlaceholder says "Search actions…"
+// in the language the app shows.
+//
+// Placeholder text for the search input inside the Double-Shift action
+// picker menu.
+func DoubleShiftSearchPlaceholder() string { return In(i18n.Locale()).DoubleShiftSearchPlaceholder() }
+
+// DoubleShiftSearchPlaceholder says "Search actions…"
+// in the language of msgs.
+//
+// Placeholder text for the search input inside the Double-Shift action
+// picker menu.
+func (msgs Messages) DoubleShiftSearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "doubleShiftSearchPlaceholder", nil)
+}
+
+// DoubleShiftGroupSuggested says "Suggested"
+// in the language the app shows.
+//
+// Section header for commonly used actions in the Double-Shift action
+// picker.
+func DoubleShiftGroupSuggested() string { return In(i18n.Locale()).DoubleShiftGroupSuggested() }
+
+// DoubleShiftGroupSuggested says "Suggested"
+// in the language of msgs.
+//
+// Section header for commonly used actions in the Double-Shift action
+// picker.
+func (msgs Messages) DoubleShiftGroupSuggested() string {
+	return Catalog.Format(msgs.locale, "doubleShiftGroupSuggested", nil)
+}
+
+// DoubleShiftGroupAll says "All actions"
+// in the language the app shows.
+//
+// Section header for all remaining actions in the Double-Shift action
+// picker.
+func DoubleShiftGroupAll() string { return In(i18n.Locale()).DoubleShiftGroupAll() }
+
+// DoubleShiftGroupAll says "All actions"
+// in the language of msgs.
+//
+// Section header for all remaining actions in the Double-Shift action
+// picker.
+func (msgs Messages) DoubleShiftGroupAll() string {
+	return Catalog.Format(msgs.locale, "doubleShiftGroupAll", nil)
+}
+
+// DoubleShiftReset says "Reset Double-Shift to default"
+// in the language the app shows.
+//
+// Tooltip and accessible label for the button that resets Double-Shift to
+// the preset default.
+func DoubleShiftReset() string { return In(i18n.Locale()).DoubleShiftReset() }
+
+// DoubleShiftReset says "Reset Double-Shift to default"
+// in the language of msgs.
+//
+// Tooltip and accessible label for the button that resets Double-Shift to
+// the preset default.
+func (msgs Messages) DoubleShiftReset() string {
+	return Catalog.Format(msgs.locale, "doubleShiftReset", nil)
+}
+
+// DoubleShiftSaveFailed says "Failed to update Double-Shift shortcut: {error}"
+// in the language the app shows.
+//
+// Error toast shown when saving Double-Shift changes to keybindings.json
+// fails.
+func DoubleShiftSaveFailed(error string) string {
+	return In(i18n.Locale()).DoubleShiftSaveFailed(error)
+}
+
+// DoubleShiftSaveFailed says "Failed to update Double-Shift shortcut: {error}"
+// in the language of msgs.
+//
+// Error toast shown when saving Double-Shift changes to keybindings.json
+// fails.
+func (msgs Messages) DoubleShiftSaveFailed(error string) string {
+	return Catalog.Format(msgs.locale, "doubleShiftSaveFailed", map[string]any{"error": error})
+}

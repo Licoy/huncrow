@@ -118,10 +118,11 @@ func (k *Keymap) Resolve(c Chord, ctx Context) (action string, pending bool) {
 	return "", pending
 }
 
-// PassToApp reports whether a single key is bound to any action allowed while
-// the terminal is focused. When conditions are evaluated separately by Resolve.
+// PassToApp reports whether a single key or Double-Shift chord is bound to any
+// action allowed while the terminal is focused. When conditions are evaluated
+// separately by Resolve.
 func (k *Keymap) PassToApp(c Chord) bool {
-	if len(c) != 1 {
+	if len(c) != 1 && !IsDoubleShift(c) {
 		return false
 	}
 	for _, entry := range k.bindings {
@@ -142,6 +143,18 @@ func (k *Keymap) KeysFor(action string) []Chord {
 		}
 	}
 	return keys
+}
+
+// DoubleShiftBindings returns a copy of active bindings triggered by
+// Double-Shift, in merge order.
+func (k *Keymap) DoubleShiftBindings() []Binding {
+	var bindings []Binding
+	for _, entry := range k.bindings {
+		if IsDoubleShift(entry.chord) {
+			bindings = append(bindings, entry.binding)
+		}
+	}
+	return bindings
 }
 
 // Bindings returns a copy of active bindings in merge order.

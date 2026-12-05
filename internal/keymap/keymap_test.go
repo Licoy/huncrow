@@ -259,6 +259,7 @@ func TestPassToAppUsesActiveBindings(t *testing.T) {
 	}{
 		{"ctrl+p", false}, {"ctrl+shift+e", false}, {"alt+b", true}, {"ctrl+b", true},
 		{"ctrl+k", false}, {"ctrl+k alt+o", false}, {"ctrl+,", true}, {"ctrl ctrl+up", false},
+		{"shift shift", true},
 	} {
 		if got := keymap.PassToApp(mustParse(t, tt.keys, "linux")); got != tt.want {
 			t.Errorf("PassToApp(%q) = %t, want %t", tt.keys, got, tt.want)
@@ -266,6 +267,14 @@ func TestPassToAppUsesActiveBindings(t *testing.T) {
 	}
 	if keymap.PassToApp(Chord{{Mods: Ctrl}}) {
 		t.Error("PassToApp(Ctrl tap) = true, want false")
+	}
+	rebound := New("linux", Defaults("linux"), []Binding{{"editor.find", DoubleShiftKeys, ""}})
+	if rebound.PassToApp(DoubleShiftChord()) {
+		t.Error("PassToApp(shift shift -> editor.find) = true, want false")
+	}
+	disabled := New("linux", Defaults("linux"), []Binding{{"-omnibar.files", DoubleShiftKeys, ""}})
+	if disabled.PassToApp(DoubleShiftChord()) {
+		t.Error("PassToApp(disabled shift shift) = true, want false")
 	}
 }
 

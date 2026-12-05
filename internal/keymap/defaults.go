@@ -1,5 +1,7 @@
 package keymap
 
+import "strings"
+
 // Binding maps a shortcut to an action, optionally limited by a context expression.
 type Binding struct {
 	Action string
@@ -38,7 +40,7 @@ var actionDefaults = [...]struct {
 	when              string
 	passToApp         bool
 }{
-	{"omnibar.files", platformKeys{{"mod+p"}, {"ctrl+p"}}, platformKeys{{"mod+shift+o"}, {"ctrl+shift+n"}}, "", true},
+	{"omnibar.files", platformKeys{{"mod+p", DoubleShiftKeys}, {"ctrl+p", DoubleShiftKeys}}, platformKeys{{"mod+shift+o", DoubleShiftKeys}, {"ctrl+shift+n", DoubleShiftKeys}}, "", true},
 	{"omnibar.commands", platformKeys{{"mod+shift+p"}, {"ctrl+shift+p"}}, platformKeys{{"mod+shift+a"}, {"ctrl+shift+a"}}, "", true},
 	{"omnibar.symbols", platformKeys{{"mod+shift+o"}, {"ctrl+shift+o"}}, platformKeys{{"mod+f12"}, {"ctrl+f12"}}, "", false},
 	{"omnibar.line", platformKeys{{"ctrl+g"}, {"ctrl+g"}}, platformKeys{{"mod+l"}, {"ctrl+g"}}, "", false},
@@ -257,6 +259,21 @@ func Actions() []string {
 		actions = append(actions, action.name)
 	}
 	return actions
+}
+
+// DefaultDoubleShiftAction returns the preset's default unconditional Double-Shift
+// action for goos, or "" if the preset does not bind Double-Shift globally.
+func DefaultDoubleShiftAction(preset Preset, goos string) string {
+	var action string
+	for _, binding := range PresetDefaults(preset, goos) {
+		if strings.TrimSpace(binding.When) != "" {
+			continue
+		}
+		if chord, err := Parse(binding.Keys, goos); err == nil && IsDoubleShift(chord) {
+			action = binding.Action
+		}
+	}
+	return action
 }
 
 func actionProperties(name string) (known, passToApp bool) {

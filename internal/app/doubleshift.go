@@ -8,9 +8,9 @@ import (
 	"github.com/Licoy/huncrow/internal/keymap"
 )
 
-// doubleShiftState tracks consecutive clean Shift taps to open quick file
-// search using keymap.DoubleShift, plus the last observed modifiers for
-// unfocused-root fallback.
+// doubleShiftState tracks consecutive clean Shift taps to trigger the action
+// bound to "shift shift" in the active keymap, plus the last observed
+// modifiers for unfocused-root fallback.
 type doubleShiftState struct {
 	tracker  keymap.DoubleShift
 	lastMods ui.Modifiers
@@ -68,6 +68,57 @@ func (w *Workbench) hasModalOrOverlay() bool {
 		w.mdWidthPop[1].open
 }
 
+func (w *Workbench) editorFocused(c *ui.Context) bool {
+	if c == nil || w.hasModalOrOverlay() {
+		return false
+	}
+	for gi := range w.editorHandles {
+		if t := w.activeTabIn(gi); t != nil && t.st != nil && t.editorHandle.Focused(c) {
+			return true
+		}
+	}
+	return false
+}
+
+func (w *Workbench) doubleShiftContext(c *ui.Context) keymap.Context {
+	t := w.activeTab()
+	inTerminal := w.termHasFocus && !w.omni.open
+	inEditor := !inTerminal && w.editorFocused(c)
+	gitLog := w.gitLogFocused(c)
+	return keymap.Context{
+		"editorFocus":      inEditor,
+		treeFocus:          w.treeFocused(c),
+		commitFocus:        w.commitBoxFocused(c),
+		gitChangesFocus:    w.gitChangesFocused(c),
+		"gitLogFocus":      gitLog,
+		"gitLogTableFocus": gitLog && c != nil && w.git.log.table.FocusWithin(c),
+		mergeFocus:         t != nil && t.merge != nil && !w.omni.open,
+		diffFocus:          !inEditor && !inTerminal && w.hasDiffFocus(c),
+		aiInputFocus:       w.aiInputFocused(c),
+		terminalFocus:      inTerminal,
+	}
+}
+
+func (w *Workbench) triggerDoubleShift(c *ui.Context) {
+	if w.keys == nil || w.hasModalDialog() || w.omni.open {
+		return
+	}
+	chord := keymap.DoubleShiftChord()
+	if w.termHasFocus && !w.keys.PassToApp(chord) {
+		return
+	}
+	action, _ := w.keys.Resolve(chord, w.doubleShiftContext(c))
+	if action == "" {
+		return
+	}
+	w.pending = nil
+	w.run(action)
+}
+
+func (w *Workbench) hasDoubleShiftBinding() bool {
+	return w.keys != nil && len(w.keys.DoubleShiftBindings()) > 0
+}
+
 // observeWindowInput sees events before dispatch to track shortcut text, clean
 // double-Shift taps, and go-to-definition feedback.
 func (w *Workbench) observeWindowInput(c *ui.Context, ev ui.InputEvent) {
@@ -87,7 +138,7 @@ func (w *Workbench) observeWindowInput(c *ui.Context, ev ui.InputEvent) {
 			w.lsp.def.dismissResult()
 		}
 	}
-	if w.hasModalDialog() || w.omni.open {
+	if w.hasModalDialog() || w.omni.open || !w.hasDoubleShiftBinding() {
 		w.doubleShift.cancel()
 		w.doubleShift.lastMods = ev.Mods
 		return
@@ -104,7 +155,7 @@ func (w *Workbench) observeWindowInput(c *ui.Context, ev ui.InputEvent) {
 		w.doubleShift.lastMods = ev.Mods
 		if isShiftCode(ev.Code) {
 			if w.doubleShift.shiftUp(ev.Time, ev.Mods&^ui.Shift != 0) {
-				w.openOmni("")
+				w.triggerDoubleShift(c)
 			}
 		}
 	case ui.InputText, ui.InputCompose, ui.InputPointerDown:
@@ -118,7 +169,7 @@ func (w *Workbench) observeWindowInput(c *ui.Context, ev ui.InputEvent) {
 // method only keeps lastMods synchronized so there is zero double-counting.
 func (w *Workbench) syncDoubleShiftMods(c *ui.Context) {
 	mods := c.Modifiers()
-	if w.hasModalOrOverlay() {
+	if w.hasModalOrOverlay() || !w.hasDoubleShiftBinding() {
 		w.doubleShift.cancel()
 		w.doubleShift.lastMods = mods
 		return
@@ -143,7 +194,7 @@ func (w *Workbench) syncDoubleShiftMods(c *ui.Context) {
 		w.doubleShift.shiftDown(now, false, false)
 	case prevShift && !curShift:
 		if w.doubleShift.shiftUp(now, false) {
-			w.openOmni("")
+			w.triggerDoubleShift(c)
 		}
 	}
 }

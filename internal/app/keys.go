@@ -33,6 +33,7 @@ func (w *Workbench) rebuildKeymap() {
 		w.keys, w.keyIdx = keys, indexKeys(keys, goos)
 		w.pending = nil
 		w.modifierChord, w.modifierChordTab = modifierChordState{}, nil
+		w.doubleShift.cancel()
 		if invalid {
 			w.toast(locales.KeybindingsInvalid())
 		}

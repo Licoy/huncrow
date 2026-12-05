@@ -58,8 +58,22 @@ var namedKeys = [...]struct {
 	{"insert", "Insert", "Insert"},
 }
 
+// DoubleShiftKeys is the canonical configuration syntax for tapping Shift twice.
+const DoubleShiftKeys = "shift shift"
+
+// DoubleShiftChord returns a fresh chord representing two consecutive Shift taps.
+func DoubleShiftChord() Chord {
+	return Chord{{Mods: Shift}, {Mods: Shift}}
+}
+
+// IsDoubleShift reports whether c represents two consecutive Shift taps.
+func IsDoubleShift(c Chord) bool {
+	return len(c) == 2 && c[0] == (Key{Mods: Shift}) && c[1] == (Key{Mods: Shift})
+}
+
 // Parse reads a single key or a two-key sequence in configuration or display syntax.
-// A modifier tap may start a two-key sequence whose second key holds that modifier.
+// A modifier tap may start a two-key sequence whose second key holds that modifier,
+// or two consecutive Shift taps ("shift shift").
 func Parse(s, goos string) (Chord, error) {
 	parts := strings.Fields(s)
 	if len(parts) < 1 || len(parts) > 2 {
@@ -72,6 +86,9 @@ func Parse(s, goos string) (Chord, error) {
 			return nil, fmt.Errorf("shortcut key %q: %w", part, err)
 		}
 		chord = append(chord, key)
+	}
+	if IsDoubleShift(chord) {
+		return chord, nil
 	}
 	if chord[len(chord)-1].Code == "" {
 		return nil, fmt.Errorf("shortcut %q must end with a key code", s)

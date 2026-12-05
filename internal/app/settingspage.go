@@ -323,11 +323,13 @@ func encodingOf(name string) document.Encoding {
 
 // settingsPage is the state of the settings page.
 type settingsPage struct {
-	cat        settingsCategory
-	filter     string
-	fontSearch string
-	menuScope  string
-	revealKey  string
+	cat                   settingsCategory
+	filter                string
+	fontSearch            string
+	doubleShiftSearch     string
+	doubleShiftLastAction string
+	menuScope             string
+	revealKey             string
 	// nums are the values of the inputs of numbers, seen the settings'
 	// values as last synchronized.
 	nums map[string]*float64
@@ -530,7 +532,8 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 		}
 		defaultApp := cat == catFiles && w.opts.FileAssoc != nil && matches(w.defaultAppSearchTexts(cat)...)
 		manageSnippets := cat == catEditor && matches(snippetsSettingsSearchTexts(cat)...)
-		if !about && !defaultApp && !manageSnippets && len(keys) == 0 && len(actions) == 0 && len(guides) == 0 {
+		doubleShift := cat == catKeys && w.doubleShiftSettingMatches(matches)
+		if !about && !defaultApp && !manageSnippets && !doubleShift && len(keys) == 0 && len(actions) == 0 && len(guides) == 0 {
 			continue
 		}
 		found = true
@@ -589,6 +592,9 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 		}
 		if manageSnippets && !snippetsRowRendered {
 			w.snippetsSettingsRow(c.Key("editor-snippets-manage"), p)
+		}
+		if doubleShift {
+			w.doubleShiftSection(c.Key("double-shift"), p)
 		}
 		if cat == catKeys && (filter == "" || len(actions) > 0) {
 			w.keybindingsSection(c, p, actions)

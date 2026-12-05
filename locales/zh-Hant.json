@@ -2653,5 +2653,18 @@
   "remoteDownloadSuccess": "已將 {name} 下載到 {path}",
   "remoteDownloadFailed": "無法下載 {name}：{error}",
   "remoteSSHAutoReconnectAttempt": "正在重新連線到 {host}（第 {attempt}/{max} 次嘗試）…",
-  "remoteSSHAutoReconnectCancel": "取消重新連線"
+  "remoteSSHAutoReconnectCancel": "取消重新連線",
+  "doubleShiftTitle": "雙擊 Shift",
+  "doubleShiftHint": "快速連按兩次 Shift 觸發的動作，修改會同步寫入 keybindings.json",
+  "doubleShiftScopedHint": "目前在 keybindings.json 中有 {count} 條自訂條件規則，在此修改會替換為全域繫結",
+  "doubleShiftToggleLabel": "啟用雙擊 Shift 快速鍵",
+  "doubleShiftActionLabel": "雙擊 Shift 觸發動作",
+  "doubleShiftDisabled": "已停用",
+  "doubleShiftCustomRules": "自訂規則（{count}）",
+  "doubleShiftScopedAction": "{action}（{when}）",
+  "doubleShiftSearchPlaceholder": "搜尋動作…",
+  "doubleShiftGroupSuggested": "常用動作",
+  "doubleShiftGroupAll": "全部動作",
+  "doubleShiftReset": "恢復預設雙擊 Shift 快速鍵",
+  "doubleShiftSaveFailed": "更新雙擊 Shift 快速鍵失敗：{error}"
 }

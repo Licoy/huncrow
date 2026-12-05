@@ -10,50 +10,52 @@ import (
 
 func TestDefaults(t *testing.T) {
 	want := []struct {
-		action, mac, other, when string
-		passes                   bool
+		action     string
+		mac, other []string
+		when       string
+		passes     bool
 	}{
-		{"omnibar.files", "mod+p", "ctrl+p", "", true},
-		{"omnibar.commands", "mod+shift+p", "ctrl+shift+p", "", true},
-		{"omnibar.symbols", "mod+shift+o", "ctrl+shift+o", "", false},
-		{"omnibar.line", "ctrl+g", "ctrl+g", "", false},
-		{"file.save", "mod+s", "ctrl+s", "", false},
-		{"file.saveAs", "shift+mod+s", "ctrl+shift+s", "", false},
-		{"file.saveAll", "alt+mod+s", "ctrl+k s", "", false},
-		{"tab.close", "mod+w", "ctrl+w", "", false},
-		{"file.new", "mod+n", "ctrl+n", "", false},
-		{"window.new", "mod+shift+n", "ctrl+shift+n", "", false},
-		{"folder.open", "mod+o", "ctrl+k ctrl+o", "", false},
-		{"project.openRecent", "ctrl+r", "ctrl+r", "", false},
-		{"view.files", "mod+shift+e", "ctrl+shift+e", "", true},
-		{"view.search", "mod+shift+f", "ctrl+shift+f", "", true},
-		{"view.git", "ctrl+shift+g", "ctrl+shift+g", "", true},
-		{"view.structure", "", "", "", true},
-		{"panel.left", "mod+b", "ctrl+b", "", true},
-		{"panel.bottom", "mod+j", "ctrl+j", "", true},
-		{"terminal.toggle", "ctrl+`", "ctrl+`", "", true},
-		{"terminal.new", "ctrl+shift+`", "ctrl+shift+`", "", true},
-		{"terminal.next", "mod+shift+]", "ctrl+pagedown", "terminalFocus", true},
-		{"terminal.previous", "mod+shift+[", "ctrl+pageup", "terminalFocus", true},
-		{"editor.find", "mod+f", "ctrl+f", "", false},
-		{"editor.replace", "alt+mod+f", "ctrl+h", "", false},
-		{"editor.split", `mod+\`, `ctrl+\`, "", false},
-		{"editor.moveToOtherGroup", "", "", "", false},
-		{"editor.focusOtherGroup", "", "", "", false},
-		{"nav.back", "ctrl+-", "alt+left", "", false},
-		{"nav.forward", "ctrl+shift+-", "alt+right", "", false},
-		{"editor.suggest", "ctrl+space", "ctrl+space", "", false},
-		{"editor.definition", "f12", "f12", "", false},
-		{"git.commit", "mod+enter", "ctrl+enter", "gitCommitFocus", false},
-		{"settings.open", "mod+,", "ctrl+,", "", true},
-		{"tree.rename", "enter", "f2", "treeFocus", false},
-		{"tree.open", "mod+down", "enter", "treeFocus", false},
-		{"tree.delete", "mod+backspace", "delete", "treeFocus", false},
-		{"tree.newFile", "", "", "treeFocus", false},
-		{"tree.newFolder", "", "", "treeFocus", false},
-		{"tree.collapseAll", "", "", "treeFocus", false},
-		{"shell.installCommand", "", "", "", false},
-		{"shell.uninstallCommand", "", "", "", false},
+		{"omnibar.files", []string{"mod+p", DoubleShiftKeys}, []string{"ctrl+p", DoubleShiftKeys}, "", true},
+		{"omnibar.commands", []string{"mod+shift+p"}, []string{"ctrl+shift+p"}, "", true},
+		{"omnibar.symbols", []string{"mod+shift+o"}, []string{"ctrl+shift+o"}, "", false},
+		{"omnibar.line", []string{"ctrl+g"}, []string{"ctrl+g"}, "", false},
+		{"file.save", []string{"mod+s"}, []string{"ctrl+s"}, "", false},
+		{"file.saveAs", []string{"shift+mod+s"}, []string{"ctrl+shift+s"}, "", false},
+		{"file.saveAll", []string{"alt+mod+s"}, []string{"ctrl+k s"}, "", false},
+		{"tab.close", []string{"mod+w"}, []string{"ctrl+w"}, "", false},
+		{"file.new", []string{"mod+n"}, []string{"ctrl+n"}, "", false},
+		{"window.new", []string{"mod+shift+n"}, []string{"ctrl+shift+n"}, "", false},
+		{"folder.open", []string{"mod+o"}, []string{"ctrl+k ctrl+o"}, "", false},
+		{"project.openRecent", []string{"ctrl+r"}, []string{"ctrl+r"}, "", false},
+		{"view.files", []string{"mod+shift+e"}, []string{"ctrl+shift+e"}, "", true},
+		{"view.search", []string{"mod+shift+f"}, []string{"ctrl+shift+f"}, "", true},
+		{"view.git", []string{"ctrl+shift+g"}, []string{"ctrl+shift+g"}, "", true},
+		{"view.structure", nil, nil, "", true},
+		{"panel.left", []string{"mod+b"}, []string{"ctrl+b"}, "", true},
+		{"panel.bottom", []string{"mod+j"}, []string{"ctrl+j"}, "", true},
+		{"terminal.toggle", []string{"ctrl+`"}, []string{"ctrl+`"}, "", true},
+		{"terminal.new", []string{"ctrl+shift+`"}, []string{"ctrl+shift+`"}, "", true},
+		{"terminal.next", []string{"mod+shift+]"}, []string{"ctrl+pagedown"}, "terminalFocus", true},
+		{"terminal.previous", []string{"mod+shift+["}, []string{"ctrl+pageup"}, "terminalFocus", true},
+		{"editor.find", []string{"mod+f"}, []string{"ctrl+f"}, "", false},
+		{"editor.replace", []string{"alt+mod+f"}, []string{"ctrl+h"}, "", false},
+		{"editor.split", []string{`mod+\`}, []string{`ctrl+\`}, "", false},
+		{"editor.moveToOtherGroup", nil, nil, "", false},
+		{"editor.focusOtherGroup", nil, nil, "", false},
+		{"nav.back", []string{"ctrl+-"}, []string{"alt+left"}, "", false},
+		{"nav.forward", []string{"ctrl+shift+-"}, []string{"alt+right"}, "", false},
+		{"editor.suggest", []string{"ctrl+space"}, []string{"ctrl+space"}, "", false},
+		{"editor.definition", []string{"f12"}, []string{"f12"}, "", false},
+		{"git.commit", []string{"mod+enter"}, []string{"ctrl+enter"}, "gitCommitFocus", false},
+		{"settings.open", []string{"mod+,"}, []string{"ctrl+,"}, "", true},
+		{"tree.rename", []string{"enter"}, []string{"f2"}, "treeFocus", false},
+		{"tree.open", []string{"mod+down"}, []string{"enter"}, "treeFocus", false},
+		{"tree.delete", []string{"mod+backspace"}, []string{"delete"}, "treeFocus", false},
+		{"tree.newFile", nil, nil, "treeFocus", false},
+		{"tree.newFolder", nil, nil, "treeFocus", false},
+		{"tree.collapseAll", nil, nil, "treeFocus", false},
+		{"shell.installCommand", nil, nil, "", false},
+		{"shell.uninstallCommand", nil, nil, "", false},
 	}
 	if actions := Actions(); len(actions) < len(want) {
 		t.Fatalf("Actions length = %d, want at least %d", len(actions), len(want))
@@ -86,30 +88,38 @@ func TestDefaults(t *testing.T) {
 			if got, pending := keymap.Resolve(nil, focused); got != "" || pending {
 				t.Errorf("Resolve(nil) = (%q, %v), want empty action and false", got, pending)
 			}
-			for i, tt := range want {
-				keys := tt.other
+			bi := 0
+			for _, tt := range want {
+				keysList := tt.other
 				if goos == "darwin" {
-					keys = tt.mac
+					keysList = tt.mac
 				}
-				if expected := (Binding{tt.action, keys, tt.when}); bindings[i] != expected {
-					t.Errorf("Defaults[%d] = %v, want %v", i, bindings[i], expected)
-				}
-				if keys == "" {
+				if len(keysList) == 0 {
+					if expected := (Binding{tt.action, "", tt.when}); bindings[bi] != expected {
+						t.Errorf("Defaults[%d] = %v, want %v", bi, bindings[bi], expected)
+					}
+					bi++
 					if got := keymap.KeysFor(tt.action); got != nil {
 						t.Errorf("KeysFor(%q) = %v, want nil", tt.action, got)
 					}
 					continue
 				}
-				chord := mustParse(t, keys, goos)
-				if got := keymap.PassToApp(chord); got != tt.passes {
-					t.Errorf("PassToApp(%q) = %v, want %v", keys, got, tt.passes)
-				}
-				if got, pending := keymap.Resolve(chord, focused); got != tt.action || pending {
-					t.Errorf("Resolve(%q) = (%q, %v), want (%q, false)", keys, got, pending, tt.action)
-				}
-				if tt.when == "treeFocus" || tt.when == "terminalFocus" {
-					if got, pending := keymap.Resolve(chord, Context{tt.when: false}); got != "" || pending {
-						t.Errorf("Resolve(%q) outside %s = (%q, %v), want empty action and false", keys, tt.when, got, pending)
+				for _, keys := range keysList {
+					if expected := (Binding{tt.action, keys, tt.when}); bindings[bi] != expected {
+						t.Errorf("Defaults[%d] = %v, want %v", bi, bindings[bi], expected)
+					}
+					bi++
+					chord := mustParse(t, keys, goos)
+					if got := keymap.PassToApp(chord); got != tt.passes {
+						t.Errorf("PassToApp(%q) = %v, want %v", keys, got, tt.passes)
+					}
+					if got, pending := keymap.Resolve(chord, focused); got != tt.action || pending {
+						t.Errorf("Resolve(%q) = (%q, %v), want (%q, false)", keys, got, pending, tt.action)
+					}
+					if tt.when == "treeFocus" || tt.when == "terminalFocus" {
+						if got, pending := keymap.Resolve(chord, Context{tt.when: false}); got != "" || pending {
+							t.Errorf("Resolve(%q) outside %s = (%q, %v), want empty action and false", keys, tt.when, got, pending)
+						}
 					}
 				}
 			}

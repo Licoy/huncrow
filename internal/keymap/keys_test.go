@@ -31,6 +31,9 @@ func TestParseAndFormat(t *testing.T) {
 		{"ctrl ctrl+up", "⌃ ⌃↑", "Ctrl Ctrl+↑", Chord{{Ctrl, ""}, {Ctrl, "up"}}, false},
 		{"Opt alt+down", "⌥ ⌥↓", "Alt Alt+↓", Chord{{Alt, ""}, {Alt, "down"}}, false},
 		{"shift ctrl+shift+home", "⇧ ⌃⇧Home", "Shift Ctrl+Shift+Home", Chord{{Shift, ""}, {Ctrl | Shift, "home"}}, false},
+		{"shift shift", "⇧ ⇧", "Shift Shift", Chord{{Shift, ""}, {Shift, ""}}, false},
+		{"  SHIFT   Shift  ", "⇧ ⇧", "Shift Shift", Chord{{Shift, ""}, {Shift, ""}}, false},
+		{"⇧ shift", "⇧ ⇧", "Shift Shift", Chord{{Shift, ""}, {Shift, ""}}, false},
 	}
 	for _, goos := range []string{"darwin", "windows", "linux"} {
 		t.Run(goos, func(t *testing.T) {
@@ -92,6 +95,8 @@ func TestParseRejectsInvalidKeys(t *testing.T) {
 		"zz", "ctrl+return", "f0", "f25", "f01", "num1", "!", "ctrl+ä",
 		"⌃", "ctrl+alt ctrl+alt+up", "⌃⌥ ⌃⌥↑", "ctrl alt+up", "ctrl up", "mod ctrl+up", "ctrl ctrl", "ctrl+up ctrl",
 		"⌃ ⌃", "ctrl+ ctrl+up", "⌃+ ⌃↑", "⌃ctrl ⌃↑",
+		"shift", "⇧", "shift+shift", "shift+shift shift", "ctrl+shift shift", "shift ctrl+shift",
+		"shift shift shift", "shift+a shift", "alt alt", "meta meta",
 	} {
 		if got, err := Parse(input, "darwin"); err == nil || got != nil {
 			t.Errorf("Parse(%q) = (%v, %v), want nil chord and error", input, got, err)
