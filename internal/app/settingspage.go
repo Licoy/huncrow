@@ -513,7 +513,7 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 		var actions []string
 		if cat == catKeys {
 			for _, a := range keymap.Actions() {
-				if w.supportsAction(a) && matches(a, actionName(a), categoryName(catKeys)) {
+				if w.supportsAction(a) && w.keyActionMatches(a, matches) {
 					actions = append(actions, a)
 				}
 			}
@@ -1378,9 +1378,21 @@ func setNumberSetting(s *settings.Settings, key string, v float64) {
 	}
 }
 
+func (w *Workbench) keyActionMatches(action string, matches func(...string) bool) bool {
+	if matches(action, actionName(action), categoryName(catKeys)) {
+		return true
+	}
+	for _, chord := range w.keys.KeysFor(action) {
+		if matches(keymap.Format(chord, w.goos), keymap.FormatConfig(chord, w.goos)) {
+			return true
+		}
+	}
+	return false
+}
+
 // keybindingsSection lists the actions of the keymap: their keys, whether
 // the user's keybindings.json gives them, and those sharing keys with
-// another. It only shows them: keybindings.json changes them.
+// another. Clicking a row opens the shortcut recorder to edit keybindings.json.
 func (w *Workbench) keybindingsSection(c *ui.Context, p *theme.Palette, actions []string) {
 	defaults := map[string][]string{}
 	for _, b := range keymap.PresetDefaults(keymap.Preset(w.set.WorkbenchKeymap), w.goos) {
@@ -1398,48 +1410,95 @@ func (w *Workbench) keybindingsSection(c *ui.Context, p *theme.Palette, actions 
 			}
 		}
 	}
-	ui.Row(c).Gap(theme.Space12).Padding(theme.Space4, 0, theme.Space12, 0).Children(func() {
+	disabled := w.opts.UserData == "" || w.keymapProfiles.busy
+	ui.Row(c).Gap(theme.Space12).Padding(theme.Space4, 0, theme.Space12, 0).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, locales.SettingsKeysHint()).FontSize(theme.FontSmall).TextColor(p.Text2).Grow(1).MinWidth(0)
 		setButtonDisabled(textButton(c.Key("open-keybindings"), p, locales.ActionOpenKeybindingsJSON(), buttonNormal),
 			w.opts.UserData == "").OnClick(w.openKeybindings)
 	})
-	for _, a := range actions {
+	for _, action := range actions {
+		a := action
+		name := actionName(a)
 		var keys []string
 		for _, chord := range w.keys.KeysFor(a) {
 			keys = append(keys, keymap.Format(chord, w.goos))
 		}
+		isCustom := !slices.Equal(keys, defaults[a])
 		source := locales.KeySourceDefault()
-		if !slices.Equal(keys, defaults[a]) {
+		if isCustom {
 			source = locales.KeySourceUser()
 		}
-		ui.Row(c.Key("key-"+a)).Height(theme.OmniRowHeight).Gap(theme.Space12).BorderWidth(0, 0, theme.Hairline, 0).
-			BorderColor(p.Line).Children(func() {
-			ui.Text(c, actionName(a)).FontSize(theme.FontUI).TextColor(p.Text).Width(theme.KeyActionWidth).
-				Shrink(1).MinWidth(0).SingleLine()
-			ui.Row(c).Grow(1).MinWidth(0).Gap(theme.Space4).Children(func() {
-				if len(keys) == 0 {
-					ui.Text(c, locales.KeyNone()).FontSize(theme.FontSmall).TextColor(p.Text3)
-				}
-				for _, k := range keys {
-					kbd(c, p, k)
-				}
-				if others := conflicts[a]; len(others) > 0 {
-					names := make([]string, len(others))
-					for i, o := range others {
-						names[i] = actionName(o)
+
+		rowBox := ui.Row(c.Key("key-"+a)).Height(theme.OmniRowHeight).AlignItems(ui.Stretch).
+			BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line)
+		if !disabled {
+			rowBox.Cursor(ui.CursorPointer)
+		} else {
+			rowBox.Cursor(ui.CursorDefault)
+		}
+		rowBox.Children(func() {
+			rowBtn := ui.ButtonBase(c.Key("key-row-"+a)).Grow(1).MinWidth(0).Justify(ui.Start).
+				AlignItems(ui.Center).Gap(theme.Space12).Padding(0, theme.Space6, 0, theme.Space4).
+				Background(ui.Transparent).Role(ui.RoleButton).Label(locales.KeyEditAction(name))
+			setButtonDisabled(rowBtn, disabled).DimDisabled(false)
+			rowBtn.Children(func() {
+				ui.Text(c, name).FontSize(theme.FontUI).TextColor(p.Text).Width(theme.KeyActionWidth).
+					Shrink(1).MinWidth(0).SingleLine()
+				ui.Row(c).Grow(1).MinWidth(0).Gap(theme.Space4).AlignItems(ui.Center).Children(func() {
+					if len(keys) == 0 {
+						ui.Text(c, locales.KeyNone()).FontSize(theme.FontSmall).TextColor(p.Text3)
 					}
-					msg := locales.KeyConflict(strings.Join(names, locales.ListSeparator()))
-					ui.Row(c).Gap(theme.Space3).Label(msg).Tooltip(msg).Children(func() {
-						ui.Icon(c, icons.Warning).FontSize(theme.IconSmall).TextColor(p.Warning)
-						ui.Text(c, locales.KeyConflictShort()).FontSize(theme.FontCaption).TextColor(p.Warning)
-					})
+					for _, k := range keys {
+						kbd(c, p, k)
+					}
+					if others := conflicts[a]; len(others) > 0 {
+						names := make([]string, len(others))
+						for i, o := range others {
+							names[i] = actionName(o)
+						}
+						msg := locales.KeyConflict(strings.Join(names, locales.ListSeparator()))
+						ui.Row(c).Gap(theme.Space3).Label(msg).Tooltip(msg).Children(func() {
+							ui.Icon(c, icons.Warning).FontSize(theme.IconSmall).TextColor(p.Warning)
+							ui.Text(c, locales.KeyConflictShort()).FontSize(theme.FontCaption).TextColor(p.Warning)
+						})
+					}
+				})
+				color := p.Text3
+				if isCustom {
+					color = p.AccentText
 				}
+				ui.Text(c, source).FontSize(theme.FontCaption).TextColor(color).SingleLine().Shrink(0)
 			})
-			color := p.Text3
-			if source == locales.KeySourceUser() {
-				color = p.AccentText
+			rowBtn.OnClick(func() { w.openKeyRecorder(a) })
+
+			var resetBtn, editBtn ui.Element
+			controls := ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(theme.Space2).
+				Padding(0, theme.Space4, 0, 0)
+			controls.Children(func() {
+				if isCustom {
+					resetBtn = IconButton{
+						Icon:     icons.Discard,
+						Label:    locales.KeyResetAction(name),
+						Size:     Compact,
+						Disabled: disabled,
+					}.Build(c.Key("key-reset-" + a))
+					resetBtn.OnClick(func() { w.restoreActionShortcut(a) })
+				}
+				editBtn = IconButton{
+					Icon:     icons.Edit,
+					Label:    locales.KeyEditAction(name),
+					Size:     Compact,
+					Disabled: disabled,
+				}.Build(c.Key("key-edit-" + a))
+				editBtn.OnClick(func() { w.openKeyRecorder(a) })
+			})
+
+			hovered := !disabled && (rowBox.Hovered() || controls.Hovered() || rowBtn.Hovered() || rowBtn.Pressed() ||
+				editBtn.Hovered() || editBtn.Pressed() ||
+				(resetBtn.Valid() && (resetBtn.Hovered() || resetBtn.Pressed())))
+			if hovered {
+				rowBox.Background(p.Hover)
 			}
-			ui.Text(c, source).FontSize(theme.FontCaption).TextColor(color).SingleLine()
 		})
 	}
 }

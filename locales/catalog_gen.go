@@ -4500,13 +4500,13 @@ func (msgs Messages) SettingsCatAbout() string {
 	return Catalog.Format(msgs.locale, "settingsCatAbout", nil)
 }
 
-// SettingsKeysHint says "Shortcuts change in keybindings.json and apply as soon as it is saved."
+// SettingsKeysHint says "Click a shortcut to record a new keybinding, or edit keybindings.json directly. Changes apply immediately."
 // in the language the app shows.
 //
 // The note above the list of shortcuts in the settings page.
 func SettingsKeysHint() string { return In(i18n.Locale()).SettingsKeysHint() }
 
-// SettingsKeysHint says "Shortcuts change in keybindings.json and apply as soon as it is saved."
+// SettingsKeysHint says "Click a shortcut to record a new keybinding, or edit keybindings.json directly. Changes apply immediately."
 // in the language of msgs.
 //
 // The note above the list of shortcuts in the settings page.
@@ -39554,4 +39554,292 @@ func DoubleShiftSaveFailed(error string) string {
 // fails.
 func (msgs Messages) DoubleShiftSaveFailed(error string) string {
 	return Catalog.Format(msgs.locale, "doubleShiftSaveFailed", map[string]any{"error": error})
+}
+
+// KeyEditAction says "Edit shortcut for {action}"
+// in the language the app shows.
+//
+// Accessible label and tooltip for editing a shortcut row in Keyboard
+// Shortcuts settings.
+func KeyEditAction(action string) string { return In(i18n.Locale()).KeyEditAction(action) }
+
+// KeyEditAction says "Edit shortcut for {action}"
+// in the language of msgs.
+//
+// Accessible label and tooltip for editing a shortcut row in Keyboard
+// Shortcuts settings.
+func (msgs Messages) KeyEditAction(action string) string {
+	return Catalog.Format(msgs.locale, "keyEditAction", map[string]any{"action": action})
+}
+
+// KeyResetAction says "Reset shortcut for {action} to default"
+// in the language the app shows.
+//
+// Accessible label and tooltip for resetting a customized shortcut row back
+// to its preset default.
+func KeyResetAction(action string) string { return In(i18n.Locale()).KeyResetAction(action) }
+
+// KeyResetAction says "Reset shortcut for {action} to default"
+// in the language of msgs.
+//
+// Accessible label and tooltip for resetting a customized shortcut row back
+// to its preset default.
+func (msgs Messages) KeyResetAction(action string) string {
+	return Catalog.Format(msgs.locale, "keyResetAction", map[string]any{"action": action})
+}
+
+// KeyRecorderTitle says "Edit Shortcut"
+// in the language the app shows.
+//
+// Dialog title for recording a keyboard shortcut in settings.
+func KeyRecorderTitle() string { return In(i18n.Locale()).KeyRecorderTitle() }
+
+// KeyRecorderTitle says "Edit Shortcut"
+// in the language of msgs.
+//
+// Dialog title for recording a keyboard shortcut in settings.
+func (msgs Messages) KeyRecorderTitle() string {
+	return Catalog.Format(msgs.locale, "keyRecorderTitle", nil)
+}
+
+// KeyRecorderBoxLabel says "Shortcut recorder"
+// in the language the app shows.
+//
+// Accessible label for the focused key capture area inside the Edit
+// Shortcut dialog.
+func KeyRecorderBoxLabel() string { return In(i18n.Locale()).KeyRecorderBoxLabel() }
+
+// KeyRecorderBoxLabel says "Shortcut recorder"
+// in the language of msgs.
+//
+// Accessible label for the focused key capture area inside the Edit
+// Shortcut dialog.
+func (msgs Messages) KeyRecorderBoxLabel() string {
+	return Catalog.Format(msgs.locale, "keyRecorderBoxLabel", nil)
+}
+
+// KeyRecorderPrompt says "Press desired key combination"
+// in the language the app shows.
+//
+// Primary placeholder text inside the shortcut capture box before any key
+// is pressed.
+func KeyRecorderPrompt() string { return In(i18n.Locale()).KeyRecorderPrompt() }
+
+// KeyRecorderPrompt says "Press desired key combination"
+// in the language of msgs.
+//
+// Primary placeholder text inside the shortcut capture box before any key
+// is pressed.
+func (msgs Messages) KeyRecorderPrompt() string {
+	return Catalog.Format(msgs.locale, "keyRecorderPrompt", nil)
+}
+
+// KeyRecorderPromptHint says "Supports two-key chords and Double-Shift. Press Esc to cancel."
+// in the language the app shows.
+//
+// Secondary hint below the shortcut capture box before a shortcut is
+// recorded.
+func KeyRecorderPromptHint() string { return In(i18n.Locale()).KeyRecorderPromptHint() }
+
+// KeyRecorderPromptHint says "Supports two-key chords and Double-Shift. Press Esc to cancel."
+// in the language of msgs.
+//
+// Secondary hint below the shortcut capture box before a shortcut is
+// recorded.
+func (msgs Messages) KeyRecorderPromptHint() string {
+	return Catalog.Format(msgs.locale, "keyRecorderPromptHint", nil)
+}
+
+// KeyRecorderChordHint says "Press Enter to save, or press a second key for a chord"
+// in the language the app shows.
+//
+// Hint shown after recording the first key of a shortcut, explaining how to
+// save or add a second chord key.
+func KeyRecorderChordHint() string { return In(i18n.Locale()).KeyRecorderChordHint() }
+
+// KeyRecorderChordHint says "Press Enter to save, or press a second key for a chord"
+// in the language of msgs.
+//
+// Hint shown after recording the first key of a shortcut, explaining how to
+// save or add a second chord key.
+func (msgs Messages) KeyRecorderChordHint() string {
+	return Catalog.Format(msgs.locale, "keyRecorderChordHint", nil)
+}
+
+// KeyRecorderReadyHint says "Press Enter to save, or press new keys to record again"
+// in the language the app shows.
+//
+// Hint shown after recording a two-key shortcut, explaining how to save or
+// re-record.
+func KeyRecorderReadyHint() string { return In(i18n.Locale()).KeyRecorderReadyHint() }
+
+// KeyRecorderReadyHint says "Press Enter to save, or press new keys to record again"
+// in the language of msgs.
+//
+// Hint shown after recording a two-key shortcut, explaining how to save or
+// re-record.
+func (msgs Messages) KeyRecorderReadyHint() string {
+	return Catalog.Format(msgs.locale, "keyRecorderReadyHint", nil)
+}
+
+// KeyRecorderWaitingSecond says "Tap Shift again for Double-Shift, or hold modifier with a key"
+// in the language the app shows.
+//
+// Hint shown after tapping a single modifier key during shortcut recording.
+func KeyRecorderWaitingSecond() string { return In(i18n.Locale()).KeyRecorderWaitingSecond() }
+
+// KeyRecorderWaitingSecond says "Tap Shift again for Double-Shift, or hold modifier with a key"
+// in the language of msgs.
+//
+// Hint shown after tapping a single modifier key during shortcut recording.
+func (msgs Messages) KeyRecorderWaitingSecond() string {
+	return Catalog.Format(msgs.locale, "keyRecorderWaitingSecond", nil)
+}
+
+// KeyRecorderCurrent says "Current: {keys}"
+// in the language the app shows.
+//
+// Caption showing the action's currently active shortcut(s) inside the Edit
+// Shortcut dialog.
+func KeyRecorderCurrent(keys string) string { return In(i18n.Locale()).KeyRecorderCurrent(keys) }
+
+// KeyRecorderCurrent says "Current: {keys}"
+// in the language of msgs.
+//
+// Caption showing the action's currently active shortcut(s) inside the Edit
+// Shortcut dialog.
+func (msgs Messages) KeyRecorderCurrent(keys string) string {
+	return Catalog.Format(msgs.locale, "keyRecorderCurrent", map[string]any{"keys": keys})
+}
+
+// KeyRecorderScope says "When: {when}"
+// in the language the app shows.
+//
+// Caption showing the action's context scope inside the Edit Shortcut
+// dialog.
+func KeyRecorderScope(when string) string { return In(i18n.Locale()).KeyRecorderScope(when) }
+
+// KeyRecorderScope says "When: {when}"
+// in the language of msgs.
+//
+// Caption showing the action's context scope inside the Edit Shortcut
+// dialog.
+func (msgs Messages) KeyRecorderScope(when string) string {
+	return Catalog.Format(msgs.locale, "keyRecorderScope", map[string]any{"when": when})
+}
+
+// KeyRecorderClearInput says "Clear recorded keys"
+// in the language the app shows.
+//
+// Tooltip and accessible label for the button that clears the currently
+// recorded keys in the recorder dialog.
+func KeyRecorderClearInput() string { return In(i18n.Locale()).KeyRecorderClearInput() }
+
+// KeyRecorderClearInput says "Clear recorded keys"
+// in the language of msgs.
+//
+// Tooltip and accessible label for the button that clears the currently
+// recorded keys in the recorder dialog.
+func (msgs Messages) KeyRecorderClearInput() string {
+	return Catalog.Format(msgs.locale, "keyRecorderClearInput", nil)
+}
+
+// KeyRecorderRemove says "Remove Shortcut"
+// in the language the app shows.
+//
+// Button in the Edit Shortcut dialog that unbinds all shortcuts from the
+// action.
+func KeyRecorderRemove() string { return In(i18n.Locale()).KeyRecorderRemove() }
+
+// KeyRecorderRemove says "Remove Shortcut"
+// in the language of msgs.
+//
+// Button in the Edit Shortcut dialog that unbinds all shortcuts from the
+// action.
+func (msgs Messages) KeyRecorderRemove() string {
+	return Catalog.Format(msgs.locale, "keyRecorderRemove", nil)
+}
+
+// KeyRecorderResetDefault says "Reset to Default"
+// in the language the app shows.
+//
+// Button in the Edit Shortcut dialog that restores the preset default
+// shortcut for the action.
+func KeyRecorderResetDefault() string { return In(i18n.Locale()).KeyRecorderResetDefault() }
+
+// KeyRecorderResetDefault says "Reset to Default"
+// in the language of msgs.
+//
+// Button in the Edit Shortcut dialog that restores the preset default
+// shortcut for the action.
+func (msgs Messages) KeyRecorderResetDefault() string {
+	return Catalog.Format(msgs.locale, "keyRecorderResetDefault", nil)
+}
+
+// KeyRecorderConflict says "Already assigned to: {actions}"
+// in the language the app shows.
+//
+// Warning shown in the Edit Shortcut dialog when the recorded shortcut
+// conflicts with other active actions.
+func KeyRecorderConflict(actions string) string {
+	return In(i18n.Locale()).KeyRecorderConflict(actions)
+}
+
+// KeyRecorderConflict says "Already assigned to: {actions}"
+// in the language of msgs.
+//
+// Warning shown in the Edit Shortcut dialog when the recorded shortcut
+// conflicts with other active actions.
+func (msgs Messages) KeyRecorderConflict(actions string) string {
+	return Catalog.Format(msgs.locale, "keyRecorderConflict", map[string]any{"actions": actions})
+}
+
+// KeyRecorderErrReserved says "Standard system editing shortcuts (Select All, Copy, Paste, Cut, Undo, Redo) cannot be reassigned."
+// in the language the app shows.
+//
+// Error shown in the Edit Shortcut dialog when the user presses a reserved
+// platform editing shortcut.
+func KeyRecorderErrReserved() string { return In(i18n.Locale()).KeyRecorderErrReserved() }
+
+// KeyRecorderErrReserved says "Standard system editing shortcuts (Select All, Copy, Paste, Cut, Undo, Redo) cannot be reassigned."
+// in the language of msgs.
+//
+// Error shown in the Edit Shortcut dialog when the user presses a reserved
+// platform editing shortcut.
+func (msgs Messages) KeyRecorderErrReserved() string {
+	return Catalog.Format(msgs.locale, "keyRecorderErrReserved", nil)
+}
+
+// KeyRecorderErrUnsupported says "This key cannot be used as a shortcut."
+// in the language the app shows.
+//
+// Error shown in the Edit Shortcut dialog when the pressed key is
+// unsupported by the keymap.
+func KeyRecorderErrUnsupported() string { return In(i18n.Locale()).KeyRecorderErrUnsupported() }
+
+// KeyRecorderErrUnsupported says "This key cannot be used as a shortcut."
+// in the language of msgs.
+//
+// Error shown in the Edit Shortcut dialog when the pressed key is
+// unsupported by the keymap.
+func (msgs Messages) KeyRecorderErrUnsupported() string {
+	return Catalog.Format(msgs.locale, "keyRecorderErrUnsupported", nil)
+}
+
+// KeyRecorderSaveFailed says "Failed to update shortcut: {error}"
+// in the language the app shows.
+//
+// Error toast shown when saving a shortcut change to keybindings.json
+// fails.
+func KeyRecorderSaveFailed(error string) string {
+	return In(i18n.Locale()).KeyRecorderSaveFailed(error)
+}
+
+// KeyRecorderSaveFailed says "Failed to update shortcut: {error}"
+// in the language of msgs.
+//
+// Error toast shown when saving a shortcut change to keybindings.json
+// fails.
+func (msgs Messages) KeyRecorderSaveFailed(error string) string {
+	return Catalog.Format(msgs.locale, "keyRecorderSaveFailed", map[string]any{"error": error})
 }

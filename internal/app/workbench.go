@@ -336,8 +336,9 @@ type Workbench struct {
 
 	// ask is a dialog asking to confirm an action, or telling of a
 	// failure.
-	ask  *askRequest
-	form *formDialog
+	ask         *askRequest
+	form        *formDialog
+	keyRecorder *keyRecorderDialog
 
 	// menu is the active custom-drawn popup or context menu.
 	menu popupMenuState
@@ -623,6 +624,7 @@ func (w *Workbench) View(c *ui.Context) {
 	w.gitConflictDialogView(c, p)
 	w.confirmDialog(c, p)
 	w.askDialog(c, p)
+	w.keyRecorderView(c, p)
 	w.gitRecoveryView(c, p)
 	w.lspInstallDialogView(c, p)
 	w.remoteSSHDialogsView(c, p)

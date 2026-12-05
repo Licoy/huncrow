@@ -276,6 +276,16 @@ func DefaultDoubleShiftAction(preset Preset, goos string) string {
 	return action
 }
 
+// DefaultWhen returns the default When scope registered for action, or "".
+func DefaultWhen(action string) string {
+	for _, entry := range actionDefaults {
+		if entry.name == action {
+			return entry.when
+		}
+	}
+	return ""
+}
+
 func actionProperties(name string) (known, passToApp bool) {
 	for _, action := range actionDefaults {
 		if action.name == name {

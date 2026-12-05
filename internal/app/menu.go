@@ -59,6 +59,7 @@ type nativeMenuSnapshot struct {
 	hasEditor     bool
 	hasWritable   bool
 	vimCommand    bool
+	recordingKey  bool
 }
 
 func (w *Workbench) nativeMenuState() nativeMenuSnapshot {
@@ -83,6 +84,7 @@ func (w *Workbench) nativeMenuState() nativeMenuSnapshot {
 		hasEditor:     w.hasEditor(),
 		hasWritable:   w.hasWritableEditor(),
 		vimCommand:    w.nativeMenuVimCommand(),
+		recordingKey:  w.isRecordingShortcut(),
 	}
 }
 
@@ -128,7 +130,7 @@ func (w *Workbench) buildAppMenu() *mygo.Menu {
 
 func (w *Workbench) menuClick(fn func()) func(*mygo.MenuItem, *mygo.Window) {
 	run := func() {
-		if w.isActiveWindow() && !w.hasSetupDialog() {
+		if w.isActiveWindow() && !w.hasSetupDialog() && !w.isRecordingShortcut() {
 			fn()
 			w.rebuildAppMenu()
 		}
@@ -1386,6 +1388,9 @@ func (w *Workbench) redoShortcut() string {
 // is safe to register globally in macOS's NSMenu without intercepting
 // terminal-owned Ctrl chords (only Cmd-based bindings or PassToApp bindings).
 func (w *Workbench) nativeMenuAccel(action string) string {
+	if w.isRecordingShortcut() {
+		return ""
+	}
 	s := w.shortcut(action)
 	if !s.Single {
 		return ""

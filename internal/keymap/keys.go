@@ -231,3 +231,58 @@ func formatCode(code, goos string) string {
 	}
 	return strings.ToUpper(code)
 }
+
+// FormatConfig renders c in canonical lowercase configuration syntax that
+// round-trips through Parse for goos (for example "mod+shift+p", "ctrl+k s",
+// "alt alt+up", or "shift shift").
+func FormatConfig(c Chord, goos string) string {
+	var b strings.Builder
+	for i, key := range c {
+		if i > 0 {
+			b.WriteByte(' ')
+		}
+		var parts []string
+		if goos == "darwin" && key.Mods&Meta != 0 {
+			parts = append(parts, "mod")
+		}
+		if key.Mods&Ctrl != 0 {
+			parts = append(parts, "ctrl")
+		}
+		if key.Mods&Alt != 0 {
+			parts = append(parts, "alt")
+		}
+		if key.Mods&Shift != 0 {
+			parts = append(parts, "shift")
+		}
+		if goos != "darwin" && key.Mods&Meta != 0 {
+			parts = append(parts, "meta")
+		}
+		if key.Code != "" {
+			parts = append(parts, key.Code)
+		}
+		b.WriteString(strings.Join(parts, "+"))
+	}
+	return b.String()
+}
+
+// IsReservedEditChord reports whether c starts with a platform-standard
+// editing shortcut (Select All, Copy, Paste, Cut, Undo, or Redo).
+func IsReservedEditChord(c Chord, goos string) bool {
+	if len(c) == 0 {
+		return false
+	}
+	first := c[0]
+	mod := Ctrl
+	if goos == "darwin" {
+		mod = Meta
+	}
+	switch {
+	case first.Mods == mod:
+		return first.Code == "a" || first.Code == "c" || first.Code == "v" || first.Code == "x" || first.Code == "z" ||
+			(goos != "darwin" && first.Code == "y")
+	case first.Mods == mod|Shift:
+		return first.Code == "z"
+	default:
+		return false
+	}
+}

@@ -1,8 +1,6 @@
 package keymap
 
 import (
-	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -103,58 +101,19 @@ func ApplyDoubleShiftBindings(existing []Binding, goos string, preset Preset, ac
 // bindings, preserves JSONC formatting on pure appends, and uses atomic checked
 // writes under keymapFilesMu.
 func SetDoubleShift(path, goos string, preset Preset, action string) error {
-	if strings.TrimSpace(path) == "" {
-		return errors.New("keybindings path is empty")
-	}
 	if action != "" {
 		if known, _ := actionProperties(action); !known {
 			return fmt.Errorf("unknown action %q", action)
 		}
 	}
-
-	keymapFilesMu.Lock()
-	defer keymapFilesMu.Unlock()
-
-	original, existing, err := readUserBindings(path)
-	if err != nil {
-		return err
-	}
-
-	curInfo := New(goos, PresetDefaults(preset, goos), existing).DoubleShiftInfo(preset, goos)
-	if action == "" && !curInfo.Enabled {
-		return nil
-	}
-	if action != "" && !curInfo.Scoped && curInfo.Enabled && curInfo.Action == action {
-		return nil
-	}
-
-	updated := ApplyDoubleShiftBindings(existing, goos, preset, action)
-	if original == nil && len(updated) == 0 {
-		return nil
-	}
-
-	var data []byte
-	if len(updated) > len(existing) && slices.Equal(updated[:len(existing)], existing) {
-		source := original
-		if source == nil {
-			source = []byte("[\n]\n")
+	return updateUserBindingsFile(path, func(existing []Binding) ([]Binding, bool) {
+		curInfo := New(goos, PresetDefaults(preset, goos), existing).DoubleShiftInfo(preset, goos)
+		if action == "" && !curInfo.Enabled {
+			return existing, false
 		}
-		data, err = insertUserBindings(source, storedBindings(updated[len(existing):]))
-		if err != nil {
-			return err
+		if action != "" && !curInfo.Scoped && curInfo.Enabled && curInfo.Action == action {
+			return existing, false
 		}
-	} else if len(updated) == 0 {
-		data = []byte("[]\n")
-	} else {
-		data, err = json.MarshalIndent(storedBindings(updated), "", "  ")
-		if err != nil {
-			return err
-		}
-		data = append(data, '\n')
-	}
-
-	if err := writeUserBindings(path, original, data); err != nil {
-		return fmt.Errorf("write keybindings %q: %w", path, err)
-	}
-	return nil
+		return ApplyDoubleShiftBindings(existing, goos, preset, action), true
+	})
 }

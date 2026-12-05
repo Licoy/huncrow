@@ -45,7 +45,7 @@ func isShiftCode(code ui.KeyCode) bool {
 
 // hasModalDialog reports whether a modal dialog is currently open.
 func (w *Workbench) hasModalDialog() bool {
-	return w.confirm != nil || w.form != nil || w.ask != nil || w.lsp.installDialog != nil || w.formatSettings.presetPicker != nil || w.snippets.picker != nil || w.snippets.page.hasModalDialog() || w.recoveryDialog != nil || w.git.conflictDialog != nil ||
+	return w.confirm != nil || w.form != nil || w.ask != nil || w.isRecordingShortcut() || w.lsp.installDialog != nil || w.formatSettings.presetPicker != nil || w.snippets.picker != nil || w.snippets.page.hasModalDialog() || w.recoveryDialog != nil || w.git.conflictDialog != nil ||
 		w.remote.askPass != nil || w.remote.addHost != nil || w.remote.picker.open || w.remote.ports.open ||
 		w.hasSetupDialog()
 }

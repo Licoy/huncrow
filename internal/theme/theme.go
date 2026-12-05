@@ -562,6 +562,8 @@ const (
 	SettingsNavItemH         float32 = 28
 	DefaultAppRowHeight      float32 = 26
 	KeyActionWidth           float32 = 260
+	KeyRecorderDialogWidth   float32 = 480
+	KeyRecorderHeight        float32 = 72
 	AIAgentStatusMaxPercent  float32 = 45
 	AICommitControlWidth     float32 = 300
 	GitCommitPromptHeight    float32 = 108
@@ -725,6 +727,7 @@ const (
 	FontSmall        float32 = 12
 	FontCaption      float32 = 11.5
 	FontKbd          float32 = 11
+	FontKeyRecorder  float32 = 16
 	FontCount        float32 = 10.5
 	FontBadge        float32 = 8.5
 	FontCode         float32 = 13
