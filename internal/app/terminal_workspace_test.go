@@ -379,6 +379,9 @@ func TestSwitchProjectCancelsInFlightTerminalStartup(t *testing.T) {
 	t.Cleanup(release)
 
 	w, drain := newSyncWorkbench(t, Options{StateDir: stateDir})
+	// Disable unrelated background LSP startup so projA's async LSP workspace
+	// settings read cannot race with output checks while projB is still loading.
+	w.set.LSPEnabled = false
 	w.opts.Proxy = newTerminalTestProxy(t, gate)
 	saveTerminalTestProxy(t, w.opts.Proxy, settings.ProxyModeHTTP, true, []byte("fixture-credential"))
 	t.Setenv("MYGO_GHOSTTY_VT", " ")
