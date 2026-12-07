@@ -3,23 +3,23 @@ package agents
 import (
 	"context"
 	"errors"
+	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/Licoy/huncrow/internal/acp"
+	"github.com/Licoy/huncrow/internal/fsutil"
 )
 
 func TestGenerateTextHistory(t *testing.T) {
 	t.Run("concurrent registration and restart", testTextConcurrentHistory)
-	t.Run("reject relative cwd on public session", func(t *testing.T) {
+	t.Run("skip relative cwd on public session", func(t *testing.T) {
 		f := newTextFixture(t, "relative-public", ServiceOptions{})
 		f.generate(f.agent)
-		entries, err := f.svc.Sessions(f.ctx, f.agent, Workspace{Root: t.TempDir()})
-		if entries != nil || err == nil || !strings.Contains(err.Error(), "relative working directory") {
-			t.Fatalf("public relative cwd = %+v, %v", entries, err)
-		}
+		assertVisibleTextHistory(t, f.ctx, f.svc, f.agent, Workspace{Root: t.TempDir()})
 	})
 	t.Run("cancelled creation is still registered", func(t *testing.T) {
 		f := newTextFixture(t, "", ServiceOptions{})
@@ -190,4 +190,153 @@ func checkVisibleTextHistory(t *testing.T, entries []acp.SessionSummary, err err
 	if err != nil || len(entries) != 2 || entries[0].SessionID != "public-without-cwd" || entries[1].SessionID != "public-here" {
 		t.Fatalf("visible history = %+v, %v", entries, err)
 	}
+}
+
+func TestNormalizeSessionCWD(t *testing.T) {
+	local := fsutil.LocalStyle()
+	posix := fsutil.POSIXStyle()
+	cases := []struct {
+		name  string
+		raw   string
+		style fsutil.PathStyle
+		goos  string
+		want  string
+		ok    bool
+	}{
+		// Windows local style
+		{name: "windows native backslash", raw: `C:\Users\dev\repo`, style: local, goos: "windows", want: `C:\Users\dev\repo`, ok: true},
+		{name: "windows native forward slash", raw: `C:/Users/dev/repo`, style: local, goos: "windows", want: `C:/Users/dev/repo`, ok: true},
+		{name: "windows leading forward slash drive", raw: `/C:/Users/dev/repo`, style: local, goos: "windows", want: `C:\Users\dev\repo`, ok: true},
+		{name: "windows leading forward slash drive trailing slash", raw: `/c:/Users/dev/repo/`, style: local, goos: "windows", want: `c:\Users\dev\repo`, ok: true},
+		{name: "windows leading backslash drive", raw: `\C:\Users\dev\repo`, style: local, goos: "windows", want: `C:\Users\dev\repo`, ok: true},
+		{name: "windows leading slash drive root only", raw: `/C:`, style: local, goos: "windows", want: `C:\`, ok: true},
+		{name: "windows leading slash drive root with slash", raw: `/C:/`, style: local, goos: "windows", want: `C:\`, ok: true},
+		{name: "windows leading slash preserves percent literal", raw: `/C:/Users/100%25/repo`, style: local, goos: "windows", want: `C:\Users\100%25\repo`, ok: true},
+		{name: "windows unc path", raw: `\\server\share\repo`, style: local, goos: "windows", want: `\\server\share\repo`, ok: true},
+		{name: "windows extended device path", raw: `\\?\C:\Users\dev\repo`, style: local, goos: "windows", want: `\\?\C:\Users\dev\repo`, ok: true},
+		{name: "windows file uri", raw: "file:///C:/Users/dev/my%20repo", style: local, goos: "windows", want: `C:\Users\dev\my repo`, ok: true},
+		{name: "windows file uri encoded colon root", raw: "file:///c%3A", style: local, goos: "windows", want: `c:\`, ok: true},
+		{name: "windows file uri localhost", raw: "file://localhost/C:/Users/dev/repo", style: local, goos: "windows", want: `C:\Users\dev\repo`, ok: true},
+		{name: "windows file uri unc", raw: "file://server/share/a%20b", style: local, goos: "windows", want: `\\server\share\a b`, ok: true},
+		{name: "windows file uri unc root", raw: "file://server/share", style: local, goos: "windows", want: `\\server\share`, ok: true},
+		{name: "windows rejects posix path", raw: "/home/dev/repo", style: local, goos: "windows", ok: false},
+		{name: "windows rejects leading slash drive relative", raw: "/C:relative", style: local, goos: "windows", ok: false},
+		{name: "windows rejects drive relative", raw: "C:relative", style: local, goos: "windows", ok: false},
+		{name: "windows rejects relative path", raw: "relative/repo", style: local, goos: "windows", ok: false},
+		{name: "windows rejects incomplete unc", raw: `\\server`, style: local, goos: "windows", ok: false},
+		{name: "windows rejects file uri with query", raw: "file:///C:/Users/dev?x=1", style: local, goos: "windows", ok: false},
+		{name: "windows rejects file uri with fragment", raw: "file:///C:/Users/dev#frag", style: local, goos: "windows", ok: false},
+		{name: "windows rejects file uri without drive", raw: "file:///rooted-without-drive", style: local, goos: "windows", ok: false},
+		{name: "windows rejects file uri with port", raw: "file://host:12/share", style: local, goos: "windows", ok: false},
+		{name: "windows rejects nul byte", raw: "C:\\Users\\a\x00b", style: local, goos: "windows", ok: false},
+
+		// POSIX local style
+		{name: "posix native", raw: "/home/dev/repo", style: local, goos: "linux", want: "/home/dev/repo", ok: true},
+		{name: "posix preserves literal /C:/ path", raw: "/C:/Users/dev/repo", style: local, goos: "darwin", want: "/C:/Users/dev/repo", ok: true},
+		{name: "posix file uri", raw: "file:///home/dev/my%20repo", style: local, goos: "linux", want: "/home/dev/my repo", ok: true},
+		{name: "posix file uri localhost", raw: "file://localhost/home/dev/repo/", style: local, goos: "darwin", want: "/home/dev/repo", ok: true},
+		{name: "posix rejects windows path", raw: `C:\Users\dev\repo`, style: local, goos: "linux", ok: false},
+		{name: "posix rejects relative path", raw: "relative/repo", style: local, goos: "linux", ok: false},
+		{name: "posix rejects remote file uri host", raw: "file://remote/home/dev/repo", style: local, goos: "linux", ok: false},
+		{name: "posix rejects file uri with nul", raw: "file:///home/dev/a%00b", style: local, goos: "linux", ok: false},
+
+		// Remote POSIX style on Windows host
+		{name: "remote posix on windows host", raw: "/srv/repo", style: posix, goos: "windows", want: "/srv/repo", ok: true},
+		{name: "remote posix preserves /C:/ on windows host", raw: "/C:/srv/repo", style: posix, goos: "windows", want: "/C:/srv/repo", ok: true},
+		{name: "remote posix file uri on windows host", raw: "file:///srv/my%20repo", style: posix, goos: "windows", want: "/srv/my repo", ok: true},
+		{name: "remote posix rejects windows drive on windows host", raw: `C:\Users\dev\repo`, style: posix, goos: "windows", ok: false},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := normalizeSessionCWD(tc.raw, tc.style, tc.goos)
+			if ok != tc.ok || got != tc.want {
+				t.Fatalf("normalizeSessionCWD(%q, posix=%v, %q) = (%q, %v), want (%q, %v)",
+					tc.raw, tc.style.IsPOSIX(), tc.goos, got, ok, tc.want, tc.ok)
+			}
+		})
+	}
+}
+
+func TestVisibleSessionsNormalizesAndSkipsInvalidCWD(t *testing.T) {
+	t.Run("local", func(t *testing.T) {
+		svc := NewService(ServiceOptions{})
+		t.Cleanup(svc.Shutdown)
+
+		root := filepath.Join(t.TempDir(), "my repo")
+		if err := os.MkdirAll(root, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		other := filepath.Join(t.TempDir(), "other")
+		foreign := `C:\Users\dev\foreign`
+		if runtime.GOOS == "windows" {
+			foreign = "/home/dev/foreign"
+		}
+
+		input := []acp.SessionSummary{
+			{SessionID: "exact", CWD: root},
+			{SessionID: "file-uri", CWD: testLocalFileURI(root)},
+			{SessionID: "no-cwd"},
+			{SessionID: "other", CWD: other},
+			{SessionID: "relative", CWD: "relative/dir"},
+			{SessionID: "bad-uri", CWD: "file:///bad?query=1"},
+			{SessionID: "foreign-os", CWD: foreign},
+		}
+		wantIDs := []string{"exact", "file-uri", "no-cwd"}
+		if runtime.GOOS == "windows" {
+			input = append(input, acp.SessionSummary{SessionID: "leading-slash", CWD: "/" + filepath.ToSlash(root)})
+			wantIDs = append(wantIDs, "leading-slash")
+		}
+
+		got, err := svc.visibleSessions(t.Context(), "antigravity", root, input)
+		if err != nil {
+			t.Fatalf("visibleSessions returned error: %v", err)
+		}
+		var ids []string
+		for _, s := range got {
+			ids = append(ids, s.SessionID)
+		}
+		if strings.Join(ids, ",") != strings.Join(wantIDs, ",") {
+			t.Fatalf("visibleSessions IDs = %v, want %v", ids, wantIDs)
+		}
+	})
+
+	t.Run("remote posix", func(t *testing.T) {
+		svc := NewService(ServiceOptions{RemoteStyle: fsutil.POSIXStyle()})
+		t.Cleanup(svc.Shutdown)
+
+		const root = "/remote/my repo"
+		input := []acp.SessionSummary{
+			{SessionID: "posix", CWD: root},
+			{SessionID: "file-uri", CWD: "file:///remote/my%20repo"},
+			{SessionID: "file-uri-localhost", CWD: "file://localhost/remote/my%20repo/"},
+			{SessionID: "no-cwd"},
+			{SessionID: "other", CWD: "/remote/other"},
+			{SessionID: "windows-foreign", CWD: `C:\Users\dev\repo`},
+			{SessionID: "relative", CWD: "."},
+			{SessionID: "bad-host-uri", CWD: "file://otherhost/remote/my%20repo"},
+		}
+		got, err := svc.visibleSessions(t.Context(), "antigravity", root, input)
+		if err != nil {
+			t.Fatalf("visibleSessions remote returned error: %v", err)
+		}
+		var ids []string
+		for _, s := range got {
+			ids = append(ids, s.SessionID)
+		}
+		if strings.Join(ids, ",") != "posix,file-uri,file-uri-localhost,no-cwd" {
+			t.Fatalf("visibleSessions remote IDs = %v", ids)
+		}
+		if got[1].CWD != root {
+			t.Fatalf("normalized file-uri CWD = %q, want %q", got[1].CWD, root)
+		}
+	})
+}
+
+func testLocalFileURI(localPath string) string {
+	slashed := filepath.ToSlash(localPath)
+	if !strings.HasPrefix(slashed, "/") {
+		slashed = "/" + slashed
+	}
+	return (&url.URL{Scheme: "file", Path: slashed}).String()
 }

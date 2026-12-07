@@ -7,13 +7,19 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
+	"net/url"
 	"os"
+	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/Licoy/huncrow/internal/acp"
+	"github.com/Licoy/huncrow/internal/fsutil"
 )
 
 // Windows have separate services, but share the agent's session history.
@@ -148,10 +154,135 @@ func (s *Service) visibleSessions(ctx context.Context, agentID, root string, ses
 				continue
 			}
 		}
-		if session.CWD != "" && !style.IsAbs(session.CWD) {
-			return nil, errors.New("agents: session list returned a relative working directory")
+		if session.CWD != "" {
+			cwd, ok := normalizeSessionCWD(session.CWD, style, runtime.GOOS)
+			if !ok {
+				slog.Warn("ignore ACP session with non-absolute cwd", "agent", agentID, "session", session.SessionID, "cwd", session.CWD)
+				continue
+			}
+			session.CWD = cwd
 		}
 		visible = append(visible, session)
 	}
 	return sessionsInWithStyle(style, root, visible), nil
+}
+
+// normalizeSessionCWD normalizes well-known non-canonical absolute working
+// directories reported by ACP agents (such as file:// URIs or Windows drive
+// paths carrying a leading slash like "/C:/...") and checks that the result is
+// absolute under style and goos.
+func normalizeSessionCWD(raw string, style fsutil.PathStyle, goos string) (string, bool) {
+	if raw == "" || strings.IndexByte(raw, 0) >= 0 {
+		return "", false
+	}
+	windows := !style.IsPOSIX() && goos == "windows"
+	if scheme, _, hasScheme := strings.Cut(raw, "://"); hasScheme && strings.EqualFold(scheme, "file") {
+		return parseSessionFileURI(raw, windows)
+	}
+	if windows {
+		if normalized, ok := stripLeadingSlashWindowsDrive(raw); ok {
+			return normalized, true
+		}
+		if !isWindowsAbs(raw) {
+			return "", false
+		}
+		return raw, true
+	}
+	if !strings.HasPrefix(raw, "/") {
+		return "", false
+	}
+	return raw, true
+}
+
+func stripLeadingSlashWindowsDrive(raw string) (string, bool) {
+	if len(raw) < 3 || !isWindowsSep(raw[0]) || !isASCIILetter(raw[1]) || raw[2] != ':' {
+		return "", false
+	}
+	rest := raw[3:]
+	if rest == "" {
+		return raw[1:3] + `\`, true
+	}
+	if !isWindowsSep(rest[0]) {
+		return "", false
+	}
+	cleaned := path.Clean(strings.ReplaceAll(rest, `\`, "/"))
+	return raw[1:3] + strings.ReplaceAll(cleaned, "/", `\`), true
+}
+
+func parseSessionFileURI(raw string, windows bool) (string, bool) {
+	u, err := url.Parse(raw)
+	if err != nil || !strings.EqualFold(u.Scheme, "file") || u.Opaque != "" || u.User != nil ||
+		u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || !strings.HasPrefix(u.Path, "/") ||
+		strings.ContainsRune(u.Path, 0) {
+		return "", false
+	}
+	host := u.Host
+	if strings.EqualFold(host, "localhost") {
+		host = ""
+	}
+	if windows {
+		return windowsFileURIPath(host, u.Path)
+	}
+	if host != "" {
+		return "", false
+	}
+	return path.Clean(u.Path), true
+}
+
+func windowsFileURIPath(host, file string) (string, bool) {
+	if strings.ContainsRune(file, '\\') {
+		return "", false
+	}
+	if host != "" {
+		share, rest, _ := strings.Cut(file[1:], "/")
+		if host == "." || host == ".." || strings.ContainsAny(host, `:\/[]`) ||
+			share == "" || share == "." || share == ".." || strings.ContainsRune(file, ':') {
+			return "", false
+		}
+		clean := path.Clean("/" + rest)
+		return `\\` + host + `\` + share + strings.ReplaceAll(strings.TrimSuffix(clean, "/"), "/", `\`), true
+	}
+	if len(file) < 3 || !isASCIILetter(file[1]) || file[2] != ':' {
+		return "", false
+	}
+	rest := file[3:]
+	if rest == "" {
+		rest = "/"
+	}
+	if rest[0] != '/' || strings.ContainsRune(rest, ':') {
+		return "", false
+	}
+	return file[1:3] + strings.ReplaceAll(path.Clean(rest), "/", `\`), true
+}
+
+func isWindowsAbs(p string) bool {
+	if len(p) >= 3 && isASCIILetter(p[0]) && p[1] == ':' && isWindowsSep(p[2]) {
+		return true
+	}
+	if len(p) < 2 || !isWindowsSep(p[0]) || !isWindowsSep(p[1]) {
+		return false
+	}
+	// Extended/device paths such as \\?\C:\... or \\.\...
+	if len(p) >= 4 && (p[2] == '?' || p[2] == '.') && isWindowsSep(p[3]) {
+		return len(p) > 4
+	}
+	// UNC path: \\host\share[...], requiring non-empty host and share.
+	rest := p[2:]
+	sep := strings.IndexAny(rest, `\/`)
+	if sep <= 0 {
+		return false
+	}
+	afterHost := rest[sep+1:]
+	if afterHost == "" || isWindowsSep(afterHost[0]) {
+		return false
+	}
+	return true
+}
+
+func isWindowsSep(c byte) bool {
+	return c == '/' || c == '\\'
+}
+
+func isASCIILetter(c byte) bool {
+	return ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z')
 }
