@@ -127,6 +127,7 @@ Contributor rules are in [AGENTS.md](AGENTS.md).
 ## Community Support
 
 - [LinuxDO](https://linux.do)
+- [52PoJie](https://52pojie.cn)
 
 ## License
 

@@ -127,6 +127,7 @@ go tool mygo build -platform linux/amd64,linux/arm64,windows/amd64,windows/arm64
 ## 社区支持
 
 - [LinuxDO](https://linux.do)
+- [52PoJie](https://52pojie.cn)
 
 ## 开源协议
 
