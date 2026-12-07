@@ -313,7 +313,40 @@ func clickMenuItemRole(t *testing.T, tt *ui.Tester, role ui.Role, label string) 
 	if !ok {
 		t.Fatalf("no menu item with role %v and label %q (texts=%v)", role, label, tt.Texts())
 	}
+	if panel, ok := menuPanelContainingItem(tt, info.Bounds); ok {
+		inset := theme.Space4 + theme.Hairline
+		for range 24 {
+			if info.Bounds.Y >= panel.Y+inset && info.Bounds.Y+info.Bounds.H <= panel.Y+panel.H-inset {
+				break
+			}
+			var dy float32 = 120
+			if info.Bounds.Y < panel.Y+inset {
+				dy = -120
+			}
+			tt.Scroll(panel.X+panel.W/2, panel.Y+panel.H/2, 0, dy)
+			info, ok = tt.AccessByRole(role, label)
+			if !ok {
+				t.Fatalf("menu item %q disappeared while scrolling menu panel", label)
+			}
+			if nextPanel, hasPanel := menuPanelContainingItem(tt, info.Bounds); hasPanel {
+				panel = nextPanel
+			}
+		}
+		if info.Bounds.Y < panel.Y || info.Bounds.Y+info.Bounds.H > panel.Y+panel.H {
+			t.Fatalf("menu item %q (%+v) remained outside scrollable menu panel %+v", label, info.Bounds, panel)
+		}
+	}
 	tt.ClickAt(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2)
+}
+
+func menuPanelContainingItem(tt *ui.Tester, item ui.Rect) (ui.Rect, bool) {
+	cx := item.X + item.W/2
+	for _, panel := range findMenuBounds(tt) {
+		if cx >= panel.X && cx <= panel.X+panel.W {
+			return panel, true
+		}
+	}
+	return ui.Rect{}, false
 }
 
 func TestTitleBarMenuWindowsAndLinux(t *testing.T) {
