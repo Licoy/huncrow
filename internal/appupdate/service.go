@@ -30,6 +30,10 @@ type ServiceOptions struct {
 	// Interval is the delay between periodic background checks after the
 	// startup check runs. Non-positive values default to 24 hours.
 	Interval time.Duration
+	// StartupDelay optionally defers the initial silent startup check after
+	// Start so launch work finishes before checking for updates. Non-positive
+	// values run the startup check immediately.
+	StartupDelay time.Duration
 	// StatePath optionally persists the last successful background check time
 	// separately from the native updater plugin's state file.
 	StatePath string
@@ -81,6 +85,7 @@ type Service struct {
 	autoCheck         bool
 	installed         bool
 	launchChecked     bool
+	startupDue        time.Time
 	available         string
 	lastCheck         time.Time
 	failed            time.Time
@@ -130,9 +135,10 @@ func (s *Service) Enabled() bool {
 }
 
 // Start activates automatic background checks. When Enabled and AutomaticChecks
-// are both true, it immediately triggers one silent startup check regardless
-// of how recently a previous process checked, and then schedules periodic
-// checks at Interval. Calling Start more than once or after Close is a no-op.
+// are both true, it triggers one silent startup check (after StartupDelay, if
+// configured) regardless of how recently a previous process checked, and then
+// schedules periodic checks at Interval. Calling Start more than once or after
+// Close is a no-op.
 func (s *Service) Start() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -140,6 +146,9 @@ func (s *Service) Start() {
 		return
 	}
 	s.started = true
+	if s.opts.StartupDelay > 0 {
+		s.startupDue = s.opts.Now().Add(s.opts.StartupDelay)
+	}
 	s.scheduleLocked()
 }
 
@@ -349,6 +358,15 @@ func (s *Service) scheduleLocked() {
 		return
 	}
 	if !s.launchChecked {
+		if !s.startupDue.IsZero() {
+			if wait := s.startupDue.Sub(s.opts.Now()); wait > 0 {
+				gen := s.timerGen
+				s.timer = time.AfterFunc(wait, func() {
+					s.onTimer(gen)
+				})
+				return
+			}
+		}
 		s.startBackgroundCheckLocked()
 		return
 	}

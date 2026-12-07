@@ -736,6 +736,7 @@ func (w *Workbench) openLSPInstallDialog(st lsp.ServerStatus) {
 	if w.isRemote() {
 		return
 	}
+	w.ensureLSPInstallDetails()
 	w.lsp.installDialog = &lspInstallDialog{status: st, open: true}
 }
 

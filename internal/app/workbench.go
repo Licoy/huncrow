@@ -23,6 +23,7 @@ import (
 	"github.com/Licoy/huncrow/internal/remotessh"
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/settings"
+	"github.com/Licoy/huncrow/internal/shellenv"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
@@ -58,6 +59,9 @@ type Options struct {
 	HomeDir string
 	// Environ returns the process environment; defaults to os.Environ.
 	Environ func() []string
+	// LoginEnv resolves the user's login shell environment; when nil, a shared
+	// process- or window-local shellenv.Cache is used.
+	LoginEnv func(context.Context) ([]string, error)
 	// Trasher and Watcher are the workspace's adapters.
 	Trasher    workspace.Trasher
 	Quarantine recovery.QuarantineFunc
@@ -100,6 +104,7 @@ type Workbench struct {
 	updateFn     func(func())
 	goos         string
 	opts         Options
+	loginEnv     shellenv.Cache
 	host         windowHost
 	ctx          context.Context
 	stop         context.CancelFunc
@@ -446,7 +451,6 @@ func (w *Workbench) Attach(win *mygo.Window) {
 	w.reloadSnippets()
 	w.loadUserThemes()
 	w.watchThemes()
-	w.loadFonts()
 	w.watchFileDrops(win)
 }
 

@@ -15,7 +15,6 @@ import (
 
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/icons"
-	"github.com/Licoy/huncrow/internal/shellenv"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -176,11 +175,12 @@ func (w *Workbench) runClone(d *formDialog, s *gitCloneForm) {
 	ctx, cancel := context.WithCancel(w.ctx)
 	d.cancelRunning = cancel
 	path, env, shell := w.set.GitPath, w.processEnv(), w.goos
+	resolveLoginEnv := w.loginEnvFunc()
 	proxy := w.opts.Proxy
 	go func() {
 		defer cancel()
 		var last time.Time
-		loginEnv, resolveErr := shellenv.Resolve(ctx, shellEnvTimeout)
+		loginEnv, resolveErr := resolveLoginEnv(ctx)
 		if resolveErr == nil && len(loginEnv) != 0 {
 			env = loginEnv
 		}

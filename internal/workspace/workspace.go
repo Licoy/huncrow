@@ -46,10 +46,13 @@ type Trasher interface {
 
 // Options configures a workspace.
 type Options struct {
-	Exclude    []string
-	Trasher    Trasher
-	Quarantine recovery.QuarantineFunc
-	Watcher    WatchFunc
+	Exclude []string
+	// WatchExclude holds additional glob patterns ignored only by Watch (not List
+	// or file operations), alongside Exclude and built-in watch exclusions.
+	WatchExclude []string
+	Trasher      Trasher
+	Quarantine   recovery.QuarantineFunc
+	Watcher      WatchFunc
 }
 
 // Workspace represents an open local or remote workspace directory.
@@ -100,6 +103,9 @@ func OpenRemote(id, remoteRoot string, style fsutil.PathStyle, backend Backend, 
 	}
 	globs, err := compileExcludes(o.Exclude)
 	if err != nil {
+		return nil, err
+	}
+	if _, err := compileExcludes(o.WatchExclude); err != nil {
 		return nil, err
 	}
 	cleanRoot := style.Clean(remoteRoot)

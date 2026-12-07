@@ -151,6 +151,10 @@ func (w *Workbench) gitGraphPane(c *ui.Context, p *theme.Palette, fixedH float32
 	pane.Children(func() {
 		w.gitGraphHeader(c, p)
 		stash := len(g.stash.items) > 0 && g.stash.tab == gitStashTab
+		waitingForStatus := g.repoState != nil && g.repoState.repo != nil && !g.repoState.loaded && g.repoState.sched != nil && g.repoState.readErr == ""
+		if !stash && !waitingForStatus && (g.historyDirty || (!g.historyLoaded && !g.historyLoading && g.historyErr == "")) {
+			w.loadGitHistory(true)
+		}
 		if len(g.stash.items) > 0 && !stash {
 			ui.Row(c.Key("git-graph-tools")).Height(theme.GitGroupHeight).Shrink(0).Justify(ui.End).
 				Padding(0, theme.Space6, 0, theme.Space8).Gap(theme.Space2).Children(func() { w.gitGraphTools(c, p) })
@@ -158,7 +162,7 @@ func (w *Workbench) gitGraphPane(c *ui.Context, p *theme.Palette, fixedH float32
 		switch {
 		case stash:
 			w.gitStashPane(c, p)
-		case !g.historyLoaded && g.historyLoading:
+		case !g.historyLoaded && (g.historyLoading || waitingForStatus):
 			ui.Column(c).Grow(1).MinHeight(0).Center().Padding(theme.Space8).Children(func() {
 				ui.Text(c, locales.GitGraphLoading()).FontSize(theme.FontCaption).TextColor(p.Text3).SingleLine()
 			})

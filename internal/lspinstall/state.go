@@ -42,11 +42,37 @@ func (in *Installer) Installed(name string) (Installed, bool) {
 	return entry.Installed, true
 }
 
+// InstalledAll reads state.json once and returns all currently usable
+// installations keyed by package name.
+func (in *Installer) InstalledAll() map[string]Installed {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	state, err := in.readState()
+	if err != nil {
+		return nil
+	}
+	result := make(map[string]Installed, len(state))
+	for name, entry := range state {
+		if in.usableEntry(name, entry) {
+			inst := entry.Installed
+			inst.Command = slices.Clone(inst.Command)
+			result[name] = inst
+		}
+	}
+	return result
+}
+
+// HasUpdate reports whether installedVersion differs from the manifest version
+// for name without re-reading state.json.
+func (in *Installer) HasUpdate(name, installedVersion string) bool {
+	spec, known := in.packages[name]
+	return known && installedVersion != "" && installedVersion != spec.version
+}
+
 // UpdateAvailable reports whether the installed version differs from the manifest.
 func (in *Installer) UpdateAvailable(name string) bool {
-	spec, known := in.packages[name]
 	installed, ok := in.Installed(name)
-	return known && ok && installed.Version != spec.version
+	return ok && in.HasUpdate(name, installed.Version)
 }
 
 func (in *Installer) readState() (map[string]stateEntry, error) {

@@ -213,7 +213,9 @@ func (w *Workbench) saveWorkspaceTrust(id gitx.WorkspaceIdentity) {
 			w.stopWorkspaceTrust()
 			w.allowWorkspace(id)
 			w.detectGit()
-			w.startIndex()
+			if isRemote {
+				w.startIndex()
+			}
 			w.reloadSnippets()
 			w.dropResults()
 			if isRemote {

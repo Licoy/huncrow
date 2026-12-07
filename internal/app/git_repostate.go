@@ -1400,7 +1400,7 @@ func (w *Workbench) clearActiveRepoViewState() {
 	g.rows = nil
 	g.historyGen++
 	g.history, g.historyGraph, g.graphRows = nil, nil, nil
-	g.historyMore, g.historyLoaded, g.historyLoading, g.historyMoreBusy = false, false, false, false
+	g.historyMore, g.historyLoaded, g.historyLoading, g.historyMoreBusy, g.historyDirty = false, false, false, false, false
 	g.historyErr, g.historyKey = "", ""
 	if len(g.openRepoStates()) <= 1 || len(g.log.repoFilter) == 0 {
 		if g.log.cancel != nil {

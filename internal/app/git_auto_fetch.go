@@ -261,7 +261,9 @@ func (w *Workbench) handleAutoFetchResult(rs *repoState, state *gitAutoFetchStat
 		w.loadSubmodulesFor(rs)
 		if w.git.isActiveRepoState(rs) {
 			w.scheduleDiscoverRepos()
-			w.loadGitHistory(true)
+			if rs.sched == nil {
+				w.invalidateGitHistory()
+			}
 			w.invalidateGitLog()
 		}
 		if w.branches.open && (w.branchRepo() == rs || w.branches.view == branchViewAll) {

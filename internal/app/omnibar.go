@@ -261,6 +261,9 @@ func (w *Workbench) findFiles(pattern string) {
 		w.setOmniItems([]omniItem{{title: locales.OmniNoFolder(), icon: icons.FolderOpen, disabled: true}})
 		return
 	case w.index == nil || !w.index.ready:
+		if w.index == nil {
+			w.startIndex()
+		}
 		w.setOmniItems([]omniItem{{title: locales.OmniIndexing(), icon: icons.Recent, disabled: true}})
 		return
 	}

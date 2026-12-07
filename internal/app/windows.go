@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"log/slog"
 	"runtime"
 	"slices"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/Licoy/huncrow/internal/cli"
 	"github.com/Licoy/huncrow/internal/session"
+	"github.com/Licoy/huncrow/internal/shellenv"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -84,6 +86,12 @@ type windowStartup struct {
 
 // NewApp creates the window manager without creating any native windows.
 func NewApp(opts Options) *App {
+	if opts.LoginEnv == nil {
+		loginEnv := &shellenv.Cache{}
+		opts.LoginEnv = func(ctx context.Context) ([]string, error) {
+			return loginEnv.Resolve(ctx, shellEnvTimeout)
+		}
+	}
 	a := &App{
 		opts:       opts,
 		makeWindow: makeWorkbenchWindow,

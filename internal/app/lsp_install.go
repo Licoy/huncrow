@@ -8,7 +8,6 @@ import (
 	"github.com/Licoy/huncrow/internal/lsp"
 	"github.com/Licoy/huncrow/internal/lspinstall"
 	"github.com/Licoy/huncrow/internal/netproxy"
-	"github.com/Licoy/huncrow/internal/shellenv"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -38,8 +37,18 @@ func (w *Workbench) beginLSPInstaller() {
 	})
 }
 
+func (w *Workbench) loginEnvFunc() func(context.Context) ([]string, error) {
+	if w.opts.LoginEnv != nil {
+		return w.opts.LoginEnv
+	}
+	cache := &w.loginEnv
+	return func(ctx context.Context) ([]string, error) {
+		return cache.Resolve(ctx, shellEnvTimeout)
+	}
+}
+
 func (w *Workbench) resolveLoginEnvironment(ctx context.Context) []string {
-	env, err := shellenv.Resolve(ctx, shellEnvTimeout)
+	env, err := w.loginEnvFunc()(ctx)
 	if err != nil || len(env) == 0 {
 		return w.processEnv()
 	}
@@ -63,10 +72,34 @@ func (w *Workbench) configureLSPInstaller(env []string) bool {
 	s.epoch = &lspInstallEpoch{env: slices.Clone(env), ctx: ctx, cancel: cancel}
 	s.snapshot = lspInstallSnapshot{}
 	s.restart = false
+	s.detailsLoaded = false
+	s.detailsLoading = false
 	clear(s.jobs)
-	w.refreshLSPInstall(previous)
-	w.lspInstallChanged(true, false)
+	w.refreshLSPInstall(previous, s.wantDetails)
 	return true
+}
+
+func (w *Workbench) lspInstallerCommandsReady() bool {
+	s := w.lsp.install
+	return s == nil || s.epoch == nil || s.epoch.installer != nil
+}
+
+// ensureLSPInstallDetails lazily probes PATH availability and Node/Go install
+// prerequisites once a UI surface actually displays install actions.
+func (w *Workbench) ensureLSPInstallDetails() {
+	if w.isRemote() || w.shutDown || w.opts.UserData == "" {
+		return
+	}
+	w.beginLSPInstaller()
+	s := w.lsp.install
+	if s == nil || s.stopping {
+		return
+	}
+	s.wantDetails = true
+	if s.epoch == nil || s.detailsLoaded || s.detailsLoading {
+		return
+	}
+	w.refreshLSPInstall(nil, true)
 }
 
 func (w *Workbench) forLSPInstallWindows(fn func(*Workbench)) {
@@ -98,10 +131,13 @@ func (w *Workbench) lspInstallChanged(restartLSP, refreshAI bool) {
 	})
 }
 
-func (w *Workbench) refreshLSPInstall(previous *lspInstallEpoch) {
+func (w *Workbench) refreshLSPInstall(previous *lspInstallEpoch, full bool) {
 	s := w.lsp.install
 	s.refreshGen++
 	gen, epoch := s.refreshGen, s.epoch
+	if full {
+		s.detailsLoading = true
+	}
 	installer, root := epoch.installer, filepath.Join(w.opts.UserData, "lsp")
 	specs := lsp.Specs(w.set.LSPServers, w.goos)
 	epoch.workers.Go(func() {
@@ -123,20 +159,25 @@ func (w *Workbench) refreshLSPInstall(previous *lspInstallEpoch) {
 				}
 			})
 		}
-		snapshot := readLSPInstallSnapshot(epoch.ctx, installer, epoch.env, specs)
+		var snapshot lspInstallSnapshot
+		if full {
+			snapshot = readLSPInstallSnapshot(epoch.ctx, installer, epoch.env, specs)
+		} else {
+			snapshot = readLSPInstallCommandsSnapshot(epoch.ctx, installer, specs)
+		}
 		w.update(func() {
 			firstReady := epoch.installer == nil
 			if fresh, restart := s.applySnapshot(gen, snapshot); fresh {
 				epoch.installer = installer
 				refreshAI := firstReady || s.aiRefresh
 				s.aiRefresh = false
-				w.lspInstallChanged(restart, refreshAI)
+				w.lspInstallChanged(firstReady || restart, refreshAI)
 			}
 		})
 	})
 }
 
-func readLSPInstallSnapshot(ctx context.Context, installer *lspinstall.Installer, env []string, specs []lsp.ServerSpec) lspInstallSnapshot {
+func readLSPInstallCommandsSnapshot(ctx context.Context, installer *lspinstall.Installer, specs []lsp.ServerSpec) lspInstallSnapshot {
 	if len(specs) == 0 {
 		specs = lsp.Builtin()
 	}
@@ -145,6 +186,44 @@ func readLSPInstallSnapshot(ctx context.Context, installer *lspinstall.Installer
 		adapters: make(map[string]lspInstallServer),
 		commands: make(map[string][]string),
 	}
+	if ctx.Err() != nil {
+		return snapshot
+	}
+	installedAll := installer.InstalledAll()
+	for _, spec := range specs {
+		if !spec.Builtin && (!spec.PresetDefault || !installer.Handles(spec.Name)) {
+			continue
+		}
+		if installed, ok := installedAll[spec.Name]; ok {
+			snapshot.servers[spec.Name] = lspInstallServer{
+				installed: installed,
+				update:    installer.HasUpdate(spec.Name, installed.Version),
+			}
+			snapshot.commands[spec.Name] = installed.Command
+		}
+	}
+	for _, name := range aiAdapterNames() {
+		if installed, ok := installedAll[name]; ok {
+			snapshot.adapters[name] = lspInstallServer{
+				installed: installed,
+				update:    installer.HasUpdate(name, installed.Version),
+			}
+		}
+	}
+	return snapshot
+}
+
+func readLSPInstallSnapshot(ctx context.Context, installer *lspinstall.Installer, env []string, specs []lsp.ServerSpec) lspInstallSnapshot {
+	if len(specs) == 0 {
+		specs = lsp.Builtin()
+	}
+	snapshot := lspInstallSnapshot{
+		full:     true,
+		servers:  make(map[string]lspInstallServer),
+		adapters: make(map[string]lspInstallServer),
+		commands: make(map[string][]string),
+	}
+	installedAll := installer.InstalledAll()
 	for _, spec := range specs {
 		if !spec.Builtin && (!spec.PresetDefault || !installer.Handles(spec.Name)) {
 			continue
@@ -165,9 +244,9 @@ func readLSPInstallSnapshot(ctx context.Context, installer *lspinstall.Installer
 		if installer.NPM(spec.Name) {
 			server.available.Size = 0
 		}
-		if installed, ok := installer.Installed(spec.Name); ok {
+		if installed, ok := installedAll[spec.Name]; ok {
 			server.installed = installed
-			server.update = installer.UpdateAvailable(spec.Name)
+			server.update = installer.HasUpdate(spec.Name, installed.Version)
 			snapshot.commands[spec.Name] = installed.Command
 		}
 		snapshot.servers[spec.Name] = server
@@ -182,9 +261,9 @@ func readLSPInstallSnapshot(ctx context.Context, installer *lspinstall.Installer
 		if name == "codex-acp" {
 			adapter.available.Size = 0
 		}
-		if installed, ok := installer.Installed(name); ok {
+		if installed, ok := installedAll[name]; ok {
 			adapter.installed = installed
-			adapter.update = installer.UpdateAvailable(name)
+			adapter.update = installer.HasUpdate(name, installed.Version)
 		}
 		snapshot.adapters[name] = adapter
 	}
@@ -320,7 +399,7 @@ func (w *Workbench) completeLSPInstallAction(name string, gen uint64, err error)
 			wb.logf(ch, true, locales.OutputLSPInstallFailed(name, failure.err.Error()))
 		})
 	}
-	w.refreshLSPInstall(nil)
+	w.refreshLSPInstall(nil, true)
 	w.lspInstallChanged(false, false)
 }
 

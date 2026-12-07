@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"testing"
 	"testing/synctest"
 )
@@ -310,5 +311,184 @@ func TestWatchDegradesAndUpdatesDirs(t *testing.T) {
 		}
 		<-two.watcher.closed
 		<-three.watcher.closed
+	})
+}
+
+func TestWatchExcludeOnlyAffectsWatching(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		root := t.TempDir()
+		for _, path := range []string{
+			filepath.Join(root, "dist", "bundle.js"),
+			filepath.Join(root, "pkg", "vendor", "lib.go"),
+			filepath.Join(root, "src", "app.go"),
+		} {
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		if _, err := Open(root, Options{WatchExclude: []string{"[invalid"}}); err == nil {
+			t.Fatal("invalid WatchExclude pattern did not fail Open")
+		}
+
+		opens := make(chan fakeWatchOpen, 4)
+		w, err := Open(root, Options{
+			WatchExclude: []string{"dist/", "vendor/"},
+			Watcher: func(_ context.Context, dir string, opts WatchOptions) (Watcher, error) {
+				watcher := newFakeWatcher()
+				opens <- fakeWatchOpen{dir: dir, options: opts, watcher: watcher}
+				return watcher, nil
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer w.Close()
+
+		entries, err := w.List("")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, entry := range entries {
+			names = append(names, entry.Name)
+		}
+		if !slices.Contains(names, "dist") || !slices.Contains(names, "src") {
+			t.Fatalf("List = %q, want dist and src to remain visible", names)
+		}
+
+		batches := make(chan []Change, 4)
+		if err := w.Watch(t.Context(), func(batch []Change) { batches <- batch }); err != nil {
+			t.Fatal(err)
+		}
+		opened := <-opens
+		for _, tc := range []struct {
+			rel   string
+			isDir bool
+			want  bool
+		}{
+			{"dist", true, true},
+			{"dist/bundle.js", false, true},
+			{"pkg/vendor", true, true},
+			{"pkg/vendor/lib.go", false, true},
+			{"src", true, false},
+			{"src/app.go", false, false},
+		} {
+			if got := opened.options.Ignore(tc.rel, tc.isDir); got != tc.want {
+				t.Errorf("Ignore(%q, %v) = %v, want %v", tc.rel, tc.isDir, got, tc.want)
+			}
+		}
+
+		opened.watcher.replies <- watchReply{events: []WatchEvent{
+			{Op: Created, Path: "dist/new.js"},
+			{Op: Modified, Path: "pkg/vendor/lib.go"},
+			{Op: Modified, Path: "src/app.go"},
+		}}
+		assertWatchBatch(t, <-batches, []Change{
+			{Op: Modified, Path: filepath.Join(w.Root(), "src", "app.go")},
+		})
+	})
+}
+
+func TestWatchIgnoreFilterDetectsReplacedDirectory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinks require elevated privileges on Windows")
+	}
+	root := t.TempDir()
+	outside := t.TempDir()
+	sub := filepath.Join(root, "pkg", "sub")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(sub, "file.go")
+	if err := os.WriteFile(file, []byte("package sub\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	w, err := Open(root, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+
+	filter := w.local.newWatchIgnoreFilter(w.local.root)
+	if filter.ignore("pkg/sub/file.go", false) {
+		t.Fatal("normal file under real directory was ignored")
+	}
+
+	// Replace pkg/sub with a symlink escaping the workspace (even if outside has a matching file).
+	if err := os.WriteFile(filepath.Join(outside, "file.go"), []byte("package outside\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(sub); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, sub); err != nil {
+		t.Fatal(err)
+	}
+	if !filter.ignore("pkg/sub", true) {
+		t.Fatal("cached watch filter failed to ignore outside symlink directory itself")
+	}
+	if !filter.ignore("pkg/sub/file.go", false) {
+		t.Fatal("cached watch filter failed to ignore path after directory was replaced by outside symlink")
+	}
+}
+
+func BenchmarkWatchIgnoreFilter(b *testing.B) {
+	root := b.TempDir()
+	rels := make([]string, 0, 2000)
+	for i := range 20 {
+		dir := filepath.Join(root, "pkg", fmt.Sprintf("mod%02d", i), "internal", "sub")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			b.Fatal(err)
+		}
+		for j := range 100 {
+			name := fmt.Sprintf("file_%03d.go", j)
+			if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
+				b.Fatal(err)
+			}
+			rels = append(rels, fmt.Sprintf("pkg/mod%02d/internal/sub/%s", i, name))
+		}
+	}
+	w, err := Open(root, Options{
+		WatchExclude: []string{"dist/", "build/", "target/", ".venv/", "vendor/"},
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer w.Close()
+
+	b.Run("CachedFilter", func(b *testing.B) {
+		filter := w.local.newWatchIgnoreFilter(w.local.root)
+		// Warm directory cache like an ongoing scan.
+		for _, rel := range rels {
+			if filter.ignore(rel, false) {
+				b.Fatalf("unexpectedly ignored %q", rel)
+			}
+		}
+		b.ReportAllocs()
+		b.ResetTimer()
+		for b.Loop() {
+			for _, rel := range rels {
+				if filter.ignore(rel, false) {
+					b.Fatalf("unexpectedly ignored %q", rel)
+				}
+			}
+		}
+	})
+
+	b.Run("UncachedWatchEntry", func(b *testing.B) {
+		b.ReportAllocs()
+		b.ResetTimer()
+		for b.Loop() {
+			for _, rel := range rels {
+				if _, ignored, err := w.local.watchEntry(filepath.Join(w.local.root, filepath.FromSlash(rel)), false); err != nil || ignored {
+					b.Fatalf("unexpectedly rejected %q: ignored=%v err=%v", rel, ignored, err)
+				}
+			}
+		}
 	})
 }

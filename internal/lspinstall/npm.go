@@ -91,22 +91,54 @@ func (in *Installer) acquirePortableNode(ctx context.Context, opts InstallOption
 }
 
 func (in *Installer) systemNode(ctx context.Context, minimum string) string {
-	node, err := in.lookPath("node")
-	if err != nil {
-		return ""
+	node, _ := in.systemNodeAndNPM(ctx, minimum)
+	return node
+}
+
+func (in *Installer) systemNodeAndNPM(ctx context.Context, minimum string) (node, cli string) {
+	path, version, npm := in.probeSystemNode(ctx)
+	if path == "" || !nodeAtLeast(version, minimum) {
+		return "", ""
 	}
-	if in.rootErr == nil {
+	return path, npm
+}
+
+func (in *Installer) probeSystemNode(ctx context.Context) (path, version, cli string) {
+	if ctx.Err() != nil {
+		return "", "", ""
+	}
+	in.nodeMu.Lock()
+	defer in.nodeMu.Unlock()
+	if in.nodeProbed {
+		return in.nodePath, in.nodeVersion, in.nodeNPMCLI
+	}
+	node, err := in.lookPath("node")
+	if err == nil && in.rootErr == nil {
 		// An installer-managed Node may appear on PATH. Acquire it as a
 		// dependency so cleanup cannot remove it during or after install.
 		if within, _ := fsutil.Within(filepath.Join(in.root, "node"), node); within {
-			return ""
+			node = ""
 		}
 	}
-	version, err := runCommand(ctx, in.command(ctx, node, "--version"), nil)
-	if err != nil || !nodeAtLeast(version, minimum) {
-		return ""
+	if err == nil && node != "" {
+		ver, cmdErr := runCommand(ctx, in.command(ctx, node, "--version"), nil)
+		if cmdErr != nil {
+			if ctx.Err() != nil {
+				return "", "", ""
+			}
+			node = ""
+		} else {
+			version = ver
+			cli = npmCLI(node)
+		}
+	} else {
+		node = ""
 	}
-	return node
+	in.nodePath = node
+	in.nodeVersion = version
+	in.nodeNPMCLI = cli
+	in.nodeProbed = true
+	return in.nodePath, in.nodeVersion, in.nodeNPMCLI
 }
 
 func nodeAtLeast(version, minimum string) bool {

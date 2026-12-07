@@ -97,11 +97,13 @@ func (w *Workbench) detectGit() {
 			}
 			w.gitEnv, w.gitReady = g, true
 			if w.ws != nil {
-				w.startIndex()
+				if !isRemote || w.index == nil {
+					w.startIndex()
+				}
 				w.discoverRepos()
 				if isRemote {
 					w.startLSP()
-				} else if !w.configureLSPInstaller(env) {
+				} else if !w.configureLSPInstaller(env) && w.lspInstallerCommandsReady() {
 					w.startLSP()
 				}
 				if w.search.query != "" {

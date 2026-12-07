@@ -90,6 +90,12 @@ type Installer struct {
 	locks   map[string]chan struct{}
 	staging map[string]struct{}
 	nodeUse map[string]int
+
+	nodeMu      sync.Mutex // Serializes and caches system Node.js probing for this immutable env.
+	nodeProbed  bool
+	nodePath    string
+	nodeVersion string
+	nodeNPMCLI  string
 }
 
 func New(opts Options) *Installer {
@@ -153,8 +159,8 @@ func (in *Installer) Available(name string) Availability {
 	case kindNPM:
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
-		node := in.systemNode(ctx, spec.minNode)
-		if node == "" || npmCLI(node) == "" {
+		node, cli := in.systemNodeAndNPM(ctx, spec.minNode)
+		if node == "" || cli == "" {
 			a.Size, a.Reason = in.portableNodeAvailability(spec.minNode)
 		}
 	}

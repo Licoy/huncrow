@@ -637,6 +637,7 @@ func (w *Workbench) aiAgentsHeaderActions(c *ui.Context) {
 }
 
 func (w *Workbench) aiAgentsControl(c *ui.Context, p *theme.Palette) {
+	w.ensureLSPInstallDetails()
 	list := w.aiAgentsList()
 	ui.Column(c).AlignItems(ui.Stretch).Background(p.Base).Border(theme.Hairline, p.Line).
 		Radius(theme.RadiusM).Clip().Children(func() {

@@ -318,7 +318,7 @@ func (w *Workbench) locateGitCommit(hash string) {
 	if w.locateLoadedGitCommit() {
 		return
 	}
-	if g.historyScope != gitx.LogAll {
+	if g.historyScope != gitx.LogAll || g.historyDirty || (!g.historyLoaded && !g.historyLoading) {
 		g.historyScope = gitx.LogAll
 		w.loadGitHistory(true)
 		return

@@ -542,3 +542,65 @@ func TestServiceConcurrentSafety(t *testing.T) {
 		t.Fatalf("max concurrent background checks = %d, want <= 1", maxInFlight.Load())
 	}
 }
+
+func TestServiceStartupDelay(t *testing.T) {
+	checked := make(chan struct{}, 2)
+	svc := NewService(ServiceOptions{
+		Enabled:         true,
+		AutomaticChecks: true,
+		Interval:        time.Hour,
+		StartupDelay:    70 * time.Millisecond,
+		Check: func(context.Context) (string, error) {
+			checked <- struct{}{}
+			return "1.0.0", nil
+		},
+	})
+	t.Cleanup(svc.Close)
+
+	svc.Start()
+	expectNoEvent(t, checked, 35*time.Millisecond, "startup check before StartupDelay elapsed")
+	waitChan(t, checked, "delayed startup check")
+}
+
+func TestServiceStartupDelayCanceledByManualCheckAndClose(t *testing.T) {
+	t.Run("manual check cancels pending startup delay", func(t *testing.T) {
+		checked := make(chan struct{}, 2)
+		var manual atomic.Int32
+		svc := NewService(ServiceOptions{
+			Enabled:         true,
+			AutomaticChecks: true,
+			Interval:        time.Hour,
+			StartupDelay:    60 * time.Millisecond,
+			Check: func(context.Context) (string, error) {
+				checked <- struct{}{}
+				return "1.0.0", nil
+			},
+			ManualCheck: func() { manual.Add(1) },
+		})
+		t.Cleanup(svc.Close)
+
+		svc.Start()
+		svc.Check()
+		if manual.Load() != 1 {
+			t.Fatalf("manual checks = %d, want 1", manual.Load())
+		}
+		expectNoEvent(t, checked, 100*time.Millisecond, "background check after manual check canceled startup delay")
+	})
+
+	t.Run("close stops pending startup delay", func(t *testing.T) {
+		checked := make(chan struct{}, 2)
+		svc := NewService(ServiceOptions{
+			Enabled:         true,
+			AutomaticChecks: true,
+			Interval:        time.Hour,
+			StartupDelay:    50 * time.Millisecond,
+			Check: func(context.Context) (string, error) {
+				checked <- struct{}{}
+				return "1.0.0", nil
+			},
+		})
+		svc.Start()
+		svc.Close()
+		expectNoEvent(t, checked, 90*time.Millisecond, "background check after Close")
+	})
+}

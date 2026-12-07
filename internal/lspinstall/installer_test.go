@@ -108,8 +108,15 @@ func TestInstallArchiveStateAndRollback(t *testing.T) {
 	}
 	assertInstallContents(t, current.Command[0], "new version")
 	assertAbsentInstallPath(t, filepath.Dir(old.Command[0]))
-	if in.UpdateAvailable("server") {
+	if got := in.UpdateAvailable("server"); got {
 		t.Fatal("current version should not have an update")
+	}
+	all := in.InstalledAll()
+	if got, ok := all["server"]; !ok || got.Version != current.Version || !slices.Equal(got.Command, current.Command) {
+		t.Fatalf("InstalledAll()[server] = %+v, %v, want %+v", got, ok, current)
+	}
+	if in.HasUpdate("server", current.Version) || !in.HasUpdate("server", old.Version) || in.HasUpdate("unknown", "v1") {
+		t.Fatal("HasUpdate did not match installed version comparison")
 	}
 	if err := os.Remove(current.Command[0]); err != nil {
 		t.Fatal(err)

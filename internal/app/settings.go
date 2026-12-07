@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"sync"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
@@ -556,8 +557,8 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 		// Added or edited custom servers change which installations the
 		// snapshot covers, so its install buttons must follow the new settings
 		// even when no workspace is open.
-		if w.lsp.install != nil && w.lsp.install.epoch != nil {
-			w.refreshLSPInstall(nil)
+		if s := w.lsp.install; s != nil && s.epoch != nil {
+			w.refreshLSPInstall(nil, s.wantDetails || s.detailsLoaded)
 		}
 	}
 	if w.ws == nil {
@@ -595,6 +596,18 @@ func (w *Workbench) setEditorFontFamily(family string) {
 	w.commitSettings()
 }
 
+var systemFontFamilies struct {
+	once     sync.Once
+	families []ui.FontFamily
+}
+
+func loadSystemFontFamilies() []ui.FontFamily {
+	systemFontFamilies.once.Do(func() {
+		systemFontFamilies.families = ui.FontFamilies()
+	})
+	return slices.Clone(systemFontFamilies.families)
+}
+
 // loadFonts loads installed system font families off the UI thread and caches
 // them on the workbench.
 func (w *Workbench) loadFonts() {
@@ -603,7 +616,7 @@ func (w *Workbench) loadFonts() {
 	}
 	w.fontsLoading = true
 	go func() {
-		fams := ui.FontFamilies()
+		fams := loadSystemFontFamilies()
 		w.updateLive(func() {
 			w.fonts = fams
 			w.fontsLoaded = true

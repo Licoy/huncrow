@@ -499,6 +499,7 @@ func TestLSPDeleteManagedPresetUninstallsPackage(t *testing.T) {
 		(<-updates)()
 	}
 	state.epoch.workers.Wait()
+	w.settingsJobs.Wait()
 	for len(updates) > 0 {
 		(<-updates)()
 	}

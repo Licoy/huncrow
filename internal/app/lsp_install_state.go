@@ -14,18 +14,21 @@ import (
 // Options.UserData is shared by the app's windows. Keep one installer and
 // publish its snapshot and jobs on the UI thread for all of them.
 type lspInstallState struct {
-	epoch         *lspInstallEpoch
-	resolveCancel context.CancelFunc
-	resolver      sync.WaitGroup
-	stopping      bool
-	cleanup       sync.Once
-	refreshGen    uint64
-	jobGen        uint64
-	snapshot      lspInstallSnapshot
-	jobs          map[string]lspInstallJob
-	failures      map[string]lspInstallFailure
-	restart       bool
-	aiRefresh     bool
+	epoch          *lspInstallEpoch
+	resolveCancel  context.CancelFunc
+	resolver       sync.WaitGroup
+	stopping       bool
+	cleanup        sync.Once
+	refreshGen     uint64
+	jobGen         uint64
+	wantDetails    bool
+	detailsLoaded  bool
+	detailsLoading bool
+	snapshot       lspInstallSnapshot
+	jobs           map[string]lspInstallJob
+	failures       map[string]lspInstallFailure
+	restart        bool
+	aiRefresh      bool
 }
 
 type lspInstallEpoch struct {
@@ -44,6 +47,7 @@ type lspInstallServer struct {
 }
 
 type lspInstallSnapshot struct {
+	full     bool
 	servers  map[string]lspInstallServer
 	adapters map[string]lspInstallServer
 	commands map[string][]string
@@ -102,6 +106,10 @@ func (s *lspInstallState) applySnapshot(gen uint64, snapshot lspInstallSnapshot)
 	}
 	restart = s.restart || !maps.EqualFunc(s.snapshot.commands, snapshot.commands, slices.Equal)
 	s.snapshot, s.restart = snapshot, false
+	if snapshot.full {
+		s.detailsLoaded = true
+	}
+	s.detailsLoading = false
 	maps.DeleteFunc(s.jobs, func(_ string, job lspInstallJob) bool { return job.finished })
 	return true, restart
 }

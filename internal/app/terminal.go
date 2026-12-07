@@ -23,7 +23,6 @@ import (
 	"github.com/Licoy/huncrow/internal/netproxy"
 	"github.com/Licoy/huncrow/internal/remoteproto"
 	"github.com/Licoy/huncrow/internal/remotessh"
-	"github.com/Licoy/huncrow/internal/shellenv"
 	"github.com/Licoy/huncrow/internal/termsvc"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/internal/vscodeimport"
@@ -239,6 +238,7 @@ func (w *Workbench) newTerminalCommand(dir, title string, command, env []string)
 	cmd := slices.Clone(command)
 	customEnv := slices.Clone(env)
 	inherited := w.processEnv()
+	resolveLoginEnv := w.loginEnvFunc()
 	goos := w.goos
 	windowCtx := w.ctx
 	if windowCtx == nil {
@@ -271,7 +271,7 @@ func (w *Workbench) newTerminalCommand(dir, title string, command, env []string)
 	go func() {
 		defer cancelStart()
 		if len(customEnv) == 0 {
-			customEnv, _ = shellenv.Resolve(startCtx, shellEnvTimeout)
+			customEnv, _ = resolveLoginEnv(startCtx)
 			if len(customEnv) == 0 {
 				customEnv = inherited
 			}
@@ -485,6 +485,7 @@ func (w *Workbench) startTerminal(s *termSession, check func() error) {
 	}
 	proxy := w.opts.Proxy
 	base := w.gitEnv.env
+	resolveLoginEnv := w.loginEnvFunc()
 	windowCtx := w.ctx
 	if windowCtx == nil {
 		windowCtx = context.Background()
@@ -523,7 +524,7 @@ func (w *Workbench) startTerminal(s *termSession, check func() error) {
 	go func() {
 		defer cancelStart()
 		if len(base) == 0 {
-			base, _ = shellenv.Resolve(startCtx, shellEnvTimeout)
+			base, _ = resolveLoginEnv(startCtx)
 			if len(base) == 0 {
 				base = env.inherited
 			}

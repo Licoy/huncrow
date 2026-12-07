@@ -22,6 +22,7 @@ type localBackend struct {
 	root       string
 	info       fs.FileInfo
 	globs      []excludeGlob
+	watchGlobs []excludeGlob
 	trasher    Trasher
 	quarantine recovery.QuarantineFunc
 	watcher    WatchFunc
@@ -58,10 +59,15 @@ func openLocalBackend(root string, o Options) (*localBackend, error) {
 	if err != nil {
 		return nil, err
 	}
+	watchGlobs, err := compileExcludes(o.WatchExclude)
+	if err != nil {
+		return nil, err
+	}
 	return &localBackend{
 		root:       resolved,
 		info:       info,
 		globs:      globs,
+		watchGlobs: watchGlobs,
 		trasher:    o.Trasher,
 		quarantine: o.Quarantine,
 		watcher:    o.Watcher,

@@ -45,6 +45,20 @@ func runInstallerTestProcess(mode string) error {
 	call := testInvocation{Runner: os.Args[0], Args: args, Config: os.Getenv("npm_config_registry"), GOBIN: os.Getenv("GOBIN")}
 	switch {
 	case len(args) == 1 && args[0] == "--version":
+		if logPath := os.Getenv("HUNCROW_LSPINSTALL_TEST_VERSION_LOG"); logPath != "" {
+			f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+			if err != nil {
+				return err
+			}
+			_, writeErr := f.WriteString("1\n")
+			closeErr := f.Close()
+			if writeErr != nil {
+				return writeErr
+			}
+			if closeErr != nil {
+				return closeErr
+			}
+		}
 		fmt.Println(os.Getenv("HUNCROW_LSPINSTALL_TEST_NODE_VERSION"))
 		return nil
 	case mode == "error":
@@ -156,6 +170,30 @@ func TestNPMSystemNodeAndCLI(t *testing.T) {
 	}
 	if _, ok := in.Installed("node"); ok {
 		t.Fatal("system Node was recorded as portable")
+	}
+}
+
+func TestNPMSystemNodeProbeCached(t *testing.T) {
+	in, _, node := newInstallerNPMTest(t, "v22.22.2")
+	cli := filepath.Join(filepath.Dir(node), "node_modules", "npm", "bin", "npm-cli.js")
+	if err := writeInstallerTestFile(cli, []byte("fixture")); err != nil {
+		t.Fatal(err)
+	}
+	logPath := filepath.Join(t.TempDir(), "node-version-calls.log")
+	in.env = append(in.env, "HUNCROW_LSPINSTALL_TEST_VERSION_LOG="+logPath)
+
+	for _, name := range []string{"pyright", "other", "pyright", "other"} {
+		a := in.Available(name)
+		if !a.Supported || a.Size != 0 {
+			t.Fatalf("Available(%q) = %+v, want supported with zero download size", name, a)
+		}
+	}
+	data, err := os.ReadFile(logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lines := strings.Split(strings.TrimSpace(string(data)), "\n"); len(lines) != 1 {
+		t.Fatalf("node --version invocations = %d (%q), want 1 cached probe", len(lines), string(data))
 	}
 }
 

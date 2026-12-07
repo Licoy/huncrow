@@ -1,9 +1,12 @@
 package workspace
 
 import (
+	"io/fs"
+	"os"
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 func (w *localBackend) watchChanges(dir string, events []WatchEvent, hintsOnly bool) []Change {
@@ -87,15 +90,176 @@ func (w *localBackend) watchEventPath(dir, rel string, isDir bool) (string, bool
 	return abs, ignored, err == nil
 }
 
-func (w *localBackend) ignoreWatchPath(dir, rel string, isDir bool) bool {
+const maxCleanWatchDirs = 65536
+
+var nodeModulesWatchGlob = excludeGlob{anyDepthName: "node_modules", dirOnly: true}
+
+// watchIgnoreFilter evaluates WatchOptions.Ignore for a single watched
+// directory, caching verified non-symlink directories so normal entries need
+// only one Lstat instead of repeated full-path EvalSymlinks traversals.
+type watchIgnoreFilter struct {
+	w            *localBackend
+	dir          string
+	dirRel       string
+	canonicalDir bool
+
+	mu        sync.RWMutex
+	cleanDirs map[string]struct{}
+}
+
+func (w *localBackend) newWatchIgnoreFilter(dir string) *watchIgnoreFilter {
+	f := &watchIgnoreFilter{w: w, dir: dir}
+	if dir == w.root {
+		f.dirRel = "."
+		f.canonicalDir = true
+		f.cleanDirs = map[string]struct{}{".": {}}
+		return f
+	}
+	if resolved, err := filepath.EvalSymlinks(dir); err == nil && resolved == dir {
+		if rel, err := filepath.Rel(w.root, dir); err == nil && filepath.IsLocal(rel) {
+			f.dirRel = filepath.ToSlash(rel)
+			f.canonicalDir = true
+			f.cleanDirs = map[string]struct{}{".": {}}
+		}
+	}
+	return f
+}
+
+func (f *watchIgnoreFilter) isCleanDir(rel string) bool {
+	f.mu.RLock()
+	_, ok := f.cleanDirs[rel]
+	f.mu.RUnlock()
+	return ok
+}
+
+func (f *watchIgnoreFilter) markCleanDir(rel string) {
+	f.mu.Lock()
+	if len(f.cleanDirs) < maxCleanWatchDirs {
+		f.cleanDirs[rel] = struct{}{}
+	}
+	f.mu.Unlock()
+}
+
+func (f *watchIgnoreFilter) resetCleanDirs() {
+	f.mu.Lock()
+	clear(f.cleanDirs)
+	f.cleanDirs["."] = struct{}{}
+	f.mu.Unlock()
+}
+
+func (f *watchIgnoreFilter) ensureCleanDir(rel string) bool {
+	if rel == "." || rel == "" {
+		return true
+	}
+	if f.isCleanDir(rel) {
+		return true
+	}
+	if !f.ensureCleanDir(path.Dir(rel)) {
+		return false
+	}
+	full := appendComponent(f.dir, filepath.FromSlash(rel))
+	info, err := os.Lstat(full)
+	if err != nil || info.Mode()&fs.ModeSymlink != 0 || !info.IsDir() {
+		return false
+	}
+	f.markCleanDir(rel)
+	return true
+}
+
+func (f *watchIgnoreFilter) evictCleanDir(rel string) {
+	if rel == "." || rel == "" {
+		return
+	}
+	f.mu.RLock()
+	_, existed := f.cleanDirs[rel]
+	f.mu.RUnlock()
+	if !existed {
+		return
+	}
+	f.mu.Lock()
+	if _, existed := f.cleanDirs[rel]; existed {
+		delete(f.cleanDirs, rel)
+		prefix := rel + "/"
+		for k := range f.cleanDirs {
+			if strings.HasPrefix(k, prefix) {
+				delete(f.cleanDirs, k)
+			}
+		}
+	}
+	f.mu.Unlock()
+}
+
+func (f *watchIgnoreFilter) invalidateEvents(events []WatchEvent) {
+	if !f.canonicalDir || len(events) == 0 {
+		return
+	}
+	for _, ev := range events {
+		if ev.Op == Modified {
+			continue
+		}
+		if ev.Op == Hint && (ev.Path == "" || ev.Path == ".") {
+			f.resetCleanDirs()
+			return
+		}
+		if ev.Path != "" {
+			f.evictCleanDir(path.Clean(ev.Path))
+		}
+		if ev.OldPath != "" {
+			f.evictCleanDir(path.Clean(ev.OldPath))
+		}
+	}
+}
+
+func hasParentWatchComponent(rel string) bool {
+	return rel == ".." || strings.HasPrefix(rel, "../") || strings.HasSuffix(rel, "/..") || strings.Contains(rel, "/../")
+}
+
+func (f *watchIgnoreFilter) ignore(rel string, isDir bool) bool {
 	if !localWatchPath(rel) {
 		return true
 	}
+	hasParent := hasParentWatchComponent(rel)
+	if f.canonicalDir && !hasParent {
+		cleanRel := path.Clean(rel)
+		rootRel := cleanRel
+		if f.dirRel != "." {
+			if cleanRel == "." {
+				rootRel = f.dirRel
+			} else {
+				rootRel = f.dirRel + "/" + cleanRel
+			}
+		}
+		if f.w.watchIgnoredRel(rootRel, isDir) {
+			return true
+		}
+		if cleanRel == "." {
+			if info, err := os.Lstat(f.dir); err == nil && info.Mode()&fs.ModeSymlink == 0 {
+				return false
+			}
+			_, ignored, err := f.w.watchEntry(f.dir, isDir)
+			return err != nil || ignored
+		}
+		if f.ensureCleanDir(path.Dir(cleanRel)) {
+			full := appendComponent(f.dir, filepath.FromSlash(cleanRel))
+			info, err := os.Lstat(full)
+			if err == nil && info.Mode()&fs.ModeSymlink == 0 {
+				if info.IsDir() {
+					f.markCleanDir(cleanRel)
+				} else {
+					f.evictCleanDir(cleanRel)
+				}
+				return false
+			}
+			f.evictCleanDir(cleanRel)
+		}
+		_, ignored, err := f.w.watchEntry(appendComponent(f.dir, filepath.FromSlash(rel)), isDir)
+		return err != nil || ignored
+	}
 	local := filepath.FromSlash(rel)
-	if w.watchIgnored(filepath.Join(dir, local), isDir) {
+	if f.w.watchIgnored(filepath.Join(f.dir, local), isDir) {
 		return true
 	}
-	_, ignored, err := w.watchEntry(appendComponent(dir, local), isDir)
+	_, ignored, err := f.w.watchEntry(appendComponent(f.dir, local), isDir)
 	return err != nil || ignored
 }
 
@@ -135,9 +299,15 @@ func (w *localBackend) watchEntry(input string, isDir bool) (string, bool, error
 
 func (w *localBackend) watchIgnored(abs string, isDir bool) bool {
 	rel, err := filepath.Rel(w.root, abs)
-	rel = filepath.ToSlash(rel)
-	return err != nil || rel == ".." || strings.HasPrefix(rel, "../") ||
-		strings.HasPrefix(rel, ".git/objects/") || strings.Contains("/"+rel, "/node_modules/") ||
-		(isDir && (rel == ".git/objects" || path.Base(rel) == "node_modules")) ||
-		w.excluded(rel, isDir)
+	if err != nil {
+		return true
+	}
+	return w.watchIgnoredRel(filepath.ToSlash(rel), isDir)
+}
+
+func (w *localBackend) watchIgnoredRel(rel string, isDir bool) bool {
+	return rel == ".." || strings.HasPrefix(rel, "../") ||
+		strings.HasPrefix(rel, ".git/objects/") || (isDir && rel == ".git/objects") ||
+		nodeModulesWatchGlob.matchesLiteralPrefix(rel, isDir) ||
+		w.excluded(rel, isDir) || excludedByGlobs(w.watchGlobs, rel, isDir)
 }

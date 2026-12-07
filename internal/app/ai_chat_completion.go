@@ -538,6 +538,9 @@ func (w *Workbench) aiFindCompletionFiles(pattern string, gen uint64) {
 		return
 	}
 	if w.index == nil || !w.index.ready {
+		if w.index == nil {
+			w.startIndex()
+		}
 		w.aiSetCompItems([]aiCompItem{{
 			key:      "indexing",
 			title:    locales.AiCompIndexing(),

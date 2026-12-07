@@ -203,15 +203,19 @@ func launchOptions(version string) app.Options {
 	if os.Getenv("HUNCROW_DEVTOOLS") != "" {
 		devTools = mygo.DevToolsEnabled
 	}
-	proxy, proxyErr := configureProxy(dataDir)
+	loginEnv := &shellenv.Cache{}
+	proxy, proxyErr := configureProxyWithLoginEnv(dataDir, loginEnv)
 	if proxyErr != nil {
 		log.Printf("load proxy settings: %v", proxyErr)
 	}
 	return app.Options{
-		UserData:          dataDir,
-		StateDir:          stateDir(dataDir),
-		HomeDir:           homeDir(),
-		Environ:           os.Environ,
+		UserData: dataDir,
+		StateDir: stateDir(dataDir),
+		HomeDir:  homeDir(),
+		Environ:  os.Environ,
+		LoginEnv: func(ctx context.Context) ([]string, error) {
+			return loginEnv.Resolve(ctx, 5*time.Second)
+		},
 		Trasher:           trasher{},
 		Watcher:           watchFiles,
 		Proxy:             proxy,
@@ -300,8 +304,15 @@ func hasRemoteServerSource(dir string) bool {
 }
 
 func configureProxy(dataDir string) (*netproxy.Service, error) {
+	return configureProxyWithLoginEnv(dataDir, nil)
+}
+
+func configureProxyWithLoginEnv(dataDir string, loginEnv *shellenv.Cache) (*netproxy.Service, error) {
 	if dataDir == "" {
 		return nil, errors.New("user data directory is unavailable")
+	}
+	if loginEnv == nil {
+		loginEnv = &shellenv.Cache{}
 	}
 	// Keep an invalid-on-disk service so the editor can repair its settings.
 	return netproxy.New(netproxy.Options{
@@ -309,7 +320,7 @@ func configureProxy(dataDir string) (*netproxy.Service, error) {
 		Secrets:     proxySecrets{mygo.Secrets},
 		SystemProxy: mygonetproxy.Proxy,
 		Environment: func(ctx context.Context) ([]string, error) {
-			return shellenv.Resolve(ctx, 5*time.Second)
+			return loginEnv.Resolve(ctx, 5*time.Second)
 		},
 	})
 }
@@ -372,6 +383,8 @@ var (
 	_ app.Updates       = (*appUpdates)(nil)
 )
 
+const startupUpdateCheckDelay = 4 * time.Second
+
 func configureUpdates(dataDir string, proxy *netproxy.Service, proxyErr error) *appUpdates {
 	s := settings.Defaults()
 	if dataDir != "" {
@@ -410,6 +423,7 @@ func configureUpdates(dataDir string, proxy *netproxy.Service, proxyErr error) *
 		skippedVersion: func() string { return readPluginSkippedVersion(dataDir, log.Printf) },
 		stopSource:     stopSource,
 		logf:           log.Printf,
+		startupDelay:   startupUpdateCheckDelay,
 	})
 }
 
@@ -426,6 +440,7 @@ type nativeUpdaterHooks struct {
 	skippedVersion func() string
 	stopSource     func()
 	logf           func(string, ...any)
+	startupDelay   time.Duration
 }
 
 func newAppUpdates(appStateDir string, s settings.Settings, h nativeUpdaterHooks) *appUpdates {
@@ -446,6 +461,7 @@ func newAppUpdates(appStateDir string, s settings.Settings, h nativeUpdaterHooks
 		Enabled:          enabled,
 		AutomaticChecks:  s.UpdateAutoCheck,
 		Interval:         s.UpdateInterval(),
+		StartupDelay:     h.startupDelay,
 		StatePath:        checkStatePath,
 		InitialLastCheck: initialLastCheck,
 		Check:            h.check,

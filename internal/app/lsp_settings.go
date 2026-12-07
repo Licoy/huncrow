@@ -70,6 +70,7 @@ func (w *Workbench) lspServersHeaderActions(c *ui.Context) {
 }
 
 func (w *Workbench) lspServersControl(c *ui.Context, p *theme.Palette) {
+	w.ensureLSPInstallDetails()
 	specs := w.lspSpecs()
 	ui.Column(c).AlignItems(ui.Stretch).Background(p.Base).Border(theme.Hairline, p.Line).
 		Radius(theme.RadiusM).Clip().Children(func() {

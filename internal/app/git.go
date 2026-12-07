@@ -241,6 +241,7 @@ type gitState struct {
 	historyLoaded     bool
 	historyLoading    bool
 	historyMoreBusy   bool
+	historyDirty      bool
 	historyErr        string
 	historyKey        string
 	log               gitLogState
@@ -563,12 +564,15 @@ func (w *Workbench) activateExistingRepo(rs *repoState) {
 			rs.headRead, rs.head = true, rs.status.Head
 			w.reloadBasesForRepo(rs)
 		}
+		w.git.historyKey = historyStatusKey(rs.status)
+		w.invalidateGitHistory()
+	} else if rs.sched == nil {
+		w.invalidateGitHistory()
 	}
 	if rs.sched != nil {
 		rs.refreshPending.Store(false)
 		rs.sched.Focused()
 	}
-	w.loadGitHistory(true)
 	w.invalidateGitLog()
 	if w.branches.open {
 		w.loadBranches()
@@ -583,8 +587,9 @@ func (w *Workbench) setRepo(rs *repoState) {
 	w.loadSubmodulesFor(rs)
 	if rs.sched != nil {
 		rs.sched.Focused()
+	} else {
+		w.invalidateGitHistory()
 	}
-	w.loadGitHistory(true)
 	if w.branches.open {
 		w.loadBranches()
 	}
@@ -824,7 +829,9 @@ func (w *Workbench) refreshGit() {
 		}
 		w.loadSubmodulesFor(rs)
 	}
-	w.loadGitHistory(true)
+	if rs := w.git.repoState; rs == nil || rs.sched == nil {
+		w.invalidateGitHistory()
+	}
 	w.invalidateGitLog()
 }
 
@@ -943,12 +950,14 @@ func (w *Workbench) applyStatus(rs *repoState, res statusResult) {
 	w.loadGitLineCounts()
 	w.gitRebaseStashReminder()
 	key := historyStatusKey(res.st)
-	if !g.historyLoaded || g.historyKey != key || dirty {
+	if g.historyKey != key || dirty {
 		g.historyKey = key
-		w.loadGitHistory(true)
+		w.invalidateGitHistory()
 		if w.gitLogIncludesRepo(rs) {
 			w.invalidateGitLog()
 		}
+	} else if !g.historyLoaded && !g.historyLoading && !g.historyDirty && w.gitHistoryVisible() {
+		w.loadGitHistory(true)
 	}
 	w.refreshDiffs()
 	if changedFiles {
@@ -956,6 +965,28 @@ func (w *Workbench) applyStatus(rs *repoState, res statusResult) {
 			w.refreshGitComparisonFor(rs)
 		}
 	}
+}
+
+// gitHistoryVisible reports whether the sidebar commit graph pane is currently
+// displayed to the user.
+func (w *Workbench) gitHistoryVisible() bool {
+	g := &w.git
+	if !w.leftOpen || w.view != viewGit || g.graphCollapsed {
+		return false
+	}
+	return !(len(g.stash.items) > 0 && g.stash.tab == gitStashTab)
+}
+
+// invalidateGitHistory marks the sidebar commit graph stale, reloading it
+// immediately only when the graph is visible or a commit lookup is active.
+func (w *Workbench) invalidateGitHistory() {
+	g := &w.git
+	g.historyDirty = true
+	if w.gitHistoryVisible() || g.locateHash != "" || g.historyLocateHead {
+		w.loadGitHistory(true)
+		return
+	}
+	w.refreshGitComparison()
 }
 
 // loadGitHistory reads a page of commits in the background. When reset is
@@ -979,6 +1010,7 @@ func (w *Workbench) loadGitHistory(reset bool) {
 		if sameScope {
 			limit = max(limit, len(g.history))
 		}
+		g.historyDirty = false
 		g.historyLoading = true
 		g.historyMoreBusy = false
 		g.historyErr = ""

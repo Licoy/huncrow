@@ -8,8 +8,9 @@ import (
 )
 
 type excludeGlob struct {
-	parts   []string
-	dirOnly bool
+	parts        []string
+	dirOnly      bool
+	anyDepthName string // Fast path for ["**", literal] patterns without glob metacharacters.
 }
 
 func compileExcludes(patterns []string) ([]excludeGlob, error) {
@@ -26,7 +27,11 @@ func compileExcludes(patterns []string) ([]excludeGlob, error) {
 					return nil, fmt.Errorf("exclude pattern %q: %w", pattern, err)
 				}
 			}
-			globs = append(globs, excludeGlob{parts: parts, dirOnly: strings.HasSuffix(alternative, "/")})
+			g := excludeGlob{parts: parts, dirOnly: strings.HasSuffix(alternative, "/")}
+			if len(parts) == 2 && parts[0] == "**" && parts[1] != "" && parts[1] != "**" && !strings.ContainsAny(parts[1], "*?[\\") {
+				g.anyDepthName = parts[1]
+			}
+			globs = append(globs, g)
 		}
 	}
 	return globs, nil
@@ -60,13 +65,36 @@ func excludedByGlobs(globs []excludeGlob, rel string, isDir bool) bool {
 	if rel == "." || rel == "" || len(globs) == 0 {
 		return false
 	}
-	parts := strings.Split(rel, "/")
+	var parts []string
 	for _, glob := range globs {
+		if glob.anyDepthName != "" {
+			if glob.matchesLiteralPrefix(rel, isDir) {
+				return true
+			}
+			continue
+		}
+		if parts == nil {
+			parts = strings.Split(rel, "/")
+		}
 		if glob.matchesPrefix(parts, isDir) {
 			return true
 		}
 	}
 	return false
+}
+
+func (g excludeGlob) matchesLiteralPrefix(rel string, isDir bool) bool {
+	name := g.anyDepthName
+	for {
+		i := strings.IndexByte(rel, '/')
+		if i < 0 {
+			return (!g.dirOnly || isDir) && rel == name
+		}
+		if rel[:i] == name {
+			return true
+		}
+		rel = rel[i+1:]
+	}
 }
 
 func (w *localBackend) excluded(rel string, isDir bool) bool {

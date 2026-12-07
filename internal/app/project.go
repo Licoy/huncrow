@@ -59,6 +59,24 @@ func (w *Workbench) openFolder(dir string) {
 	w.loadFolder(dir)
 }
 
+// defaultWorkspaceWatchExclude skips heavy generated/dependency directories
+// during recursive file watching without hiding them from the file tree.
+var defaultWorkspaceWatchExclude = []string{
+	"dist/",
+	"build/",
+	"target/",
+	".venv/",
+	"venv/",
+	"__pycache__/",
+	".next/",
+	".nuxt/",
+	"Pods/",
+	".gradle/",
+	"vendor/",
+	".cache/",
+	".turbo/",
+}
+
 type folderResult struct {
 	folder loadedFolder
 	err    error
@@ -113,7 +131,8 @@ func (w *Workbench) loadFolder(dir string) {
 	stateDir := w.stateDir()
 	fallback := w.fallbackEncoding()
 	o := workspace.Options{
-		Exclude: slices.Clone(w.set.FilesExclude), Trasher: w.opts.Trasher, Quarantine: w.opts.Quarantine, Watcher: w.opts.Watcher,
+		Exclude: slices.Clone(w.set.FilesExclude), WatchExclude: defaultWorkspaceWatchExclude,
+		Trasher: w.opts.Trasher, Quarantine: w.opts.Quarantine, Watcher: w.opts.Watcher,
 	}
 	go func() {
 		folder, err := loadFolder(dir, currentID, stateDir, fallback, o)
@@ -351,8 +370,12 @@ func (w *Workbench) setWorkspace(ws *workspace.Workspace, gen uint64, st session
 	}
 	w.sessionReady = true
 	w.lastSession = w.sessionState()
-	w.startIndex()
 	w.detectGit()
+	// Trusted local workspaces start indexing once detectGit finishes so they
+	// do not run a throwaway non-Git full-tree walk first.
+	if w.trust.ctx == nil || ws.IsRemote() {
+		w.startIndex()
+	}
 	if ws.Root() != "" {
 		w.listDir(ws.Root())
 		for dir := range w.tree.state.Open.All() {
