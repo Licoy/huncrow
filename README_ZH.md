@@ -89,7 +89,13 @@ Huncrow 是一款基于 Go 与 [mygo](https://github.com/egoist/mygo) 打造的�
 从 [GitHub Releases](https://github.com/Licoy/huncrow/releases) 下载对应平台的最新版本：
 
 - **macOS（13 及以上）：** 提供已签名并公证的 Apple Silicon（`arm64`）与 Intel（`amd64`）`.dmg` 镜像
-- **Windows：** 提供 `x64` 与 `Arm64` 用户级安装包（`.exe`，无需管理员权限）及绿色便携版 `.zip`
+- **Windows：** 提供 `x64` 与 `Arm64` 用户级安装包（`.exe`，无需管理员权限）、绿色便携版 `.zip`，或通过 [Scoop](https://scoop.sh) 安装与更新：
+  ```powershell
+  scoop bucket add licoy https://github.com/Licoy/scoop-bucket
+  scoop install licoy/huncrow
+  # 后续更新到最新版本
+  scoop update huncrow
+  ```
 - **Linux：** 提供 `amd64` 与 `arm64` 的 `.deb`、`.rpm` 与 `.tar.gz`（搭配 `install.sh` 可按用户安装到 `~/.local`）；使用原生界面，无需 WebKitGTK
 
 每个发行版本均附带 `SHA256SUMS` 文件用于校验下载包完整性。

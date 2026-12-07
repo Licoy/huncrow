@@ -508,6 +508,7 @@ func makeWorkbenchWindow(host windowHost, opts Options, windowOpts mygo.WindowOp
 	}
 	windowOpts.Content = ui.View(w.View)
 	win := mygo.NewWindow(windowOpts)
+	installMacCommandPeriodHook()
 	w.Attach(win)
 	return &appWindow{win: win, wb: w}
 }

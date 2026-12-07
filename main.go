@@ -385,7 +385,21 @@ var (
 
 const startupUpdateCheckDelay = 4 * time.Second
 
-func configureUpdates(dataDir string, proxy *netproxy.Service, proxyErr error) *appUpdates {
+func isExternallyManagedInstall(goos string, executable func() (string, error)) bool {
+	if goos != "windows" || executable == nil {
+		return false
+	}
+	exe, err := executable()
+	if err != nil {
+		return false
+	}
+	return appupdate.IsScoopManagedExecutable(exe)
+}
+
+func configureUpdates(dataDir string, proxy *netproxy.Service, proxyErr error) app.Updates {
+	if isExternallyManagedInstall(runtime.GOOS, os.Executable) {
+		return nil
+	}
 	s := settings.Defaults()
 	if dataDir != "" {
 		var err error

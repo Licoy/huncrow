@@ -355,3 +355,18 @@ jobs:
           { cat release/release-notes.md; printf '\n%s\n' "$marker"; } > draft.md
           gh release create "$TAG" release/dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "$TAG" --notes-file draft.md
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file release/release-notes.md --draft=false --latest
+
+  update-scoop:
+    needs: [preflight, publish]
+    if: github.event_name == 'push' && needs.preflight.outputs.dry_run == 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Scoop bucket Excavator
+        env:
+          GH_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::warning::SCOOP_BUCKET_TOKEN is not configured; skipped immediate Scoop bucket trigger (Excavator schedule will still check every 4 hours)."
+            exit 0
+          fi
+          gh workflow run excavator.yml --repo Licoy/scoop-bucket

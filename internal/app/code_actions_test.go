@@ -575,6 +575,19 @@ func TestCodeActionEndToEndWithFakeLSPServer(t *testing.T) {
 		})
 	}, 800, 600)
 
+	// Pressing Cmd+. in the focused editor while hover is visible opens Quick Fix.
+	tab.st.OnInput = func(ev ui.InputEvent) bool { return w.editorInputFor(tab, ev) }
+	tab.st.Select(diagStart, diagEnd)
+	if !w.editorInputFor(tab, ui.InputEvent{Kind: ui.InputKeyDown, Mods: ui.Super, Key: ui.KeyPeriod, PhysicalKey: ui.KeyPeriod}) {
+		t.Fatal("expected Cmd+. in editorInputFor to handle editor.quickFix")
+	}
+	drainUntil(func() bool { return w.lsp.codeActions.open }, "Quick Fix picker open after Cmd+.")
+	if len(w.lsp.codeActions.items) != 2 {
+		t.Fatalf("expected 2 code actions after Cmd+., got %d: %+v", len(w.lsp.codeActions.items), w.lsp.codeActions.items)
+	}
+	w.closeCodeActionPicker(false)
+	tab.st.ShowHover(diagStart, diagEnd, "Cannot find name 'missingFn'.", nil)
+
 	// Hover should show Quick Fix button; clicking it opens the Quick Fix picker asynchronously.
 	tt.Click(locales.ActionEditorQuickFix())
 	drainUntil(func() bool { return w.lsp.codeActions.open }, "Quick Fix picker open after hover click")

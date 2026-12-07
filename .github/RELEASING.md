@@ -12,6 +12,7 @@
 | `APPLE_API_KEY_ID` | 与 `.p8` 配对的 Key ID |
 | `APPLE_API_ISSUER_ID` | 同一团队 API 页面里的 Issuer ID，格式为 UUID |
 | `MYGO_UPDATER_PRIVATE_KEY` | 与 `mygo.json` 中 `updates.publicKey` 配对的 `mygo-update.key` 原文 |
+| `SCOOP_BUCKET_TOKEN`（可选） | 仅授权 `Licoy/scoop-bucket` 仓库 `Actions: Read and write` 的 Fine-grained PAT，用于在正式发布后立即触发 `excavator.yml` 同步 Scoop 清单；未配置时发版照常完成，由 `scoop-bucket` 每 4 小时定时同步兜底 |
 
 从 **Users and Access → Integrations → App Store Connect API → Team Keys** 创建团队密钥，为其授予提交公证的权限，下载 `.p8` 时一并保存 Key ID 和 Issuer ID，个人 API 密钥无法用于此公证流程。[Apple 团队 API 密钥文档](https://developer.apple.com/documentation/AppStoreConnectAPI/creating-api-keys-for-app-store-connect-api)
 

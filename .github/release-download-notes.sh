@@ -65,6 +65,13 @@ The installer puts Huncrow in \`%LOCALAPPDATA%\\Programs\\Huncrow\` for the curr
 
 For the portable version, extract the ZIP into a writable folder and run \`Huncrow.exe\`. By default, Huncrow stores its settings in \`%APPDATA%\\Huncrow\`.
 
+Or install and update with [Scoop](https://scoop.sh):
+
+\`\`\`powershell
+scoop bucket add licoy https://github.com/Licoy/scoop-bucket
+scoop install licoy/huncrow
+\`\`\`
+
 ### Linux
 
 | Architecture | Download |

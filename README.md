@@ -89,7 +89,13 @@ Huncrow is a fast, lightweight native code editor built in Go with [mygo](https:
 Download the latest release for your platform from [GitHub Releases](https://github.com/Licoy/huncrow/releases):
 
 - **macOS (13+):** signed and notarized `.dmg` for Apple Silicon (`arm64`) and Intel (`amd64`)
-- **Windows:** user-level installer (`.exe`, no admin rights required) or portable `.zip` for `x64` and `Arm64`
+- **Windows:** user-level installer (`.exe`, no admin rights required), portable `.zip` for `x64` and `Arm64`, or [Scoop](https://scoop.sh):
+  ```powershell
+  scoop bucket add licoy https://github.com/Licoy/scoop-bucket
+  scoop install licoy/huncrow
+  # update later
+  scoop update huncrow
+  ```
 - **Linux:** `.deb`, `.rpm` or `.tar.gz` (with `install.sh` for per-user install into `~/.local`) for `amd64` and `arm64`; uses native UI without WebKitGTK
 
 Every release includes `SHA256SUMS` to verify downloaded packages.

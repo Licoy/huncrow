@@ -274,3 +274,27 @@ func TestReadPluginSkippedVersion(t *testing.T) {
 		t.Fatalf("corrupt file: got=%q logged=%d", got, logged)
 	}
 }
+
+func TestIsExternallyManagedInstall(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "Huncrow.exe")
+	for name, body := range map[string]string{
+		"Huncrow.exe":         "exe",
+		"scoop-install.json":  `{"bucket":"licoy","architecture":"64bit"}`,
+		"scoop-manifest.json": `{"version":"0.4.2"}`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	execFn := func() (string, error) { return exe, nil }
+	if !isExternallyManagedInstall("windows", execFn) {
+		t.Fatal("expected Scoop-managed Windows executable to disable in-app updates")
+	}
+	if isExternallyManagedInstall("darwin", execFn) || isExternallyManagedInstall("linux", execFn) {
+		t.Fatal("expected non-Windows platforms not to be treated as Scoop-managed")
+	}
+	if isExternallyManagedInstall("windows", func() (string, error) { return "", errors.New("boom") }) {
+		t.Fatal("expected executable lookup error to return false")
+	}
+}
