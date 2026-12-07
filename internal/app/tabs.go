@@ -958,7 +958,7 @@ func (w *Workbench) tabBarFor(c *ui.Context, p *theme.Palette, gi int) {
 					MaxWidth:  theme.MenuMaxWidth,
 					MaxHeight: theme.TabOverflowMaxHeight,
 					OnClose:   func() { gu.tabOverflowSearch = "" },
-				}, func() []menuEntry { return w.tabOverflowMenuEntriesFor(gi) })
+				}, func() []menuEntry { return w.tabOverflowMenuEntriesFor(p, gi) })
 			}
 			splitBtn := IconButton{
 				Icon:     icons.SplitEditor,
@@ -996,7 +996,7 @@ func (w *Workbench) newFileOnDoubleClick(e ui.Element) {
 // editor group.
 func (w *Workbench) tabOverflowMenuEntries() []menuEntry {
 	gi := w.activeGroup
-	entries := w.tabOverflowMenuEntriesFor(gi)
+	entries := w.tabOverflowMenuEntriesFor(w.currentPalette(), gi)
 	if len(entries) > 0 && entries[0].Search != nil {
 		entries[0].Search = &w.tabOverflowSearch
 	}
@@ -1012,7 +1012,10 @@ func (w *Workbench) tabOverflowMenuEntries() []menuEntry {
 
 // tabOverflowMenuEntriesFor builds the searchable dropdown menu listing all
 // open tabs in editor group gi.
-func (w *Workbench) tabOverflowMenuEntriesFor(gi int) []menuEntry {
+func (w *Workbench) tabOverflowMenuEntriesFor(p *theme.Palette, gi int) []menuEntry {
+	if p == nil {
+		p = w.currentPalette()
+	}
 	gu := &w.tabGroup[gi]
 	gt := w.groupTabs(gi)
 	activeID := w.activeTabIDIn(gi)
@@ -1024,13 +1027,19 @@ func (w *Workbench) tabOverflowMenuEntriesFor(gi int) []menuEntry {
 	for _, t := range gt {
 		id := t.id
 		name := t.name()
+		style := w.tabVisualStyle(p, t, true)
 		entry := menuEntry{
-			Label:   name,
-			Checked: id == activeID,
+			Label:         name,
+			Checked:       id == activeID,
+			DimImage:      style.dimIcon,
+			Strikethrough: style.strikethrough,
 			Do: func() {
 				w.activate(id, true)
 				gu.tabRevealID = id
 			},
+		}
+		if style.textColor != p.Text {
+			entry.LabelColor = style.textColor
 		}
 		switch t.kind {
 		case kindSettings:
@@ -1356,10 +1365,78 @@ func welcomeTab(c *ui.Context, p *theme.Palette) {
 	})
 }
 
-// tabButton is the capsule tab of t: its file's icon and name, italic
-// while it previews, struck through once the file is deleted, and the
-// dot of unsaved changes, which turns into the close button under the
-// pointer.
+// tabStyle holds the resolved visual presentation of a tab title and icon.
+type tabStyle struct {
+	textColor     ui.Color
+	bold          bool
+	dimIcon       bool
+	strikethrough bool
+}
+
+// resolveTabStyle computes a tab's text color, weight, icon dimming, and
+// strikethrough with clear, non-conflicting precedence (lowest to highest):
+//  1. Default text: p.Text2 when inactive, p.Text + semibold when active.
+//  2. Git-ignored (ignored && kind == markNone): muted text (p.TreeIgnored())
+//     and dimmed file icon; active tabs keep semibold weight.
+//  3. Git status (kind != markNone): overrides ignored; text takes
+//     markColor(p, kind) matching the file tree sidebar, and icons stay full
+//     opacity.
+//  4. Deleted on disk (deleted): p.Deleted + strikethrough with full-opacity
+//     icon, regardless of Git repository status.
+func resolveTabStyle(p *theme.Palette, kind markKind, ignored, active, deleted bool) tabStyle {
+	st := tabStyle{textColor: p.Text2}
+	if active {
+		st.textColor = p.Text
+		st.bold = true
+	}
+	if ignored && kind == markNone {
+		st.textColor = p.TreeIgnored()
+		st.dimIcon = true
+	}
+	if kind != markNone {
+		st.textColor = markColor(p, kind)
+		st.dimIcon = false
+	}
+	if deleted {
+		st.textColor = p.Deleted
+		st.dimIcon = false
+		st.strikethrough = true
+	}
+	return st
+}
+
+// tabStatusPath returns the filesystem path whose Git and ignore status should
+// style tab t, or "" for non-file tabs, untitled drafts, and tabs whose
+// local/remote environment does not match the active Git state.
+func (w *Workbench) tabStatusPath(t *docTab) string {
+	if t == nil || t.path == "" || t.isUntitled() {
+		return ""
+	}
+	switch t.kind {
+	case kindSettings, kindSnippets, kindDiff, kindMerge, kindRevision, kindSelectionHistory:
+		return ""
+	}
+	if w.isRemote() != t.isRemoteTab() {
+		return ""
+	}
+	return t.path
+}
+
+// tabVisualStyle resolves the title and file-icon style of tab t for palette p.
+func (w *Workbench) tabVisualStyle(p *theme.Palette, t *docTab, active bool) tabStyle {
+	var kind markKind
+	var ignored bool
+	if filePath := w.tabStatusPath(t); filePath != "" {
+		kind = w.git.treeFileMark(filePath).kind
+		ignored = w.git.treeIsIgnored(filePath)
+	}
+	return resolveTabStyle(p, kind, ignored, active, t != nil && t.deleted)
+}
+
+// tabButton is the capsule tab of t: its file's icon and name colored by Git
+// and ignore state to match the file tree sidebar, italic while it previews,
+// red and struck through once the file is deleted on disk, and the dot of
+// unsaved changes, which turns into the close button under the pointer.
 func (w *Workbench) tabButton(c *ui.Context, p *theme.Palette, t *docTab, gi, activeID int) {
 	on := t.id == activeID
 	gu := &w.tabGroup[gi]
@@ -1416,6 +1493,7 @@ func (w *Workbench) tabContents(c *ui.Context, p *theme.Palette, t *docTab, grou
 	if hovered {
 		b.Background(p.Hover)
 	}
+	style := w.tabVisualStyle(p, t, on)
 	iconColor := p.Text2
 	if on {
 		iconColor = p.AccentText
@@ -1433,17 +1511,20 @@ func (w *Workbench) tabContents(c *ui.Context, p *theme.Palette, t *docTab, grou
 			if t.isUntitled() {
 				iconName = ""
 			}
-			ui.Image(c, fileicons.Lookup(iconName, false, false)).Size(theme.TabIconSize, theme.TabIconSize).Shrink(0)
+			img := ui.Image(c, fileicons.Lookup(iconName, false, false)).Size(theme.TabIconSize, theme.TabIconSize).Shrink(0)
+			if style.dimIcon {
+				img.Opacity(theme.TreeIgnoredIconAlpha)
+			}
 		}
-		title := ui.Text(c, name).FontSize(theme.FontUI).TextColor(p.Text2).SingleLine().
+		title := ui.Text(c, name).FontSize(theme.FontUI).TextColor(style.textColor).SingleLine().
 			MaxWidth(theme.TabTitleMax)
-		if on {
-			title.TextColor(p.Text).FontWeight(theme.WeightSemibold)
+		if style.bold {
+			title.FontWeight(theme.WeightSemibold)
 		}
 		if t.preview {
 			title.Italic()
 		}
-		if t.deleted {
+		if style.strikethrough {
 			title.Strikethrough()
 		}
 		slot := ui.Row(c).Size(theme.TabCloseSize, theme.TabCloseSize).Shrink(0).Center().PassThrough()

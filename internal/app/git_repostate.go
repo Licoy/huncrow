@@ -942,8 +942,9 @@ func (g *gitState) rebuildTreeMarks() {
 		for _, f := range rs.status.Files {
 			abs := rs.absPath(f.Path)
 			m := markOf(f)
+			markKey := repoStateKeyWithStyle(style, abs)
 			if f.Submodule {
-				subOpen := openRoots[repoStateKeyWithStyle(style, abs)]
+				subOpen := openRoots[markKey]
 				if !subOpen && rs.repo != nil {
 					if realAbs, err := rs.repo.Abs(f.Path); err == nil {
 						subOpen = openRoots[repoStateKeyWithStyle(style, realAbs)]
@@ -953,7 +954,9 @@ func (g *gitState) rebuildTreeMarks() {
 					if !f.SubmoduleState.CommitChanged && !f.Conflict {
 						continue
 					}
-					marks[abs] = m
+					if markKey != "" {
+						marks[markKey] = m
+					}
 					if wsRoot != "" && insideWithStyle(rsStyle, abs, wsRoot) && !rsStyle.Equal(abs, wsRoot) {
 						old, ok := dirs[abs]
 						dirs[abs] = mergeDirMark(old, ok, m.kind)
@@ -962,7 +965,9 @@ func (g *gitState) rebuildTreeMarks() {
 					continue
 				}
 			}
-			marks[abs] = m
+			if markKey != "" {
+				marks[markKey] = m
+			}
 			bubbleDirMarkWithStyle(rsStyle, dirs, rsStyle.Dir(abs), wsRoot, m.kind)
 		}
 		for _, raw := range rs.status.Ignored {
@@ -1023,10 +1028,31 @@ func claimedByOtherRepoWithStyle(style fsutil.PathStyle, abs string, owner *repo
 }
 
 func (g *gitState) treeFileMark(path string) gitMark {
-	if g.treeMarks != nil {
-		return g.treeMarks[path]
+	if path == "" {
+		return gitMark{}
 	}
-	return g.marks[path]
+	if g.treeMarks != nil {
+		return g.treeMarks[repoStateKeyWithStyle(g.pathStyle(), path)]
+	}
+	if g.repoState == nil || len(g.marks) == 0 {
+		return gitMark{}
+	}
+	if m, ok := g.marks[path]; ok {
+		return m
+	}
+	style := g.pathStyle()
+	clean := style.Clean(path)
+	if m, ok := g.marks[clean]; ok {
+		return m
+	}
+	if !style.CaseSensitive() {
+		for k, m := range g.marks {
+			if style.Equal(k, clean) {
+				return m
+			}
+		}
+	}
+	return gitMark{}
 }
 
 func (g *gitState) treeDirMark(path string) markKind {

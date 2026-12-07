@@ -16,28 +16,31 @@ import (
 // menuEntry describes one item, separator, section header, or search box
 // in a custom-drawn popup or context menu.
 type menuEntry struct {
-	Key        string
-	Action     string
-	Icon       *ui.SVG
-	Image      ui.ImageSource
-	Label      string
-	Subtitle   string
-	Shortcut   string
-	Note       string
-	InlineNote string
-	Tooltip    string
-	Tint       ui.Color
-	Disabled   bool
-	Checked    bool
-	Selected   bool
-	KeepOpen   bool
-	Dynamic    func() []menuEntry
-	Danger     bool
-	Sep        bool
-	Header     bool
-	Sub        []menuEntry
-	Search     *string
-	Do         func()
+	Key           string
+	Action        string
+	Icon          *ui.SVG
+	Image         ui.ImageSource
+	Label         string
+	Subtitle      string
+	Shortcut      string
+	Note          string
+	InlineNote    string
+	Tooltip       string
+	Tint          ui.Color
+	LabelColor    ui.Color
+	DimImage      bool
+	Strikethrough bool
+	Disabled      bool
+	Checked       bool
+	Selected      bool
+	KeepOpen      bool
+	Dynamic       func() []menuEntry
+	Danger        bool
+	Sep           bool
+	Header        bool
+	Sub           []menuEntry
+	Search        *string
+	Do            func()
 }
 
 // popupMenuOptions configures placement and sizing of an anchored popup menu.
@@ -856,6 +859,9 @@ func (w *Workbench) menuItemRow(c *ui.Context, p *theme.Palette, session popupMe
 			if e.Tint.A > 0 {
 				iconColor = e.Tint
 			}
+			if e.LabelColor.A > 0 {
+				labelColor = e.LabelColor
+			}
 		}
 		switch {
 		case e.Selected && !e.Disabled && active:
@@ -874,7 +880,10 @@ func (w *Workbench) menuItemRow(c *ui.Context, p *theme.Palette, session popupMe
 				ui.Row(c).Size(theme.MenuIconCol, theme.MenuIconCol).Center().Shrink(0).Children(func() {
 					switch {
 					case e.Image != nil:
-						ui.Image(c, e.Image).Size(theme.MenuIconCol, theme.MenuIconCol)
+						img := ui.Image(c, e.Image).Size(theme.MenuIconCol, theme.MenuIconCol)
+						if e.DimImage {
+							img.Opacity(theme.TreeIgnoredIconAlpha)
+						}
 					case e.Icon != nil:
 						ui.Icon(c, e.Icon).FontSize(theme.IconSize).TextColor(iconColor)
 					}
@@ -882,11 +891,17 @@ func (w *Workbench) menuItemRow(c *ui.Context, p *theme.Palette, session popupMe
 			}
 			if e.Subtitle != "" {
 				ui.Column(c).MinWidth(0).Shrink(1).Gap(theme.Space1).AlignItems(ui.Start).Children(func() {
-					ui.Text(c, e.Label).FontSize(theme.FontUI).TextColor(labelColor).SingleLine().MinWidth(0)
+					lbl := ui.Text(c, e.Label).FontSize(theme.FontUI).TextColor(labelColor).SingleLine().MinWidth(0)
+					if e.Strikethrough {
+						lbl.Strikethrough()
+					}
 					ui.Text(c, e.Subtitle).FontSize(theme.FontCaption).TextColor(noteColor).SingleLine().MinWidth(0)
 				})
 			} else {
-				ui.Text(c, e.Label).FontSize(theme.FontUI).TextColor(labelColor).SingleLine().MinWidth(0).Shrink(1)
+				lbl := ui.Text(c, e.Label).FontSize(theme.FontUI).TextColor(labelColor).SingleLine().MinWidth(0).Shrink(1)
+				if e.Strikethrough {
+					lbl.Strikethrough()
+				}
 			}
 			if e.InlineNote != "" {
 				ui.Text(c, e.InlineNote).FontSize(theme.FontCaption).TextColor(noteColor).SingleLine().MinWidth(0).Shrink(1)
