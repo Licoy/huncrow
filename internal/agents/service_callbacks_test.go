@@ -95,6 +95,7 @@ func fakeServicePermissions(w *serviceFakeWire) error {
 	if err := fakeOpenCallbackChat(w, "permissions"); err != nil {
 		return err
 	}
+	var confirm json.RawMessage
 	for i, action := range []string{"select", "cancel", "context"} {
 		promptID, err := w.request("session/prompt", nil)
 		if err != nil {
@@ -108,8 +109,12 @@ func fakeServicePermissions(w *serviceFakeWire) error {
 		if err := w.sendRequest(id, "session/request_permission", request); err != nil {
 			return err
 		}
-		if err := readServicePermissionReply(w, id, action); err != nil {
+		nextPrompt, err := readServicePermissionReply(w, id, action)
+		if err != nil {
 			return err
+		}
+		if nextPrompt != nil {
+			confirm = nextPrompt
 		}
 		stop := acp.StopEndTurn
 		if action != "select" {
@@ -119,9 +124,12 @@ func fakeServicePermissions(w *serviceFakeWire) error {
 			return err
 		}
 	}
-	confirm, err := w.request("session/prompt", nil)
-	if err != nil {
-		return err
+	if confirm == nil {
+		var err error
+		confirm, err = w.request("session/prompt", nil)
+		if err != nil {
+			return err
+		}
 	}
 	if err := w.reply(confirm, map[string]acp.StopReason{"stopReason": acp.StopEndTurn}); err != nil {
 		return err
@@ -129,34 +137,39 @@ func fakeServicePermissions(w *serviceFakeWire) error {
 	return w.expectClose()
 }
 
-func readServicePermissionReply(w *serviceFakeWire, id int, action string) error {
+func readServicePermissionReply(w *serviceFakeWire, id int, action string) (json.RawMessage, error) {
 	wantOutcome, wantOption := "cancelled", ""
 	if action == "select" {
 		wantOutcome, wantOption = "selected", "approve"
 	}
+	var confirm json.RawMessage
 	for replied, cancelled := false, action != "cancel"; !replied || !cancelled; {
 		msg, err := w.read()
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if !cancelled && msg.Method == "session/cancel" && msg.ID == nil {
 			var params map[string]string
 			if err := json.Unmarshal(msg.Params, &params); err != nil || params["sessionId"] != "permissions" {
-				return fmt.Errorf("invalid cancel notification: %s, %v", msg.Params, err)
+				return nil, fmt.Errorf("invalid cancel notification: %s, %v", msg.Params, err)
 			}
 			cancelled = true
 			continue
 		}
+		if action == "context" && confirm == nil && msg.Method == "session/prompt" && msg.ID != nil {
+			confirm = msg.ID
+			continue
+		}
 		if replied || msg.Method != "" || string(msg.ID) != strconv.Itoa(id) || msg.Error != nil {
-			return fmt.Errorf("invalid permission response for %s: %+v", action, msg)
+			return nil, fmt.Errorf("invalid permission response for %s: %+v", action, msg)
 		}
 		var result map[string]map[string]string
 		if err := json.Unmarshal(msg.Result, &result); err != nil || result["outcome"]["outcome"] != wantOutcome || result["outcome"]["optionId"] != wantOption {
-			return fmt.Errorf("permission response for %s = %s, %v; want %q, %q", action, msg.Result, err, wantOutcome, wantOption)
+			return nil, fmt.Errorf("permission response for %s = %s, %v; want %q, %q", action, msg.Result, err, wantOutcome, wantOption)
 		}
 		replied = true
 	}
-	return nil
+	return confirm, nil
 }
 
 func TestServiceFileCallbacks(t *testing.T) {
