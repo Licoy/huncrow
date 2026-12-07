@@ -44,8 +44,27 @@ func (w *Workbench) openAISettings() {
 	w.page.cat, w.page.filter = catAI, ""
 }
 
-func (w *Workbench) leftSplitSize() float32 {
-	return max(theme.LeftPanelMin, min(w.leftWidth, theme.LeftPanelMax))
+func (w *Workbench) leftPanelMaxWidth(winW float32) float32 {
+	maxW := theme.LeftPanelMax
+	if winW > 0 {
+		avail := winW - w.railMetrics().Width - theme.AIPanelEditorMin
+		maxW = max(theme.LeftPanelMin, min(theme.LeftPanelMax, avail))
+	}
+	return maxW
+}
+
+func (w *Workbench) leftSplitter(winW float32) Splitter {
+	return Splitter{
+		Value: &w.leftWidth,
+		Min:   theme.LeftPanelMin,
+		Max:   w.leftPanelMaxWidth(winW),
+		Reset: theme.LeftPanelWidth,
+		Label: locales.ResizeLeftPanel(),
+	}
+}
+
+func (w *Workbench) leftSplitSizeFor(winW float32) float32 {
+	return max(theme.LeftPanelMin, min(w.leftWidth, w.leftPanelMaxWidth(winW)))
 }
 
 func (w *Workbench) aiPanelMaxWidth(winW float32) float32 {
@@ -53,7 +72,7 @@ func (w *Workbench) aiPanelMaxWidth(winW float32) float32 {
 	if winW > 0 {
 		used := w.railMetrics().Width
 		if w.leftOpen {
-			used += w.leftSplitSize()
+			used += w.leftSplitSizeFor(winW)
 		}
 		if w.structureOpen && !(w.bottomOpen && w.bottomMax) {
 			used += max(theme.StructurePanelMin, min(w.structureWidth, theme.StructurePanelMax))

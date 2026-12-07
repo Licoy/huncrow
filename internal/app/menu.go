@@ -13,6 +13,7 @@ import (
 	"github.com/Licoy/huncrow/internal/keymap"
 	"github.com/Licoy/huncrow/internal/remoteuri"
 	"github.com/Licoy/huncrow/internal/session"
+	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -60,6 +61,7 @@ type nativeMenuSnapshot struct {
 	hasWritable   bool
 	vimCommand    bool
 	recordingKey  bool
+	zoom          int
 }
 
 func (w *Workbench) nativeMenuState() nativeMenuSnapshot {
@@ -85,6 +87,7 @@ func (w *Workbench) nativeMenuState() nativeMenuSnapshot {
 		hasWritable:   w.hasWritableEditor(),
 		vimCommand:    w.nativeMenuVimCommand(),
 		recordingKey:  w.isRecordingShortcut(),
+		zoom:          w.zoomPercent(),
 	}
 }
 
@@ -583,6 +586,25 @@ func (w *Workbench) nativeViewMenuItems() []*mygo.MenuItem {
 			Type:    mygo.MenuItemCheckbox,
 			Checked: w.set.WorkbenchTabsWrap,
 			Click:   w.menuClick(w.toggleTabsWrap),
+		},
+		mygo.Separator(),
+		{
+			Label:       locales.ActionViewZoomIn(),
+			Accelerator: w.nativeMenuAccel(actionViewZoomIn),
+			Disabled:    w.zoomPercent() >= settings.MaxWorkbenchZoom,
+			Click:       w.menuClick(func() { w.run(actionViewZoomIn) }),
+		},
+		{
+			Label:       locales.ActionViewZoomOut(),
+			Accelerator: w.nativeMenuAccel(actionViewZoomOut),
+			Disabled:    w.zoomPercent() <= settings.MinWorkbenchZoom,
+			Click:       w.menuClick(func() { w.run(actionViewZoomOut) }),
+		},
+		{
+			Label:       locales.ActionViewZoomReset(),
+			Accelerator: w.nativeMenuAccel(actionViewZoomReset),
+			Disabled:    w.zoomPercent() == settings.DefaultWorkbenchZoom,
+			Click:       w.menuClick(func() { w.run(actionViewZoomReset) }),
 		},
 		mygo.Separator(),
 		{
@@ -1086,6 +1108,25 @@ func (w *Workbench) appViewMenuEntries() []menuEntry {
 			Label:   locales.SettingWorkbenchTabsWrap(),
 			Checked: w.set.WorkbenchTabsWrap,
 			Do:      w.toggleTabsWrap,
+		},
+		{Sep: true},
+		{
+			Label:    locales.ActionViewZoomIn(),
+			Shortcut: w.shortcut(actionViewZoomIn).Text,
+			Disabled: w.zoomPercent() >= settings.MaxWorkbenchZoom,
+			Do:       func() { w.run(actionViewZoomIn) },
+		},
+		{
+			Label:    locales.ActionViewZoomOut(),
+			Shortcut: w.shortcut(actionViewZoomOut).Text,
+			Disabled: w.zoomPercent() <= settings.MinWorkbenchZoom,
+			Do:       func() { w.run(actionViewZoomOut) },
+		},
+		{
+			Label:    locales.ActionViewZoomReset(),
+			Shortcut: w.shortcut(actionViewZoomReset).Text,
+			Disabled: w.zoomPercent() == settings.DefaultWorkbenchZoom,
+			Do:       func() { w.run(actionViewZoomReset) },
 		},
 		{Sep: true},
 		{

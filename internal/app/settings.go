@@ -467,6 +467,9 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 	if s.WorkbenchRailIconSize != old.WorkbenchRailIconSize && w.win != nil {
 		w.win.Invalidate()
 	}
+	if (s.WorkbenchZoom != old.WorkbenchZoom || s.WorkbenchFontFamily != old.WorkbenchFontFamily) && w.win != nil {
+		w.win.Invalidate()
+	}
 	if s.MarkdownPreviewWidthMode != old.MarkdownPreviewWidthMode || s.MarkdownPreviewWidth != old.MarkdownPreviewWidth {
 		w.mdWidthVer++
 		if w.win != nil {
@@ -596,6 +599,12 @@ func (w *Workbench) setLocaleSetting(tag string) {
 // setEditorFontFamily updates editor.fontFamily and persists it immediately.
 func (w *Workbench) setEditorFontFamily(family string) {
 	w.set.EditorFontFamily = family
+	w.commitSettings()
+}
+
+// setWorkbenchFontFamily updates workbench.fontFamily and persists it immediately.
+func (w *Workbench) setWorkbenchFontFamily(family string) {
+	w.set.WorkbenchFontFamily = family
 	w.commitSettings()
 }
 

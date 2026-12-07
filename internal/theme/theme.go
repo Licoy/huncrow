@@ -5,6 +5,7 @@ package theme
 
 import (
 	"fmt"
+	"strings"
 	"sync/atomic"
 
 	"github.com/egoist/mygo/ui"
@@ -580,6 +581,7 @@ const (
 	SettingControlMin        float32 = 160
 	SettingsSearchH          float32 = 30
 	SettingsNavItemH         float32 = 28
+	WorkbenchZoomInputWidth  float32 = 148
 	DefaultAppRowHeight      float32 = 26
 	KeyActionWidth           float32 = 260
 	KeyRecorderDialogWidth   float32 = 480
@@ -871,15 +873,35 @@ func Of(c *ui.Context) *Palette {
 	return For(dark)
 }
 
+// UIFontFamily formats a user-configured interface font family with a
+// system-ui fallback so missing glyphs (for example CJK) still render cleanly.
+// An empty or whitespace-only input returns "" to keep MyGo's default UI font.
+func UIFontFamily(family string) string {
+	f := strings.TrimSpace(family)
+	if f == "" {
+		return ""
+	}
+	return f + ", system-ui"
+}
+
 // ApplyPalette themes the window with p, stores it as the active palette for
 // Of(c), and returns the applied palette copy.
 func ApplyPalette(c *ui.Context, p *Palette) *Palette {
+	return ApplyPaletteWithFont(c, p, "")
+}
+
+// ApplyPaletteWithFont themes the window with p and optional interface font
+// family, stores p as the active palette for Of(c), and returns the applied
+// palette copy.
+func ApplyPaletteWithFont(c *ui.Context, p *Palette, fontFamily string) *Palette {
 	if p == nil {
 		p = For(c.Theme().Dark)
 	}
 	cp := *p
 	activePalette.Store(&cp)
-	c.SetTheme(MyGo(&cp, c.Preferences()))
+	t := MyGo(&cp, c.Preferences())
+	t.Font = UIFontFamily(fontFamily)
+	c.SetTheme(t)
 	return &cp
 }
 
@@ -899,8 +921,9 @@ func Apply(c *ui.Context, mode Mode) *Palette {
 
 // MyGo returns a MyGo theme in p's colors, so that MyGo's own controls
 // (menus, tooltips, inputs, scroll bars, focus rings) match the workbench.
-// It follows the desktop's contrast and text size, but keeps the brand
-// accent over the desktop's.
+// It follows the desktop's contrast preference, keeps the design system's
+// FontBody size (interface scaling is handled via Context.SetZoom), and keeps
+// the brand accent over the desktop's.
 func MyGo(p *Palette, prefs ui.Preferences) *ui.Theme {
 	base := ui.LightTheme()
 	if p.Dark {

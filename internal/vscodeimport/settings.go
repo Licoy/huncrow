@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 
@@ -22,6 +23,7 @@ type settingMapping struct {
 }
 
 var settingMappings = [...]settingMapping{
+	{"window.zoomLevel", "workbench.zoom", replaceSetting(func(s *settings.Settings) *int { return &s.WorkbenchZoom }, zoomLevel)},
 	{"editor.fontSize", "editor.fontSize", replaceSetting(func(s *settings.Settings) *float32 { return &s.EditorFontSize }, fontSize)},
 	{"editor.fontFamily", "editor.fontFamily", replaceSetting(func(s *settings.Settings) *string { return &s.EditorFontFamily }, decodeSetting[string])},
 	{"editor.tabSize", "editor.tabSize", replaceSetting(func(s *settings.Settings) *int { return &s.EditorTabSize }, allowedInt(1, 16))},
@@ -169,6 +171,15 @@ func decodeSetting[T any](raw json.RawMessage) (T, bool) {
 func fontSize(raw json.RawMessage) (float32, bool) {
 	value, ok := decodeSetting[float64](raw)
 	return float32(value), ok && value >= 8 && value <= 40
+}
+
+func zoomLevel(raw json.RawMessage) (int, bool) {
+	level, ok := decodeSetting[float64](raw)
+	if !ok || math.IsNaN(level) || math.IsInf(level, 0) || level < -8 || level > 8 {
+		return 0, false
+	}
+	percent := int(math.Round(100 * math.Pow(1.2, level)))
+	return settings.ClampWorkbenchZoom(percent), true
 }
 
 func allowedInt(minimum, maximum int) func(json.RawMessage) (int, bool) {

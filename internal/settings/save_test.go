@@ -107,6 +107,31 @@ func TestSaveWorkbenchRailIconSizeRoundTrip(t *testing.T) {
 	assertLoadedSettings(t, path, settings, nil)
 }
 
+func TestSaveWorkbenchZoomAndFontRoundTrip(t *testing.T) {
+	const source = `// Workbench settings
+{
+  "workbench.tabsWrap": true // keep tabs
+}
+`
+	path := writeSettings(t, source)
+	settings := Defaults()
+	settings.WorkbenchTabsWrap = true
+	settings.WorkbenchZoom = 125
+	settings.WorkbenchFontFamily = "Inter"
+	saveAndCheck(t, path, settings, `// Workbench settings
+{
+  "workbench.tabsWrap": true, // keep tabs
+  "workbench.zoom": 125,
+  "workbench.fontFamily": "Inter"
+}
+`)
+	assertLoadedSettings(t, path, settings, nil)
+	settings.WorkbenchZoom = DefaultWorkbenchZoom
+	settings.WorkbenchFontFamily = ""
+	saveAndCheck(t, path, settings, source)
+	assertLoadedSettings(t, path, settings, nil)
+}
+
 func TestSaveWorkbenchKeymapRoundTrip(t *testing.T) {
 	const source = `// Workbench settings
 {

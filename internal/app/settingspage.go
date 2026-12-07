@@ -123,6 +123,8 @@ var settingTexts = map[string][2]func() string{
 	"workbench.colorCustomizations": {themeStrSettingCustomizations, themeStrSettingCustomizationsHint},
 	"workbench.tabsWrap":            {locales.SettingWorkbenchTabsWrap, locales.SettingWorkbenchTabsWrapHint},
 	"workbench.railIconSize":        {locales.SettingWorkbenchRailIconSize, locales.SettingWorkbenchRailIconSizeHint},
+	"workbench.zoom":                {locales.SettingWorkbenchZoom, locales.SettingWorkbenchZoomHint},
+	"workbench.fontFamily":          {locales.SettingWorkbenchFontFamily, locales.SettingWorkbenchFontFamilyHint},
 	"editor.fontSize":               {locales.SettingEditorFontSize, locales.SettingEditorFontSizeHint},
 	"editor.fontFamily":             {locales.SettingEditorFontFamily, locales.SettingEditorFontFamilyHint},
 	"editor.tabSize":                {locales.SettingEditorTabSize, locales.SettingEditorTabSizeHint},
@@ -334,6 +336,7 @@ type settingsPage struct {
 	cat                   settingsCategory
 	filter                string
 	fontSearch            string
+	uiFontSearch          string
 	doubleShiftSearch     string
 	doubleShiftLastAction string
 	menuScope             string
@@ -885,6 +888,30 @@ func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.K
 	case "workbench.locale":
 		w.localeSelect(c.Key("ctl"), p)
 		return
+	case "workbench.zoom":
+		cur := w.zoomPercent()
+		ui.Row(c.Key("ctl")).AlignItems(ui.Center).Gap(theme.Space6).Children(func() {
+			w.numberControlStyled(c.Key("num"), k,
+				settings.MinWorkbenchZoom,
+				settings.MaxWorkbenchZoom,
+				settings.WorkbenchZoomStep,
+				theme.WorkbenchZoomInputWidth,
+				false,
+			)
+			ui.Text(c, locales.SettingWorkbenchZoomUnit()).FontSize(theme.FontSmall).TextColor(p.Text3).SingleLine()
+			IconButton{
+				Icon:     icons.Discard,
+				Label:    locales.ActionViewZoomReset(),
+				Size:     Compact,
+				Disabled: cur == settings.DefaultWorkbenchZoom,
+			}.Build(c.Key("reset")).OnClick(func() {
+				w.setWorkbenchZoom(settings.DefaultWorkbenchZoom, false)
+			})
+		})
+		return
+	case "workbench.fontFamily":
+		w.uiFontFamilySelect(c.Key("ctl"), p, k)
+		return
 	case "editor.fontFamily":
 		w.fontFamilySelect(c.Key("ctl"), p, k)
 		return
@@ -1011,6 +1038,38 @@ func (w *Workbench) fontFamilySelect(c *ui.Context, p *theme.Palette, k settings
 	})
 }
 
+// uiFontFamilySelect renders the searchable system font picker for workbench.fontFamily.
+func (w *Workbench) uiFontFamilySelect(c *ui.Context, p *theme.Palette, k settings.KeyInfo) {
+	cur := strings.TrimSpace(w.set.WorkbenchFontFamily)
+	display := cur
+	if display == "" {
+		display = locales.SettingUIFontDefault()
+	}
+	b := ui.ButtonBase(c).Width(theme.SettingControl).Height(theme.ButtonHeight).Padding(0, theme.Space10).
+		Gap(theme.Space6).Radius(theme.RadiusM).Background(p.Elev).Border(theme.Hairline, p.Line).
+		Label(settingName(k.Key)).Cursor(ui.CursorPointer)
+	if b.Hovered() || b.Pressed() {
+		b.Background(p.Hover.Over(p.Elev))
+	}
+	b.Children(func() {
+		ui.Icon(c, icons.FontFamily).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
+		ui.Text(c, display).FontSize(theme.FontUI).TextColor(p.Text).Grow(1).MinWidth(0).SingleLine()
+		ui.Icon(c, icons.ChevronDown).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
+	})
+	w.popupMenu(c, p, b, popupMenuOptions{
+		ID:        w.settingsMenuID("settings-ui-font-family"),
+		At:        ui.AnchorBottomEnd,
+		Self:      ui.AnchorTopEnd,
+		MarginTop: theme.Space4,
+		MinWidth:  theme.FontPickerWidth,
+		MaxWidth:  theme.MenuMaxWidth,
+		MaxHeight: theme.FontPickerMax,
+		OnClose:   func() { w.page.uiFontSearch = "" },
+	}, func() []menuEntry {
+		return buildUIFontMenuEntries(&w.page.uiFontSearch, cur, w.fonts, w.fontsLoaded, w.setWorkbenchFontFamily)
+	})
+}
+
 // groupFontFamilies partitions installed fonts into sorted, deduplicated
 // monospaced and non-monospaced slices, omitting exclude (case-insensitively).
 func groupFontFamilies(families []ui.FontFamily, exclude string) (mono, other []ui.FontFamily) {
@@ -1093,6 +1152,74 @@ func buildFontMenuEntries(search *string, current string, families []ui.FontFami
 				foundCurrent = true
 			}
 			entries = append(entries, menuEntry{
+				Label:   name,
+				Checked: name == current,
+				Do:      func() { onSelect(name) },
+			})
+		}
+	}
+	if !foundCurrent && current != "" {
+		name := current
+		entries = append(entries, menuEntry{Sep: true}, menuEntry{
+			Icon:    icons.FontFamily,
+			Label:   name,
+			Checked: true,
+			Do:      func() { onSelect(name) },
+		})
+	}
+	return entries
+}
+
+// buildUIFontMenuEntries builds the searchable menu entries for the interface
+// font picker, placing proportional system fonts before monospaced fonts.
+func buildUIFontMenuEntries(search *string, current string, families []ui.FontFamily, loaded bool, onSelect func(string)) []menuEntry {
+	entries := []menuEntry{
+		{Search: search, Label: locales.SettingFontSearchPlaceholder()},
+		{
+			Icon:    icons.FontFamily,
+			Label:   locales.SettingUIFontDefault(),
+			Checked: current == "",
+			Do:      func() { onSelect("") },
+		},
+	}
+	if !loaded {
+		entries = append(entries, menuEntry{Sep: true}, menuEntry{
+			Label:    locales.SettingFontLoading(),
+			Disabled: true,
+		})
+		return entries
+	}
+	mono, other := groupFontFamilies(families, "")
+	foundCurrent := current == ""
+	if len(other) > 0 {
+		entries = append(entries, menuEntry{Sep: true}, menuEntry{
+			Header: true,
+			Label:  locales.SettingFontStandard(),
+		})
+		for _, f := range other {
+			name := f.Name
+			if name == current {
+				foundCurrent = true
+			}
+			entries = append(entries, menuEntry{
+				Label:   name,
+				Checked: name == current,
+				Do:      func() { onSelect(name) },
+			})
+		}
+	}
+	if len(mono) > 0 {
+		entries = append(entries, menuEntry{Sep: true}, menuEntry{
+			Header: true,
+			Label:  locales.SettingFontMonospaced(),
+		})
+		for _, f := range mono {
+			name := f.Name
+			if name == current {
+				foundCurrent = true
+			}
+			entries = append(entries, menuEntry{
+				Icon:    icons.FontFamily,
 				Label:   name,
 				Checked: name == current,
 				Do:      func() { onSelect(name) },
@@ -1256,6 +1383,8 @@ func stringSetting(s *settings.Settings, key string) *string {
 		return &s.WorkbenchKeymap
 	case "workbench.railIconSize":
 		return &s.WorkbenchRailIconSize
+	case "workbench.fontFamily":
+		return &s.WorkbenchFontFamily
 	case "editor.fontFamily":
 		return &s.EditorFontFamily
 	case "editor.selectionMode":
@@ -1316,6 +1445,8 @@ func listSetting(s *settings.Settings, key string) *[]string {
 // settings check them.
 func numberRange(key string) (lo, hi, step float64, ok bool) {
 	switch key {
+	case "workbench.zoom":
+		return settings.MinWorkbenchZoom, settings.MaxWorkbenchZoom, settings.WorkbenchZoomStep, true
 	case "editor.fontSize", "terminal.fontSize":
 		return 8, 40, 1, true
 	case "editor.tabSize":
@@ -1340,6 +1471,8 @@ func numberRange(key string) (lo, hi, step float64, ok bool) {
 
 func numberSetting(s *settings.Settings, key string) float64 {
 	switch key {
+	case "workbench.zoom":
+		return float64(settings.ClampWorkbenchZoom(s.WorkbenchZoom))
 	case "editor.fontSize":
 		return float64(s.EditorFontSize)
 	case "terminal.fontSize":
@@ -1368,6 +1501,8 @@ func numberSetting(s *settings.Settings, key string) float64 {
 
 func setNumberSetting(s *settings.Settings, key string, v float64) {
 	switch key {
+	case "workbench.zoom":
+		s.WorkbenchZoom = settings.ClampWorkbenchZoom(int(v))
 	case "editor.fontSize":
 		s.EditorFontSize = float32(v)
 	case "terminal.fontSize":

@@ -358,7 +358,8 @@ func (w *Workbench) keyRecorderView(c *ui.Context, p *theme.Palette) {
 
 	ui.DialogBase(c.Key("key-recorder"), &d.open, func(backdrop, panel ui.Element) {
 		backdrop.Background(p.Shadow.Alpha(theme.ScrimAlpha))
-		theme.ShadowDialog.On(panel, p).Width(theme.KeyRecorderDialogWidth).Padding(theme.Space20).Gap(theme.Space10).
+		theme.ShadowDialog.On(panel, p).Width(theme.KeyRecorderDialogWidth).MaxWidthPercent(theme.SetupDialogMaxWidthPercent).
+			Padding(theme.Space20).Gap(theme.Space10).
 			Radius(theme.RadiusXL).Background(p.Elev).Border(theme.Hairline, p.Line).AlignItems(ui.Stretch).
 			Role(ui.RoleDialog).Label(locales.KeyRecorderTitle())
 

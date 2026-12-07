@@ -302,7 +302,8 @@ func (w *Workbench) confirmDialog(c *ui.Context, p *theme.Palette) {
 	saveDefault := canSave && onlySnippets
 	ui.DialogBase(c.Key("confirm-close"), &req.open, func(backdrop, panel ui.Element) {
 		backdrop.Background(p.Shadow.Alpha(theme.ScrimAlpha))
-		theme.ShadowDialog.On(panel, p).Width(theme.DialogWidth).Padding(theme.Space20).Gap(theme.Space8).
+		theme.ShadowDialog.On(panel, p).Width(theme.DialogWidth).MaxWidthPercent(theme.SetupDialogMaxWidthPercent).
+			Padding(theme.Space20).Gap(theme.Space8).
 			Radius(theme.RadiusXL).Background(p.Elev).Border(theme.Hairline, p.Line).AlignItems(ui.Stretch).
 			Role(ui.RoleAlertDialog).Label(locales.ConfirmCloseLabel())
 		panel.Children(func() {
@@ -377,7 +378,8 @@ func (w *Workbench) askDialog(c *ui.Context, p *theme.Palette) {
 	}
 	ui.DialogBase(c.Key("ask"), &req.open, func(backdrop, panel ui.Element) {
 		backdrop.Background(p.Shadow.Alpha(theme.ScrimAlpha))
-		theme.ShadowDialog.On(panel, p).Width(theme.DialogWidth).Padding(theme.Space20).Gap(theme.Space8).
+		theme.ShadowDialog.On(panel, p).Width(theme.DialogWidth).MaxWidthPercent(theme.SetupDialogMaxWidthPercent).
+			Padding(theme.Space20).Gap(theme.Space8).
 			Radius(theme.RadiusXL).Background(p.Elev).Border(theme.Hairline, p.Line).AlignItems(ui.Stretch).
 			Role(ui.RoleAlertDialog).Label(req.title)
 		panel.Children(func() {

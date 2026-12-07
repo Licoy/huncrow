@@ -12,7 +12,8 @@ func TestDefaultsAndKeys(t *testing.T) {
 	keys := Keys()
 	want := []string{
 		`workbench.locale=""`, `workbench.theme="system"`, `workbench.colorTheme="huncrow"`,
-		`workbench.colorCustomizations={}`, `workbench.tabsWrap=false`, `workbench.railIconSize="small"`, `workbench.keymap="vscode"`,
+		`workbench.colorCustomizations={}`, `workbench.tabsWrap=false`, `workbench.railIconSize="small"`,
+		`workbench.zoom=100`, `workbench.fontFamily=""`, `workbench.keymap="vscode"`,
 		`editor.fontSize=13`, `editor.fontFamily=""`, `editor.tabSize=4`, `editor.insertSpaces=true`,
 		`editor.detectIndentation=true`, `editor.wordWrap=false`, `editor.vimMode=false`,
 		`editor.lineNumbers=true`, `editor.selectionMode="line"`, `editor.wordWrapColumn=0`,
@@ -84,6 +85,12 @@ func TestDefaultsAndKeys(t *testing.T) {
 	}
 	if settings.WorkbenchRailIconSize != RailIconSizeSmall {
 		t.Fatalf("default workbench rail icon size = %q, want %q", settings.WorkbenchRailIconSize, RailIconSizeSmall)
+	}
+	if settings.WorkbenchZoom != DefaultWorkbenchZoom {
+		t.Fatalf("default workbench zoom = %d, want %d", settings.WorkbenchZoom, DefaultWorkbenchZoom)
+	}
+	if settings.WorkbenchFontFamily != "" {
+		t.Fatalf("default workbench font family = %q, want empty", settings.WorkbenchFontFamily)
 	}
 	if settings.WorkbenchKeymap != "vscode" {
 		t.Fatalf("default workbench keymap = %q, want vscode", settings.WorkbenchKeymap)
@@ -428,6 +435,99 @@ func TestStepFontSize(t *testing.T) {
 	} {
 		if got := StepFontSize(tt.size, tt.steps); got != tt.want {
 			t.Errorf("StepFontSize(%v, %d) = %v, want %v", tt.size, tt.steps, got, tt.want)
+		}
+	}
+}
+
+func TestWorkbenchZoomAndFontSettings(t *testing.T) {
+	path := writeSettings(t, `{
+  "workbench.zoom": 125,
+  "workbench.fontFamily": "Inter"
+}`)
+	got, warnings, err := Load(path)
+	if err != nil || len(warnings) != 0 {
+		t.Fatalf("Load valid zoom/font = warnings:%v err:%v", warnings, err)
+	}
+	if got.WorkbenchZoom != 125 || got.WorkbenchFontFamily != "Inter" {
+		t.Fatalf("Load zoom=%d font=%q, want 125, Inter", got.WorkbenchZoom, got.WorkbenchFontFamily)
+	}
+
+	for _, invalid := range []string{
+		`{"workbench.zoom": 74}`,
+		`{"workbench.zoom": 201}`,
+		`{"workbench.zoom": 0}`,
+		`{"workbench.zoom": -100}`,
+		`{"workbench.zoom": 112.5}`,
+		`{"workbench.zoom": "125"}`,
+		`{"workbench.zoom": null}`,
+	} {
+		loaded, w, err := Load(writeSettings(t, invalid))
+		if err != nil {
+			t.Fatalf("Load(%s) error = %v", invalid, err)
+		}
+		if len(w) != 1 || w[0].Key != "workbench.zoom" {
+			t.Fatalf("Load(%s) warnings = %v, want 1 workbench.zoom warning", invalid, w)
+		}
+		if loaded.WorkbenchZoom != DefaultWorkbenchZoom {
+			t.Fatalf("Load(%s) reset zoom = %d, want %d", invalid, loaded.WorkbenchZoom, DefaultWorkbenchZoom)
+		}
+	}
+
+	for _, invalid := range []string{
+		`{"workbench.fontFamily": 123}`,
+		`{"workbench.fontFamily": null}`,
+	} {
+		loaded, w, err := Load(writeSettings(t, invalid))
+		if err != nil {
+			t.Fatalf("Load(%s) error = %v", invalid, err)
+		}
+		if len(w) != 1 || w[0].Key != "workbench.fontFamily" {
+			t.Fatalf("Load(%s) warnings = %v, want 1 workbench.fontFamily warning", invalid, w)
+		}
+		if loaded.WorkbenchFontFamily != "" {
+			t.Fatalf("Load(%s) reset font = %q, want empty", invalid, loaded.WorkbenchFontFamily)
+		}
+	}
+}
+
+func TestClampAndStepWorkbenchZoom(t *testing.T) {
+	for _, tt := range []struct {
+		in, want int
+	}{
+		{0, DefaultWorkbenchZoom},
+		{-50, DefaultWorkbenchZoom},
+		{50, MinWorkbenchZoom},
+		{75, 75},
+		{115, 115},
+		{250, MaxWorkbenchZoom},
+	} {
+		if got := ClampWorkbenchZoom(tt.in); got != tt.want {
+			t.Errorf("ClampWorkbenchZoom(%d) = %d, want %d", tt.in, got, tt.want)
+		}
+	}
+
+	for _, tt := range []struct {
+		cur, delta, want int
+	}{
+		{100, 1, 110},
+		{110, 1, 125},
+		{125, 1, 150},
+		{150, 1, 175},
+		{175, 1, 200},
+		{200, 1, 200},
+		{100, -1, 90},
+		{90, -1, 80},
+		{80, -1, 75},
+		{75, -1, 75},
+		{115, 1, 125},
+		{115, -1, 110},
+		{100, 2, 125},
+		{100, -2, 80},
+		{0, 1, 110},
+		{115, 0, 115},
+	} {
+		if got := StepWorkbenchZoom(tt.cur, tt.delta); got != tt.want {
+			t.Errorf("StepWorkbenchZoom(%d, %d) = %d, want %d", tt.cur, tt.delta, got, tt.want)
 		}
 	}
 }

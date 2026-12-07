@@ -303,7 +303,7 @@ func (w *Workbench) applyTheme(c *ui.Context) *theme.Palette {
 			mygo.Theme.SetSource(src)
 		}
 	}
-	applied := theme.ApplyPalette(c, pal)
+	applied := theme.ApplyPaletteWithFont(c, pal, w.set.WorkbenchFontFamily)
 	w.syncTerminalThemes(applied)
 	return applied
 }

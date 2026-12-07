@@ -795,9 +795,14 @@ func (w *Workbench) omniPanel(c *ui.Context, p *theme.Palette, entry ui.Element)
 		return
 	}
 	w.refreshOmni()
+	winW, _ := c.Size()
+	panelW := theme.OmniPanelWidth
+	if winW > theme.Space24 {
+		panelW = min(panelW, winW-theme.Space24)
+	}
 	ui.Overlay(c, func() {
 		panel := ui.Column(c.Key("omni-panel")).AttachTo(entry, ui.AnchorTop, ui.AnchorTop).
-			Width(theme.OmniPanelWidth).AlignItems(ui.Stretch).Background(p.Elev).Border(theme.Hairline, p.Line).
+			Width(panelW).AlignItems(ui.Stretch).Background(p.Elev).Border(theme.Hairline, p.Line).
 			Radius(theme.RadiusXL).Clip().Role(ui.RoleDialog).Label(w.omniPlaceholder())
 		theme.ShadowPopover.On(panel, p)
 		panel.Children(func() {

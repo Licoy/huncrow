@@ -297,6 +297,7 @@ func (w *Workbench) remotePortForwardDialogView(c *ui.Context, p *theme.Palette)
 	ui.DialogBase(c.Key("remote-port-forward"), &pf.open, func(backdrop, panel ui.Element) {
 		backdrop.Background(p.Shadow.Alpha(theme.ScrimAlpha))
 		theme.ShadowDialog.On(panel, p).Width(theme.SetupDialogWidth).
+			MaxWidthPercent(theme.SetupDialogMaxWidthPercent).
 			MaxHeightPercent(theme.DialogMaxHeightPercent).
 			Padding(theme.Space20).Gap(theme.Space12).
 			Radius(theme.RadiusXL).Background(p.Elev).Border(theme.Hairline, p.Line).

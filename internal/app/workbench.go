@@ -587,6 +587,7 @@ func (w *Workbench) rootFocusWithin(c *ui.Context) bool {
 
 // View builds the window's content.
 func (w *Workbench) View(c *ui.Context) {
+	c.SetZoom(w.zoomFactor())
 	p := w.applyTheme(c)
 	w.minimapPreview = nil
 	w.services = c.Services()
@@ -618,15 +619,12 @@ func (w *Workbench) View(c *ui.Context) {
 		w.remoteBanner(c, p)
 		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			w.rail(c, p)
+			winW, _ := c.Size()
 			if w.leftOpen {
-				split := Splitter{
-					Value: &w.leftWidth, Min: theme.LeftPanelMin, Max: theme.LeftPanelMax,
-					Reset: theme.LeftPanelWidth, Label: locales.ResizeLeftPanel(),
-				}
+				split := w.leftSplitter(winW)
 				w.leftPanel(c, p, split.Size())
 				split.Build(c.Key("split-left"))
 			}
-			winW, _ := c.Size()
 			leftSide := w.aiPanelSide() == aiPanelSideLeft
 			if w.aiOpen && leftSide {
 				split := w.aiSplitter(winW, false)
@@ -730,6 +728,38 @@ func (w *Workbench) showView(v leftView) { w.view, w.leftOpen = v, true }
 func (w *Workbench) setMode(m theme.Mode) {
 	w.set.Theme = themeSetting(m)
 	w.commitSettings()
+}
+
+func (w *Workbench) zoomPercent() int {
+	return settings.ClampWorkbenchZoom(w.set.WorkbenchZoom)
+}
+
+func (w *Workbench) zoomFactor() float32 {
+	return float32(w.zoomPercent()) / 100
+}
+
+func (w *Workbench) setWorkbenchZoom(percent int, notify bool) {
+	next := settings.ClampWorkbenchZoom(percent)
+	if next == w.zoomPercent() {
+		return
+	}
+	w.set.WorkbenchZoom = next
+	w.commitSettings()
+	if notify {
+		w.toast(locales.ToastWorkbenchZoom(next))
+	}
+}
+
+func (w *Workbench) zoomIn() {
+	w.setWorkbenchZoom(settings.StepWorkbenchZoom(w.zoomPercent(), 1), true)
+}
+
+func (w *Workbench) zoomOut() {
+	w.setWorkbenchZoom(settings.StepWorkbenchZoom(w.zoomPercent(), -1), true)
+}
+
+func (w *Workbench) zoomReset() {
+	w.setWorkbenchZoom(settings.DefaultWorkbenchZoom, true)
 }
 
 func themeSource(m theme.Mode) mygo.ThemeSource {

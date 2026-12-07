@@ -126,6 +126,13 @@ func TestMapSettingsModes(t *testing.T) {
 		{"git.detectSubmodules", `true`, func(s settings.Settings) any { return s.GitDetectSubmodules }, true},
 		{"git.path", `"/git"`, func(s settings.Settings) any { return s.GitPath }, "/git"},
 		{"editor.wordWrapColumn", `0`, func(s settings.Settings) any { return s.EditorWordWrapColumn }, 0},
+		{"window.zoomLevel", `0`, func(s settings.Settings) any { return s.WorkbenchZoom }, 100},
+		{"window.zoomLevel", `1`, func(s settings.Settings) any { return s.WorkbenchZoom }, 120},
+		{"window.zoomLevel", `2`, func(s settings.Settings) any { return s.WorkbenchZoom }, 144},
+		{"window.zoomLevel", `5`, func(s settings.Settings) any { return s.WorkbenchZoom }, settings.MaxWorkbenchZoom},
+		{"window.zoomLevel", `-1`, func(s settings.Settings) any { return s.WorkbenchZoom }, 83},
+		{"window.zoomLevel", `-3`, func(s settings.Settings) any { return s.WorkbenchZoom }, settings.MinWorkbenchZoom},
+		{"window.zoomLevel", `0.5`, func(s settings.Settings) any { return s.WorkbenchZoom }, 110},
 	} {
 		t.Run(tc.key+"/"+tc.raw, func(t *testing.T) {
 			mapped := mapSettings(map[string]json.RawMessage{tc.key: json.RawMessage(tc.raw)}, "linux")
@@ -144,6 +151,10 @@ func TestMapSettingsModes(t *testing.T) {
 func TestMapSettingsInvalid(t *testing.T) {
 	for _, tc := range []struct{ key, raw string }{
 		{"editor.fontSize", `40.0000001`},
+		{"window.zoomLevel", `"1"`},
+		{"window.zoomLevel", `null`},
+		{"window.zoomLevel", `9`},
+		{"window.zoomLevel", `-9`},
 		{"terminal.integrated.fontSize", `7.9999999`},
 		{"editor.fontSize", `"24"`},
 		{"editor.fontFamily", `null`},

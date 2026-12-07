@@ -715,7 +715,7 @@ func (w *Workbench) editorSplitArea(c *ui.Context, p *theme.Palette) {
 		winW, _ := c.Size()
 		est := winW - w.railMetrics().Width
 		if w.leftOpen {
-			est -= w.leftWidth
+			est -= w.leftSplitSizeFor(winW)
 		}
 		if w.structureOpen {
 			est -= w.structureWidth

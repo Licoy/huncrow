@@ -100,6 +100,7 @@ func checkPresetBindings(t *testing.T, goos string, defaults []Binding) {
 	}
 	passToApp := []string{
 		"omnibar.files", "omnibar.commands", "view.files", "view.search", "view.git", "view.structure", "view.ai",
+		"view.zoomIn", "view.zoomOut", "view.zoomReset",
 		"panel.left", "panel.bottom", "terminal.toggle", "terminal.new", "terminal.next", "terminal.previous", "settings.open", "git.showLog",
 	}
 	for _, binding := range defaults {
@@ -220,6 +221,24 @@ func TestPresetPlatformShortcuts(t *testing.T) {
 		{PresetJetBrains, "darwin", "view.ai", []string{"mod+8"}},
 		{PresetJetBrains, "windows", "view.ai", []string{"alt+8"}},
 		{PresetJetBrains, "linux", "view.ai", []string{"alt+8"}},
+		{PresetVSCode, "darwin", "view.zoomIn", []string{"mod+=", "mod+shift+="}},
+		{PresetVSCode, "windows", "view.zoomIn", []string{"ctrl+=", "ctrl+shift+="}},
+		{PresetVSCode, "linux", "view.zoomIn", []string{"ctrl+=", "ctrl+shift+="}},
+		{PresetVSCode, "darwin", "view.zoomOut", []string{"mod+-"}},
+		{PresetVSCode, "windows", "view.zoomOut", []string{"ctrl+-"}},
+		{PresetVSCode, "linux", "view.zoomOut", []string{"ctrl+-"}},
+		{PresetVSCode, "darwin", "view.zoomReset", []string{"mod+0"}},
+		{PresetVSCode, "windows", "view.zoomReset", []string{"ctrl+0"}},
+		{PresetVSCode, "linux", "view.zoomReset", []string{"ctrl+0"}},
+		{PresetJetBrains, "darwin", "view.zoomIn", nil},
+		{PresetJetBrains, "windows", "view.zoomIn", nil},
+		{PresetJetBrains, "linux", "view.zoomIn", nil},
+		{PresetJetBrains, "darwin", "view.zoomOut", nil},
+		{PresetJetBrains, "windows", "view.zoomOut", nil},
+		{PresetJetBrains, "linux", "view.zoomOut", nil},
+		{PresetJetBrains, "darwin", "view.zoomReset", nil},
+		{PresetJetBrains, "windows", "view.zoomReset", nil},
+		{PresetJetBrains, "linux", "view.zoomReset", nil},
 		{PresetVSCode, "darwin", "ai.togglePanelSide", nil},
 		{PresetVSCode, "windows", "ai.togglePanelSide", nil},
 		{PresetVSCode, "linux", "ai.togglePanelSide", nil},

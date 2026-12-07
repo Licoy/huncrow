@@ -19,6 +19,9 @@ const (
 	actionDiffEditSource        = "diff.editSource"
 	actionTreeCopy              = "tree.copy"
 	actionTreePaste             = "tree.paste"
+	actionViewZoomIn            = "view.zoomIn"
+	actionViewZoomOut           = "view.zoomOut"
+	actionViewZoomReset         = "view.zoomReset"
 )
 
 // commands is the workbench's command table: what each action of the
@@ -52,6 +55,9 @@ func (w *Workbench) commands() map[string]func() {
 		"view.git":                 func() { w.showView(viewGit) },
 		"view.structure":           w.toggleStructure,
 		"view.ai":                  w.toggleAI,
+		actionViewZoomIn:           w.zoomIn,
+		actionViewZoomOut:          w.zoomOut,
+		actionViewZoomReset:        w.zoomReset,
 		"ai.togglePanelSide":       w.toggleAIPanelSide,
 		"ai.send":                  w.aiSendFromCommand,
 		"ai.newline":               w.aiInsertNewlineCommand,

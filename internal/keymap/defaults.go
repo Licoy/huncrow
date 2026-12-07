@@ -156,6 +156,9 @@ var actionDefaults = [...]struct {
 	{"git.rollbackChanges", platformKeys{{"delete", "backspace"}, {"delete", "backspace"}}, platformKeys{{"delete", "backspace"}, {"delete", "backspace"}}, gitChangesFocus, false},
 
 	{"view.ai", platformKeys{{"ctrl+alt+i"}, {"ctrl+alt+i"}}, platformKeys{{"mod+8"}, {"alt+8"}}, "", true},
+	{"view.zoomIn", platformKeys{{"mod+=", "mod+shift+="}, {"ctrl+=", "ctrl+shift+="}}, platformKeys{}, "", true},
+	{"view.zoomOut", platformKeys{{"mod+-"}, {"ctrl+-"}}, platformKeys{}, "", true},
+	{"view.zoomReset", platformKeys{{"mod+0"}, {"ctrl+0"}}, platformKeys{}, "", true},
 	{"ai.togglePanelSide", platformKeys{}, platformKeys{}, "", false},
 	{"ai.send", platformKeys{{"enter"}, {"enter"}}, platformKeys{{"enter"}, {"enter"}}, aiInputFocus, false},
 	{"ai.newline", platformKeys{{"shift+enter"}, {"shift+enter"}}, platformKeys{{"shift+enter"}, {"shift+enter"}}, aiInputFocus, false},

@@ -129,6 +129,23 @@ func TestImportPreviewAndPlatformBindings(t *testing.T) {
 	}
 }
 
+func TestMapKeybindingsZoomActions(t *testing.T) {
+	raw := decodeImportBindings(t, `[
+		{"key":"ctrl+=", "command":"workbench.action.zoomIn"},
+		{"key":"ctrl+-", "command":"workbench.action.zoomOut"},
+		{"key":"ctrl+0", "command":"workbench.action.zoomReset"}
+	]`)
+	got, skipped := mapKeybindings(raw, "linux")
+	want := []keymap.Binding{
+		{Action: "view.zoomIn", Keys: "ctrl+="},
+		{Action: "view.zoomOut", Keys: "ctrl+-"},
+		{Action: "view.zoomReset", Keys: "ctrl+0"},
+	}
+	if skipped != 0 || !slices.Equal(got, want) {
+		t.Fatalf("bindings = %+v, skipped = %d, want %+v and 0", got, skipped, want)
+	}
+}
+
 func decodeImportBindings(t *testing.T, raw string) []json.RawMessage {
 	t.Helper()
 	var bindings []json.RawMessage

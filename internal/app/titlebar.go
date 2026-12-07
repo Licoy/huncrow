@@ -28,11 +28,12 @@ func (w *Workbench) titleBar(c *ui.Context, p *theme.Palette) {
 	}
 	end := theme.Space10 + bar.Right
 	winW, winH := c.Size()
-	ui.Row(c).Height(theme.TitleBarHeight).Shrink(0).Padding(0, end, 0, start).Gap(theme.Space2).
+	titleBarH := max(theme.TitleBarHeight, bar.Height)
+	ui.Row(c).Height(titleBarH).Shrink(0).Padding(0, end, 0, start).Gap(theme.Space2).
 		Background(p.Chrome).BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).
 		DragWindow().Children(func() {
 		if w.goos != "darwin" {
-			w.titleBarMenu(c, p, winW, winH)
+			w.titleBarMenu(c, p, winW, winH, titleBarH)
 		}
 		project := switcher(c.Key("project"), p, icons.Project, locales.TitleSwitchProject(), func() {
 			name := w.projectName()
@@ -95,8 +96,8 @@ func (w *Workbench) titleBar(c *ui.Context, p *theme.Palette) {
 // titleBarMenu renders the VS Code-style application menu bar in the title bar
 // on Windows and Linux: inline menu buttons on wide windows, collapsing to a
 // compact hamburger button on narrower windows.
-func (w *Workbench) titleBarMenu(c *ui.Context, p *theme.Palette, winW, winH float32) {
-	menuMaxH := max(theme.BottomPanelMin, winH-theme.TitleBarHeight-theme.Space24)
+func (w *Workbench) titleBarMenu(c *ui.Context, p *theme.Palette, winW, winH, titleBarH float32) {
+	menuMaxH := max(theme.BottomPanelMin, winH-titleBarH-theme.Space24)
 	if winW < titleBarInlineMenuMinWidth {
 		open := !w.menu.ctx && w.menu.id == titleBarHamburgerMenuID
 		btn := IconButton{

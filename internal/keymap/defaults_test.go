@@ -511,3 +511,47 @@ func TestTreeCopyPasteBindings(t *testing.T) {
 		}
 	}
 }
+
+func TestViewZoomBindings(t *testing.T) {
+	for _, preset := range Presets() {
+		for _, goos := range []string{"darwin", "linux", "windows"} {
+			t.Run(string(preset)+"/"+goos, func(t *testing.T) {
+				km := New(goos, PresetDefaults(preset, goos), nil)
+				for _, action := range []string{"view.zoomIn", "view.zoomOut", "view.zoomReset"} {
+					if known, pass := actionProperties(action); !known || !pass {
+						t.Errorf("actionProperties(%q) = (%v, %v), want (true, true)", action, known, pass)
+					}
+				}
+				if preset == PresetJetBrains {
+					for _, action := range []string{"view.zoomIn", "view.zoomOut", "view.zoomReset"} {
+						if keys := km.KeysFor(action); len(keys) != 0 {
+							t.Errorf("JetBrains %s has unexpected default keys %v", action, keys)
+						}
+					}
+					return
+				}
+				mod := "ctrl"
+				if goos == "darwin" {
+					mod = "mod"
+				}
+				for _, tc := range []struct{ key, action string }{
+					{mod + "+=", "view.zoomIn"},
+					{mod + "+shift+=", "view.zoomIn"},
+					{mod + "+-", "view.zoomOut"},
+					{mod + "+0", "view.zoomReset"},
+				} {
+					chord := mustParse(t, tc.key, goos)
+					if !km.PassToApp(chord) {
+						t.Errorf("PassToApp(%q) = false, want true", tc.key)
+					}
+					if action, pending := km.Resolve(chord, nil); action != tc.action || pending {
+						t.Errorf("Resolve(%q, nil) = (%q, %v), want (%q, false)", tc.key, action, pending, tc.action)
+					}
+					if action, pending := km.Resolve(chord, Context{"terminalFocus": true}); action != tc.action || pending {
+						t.Errorf("Resolve(%q, terminalFocus) = (%q, %v), want (%q, false)", tc.key, action, pending, tc.action)
+					}
+				}
+			})
+		}
+	}
+}

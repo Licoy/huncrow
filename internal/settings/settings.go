@@ -30,6 +30,16 @@ const (
 	RailIconSizeLarge  = "large"
 )
 
+// Workbench UI zoom bounds and input step, in percent (100 is 100%).
+const (
+	MinWorkbenchZoom     = 75
+	MaxWorkbenchZoom     = 200
+	DefaultWorkbenchZoom = 100
+	WorkbenchZoomStep    = 5
+)
+
+var workbenchZoomStops = [...]int{75, 80, 90, 100, 110, 125, 150, 175, 200}
+
 const (
 	// MinGitAutoFetchPeriod is the shortest auto-fetch period in seconds.
 	MinGitAutoFetchPeriod = 60
@@ -97,6 +107,8 @@ type Settings struct {
 	ColorCustomizations      map[string]string
 	WorkbenchTabsWrap        bool
 	WorkbenchRailIconSize    string
+	WorkbenchZoom            int
+	WorkbenchFontFamily      string
 	WorkbenchKeymap          string
 	EditorFontSize           float32
 	EditorFontFamily         string
@@ -186,6 +198,7 @@ func Defaults() Settings {
 		ColorTheme:               "huncrow",
 		ColorCustomizations:      map[string]string{},
 		WorkbenchRailIconSize:    RailIconSizeSmall,
+		WorkbenchZoom:            DefaultWorkbenchZoom,
 		WorkbenchKeymap:          "vscode",
 		EditorFontSize:           13,
 		EditorTabSize:            4,
@@ -374,4 +387,40 @@ const (
 // MaxFontSize.
 func StepFontSize(size float32, steps int) float32 {
 	return min(max(size+float32(steps), MinFontSize), MaxFontSize)
+}
+
+// ClampWorkbenchZoom keeps percent within [MinWorkbenchZoom, MaxWorkbenchZoom],
+// falling back to DefaultWorkbenchZoom when percent is not positive.
+func ClampWorkbenchZoom(percent int) int {
+	if percent <= 0 {
+		return DefaultWorkbenchZoom
+	}
+	return min(max(percent, MinWorkbenchZoom), MaxWorkbenchZoom)
+}
+
+// StepWorkbenchZoom moves percent across the built-in zoom stops. Positive
+// delta zooms in, negative delta zooms out, and zero returns the clamped value.
+func StepWorkbenchZoom(percent, delta int) int {
+	cur := ClampWorkbenchZoom(percent)
+	for ; delta > 0; delta-- {
+		next := MaxWorkbenchZoom
+		for _, stop := range workbenchZoomStops {
+			if stop > cur {
+				next = stop
+				break
+			}
+		}
+		cur = next
+	}
+	for ; delta < 0; delta++ {
+		prev := MinWorkbenchZoom
+		for i := len(workbenchZoomStops) - 1; i >= 0; i-- {
+			if workbenchZoomStops[i] < cur {
+				prev = workbenchZoomStops[i]
+				break
+			}
+		}
+		cur = prev
+	}
+	return cur
 }

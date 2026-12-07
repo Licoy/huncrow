@@ -40875,3 +40875,169 @@ func RemoteSSHAskPassUpdatedSaved(host string) string {
 func (msgs Messages) RemoteSSHAskPassUpdatedSaved(host string) string {
 	return Catalog.Format(msgs.locale, "remoteSSHAskPassUpdatedSaved", map[string]any{"host": host})
 }
+
+// SettingWorkbenchZoom says "Interface Zoom"
+// in the language the app shows.
+//
+// Name of the workbench.zoom setting.
+func SettingWorkbenchZoom() string { return In(i18n.Locale()).SettingWorkbenchZoom() }
+
+// SettingWorkbenchZoom says "Interface Zoom"
+// in the language of msgs.
+//
+// Name of the workbench.zoom setting.
+func (msgs Messages) SettingWorkbenchZoom() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchZoom", nil)
+}
+
+// SettingWorkbenchZoomHint says "Scale the entire interface, including the editor and terminal, from 75% to 200%."
+// in the language the app shows.
+//
+// Description of the workbench.zoom setting.
+func SettingWorkbenchZoomHint() string { return In(i18n.Locale()).SettingWorkbenchZoomHint() }
+
+// SettingWorkbenchZoomHint says "Scale the entire interface, including the editor and terminal, from 75% to 200%."
+// in the language of msgs.
+//
+// Description of the workbench.zoom setting.
+func (msgs Messages) SettingWorkbenchZoomHint() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchZoomHint", nil)
+}
+
+// SettingWorkbenchZoomUnit says "%"
+// in the language the app shows.
+//
+// Percent unit suffix next to the workbench.zoom number input.
+func SettingWorkbenchZoomUnit() string { return In(i18n.Locale()).SettingWorkbenchZoomUnit() }
+
+// SettingWorkbenchZoomUnit says "%"
+// in the language of msgs.
+//
+// Percent unit suffix next to the workbench.zoom number input.
+func (msgs Messages) SettingWorkbenchZoomUnit() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchZoomUnit", nil)
+}
+
+// SettingWorkbenchFontFamily says "Interface Font"
+// in the language the app shows.
+//
+// Name of the workbench.fontFamily setting.
+func SettingWorkbenchFontFamily() string { return In(i18n.Locale()).SettingWorkbenchFontFamily() }
+
+// SettingWorkbenchFontFamily says "Interface Font"
+// in the language of msgs.
+//
+// Name of the workbench.fontFamily setting.
+func (msgs Messages) SettingWorkbenchFontFamily() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchFontFamily", nil)
+}
+
+// SettingWorkbenchFontFamilyHint says "Font family used across the interface; leave empty for the system default."
+// in the language the app shows.
+//
+// Description of the workbench.fontFamily setting.
+func SettingWorkbenchFontFamilyHint() string {
+	return In(i18n.Locale()).SettingWorkbenchFontFamilyHint()
+}
+
+// SettingWorkbenchFontFamilyHint says "Font family used across the interface; leave empty for the system default."
+// in the language of msgs.
+//
+// Description of the workbench.fontFamily setting.
+func (msgs Messages) SettingWorkbenchFontFamilyHint() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchFontFamilyHint", nil)
+}
+
+// SettingUIFontDefault says "Default (System UI)"
+// in the language the app shows.
+//
+// Default option label in the interface font picker when
+// workbench.fontFamily is empty.
+func SettingUIFontDefault() string { return In(i18n.Locale()).SettingUIFontDefault() }
+
+// SettingUIFontDefault says "Default (System UI)"
+// in the language of msgs.
+//
+// Default option label in the interface font picker when
+// workbench.fontFamily is empty.
+func (msgs Messages) SettingUIFontDefault() string {
+	return Catalog.Format(msgs.locale, "settingUIFontDefault", nil)
+}
+
+// SettingFontStandard says "System Fonts"
+// in the language the app shows.
+//
+// Section header for proportional system fonts in the interface font
+// picker.
+func SettingFontStandard() string { return In(i18n.Locale()).SettingFontStandard() }
+
+// SettingFontStandard says "System Fonts"
+// in the language of msgs.
+//
+// Section header for proportional system fonts in the interface font
+// picker.
+func (msgs Messages) SettingFontStandard() string {
+	return Catalog.Format(msgs.locale, "settingFontStandard", nil)
+}
+
+// ActionViewZoomIn says "Zoom In"
+// in the language the app shows.
+//
+// View menu, command palette, and keymap action that increases
+// workbench.zoom.
+func ActionViewZoomIn() string { return In(i18n.Locale()).ActionViewZoomIn() }
+
+// ActionViewZoomIn says "Zoom In"
+// in the language of msgs.
+//
+// View menu, command palette, and keymap action that increases
+// workbench.zoom.
+func (msgs Messages) ActionViewZoomIn() string {
+	return Catalog.Format(msgs.locale, "actionViewZoomIn", nil)
+}
+
+// ActionViewZoomOut says "Zoom Out"
+// in the language the app shows.
+//
+// View menu, command palette, and keymap action that decreases
+// workbench.zoom.
+func ActionViewZoomOut() string { return In(i18n.Locale()).ActionViewZoomOut() }
+
+// ActionViewZoomOut says "Zoom Out"
+// in the language of msgs.
+//
+// View menu, command palette, and keymap action that decreases
+// workbench.zoom.
+func (msgs Messages) ActionViewZoomOut() string {
+	return Catalog.Format(msgs.locale, "actionViewZoomOut", nil)
+}
+
+// ActionViewZoomReset says "Reset Zoom"
+// in the language the app shows.
+//
+// View menu, command palette, keymap, and settings action that resets
+// workbench.zoom to 100%.
+func ActionViewZoomReset() string { return In(i18n.Locale()).ActionViewZoomReset() }
+
+// ActionViewZoomReset says "Reset Zoom"
+// in the language of msgs.
+//
+// View menu, command palette, keymap, and settings action that resets
+// workbench.zoom to 100%.
+func (msgs Messages) ActionViewZoomReset() string {
+	return Catalog.Format(msgs.locale, "actionViewZoomReset", nil)
+}
+
+// ToastWorkbenchZoom says "Zoom: {percent}%"
+// in the language the app shows.
+//
+// Toast shown after zooming the interface via shortcut or menu.
+func ToastWorkbenchZoom(percent int) string { return In(i18n.Locale()).ToastWorkbenchZoom(percent) }
+
+// ToastWorkbenchZoom says "Zoom: {percent}%"
+// in the language of msgs.
+//
+// Toast shown after zooming the interface via shortcut or menu.
+func (msgs Messages) ToastWorkbenchZoom(percent int) string {
+	return Catalog.Format(msgs.locale, "toastWorkbenchZoom", map[string]any{"percent": percent})
+}

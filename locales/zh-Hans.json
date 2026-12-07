@@ -2750,5 +2750,16 @@
   "remoteSSHAskPassAuthRetry": "身份验证失败，请核对密码后重试",
   "remoteSSHAskPassSavedAuthRetry": "已保存的密码验证失败，请重新输入",
   "remoteSSHAskPassUpdateSavedFailed": "连接已建立，但未能更新已保存的密码：{error}",
-  "remoteSSHAskPassUpdatedSaved": "已更新 {host} 的保存密码"
+  "remoteSSHAskPassUpdatedSaved": "已更新 {host} 的保存密码",
+  "settingWorkbenchZoom": "界面缩放",
+  "settingWorkbenchZoomHint": "按百分比等比缩放整个界面（含编辑器与终端），支持 75% 至 200%",
+  "settingWorkbenchZoomUnit": "%",
+  "settingWorkbenchFontFamily": "界面字体",
+  "settingWorkbenchFontFamilyHint": "界面使用的字体，留空则跟随系统默认字体",
+  "settingUIFontDefault": "默认（系统界面字体）",
+  "settingFontStandard": "系统字体",
+  "actionViewZoomIn": "放大界面",
+  "actionViewZoomOut": "缩小界面",
+  "actionViewZoomReset": "重置界面缩放",
+  "toastWorkbenchZoom": "界面缩放：{percent}%"
 }

@@ -129,7 +129,7 @@ func (w *Workbench) center(c *ui.Context, p *theme.Palette) {
 					if winW > 0 {
 						used := w.railMetrics().Width
 						if w.leftOpen {
-							used += w.leftSplitSize()
+							used += w.leftSplitSizeFor(winW)
 						}
 						if w.aiOpen {
 							used += w.aiSplitter(winW, false).Size()

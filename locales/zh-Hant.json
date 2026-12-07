@@ -2750,5 +2750,16 @@
   "remoteSSHAskPassAuthRetry": "驗證失敗，請核對密碼後重試",
   "remoteSSHAskPassSavedAuthRetry": "已儲存的密碼驗證失敗，請重新輸入",
   "remoteSSHAskPassUpdateSavedFailed": "連線已建立，但未能更新已儲存的密碼：{error}",
-  "remoteSSHAskPassUpdatedSaved": "已更新 {host} 的儲存密碼"
+  "remoteSSHAskPassUpdatedSaved": "已更新 {host} 的儲存密碼",
+  "settingWorkbenchZoom": "介面縮放",
+  "settingWorkbenchZoomHint": "依百分比等比例縮放整個介面（含編輯器與終端機），支援 75% 至 200%",
+  "settingWorkbenchZoomUnit": "%",
+  "settingWorkbenchFontFamily": "介面字型",
+  "settingWorkbenchFontFamilyHint": "介面使用的字型，留空則跟隨系統預設字型",
+  "settingUIFontDefault": "預設（系統介面字型）",
+  "settingFontStandard": "系統字型",
+  "actionViewZoomIn": "放大介面",
+  "actionViewZoomOut": "縮小介面",
+  "actionViewZoomReset": "重設介面縮放",
+  "toastWorkbenchZoom": "介面縮放：{percent}%"
 }
