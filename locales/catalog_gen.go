@@ -24982,13 +24982,13 @@ func (msgs Messages) SettingAIEnabledHint() string {
 	return Catalog.Format(msgs.locale, "settingAIEnabledHint", nil)
 }
 
-// SettingAIIncludeEditorContext says "Include Editor Context on Send"
+// SettingAIIncludeEditorContext says "Share Editor Context with AI"
 // in the language the app shows.
 //
 // Title of the ai.includeEditorContext setting.
 func SettingAIIncludeEditorContext() string { return In(i18n.Locale()).SettingAIIncludeEditorContext() }
 
-// SettingAIIncludeEditorContext says "Include Editor Context on Send"
+// SettingAIIncludeEditorContext says "Share Editor Context with AI"
 // in the language of msgs.
 //
 // Title of the ai.includeEditorContext setting.
@@ -24996,7 +24996,7 @@ func (msgs Messages) SettingAIIncludeEditorContext() string {
 	return Catalog.Format(msgs.locale, "settingAIIncludeEditorContext", nil)
 }
 
-// SettingAIIncludeEditorContextHint says "Automatically attach the current editor selection or active file and cursor line when sending a message."
+// SettingAIIncludeEditorContextHint says "Allow AI agents to query the active file, selection, and open workspace tabs on demand via tools."
 // in the language the app shows.
 //
 // Description of the ai.includeEditorContext setting.
@@ -25004,7 +25004,7 @@ func SettingAIIncludeEditorContextHint() string {
 	return In(i18n.Locale()).SettingAIIncludeEditorContextHint()
 }
 
-// SettingAIIncludeEditorContextHint says "Automatically attach the current editor selection or active file and cursor line when sending a message."
+// SettingAIIncludeEditorContextHint says "Allow AI agents to query the active file, selection, and open workspace tabs on demand via tools."
 // in the language of msgs.
 //
 // Description of the ai.includeEditorContext setting.
@@ -31481,59 +31481,59 @@ func (msgs Messages) AiToolCancelled() string {
 // AiContextAutoBadge says "Auto"
 // in the language the app shows.
 //
-// Short badge shown on an automatically attached editor context chip in the
-// AI composer and user message bubble.
+// Short badge shown on an editor context chip in the AI composer and user
+// message bubble.
 func AiContextAutoBadge() string { return In(i18n.Locale()).AiContextAutoBadge() }
 
 // AiContextAutoBadge says "Auto"
 // in the language of msgs.
 //
-// Short badge shown on an automatically attached editor context chip in the
-// AI composer and user message bubble.
+// Short badge shown on an editor context chip in the AI composer and user
+// message bubble.
 func (msgs Messages) AiContextAutoBadge() string {
 	return Catalog.Format(msgs.locale, "aiContextAutoBadge", nil)
 }
 
-// AiContextSelectionTip says "{path} — Current editor selection, auto-attached on send"
+// AiContextSelectionTip says "{path} — Active selection, available to AI tools on demand"
 // in the language the app shows.
 //
-// Tooltip for the implicit editor selection chip in the AI composer.
+// Tooltip for the active editor selection context chip in the AI composer.
 func AiContextSelectionTip(path string) string { return In(i18n.Locale()).AiContextSelectionTip(path) }
 
-// AiContextSelectionTip says "{path} — Current editor selection, auto-attached on send"
+// AiContextSelectionTip says "{path} — Active selection, available to AI tools on demand"
 // in the language of msgs.
 //
-// Tooltip for the implicit editor selection chip in the AI composer.
+// Tooltip for the active editor selection context chip in the AI composer.
 func (msgs Messages) AiContextSelectionTip(path string) string {
 	return Catalog.Format(msgs.locale, "aiContextSelectionTip", map[string]any{"path": path})
 }
 
-// AiContextFileTip says "{path} — Current editor file, auto-attached on send"
+// AiContextFileTip says "{path} — Active file, available to AI tools on demand"
 // in the language the app shows.
 //
-// Tooltip for the implicit editor file chip in the AI composer.
+// Tooltip for the active editor file context chip in the AI composer.
 func AiContextFileTip(path string) string { return In(i18n.Locale()).AiContextFileTip(path) }
 
-// AiContextFileTip says "{path} — Current editor file, auto-attached on send"
+// AiContextFileTip says "{path} — Active file, available to AI tools on demand"
 // in the language of msgs.
 //
-// Tooltip for the implicit editor file chip in the AI composer.
+// Tooltip for the active editor file context chip in the AI composer.
 func (msgs Messages) AiContextFileTip(path string) string {
 	return Catalog.Format(msgs.locale, "aiContextFileTip", map[string]any{"path": path})
 }
 
-// AiContextExcludedTip says "{path} — Editor context paused for this chat"
+// AiContextExcludedTip says "{path} — Editor context tools paused for this chat"
 // in the language the app shows.
 //
-// Tooltip for the dimmed implicit editor context chip when excluded for the
-// current conversation.
+// Tooltip for the dimmed editor context chip when paused for the current
+// conversation.
 func AiContextExcludedTip(path string) string { return In(i18n.Locale()).AiContextExcludedTip(path) }
 
-// AiContextExcludedTip says "{path} — Editor context paused for this chat"
+// AiContextExcludedTip says "{path} — Editor context tools paused for this chat"
 // in the language of msgs.
 //
-// Tooltip for the dimmed implicit editor context chip when excluded for the
-// current conversation.
+// Tooltip for the dimmed editor context chip when paused for the current
+// conversation.
 func (msgs Messages) AiContextExcludedTip(path string) string {
 	return Catalog.Format(msgs.locale, "aiContextExcludedTip", map[string]any{"path": path})
 }
@@ -31541,49 +31541,145 @@ func (msgs Messages) AiContextExcludedTip(path string) string {
 // AiContextPinTip says "Click to pin as explicit reference"
 // in the language the app shows.
 //
-// Tooltip hint explaining that clicking the implicit editor context chip
-// pins it as an explicit reference.
+// Tooltip hint explaining that clicking the active editor context chip pins
+// it as an explicit reference.
 func AiContextPinTip() string { return In(i18n.Locale()).AiContextPinTip() }
 
 // AiContextPinTip says "Click to pin as explicit reference"
 // in the language of msgs.
 //
-// Tooltip hint explaining that clicking the implicit editor context chip
-// pins it as an explicit reference.
+// Tooltip hint explaining that clicking the active editor context chip pins
+// it as an explicit reference.
 func (msgs Messages) AiContextPinTip() string {
 	return Catalog.Format(msgs.locale, "aiContextPinTip", nil)
 }
 
-// AiContextExcludeSession says "Exclude editor context in this chat"
+// AiContextExcludeSession says "Pause editor context tools in this chat"
 // in the language the app shows.
 //
-// Accessible label and tooltip for the toggle button on the implicit editor
-// context chip when editor context is enabled for the chat.
+// Accessible label and tooltip for the toggle button on the editor context
+// chip when editor context tools are enabled for the chat.
 func AiContextExcludeSession() string { return In(i18n.Locale()).AiContextExcludeSession() }
 
-// AiContextExcludeSession says "Exclude editor context in this chat"
+// AiContextExcludeSession says "Pause editor context tools in this chat"
 // in the language of msgs.
 //
-// Accessible label and tooltip for the toggle button on the implicit editor
-// context chip when editor context is enabled for the chat.
+// Accessible label and tooltip for the toggle button on the editor context
+// chip when editor context tools are enabled for the chat.
 func (msgs Messages) AiContextExcludeSession() string {
 	return Catalog.Format(msgs.locale, "aiContextExcludeSession", nil)
 }
 
-// AiContextIncludeSession says "Include editor context in this chat"
+// AiContextIncludeSession says "Allow editor context tools in this chat"
 // in the language the app shows.
 //
-// Accessible label and tooltip for the toggle button on the implicit editor
-// context chip when editor context is excluded for the chat.
+// Accessible label and tooltip for the toggle button on the editor context
+// chip when editor context tools are paused for the chat.
 func AiContextIncludeSession() string { return In(i18n.Locale()).AiContextIncludeSession() }
 
-// AiContextIncludeSession says "Include editor context in this chat"
+// AiContextIncludeSession says "Allow editor context tools in this chat"
 // in the language of msgs.
 //
-// Accessible label and tooltip for the toggle button on the implicit editor
-// context chip when editor context is excluded for the chat.
+// Accessible label and tooltip for the toggle button on the editor context
+// chip when editor context tools are paused for the chat.
 func (msgs Messages) AiContextIncludeSession() string {
 	return Catalog.Format(msgs.locale, "aiContextIncludeSession", nil)
+}
+
+// AiContextMoreTabs says "+{count} tabs"
+// in the language the app shows.
+//
+// Short subtitle suffix showing how many additional open workspace tabs are
+// available to AI tools.
+func AiContextMoreTabs(count int) string { return In(i18n.Locale()).AiContextMoreTabs(count) }
+
+// AiContextMoreTabs says "+{count} tabs"
+// in the language of msgs.
+//
+// Short subtitle suffix showing how many additional open workspace tabs are
+// available to AI tools.
+func (msgs Messages) AiContextMoreTabs(count int) string {
+	return Catalog.Format(msgs.locale, "aiContextMoreTabs", map[string]any{"count": count})
+}
+
+// AiContextMoreTabsOne says "+1 tab"
+// in the language the app shows.
+//
+// Short subtitle suffix showing one additional open workspace tab is
+// available to AI tools.
+func AiContextMoreTabsOne() string { return In(i18n.Locale()).AiContextMoreTabsOne() }
+
+// AiContextMoreTabsOne says "+1 tab"
+// in the language of msgs.
+//
+// Short subtitle suffix showing one additional open workspace tab is
+// available to AI tools.
+func (msgs Messages) AiContextMoreTabsOne() string {
+	return Catalog.Format(msgs.locale, "aiContextMoreTabsOne", nil)
+}
+
+// AiContextOpenTabsLabel says "{count} open tabs"
+// in the language the app shows.
+//
+// Label for the editor context chip when only background or pinned open
+// workspace tabs are summarized.
+func AiContextOpenTabsLabel(count int) string { return In(i18n.Locale()).AiContextOpenTabsLabel(count) }
+
+// AiContextOpenTabsLabel says "{count} open tabs"
+// in the language of msgs.
+//
+// Label for the editor context chip when only background or pinned open
+// workspace tabs are summarized.
+func (msgs Messages) AiContextOpenTabsLabel(count int) string {
+	return Catalog.Format(msgs.locale, "aiContextOpenTabsLabel", map[string]any{"count": count})
+}
+
+// AiContextOpenTabsOne says "1 open tab"
+// in the language the app shows.
+//
+// Label for the editor context chip when one open workspace tab is
+// summarized.
+func AiContextOpenTabsOne() string { return In(i18n.Locale()).AiContextOpenTabsOne() }
+
+// AiContextOpenTabsOne says "1 open tab"
+// in the language of msgs.
+//
+// Label for the editor context chip when one open workspace tab is
+// summarized.
+func (msgs Messages) AiContextOpenTabsOne() string {
+	return Catalog.Format(msgs.locale, "aiContextOpenTabsOne", nil)
+}
+
+// AiContextOpenTabsTip says "{count} open workspace tabs, available to AI tools on demand"
+// in the language the app shows.
+//
+// Tooltip for the open workspace tabs context chip in the AI composer.
+func AiContextOpenTabsTip(count int) string { return In(i18n.Locale()).AiContextOpenTabsTip(count) }
+
+// AiContextOpenTabsTip says "{count} open workspace tabs, available to AI tools on demand"
+// in the language of msgs.
+//
+// Tooltip for the open workspace tabs context chip in the AI composer.
+func (msgs Messages) AiContextOpenTabsTip(count int) string {
+	return Catalog.Format(msgs.locale, "aiContextOpenTabsTip", map[string]any{"count": count})
+}
+
+// AiContextOpenTabsExcludedTip says "{count} open workspace tabs — Editor context tools paused for this chat"
+// in the language the app shows.
+//
+// Tooltip for the dimmed open workspace tabs context chip when paused for
+// the current conversation.
+func AiContextOpenTabsExcludedTip(count int) string {
+	return In(i18n.Locale()).AiContextOpenTabsExcludedTip(count)
+}
+
+// AiContextOpenTabsExcludedTip says "{count} open workspace tabs — Editor context tools paused for this chat"
+// in the language of msgs.
+//
+// Tooltip for the dimmed open workspace tabs context chip when paused for
+// the current conversation.
+func (msgs Messages) AiContextOpenTabsExcludedTip(count int) string {
+	return Catalog.Format(msgs.locale, "aiContextOpenTabsExcludedTip", map[string]any{"count": count})
 }
 
 // AiContextDiff says "Changes"

@@ -25,6 +25,7 @@ import (
 	"github.com/Licoy/huncrow/internal/cli"
 	"github.com/Licoy/huncrow/internal/fileassoc"
 	"github.com/Licoy/huncrow/internal/fonts"
+	"github.com/Licoy/huncrow/internal/idemcp"
 	"github.com/Licoy/huncrow/internal/langpack"
 	"github.com/Licoy/huncrow/internal/llm"
 	"github.com/Licoy/huncrow/internal/netproxy"
@@ -48,6 +49,9 @@ func main() {
 		os.Exit(code)
 	}
 	if code, ok := remotessh.RunAskPass(args, os.Getenv, os.Stdout); ok {
+		os.Exit(code)
+	}
+	if code, ok := idemcp.RunStdioBridge(args, os.Getenv, os.Stdin, os.Stdout); ok {
 		os.Exit(code)
 	}
 	if err := fonts.Register(); err != nil {

@@ -6,12 +6,31 @@ import (
 	"fmt"
 )
 
+// SystemPromptMode controls how client-provided system prompt instructions are
+// combined with the agent's built-in instructions.
+type SystemPromptMode string
+
+const (
+	// SystemPromptAppend appends instructions to the agent's default prompt.
+	SystemPromptAppend SystemPromptMode = "append"
+	// SystemPromptOverride replaces the agent's default prompt when supported.
+	SystemPromptOverride SystemPromptMode = "override"
+)
+
+// SystemPrompt carries client-provided system-level instructions for a session.
+// It is only transmitted when the agent advertised sessionCapabilities.systemPrompt.
+type SystemPrompt struct {
+	Mode    SystemPromptMode `json:"mode"`
+	Content []ContentBlock   `json:"content"`
+}
+
 // NewSessionRequest describes the workspace and optional MCP servers for a new session.
 // Each MCP server is a JSON object in the ACP schema.
 type NewSessionRequest struct {
 	CWD                   string            `json:"cwd"`
 	AdditionalDirectories []string          `json:"additionalDirectories,omitempty"`
 	MCPServers            []json.RawMessage `json:"mcpServers"`
+	SystemPrompt          *SystemPrompt     `json:"systemPrompt,omitempty"`
 }
 
 // LoadSessionRequest describes the session and workspace to restore.
@@ -21,6 +40,7 @@ type LoadSessionRequest struct {
 	CWD                   string            `json:"cwd"`
 	AdditionalDirectories []string          `json:"additionalDirectories,omitempty"`
 	MCPServers            []json.RawMessage `json:"mcpServers"`
+	SystemPrompt          *SystemPrompt     `json:"systemPrompt,omitempty"`
 }
 
 // ListSessionsRequest optionally filters sessions by an absolute working directory
@@ -108,6 +128,7 @@ func (c *Conn) NewSession(ctx context.Context, req NewSessionRequest) (SessionSt
 	if c.textOnly || params.MCPServers == nil {
 		params.MCPServers = []json.RawMessage{}
 	}
+	params.SystemPrompt = c.sessionSystemPrompt(req.SystemPrompt)
 	var result SessionState
 	if err := c.call(ctx, "session/new", params, &result); err != nil {
 		return SessionState{}, err
@@ -133,6 +154,7 @@ func (c *Conn) LoadSession(ctx context.Context, req LoadSessionRequest) (Session
 	if c.textOnly || params.MCPServers == nil {
 		params.MCPServers = []json.RawMessage{}
 	}
+	params.SystemPrompt = c.sessionSystemPrompt(req.SystemPrompt)
 	var result SessionState
 	if err := c.call(ctx, "session/load", params, &result); err != nil {
 		return SessionState{}, err
@@ -179,6 +201,28 @@ func (c *Conn) sessionDirectories(cwd string, additional []string) ([]string, er
 		}
 	}
 	return additional, nil
+}
+
+func (c *Conn) sessionSystemPrompt(sp *SystemPrompt) *SystemPrompt {
+	if c.textOnly || sp == nil || len(sp.Content) == 0 {
+		return nil
+	}
+	caps := c.agent.AgentCapabilities.SessionCapabilities.SystemPrompt
+	if caps == nil {
+		return nil
+	}
+	switch sp.Mode {
+	case SystemPromptAppend:
+	case SystemPromptOverride:
+		if caps.Mode == nil || caps.Mode.Override == nil {
+			return nil
+		}
+	default:
+		return nil
+	}
+	cloned := *sp
+	cloned.Content = append([]ContentBlock(nil), sp.Content...)
+	return &cloned
 }
 
 // CloseSession releases a session when the agent advertised session closing.

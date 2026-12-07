@@ -13,6 +13,7 @@ import (
 	"github.com/Licoy/huncrow/internal/acp"
 	"github.com/Licoy/huncrow/internal/agents"
 	"github.com/Licoy/huncrow/internal/icons"
+	"github.com/Licoy/huncrow/internal/idemcp"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
@@ -57,18 +58,17 @@ func TestAIEditorContextSelectionCursorTabsAndToggles(t *testing.T) {
 	w.groupActive = [2]int{tabA.id, tabB.id}
 	w.active = tabA.id
 
-	// 1. No selection -> implicit RefFile with 1-based cursor line.
+	// 1. No selection -> composer shows active file; local send skips implicit prompt injection (delivered via IDE MCP tools).
 	tabA.st.GoTo(editor.Pos{Line: 2, Col: 1})
 	ref, excluded, ok := w.aiComposerImplicitContext()
 	if !ok || excluded || ref.Kind != agents.RefFile || !ref.Implicit || ref.Path != filepath.Clean(fileA) || ref.StartLine != 3 || ref.Text != "" {
 		t.Fatalf("composer no-selection ref = (%+v, excluded=%v, ok=%v), want implicit RefFile line 3", ref, excluded, ok)
 	}
-	sendRef, ok := w.aiSendImplicitRef(chat, nil)
-	if !ok || sendRef != ref {
-		t.Fatalf("send no-selection ref = (%+v, ok=%v), want %+v", sendRef, ok, ref)
+	if sendRef, ok := w.aiSendImplicitRef(chat, nil); ok {
+		t.Fatalf("local workspace should deliver editor context via MCP tools instead of implicit send ref, got %+v", sendRef)
 	}
 
-	// 2. Non-empty selection -> RefSelection; composer lightweight ref omits Text, send ref includes Text.
+	// 2. Non-empty selection -> composer lightweight ref shows selection lines without slicing buffer text.
 	start := len("line1\n")
 	end := len("line1\nline2\nline3\n")
 	tabA.st.Select(start, end)
@@ -76,9 +76,8 @@ func TestAIEditorContextSelectionCursorTabsAndToggles(t *testing.T) {
 	if !ok || excluded || compRef.Kind != agents.RefSelection || !compRef.Implicit || compRef.StartLine != 2 || compRef.EndLine != 3 || compRef.Text != "" {
 		t.Fatalf("composer selection ref = (%+v, excluded=%v, ok=%v), want lightweight lines 2-3", compRef, excluded, ok)
 	}
-	sendSel, ok := w.aiSendImplicitRef(chat, nil)
-	if !ok || sendSel.Kind != agents.RefSelection || !sendSel.Implicit || sendSel.StartLine != 2 || sendSel.EndLine != 3 || sendSel.Text != "line2\nline3\n" {
-		t.Fatalf("send selection ref = (%+v, ok=%v), want full selection lines 2-3", sendSel, ok)
+	if sendSel, ok := w.aiSendImplicitRef(chat, nil); ok {
+		t.Fatalf("local workspace should not inject implicit selection ref on send, got %+v", sendSel)
 	}
 
 	// 3. Follows active group tab (group 1).
@@ -275,47 +274,26 @@ func TestAISendImplicitContextAndPresetExclusion(t *testing.T) {
 		t.Fatal("aiSend with empty draft and no explicit refs must return false")
 	}
 
-	// 2. First message from composer appends implicit selection after text (bypassing empty-refs shortcut).
+	// 2. Local composer sends plain text without injecting implicit <ide_context>;
+	// active file, selection, and open tabs are fetched on demand via IDE MCP tools.
 	w.ai.draft = "What did I select?"
 	if !w.aiSend(w.ai.draft) {
 		t.Fatal("expected aiSend to start")
 	}
-	pumpUpdate() // AddUser
 	<-promptDone
 	pumpUpdate() // End
 
-	if len(sentBatches) != 1 || len(sentBatches[0]) != 2 {
-		t.Fatalf("first sent blocks = %+v, want [text, implicit ide_context]", sentBatches)
+	if len(sentBatches) != 1 || len(sentBatches[0]) != 1 || sentBatches[0][0].Text != "What did I select?" {
+		t.Fatalf("first sent blocks = %+v, want single text block without implicit ide_context", sentBatches)
 	}
-	_, parsed := agents.ParseIDEContext(sentBatches[0][1].Text)
-	if len(parsed) != 1 || !parsed[0].Implicit || parsed[0].Kind != agents.RefSelection || parsed[0].StartLine != 2 || parsed[0].EndLine != 2 || parsed[0].Text != "line2\n" {
-		t.Fatalf("first sent implicit context = %+v", parsed)
-	}
-	if len(chat.transcript.Entries) != 1 || chat.transcript.Entries[0].Text != "What did I select?" || len(chat.transcript.Entries[0].Context) != 1 {
+	if len(chat.transcript.Entries) != 1 || chat.transcript.Entries[0].Text != "What did I select?" || len(chat.transcript.Entries[0].Context) != 0 {
 		t.Fatalf("transcript entry = %+v", chat.transcript.Entries)
 	}
 	if chat.firstPrompt != "What did I select?" {
 		t.Fatalf("firstPrompt = %q", chat.firstPrompt)
 	}
 
-	// 3. Second message with same cursor/selection still attaches implicit context (no cross-message dedup).
-	tabA.st.GoTo(editor.Pos{Line: 2, Col: 0})
-	if !w.aiSend("Follow up") {
-		t.Fatal("expected second aiSend to start")
-	}
-	pumpUpdate()
-	<-promptDone
-	pumpUpdate()
-
-	if len(sentBatches) != 2 || len(sentBatches[1]) != 2 {
-		t.Fatalf("second sent blocks = %+v, want [text, implicit ide_context]", sentBatches)
-	}
-	_, parsed2 := agents.ParseIDEContext(sentBatches[1][1].Text)
-	if len(parsed2) != 1 || !parsed2[0].Implicit || parsed2[0].Kind != agents.RefFile || parsed2[0].StartLine != 3 {
-		t.Fatalf("second sent implicit context = %+v, want implicit RefFile line 3", parsed2)
-	}
-
-	// 4. First prompt summary ignores implicit ref when user sends explicit ref only with empty text.
+	// 3. Explicit refs still attach cleanly without trailing implicit context.
 	chat2 := newAIChatSession(agents.Agent{ID: "agy", Name: "Antigravity"})
 	chat2.info = agents.ChatInfo{ID: "chat-2", AgentID: "agy", SessionID: "s2"}
 	chat2.status = aiChatReady
@@ -332,14 +310,11 @@ func TestAISendImplicitContextAndPresetExclusion(t *testing.T) {
 		t.Fatalf("firstPrompt with explicit ref = %q, want %q", chat2.firstPrompt, "explicit.go")
 	}
 	lastBatch := sentBatches[len(sentBatches)-1]
-	if len(lastBatch) != 2 || lastBatch[0].Type != "resource_link" {
-		t.Fatalf("explicit + implicit blocks = %+v, want [resource_link, implicit ide_context]", lastBatch)
-	}
-	if _, parsedImp := agents.ParseIDEContext(lastBatch[1].Text); len(parsedImp) != 1 || !parsedImp[0].Implicit || parsedImp[0].Path != filepath.Clean(fileA) {
-		t.Fatalf("trailing implicit context = %+v, want fileA", parsedImp)
+	if len(lastBatch) != 1 || lastBatch[0].Type != "resource_link" {
+		t.Fatalf("explicit-only blocks = %+v, want [resource_link]", lastBatch)
 	}
 
-	// 5. Preset action (aiEnqueueOrSend) must NOT attach implicit editor context.
+	// 4. Preset action (aiEnqueueOrSend) must NOT attach implicit editor context.
 	w.aiEnqueueOrSend("Explain this file.", []agents.Ref{{Kind: agents.RefFile, Path: fileB}})
 	pumpUpdate()
 	<-promptDone
@@ -353,8 +328,11 @@ func TestAISendImplicitContextAndPresetExclusion(t *testing.T) {
 		t.Fatalf("preset action unexpectedly included ide_context: %+v", parsedPreset)
 	}
 
-	// 6. Session toggle skips implicit ref on composer send.
+	// 5. Session toggle pauses MCP tool snapshots without affecting plain message sending.
 	chat2.excludeEditorContext = true
+	if snap := w.aiEditorContextSnapshot(chat2.info.ID); snap.Available || snap.Reason != idemcp.ReasonDisabledForSession {
+		t.Fatalf("snapshot when session excluded = %+v, want disabled_for_session", snap)
+	}
 	if !w.aiSend("No context please") {
 		t.Fatal("expected aiSend when excluded to start")
 	}
@@ -363,6 +341,106 @@ func TestAISendImplicitContextAndPresetExclusion(t *testing.T) {
 	excludedBatch := sentBatches[len(sentBatches)-1]
 	if len(excludedBatch) != 1 || excludedBatch[0].Text != "No context please" {
 		t.Fatalf("excluded session send = %+v, want single text block", excludedBatch)
+	}
+}
+
+func TestAIEditorContextSnapshotAndHostBridge(t *testing.T) {
+	root := t.TempDir()
+	outsideDir := t.TempDir()
+	w := newTrustedAIContextWorkbench(t, root)
+	chat := newAIChatSession(agents.Agent{ID: "agy", Name: "Antigravity"})
+	chat.info = agents.ChatInfo{ID: "chat-snap", AgentID: "agy", SessionID: "s-snap"}
+	chat.status = aiChatReady
+	w.ai.chat = chat
+
+	fileA := filepath.Join(root, "pkg", "foo.go")
+	fileB := filepath.Join(root, "pkg", "foo_test.go")
+	fileImg := filepath.Join(root, "docs", "arch.png")
+	fileOutside := filepath.Join(outsideDir, "secret.env")
+
+	tabA := makeEditorTab(1, fileA, "line1\nline2\nline3\n")
+	tabA.st.GoTo(editor.Pos{Line: 1, Col: 2})
+	tabA.st.Select(len("line1\n"), len("line1\nline2\n"))
+
+	tabB := makeEditorTab(2, fileB, "package pkg\nfunc TestFoo() {}\n")
+	tabB.group = 1
+	tabB.st.GoTo(editor.Pos{Line: 1, Col: 0})
+
+	tabImg := &docTab{id: 3, group: 0, path: fileImg, kind: kindImage, access: workspaceDocument}
+	tabDiff := &docTab{id: 4, group: 0, path: fileA, kind: kindDiff, access: workspaceDocument}
+	tabOutside := makeEditorTab(5, fileOutside, "SECRET=1\n")
+	tabOutside.access = externalDocument
+	tabUntitled := &docTab{id: 6, group: 0, untitled: 1, kind: kindText, st: &editor.State{Buffer: editor.NewBuffer("draft")}}
+	tabSettings := &docTab{id: 7, group: 0, path: settingsPagePath, kind: kindSettings}
+	tabUnloaded := &docTab{id: 8, group: 0, path: filepath.Join(root, "loading.go"), kind: kindText, st: &editor.State{}}
+
+	w.tabs = []*docTab{tabA, tabB, tabImg, tabDiff, tabOutside, tabUntitled, tabSettings, tabUnloaded}
+	w.splitOpen = true
+	w.activeGroup = 0
+	w.groupActive = [2]int{tabA.id, tabB.id}
+	w.active = tabA.id
+
+	// Verify main-thread snapshot filters out external, untitled, virtual, and unloaded tabs.
+	snap := w.aiEditorContextSnapshot("chat-snap")
+	if !snap.Available || snap.WorkspaceRoot != w.ws.Root() || snap.ActiveGroup != 0 {
+		t.Fatalf("unexpected snapshot header: %+v", snap)
+	}
+	if snap.ActiveEditor == nil || snap.ActiveEditor.RelativePath != "pkg/foo.go" || snap.ActiveEditor.Kind != "text" ||
+		snap.ActiveEditor.Cursor == nil || snap.ActiveEditor.LineCount != 4 || len(snap.ActiveEditor.Selections) != 1 ||
+		snap.ActiveEditor.Selections[0].Text != "line2\n" || snap.ActiveEditor.Selections[0].StartLine != 2 {
+		t.Fatalf("unexpected active editor: %+v", snap.ActiveEditor)
+	}
+	if len(snap.OpenTabs) != 4 {
+		t.Fatalf("expected 4 workspace open tabs (foo.go, foo_test.go, arch.png, diff), got %d: %+v", len(snap.OpenTabs), snap.OpenTabs)
+	}
+	if !snap.OpenTabs[0].IsActive || !snap.OpenTabs[0].IsActiveInGroup || !snap.OpenTabs[0].HasSelection {
+		t.Fatalf("first tab metadata mismatch: %+v", snap.OpenTabs[0])
+	}
+	if snap.OpenTabs[1].RelativePath != "pkg/foo_test.go" || snap.OpenTabs[1].Group != 1 || snap.OpenTabs[1].IsActive || !snap.OpenTabs[1].IsActiveInGroup || snap.OpenTabs[1].CursorLine != 2 {
+		t.Fatalf("second tab metadata mismatch: %+v", snap.OpenTabs[1])
+	}
+	if snap.OpenTabs[2].Kind != "image" || snap.OpenTabs[3].Kind != "diff" {
+		t.Fatalf("non-text workspace tabs mismatch: %+v", snap.OpenTabs[2:])
+	}
+
+	// Composer context summarizes active file + extra open tabs, and falls back to open-tabs chip when pinned.
+	ctxSt, ok := w.aiComposerContext()
+	if !ok || !ctxSt.HasRef || ctxSt.OpenTabs != 4 || ctxSt.Excluded {
+		t.Fatalf("aiComposerContext = (%+v, %v), want HasRef=true OpenTabs=4", ctxSt, ok)
+	}
+	item := w.aiComposerContextItem(ctxSt, root)
+	if !strings.Contains(item.Subtitle, locales.AiContextMoreTabs(3)) {
+		t.Fatalf("composer item subtitle %q should mention %q", item.Subtitle, locales.AiContextMoreTabs(3))
+	}
+	w.aiPinImplicitEditorContext()
+	ctxSt2, ok := w.aiComposerContext()
+	if !ok || ctxSt2.HasRef || ctxSt2.OpenTabs != 4 {
+		t.Fatalf("after pin aiComposerContext = (%+v, %v), want HasRef=false OpenTabs=4", ctxSt2, ok)
+	}
+	tabsOnlyItem := w.aiComposerContextItem(ctxSt2, root)
+	if tabsOnlyItem.Name != locales.AiContextOpenTabsLabel(4) || tabsOnlyItem.Action == nil || tabsOnlyItem.Action.Icon != icons.Eye {
+		t.Fatalf("tabs-only composer item = %+v", tabsOnlyItem)
+	}
+
+	// Inactive chat ID and global setting disable snapshots cleanly.
+	if s := w.aiEditorContextSnapshot("other-chat"); s.Available || s.Reason != idemcp.ReasonInactiveChat {
+		t.Fatalf("inactive chat snapshot = %+v, want inactive_chat", s)
+	}
+	w.set.AIIncludeEditorContext = false
+	if s := w.aiEditorContextSnapshot("chat-snap"); s.Available || s.Reason != idemcp.ReasonDisabledInSettings {
+		t.Fatalf("disabled setting snapshot = %+v, want disabled_in_settings", s)
+	}
+	w.set.AIIncludeEditorContext = true
+
+	// Verify aiChatHost.EditorContext & EditorContextEnabled bridge safely across goroutines.
+	w.updateFn = func(fn func()) { fn() }
+	host := &aiChatHost{w: w}
+	if !host.EditorContextEnabled() {
+		t.Fatal("host.EditorContextEnabled() = false, want true")
+	}
+	bridged := host.EditorContext(t.Context(), "chat-snap")
+	if !bridged.Available || len(bridged.OpenTabs) != 4 || bridged.ActiveEditor == nil || bridged.ActiveEditor.RelativePath != "pkg/foo.go" {
+		t.Fatalf("bridged host snapshot = %+v", bridged)
 	}
 }
 

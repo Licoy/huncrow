@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/Licoy/huncrow/internal/acp"
+	"github.com/Licoy/huncrow/internal/idemcp"
 )
 
 type serviceConn struct {
@@ -214,32 +215,41 @@ func (c *serviceConn) open(ctx context.Context, ws Workspace) (ChatInfo, error) 
 	s.mu.Unlock()
 	defer s.callbacks.Done()
 
+	chatID := ChatID(rand.Text())
+	mcpServers, sysPrompt, mcpHandle := s.prepareIDEMCP(c.conn, chatID)
+
 	c.updateMu.Lock()
 	c.pendingNew++
 	c.updateMu.Unlock()
 	state, err := c.conn.NewSession(ctx, acp.NewSessionRequest{
-		CWD: c.root, AdditionalDirectories: slices.Clone(ws.Extra),
+		CWD:                   c.root,
+		AdditionalDirectories: slices.Clone(ws.Extra),
+		MCPServers:            mcpServers,
+		SystemPrompt:          sysPrompt,
 	})
-	chat, err := c.finishOpening(state.SessionID, err)
+	chat, err := c.finishOpening(chatID, state.SessionID, mcpHandle, err)
 	if err != nil {
 		return ChatInfo{}, c.sessionError(err)
 	}
 	return s.finishChat(chat, state)
 }
 
-func (c *serviceConn) finishOpening(sessionID string, err error) (*serviceChat, error) {
+func (c *serviceConn) finishOpening(chatID ChatID, sessionID string, mcpHandle idemcp.SessionHandle, err error) (*serviceChat, error) {
 	c.updateMu.Lock()
 	defer c.updateMu.Unlock()
 	var chat *serviceChat
 	if err == nil {
-		chat, err = c.registerChat(sessionID)
+		chat, err = c.registerChatWithID(chatID, sessionID, mcpHandle)
+	}
+	if err != nil {
+		mcpHandle.Close()
 	}
 	c.pendingNew--
 	c.deliverUpdates()
 	return chat, err
 }
 
-func (c *serviceConn) registerChat(sessionID string) (*serviceChat, error) {
+func (c *serviceConn) registerChatWithID(chatID ChatID, sessionID string, mcpHandle idemcp.SessionHandle) (*serviceChat, error) {
 	s := c.service
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -252,9 +262,19 @@ func (c *serviceConn) registerChat(sessionID string) (*serviceChat, error) {
 	if c.routes[sessionID] != nil {
 		return nil, fmt.Errorf("agents: session %q is already attached to a chat", sessionID)
 	}
+	if chatID == "" {
+		chatID = ChatID(rand.Text())
+	}
 	ctx, cancel := context.WithCancel(c.ctx)
 	chat := &serviceChat{
-		id: ChatID(rand.Text()), conn: c, sessionID: sessionID, ctx: ctx, cancel: cancel, setOption: make(chan struct{}, 1),
+		id:            chatID,
+		conn:          c,
+		sessionID:     sessionID,
+		ctx:           ctx,
+		cancel:        cancel,
+		setOption:     make(chan struct{}, 1),
+		ideMCPSession: mcpHandle,
+		ideMCPEnabled: mcpHandle.ID != "",
 	}
 	c.routes[sessionID] = chat
 	s.chats[chat.id] = chat
@@ -304,6 +324,7 @@ func (c *serviceConn) deliverUpdates() {
 		}
 		if chat != nil {
 			chat.updateOptions(n.Update)
+			chat.recordToolUpdate(n.Update)
 		}
 		s.mu.Unlock()
 		c.updates[0] = acp.SessionNotification{}

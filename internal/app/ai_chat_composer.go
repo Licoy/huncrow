@@ -83,12 +83,12 @@ func (w *Workbench) aiComposerBox(c *ui.Context, p *theme.Palette, chat *aiChatS
 				TextColor(p.AccentText).Padding(theme.Space2, theme.Space6, 0, theme.Space6)
 		}
 
-		impRef, impExcluded, hasImp := w.aiComposerImplicitContext()
-		if hasImp || len(w.ai.refs) > 0 {
+		ctxStatus, hasCtx := w.aiComposerContext()
+		if hasCtx || len(w.ai.refs) > 0 {
 			root := w.aiRootPath()
 			items := make([]aiAttachItem, 0, len(w.ai.refs)+1)
-			if hasImp {
-				items = append(items, w.aiImplicitComposerItem(impRef, impExcluded, root))
+			if hasCtx {
+				items = append(items, w.aiComposerContextItem(ctxStatus, root))
 			}
 			for i, ref := range w.ai.refs {
 				idx := i

@@ -40,7 +40,13 @@ func (c *serviceConn) RequestPermission(ctx context.Context, req acp.PermissionR
 	}
 	s := c.service
 	defer s.callbacks.Done()
-	if s.opts.Host == nil || ctx.Err() != nil || chat.ctx.Err() != nil {
+	if ctx.Err() != nil || chat.ctx.Err() != nil {
+		return cancelled, nil
+	}
+	if optID, ok := s.autoAllowIDEMCPPermission(chat, req); ok {
+		return acp.PermissionOutcome{OptionID: optID}, nil
+	}
+	if s.opts.Host == nil {
 		return cancelled, nil
 	}
 	id := PermissionID(rand.Text())

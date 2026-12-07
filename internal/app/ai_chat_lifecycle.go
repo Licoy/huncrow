@@ -77,15 +77,18 @@ func (w *Workbench) aiService() *agents.Service {
 		if w.opts.UserData != "" {
 			privateSessionDir = filepath.Join(w.opts.UserData, "ai", "private-sessions")
 		}
+		host := &aiChatHost{w: w}
 		w.ai.service = agents.NewService(agents.ServiceOptions{
 			Client: acp.ClientInfo{
 				Name:    "huncrow",
 				Title:   locales.AppName(),
 				Version: w.opts.AppVersion,
 			},
-			Host:              &aiChatHost{w: w},
-			Proxy:             w.opts.Proxy,
-			PrivateSessionDir: privateSessionDir,
+			Host:                 host,
+			Proxy:                w.opts.Proxy,
+			PrivateSessionDir:    privateSessionDir,
+			EditorContext:        host.EditorContext,
+			EditorContextEnabled: host.EditorContextEnabled,
 		})
 	}
 	return w.ai.service

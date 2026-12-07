@@ -1,12 +1,14 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"sync/atomic"
 	"time"
 
 	"github.com/Licoy/huncrow/internal/agents"
+	"github.com/Licoy/huncrow/internal/idemcp"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -77,9 +79,43 @@ func (h *aiChatHost) ApplyToOpenDocument(path, content string) (bool, error) {
 	return handled, err
 }
 
+// EditorContextEnabled reports on the main thread whether global editor context
+// sharing is currently enabled for this window.
+func (h *aiChatHost) EditorContextEnabled() bool {
+	var enabled bool
+	if !h.runOnMain(func() {
+		enabled = h.w.set.AIIncludeEditorContext && h.w.aiCanConnect()
+	}) {
+		return false
+	}
+	return enabled
+}
+
+// EditorContext captures a point-in-time snapshot of the workbench's active
+// editor and open workspace tabs on the main UI thread.
+func (h *aiChatHost) EditorContext(ctx context.Context, chatID agents.ChatID) idemcp.Snapshot {
+	snap := idemcp.Snapshot{Available: false, Reason: idemcp.ReasonUnavailable}
+	if !h.runOnMainCtx(ctx, func() {
+		snap = h.w.aiEditorContextSnapshot(chatID)
+	}) {
+		return idemcp.Snapshot{Available: false, Reason: idemcp.ReasonUnavailable}
+	}
+	return snap
+}
+
 // runOnMain schedules fn on the UI thread and waits until it completes, the
 // window shuts down, or the host timeout elapses.
 func (h *aiChatHost) runOnMain(fn func()) bool {
+	return h.runOnMainCtx(context.Background(), fn)
+}
+
+func (h *aiChatHost) runOnMainCtx(ctx context.Context, fn func()) bool {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if ctx.Err() != nil {
+		return false
+	}
 	closedCh, closed := h.w.aiHostChannel()
 	if closed {
 		return false
@@ -103,6 +139,7 @@ func (h *aiChatHost) runOnMain(fn func()) bool {
 	select {
 	case <-done:
 		return true
+	case <-ctx.Done():
 	case <-closedCh:
 	case <-timer.C:
 	}

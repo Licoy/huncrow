@@ -2,6 +2,7 @@ package agents
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/Licoy/huncrow/internal/acp"
 	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/idemcp"
 	"github.com/Licoy/huncrow/internal/netproxy"
 )
 
@@ -75,6 +77,15 @@ type ServiceOptions struct {
 	RemoteStyle fsutil.PathStyle
 	// RemoteFS performs remote disk reads/writes when a file is not open in Host.
 	RemoteFS RemoteFS
+
+	// EditorContext supplies point-in-time editor snapshots to Huncrow's built-in
+	// read-only IDE MCP server. Nil disables IDE MCP injection.
+	EditorContext func(ctx context.Context, chatID ChatID) idemcp.Snapshot
+	// EditorContextEnabled reports whether global editor context sharing is active.
+	// When nil, EditorContext != nil enables it.
+	EditorContextEnabled func() bool
+	// MCPBridgeCommand optionally overrides os.Executable() for the stdio MCP bridge.
+	MCPBridgeCommand string
 }
 
 // Event is a notification delivered to Host.Event. Mutable portions of an
@@ -136,21 +147,25 @@ type Service struct {
 	connections map[string]*serviceConn
 	chats       map[ChatID]*serviceChat
 	permissions map[PermissionID]*servicePermission
+	ideMCP      *idemcp.Server
 	workers     sync.WaitGroup
 	callbacks   sync.WaitGroup
 	text        textSlot
 }
 
 type serviceChat struct {
-	id        ChatID
-	sessionID string
-	conn      *serviceConn
-	ctx       context.Context
-	cancel    context.CancelFunc
-	setOption chan struct{}
+	id            ChatID
+	sessionID     string
+	conn          *serviceConn
+	ctx           context.Context
+	cancel        context.CancelFunc
+	setOption     chan struct{}
+	ideMCPSession idemcp.SessionHandle
+	ideMCPEnabled bool
 
-	// Options and readiness are guarded by conn.service.mu.
-	ready bool
+	// Options, toolMeta, and readiness are guarded by conn.service.mu.
+	ready    bool
+	toolMeta map[string]toolCallMeta
 	sessionOptions
 }
 
@@ -187,12 +202,19 @@ func (s *Service) Resume(ctx context.Context, agent Agent, ws Workspace, session
 	if sessionID == "" {
 		return ChatInfo{}, errors.New("agents: cannot resume without a session ID")
 	}
-	chat, err := c.registerChat(sessionID)
+	chatID := ChatID(rand.Text())
+	mcpServers, sysPrompt, mcpHandle := s.prepareIDEMCP(c.conn, chatID)
+	chat, err := c.registerChatWithID(chatID, sessionID, mcpHandle)
 	if err != nil {
+		mcpHandle.Close()
 		return ChatInfo{}, err
 	}
 	state, err := c.conn.LoadSession(ctx, acp.LoadSessionRequest{
-		SessionID: sessionID, CWD: c.root, AdditionalDirectories: slices.Clone(ws.Extra),
+		SessionID:             sessionID,
+		CWD:                   c.root,
+		AdditionalDirectories: slices.Clone(ws.Extra),
+		MCPServers:            mcpServers,
+		SystemPrompt:          sysPrompt,
 	})
 	if err != nil {
 		s.CloseChat(chat.id)
@@ -254,12 +276,16 @@ func (s *Service) Cancel(id ChatID) error {
 // CloseChat discards a local conversation and cancels its pending callbacks.
 func (s *Service) CloseChat(id ChatID) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	var mcpHandle idemcp.SessionHandle
 	if chat := s.chats[id]; chat != nil {
 		delete(s.chats, id)
 		delete(chat.conn.routes, chat.sessionID)
+		mcpHandle = chat.ideMCPSession
+		chat.ideMCPSession = idemcp.SessionHandle{}
 		chat.cancel()
 	}
+	s.mu.Unlock()
+	mcpHandle.Close()
 }
 
 // ResetAgent stops the agent's process so the next Open or Resume starts a
@@ -289,11 +315,16 @@ func (s *Service) Shutdown() {
 	}
 	clear(s.connections)
 	clear(s.chats)
+	ideMCP := s.ideMCP
+	s.ideMCP = nil
 	p := s.text.process
 	if p != nil {
 		p.cancel()
 	}
 	s.mu.Unlock()
+	if ideMCP != nil {
+		_ = ideMCP.Close()
+	}
 	if s.text.stopProxy != nil {
 		s.text.stopProxy()
 	}

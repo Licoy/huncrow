@@ -7,7 +7,9 @@ import (
 
 	"github.com/Licoy/huncrow/internal/acp"
 	"github.com/Licoy/huncrow/internal/agents"
+	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/icons"
+	"github.com/Licoy/huncrow/internal/idemcp"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -87,28 +89,82 @@ func aiExplicitRefsCover(refs []agents.Ref, implicit agents.Ref) bool {
 	return false
 }
 
+// aiEditorContextUsesTools reports whether the current workspace provides
+// live editor context to agents via the built-in IDE MCP tools rather than
+// attaching implicit <ide_context> prompt blocks on every message.
+func (w *Workbench) aiEditorContextUsesTools() bool {
+	return w.ws != nil && !w.isRemote()
+}
+
+// aiComposerContextStatus describes the editor context indicator shown in the
+// composer strip. When HasRef is true, Ref identifies the active text file or
+// selection (clickable to pin as an explicit reference); OpenTabs is the count
+// of workspace file tabs exposed to IDE tools.
+type aiComposerContextStatus struct {
+	Ref      agents.Ref
+	HasRef   bool
+	OpenTabs int
+	Excluded bool
+}
+
+// aiComposerContext returns the composer's live editor context status and
+// whether a context chip should be displayed.
+func (w *Workbench) aiComposerContext() (aiComposerContextStatus, bool) {
+	if !w.set.AIIncludeEditorContext || !w.aiCanConnect() {
+		return aiComposerContextStatus{}, false
+	}
+	excluded := w.ai.chat != nil && w.ai.chat.excludeEditorContext
+	openCount := 0
+	if w.aiEditorContextUsesTools() {
+		openCount = w.aiWorkspaceOpenTabCount()
+	}
+	ref, hasRef := aiEditorRefWithOptions(w.aiCurrentEditorTab(), false, true)
+	if hasRef && w.aiEditorContextUsesTools() {
+		root := w.aiRootPath()
+		style := w.pathStyle()
+		cleanRoot := ""
+		if root != "" {
+			cleanRoot = style.Clean(root)
+		}
+		if _, _, ok := aiTabWorkspaceEntry(w.aiCurrentEditorTab(), cleanRoot, style); !ok {
+			hasRef = false
+			ref = agents.Ref{}
+		}
+	}
+	if hasRef && aiExplicitRefsCover(w.ai.refs, ref) {
+		hasRef = false
+		ref = agents.Ref{}
+	}
+	if !hasRef && openCount == 0 {
+		return aiComposerContextStatus{}, false
+	}
+	return aiComposerContextStatus{
+		Ref:      ref,
+		HasRef:   hasRef,
+		OpenTabs: openCount,
+		Excluded: excluded,
+	}, true
+}
+
 // aiComposerImplicitContext returns the lightweight implicit editor context
 // to show in the composer and whether the current session excludes sending it.
 func (w *Workbench) aiComposerImplicitContext() (ref agents.Ref, excluded bool, ok bool) {
-	if !w.set.AIIncludeEditorContext || !w.aiCanConnect() {
+	st, ok := w.aiComposerContext()
+	if !ok || !st.HasRef {
 		return agents.Ref{}, false, false
 	}
-	ref, ok = aiEditorRefWithOptions(w.aiCurrentEditorTab(), false, true)
-	if !ok {
-		return agents.Ref{}, false, false
-	}
-	if aiExplicitRefsCover(w.ai.refs, ref) {
-		return agents.Ref{}, false, false
-	}
-	excluded = w.ai.chat != nil && w.ai.chat.excludeEditorContext
-	return ref, excluded, true
+	return st.Ref, st.Excluded, true
 }
 
 // aiSendImplicitRef constructs the full implicit editor context ref to attach
-// when sending from the composer, or returns ok=false when disabled, excluded
-// for the active session, unavailable, or already covered by explicitRefs.
+// when sending from the composer. Local workspaces deliver editor context on
+// demand via IDE MCP tools, so implicit prompt injection is skipped locally and
+// retained only for remote workspaces until remote MCP bridging is enabled.
 func (w *Workbench) aiSendImplicitRef(chat *aiChatSession, explicitRefs []agents.Ref) (agents.Ref, bool) {
 	if !w.set.AIIncludeEditorContext || !w.aiCanConnect() {
+		return agents.Ref{}, false
+	}
+	if w.aiEditorContextUsesTools() {
 		return agents.Ref{}, false
 	}
 	if chat != nil && chat.excludeEditorContext {
@@ -119,6 +175,241 @@ func (w *Workbench) aiSendImplicitRef(chat *aiChatSession, explicitRefs []agents
 		return agents.Ref{}, false
 	}
 	return ref, true
+}
+
+// aiEditorContextSnapshot builds a point-in-time read-only snapshot of the
+// active editor and open workspace tabs for Huncrow's IDE MCP server.
+// Must run on the main UI thread.
+func (w *Workbench) aiEditorContextSnapshot(chatID agents.ChatID) idemcp.Snapshot {
+	if !w.set.AIIncludeEditorContext || !w.aiCanConnect() {
+		return idemcp.Snapshot{Available: false, Reason: idemcp.ReasonDisabledInSettings}
+	}
+	if w.ai.chat != nil && w.ai.chat.info.ID != "" && chatID != "" && w.ai.chat.info.ID != chatID {
+		return idemcp.Snapshot{Available: false, Reason: idemcp.ReasonInactiveChat}
+	}
+	if w.ai.chat != nil && w.ai.chat.excludeEditorContext {
+		return idemcp.Snapshot{Available: false, Reason: idemcp.ReasonDisabledForSession}
+	}
+
+	root := w.aiRootPath()
+	style := w.pathStyle()
+	cleanRoot := ""
+	if root != "" {
+		cleanRoot = style.Clean(root)
+	}
+
+	cur := w.aiCurrentEditorTab()
+	snap := idemcp.Snapshot{
+		Available:     true,
+		WorkspaceRoot: cleanRoot,
+		ActiveGroup:   w.activeGroup,
+	}
+
+	if cur != nil {
+		if path, kind, ok := aiTabWorkspaceEntry(cur, cleanRoot, style); ok {
+			snap.ActiveEditor = buildIDEMCPActiveEditor(cur, path, kind, cleanRoot)
+		}
+	}
+
+	tabs := make([]idemcp.OpenTab, 0, len(w.tabs))
+	for _, t := range w.tabs {
+		path, kind, ok := aiTabWorkspaceEntry(t, cleanRoot, style)
+		if !ok {
+			continue
+		}
+		entry := idemcp.OpenTab{
+			Path:            path,
+			RelativePath:    aiRelDisplayPath(path, cleanRoot),
+			Kind:            kind,
+			Group:           t.group,
+			IsActive:        t == cur,
+			IsActiveInGroup: w.activeTabIDIn(t.group) == t.id,
+			IsDirty:         aiTabSafeDirty(t),
+			IsPreview:       t.preview,
+		}
+		if t.kind == kindText && t.st != nil && t.st.Buffer != nil {
+			entry.CursorLine = max(1, t.st.CursorPos().Line+1)
+			entry.HasSelection = aiTabHasSelection(t)
+		}
+		tabs = append(tabs, entry)
+	}
+	snap.OpenTabs = tabs
+	return snap
+}
+
+func (w *Workbench) aiWorkspaceOpenTabCount() int {
+	root := w.aiRootPath()
+	if root == "" {
+		return 0
+	}
+	style := w.pathStyle()
+	cleanRoot := style.Clean(root)
+	count := 0
+	for _, t := range w.tabs {
+		if _, _, ok := aiTabWorkspaceEntry(t, cleanRoot, style); ok {
+			count++
+		}
+	}
+	return count
+}
+
+func aiTabWorkspaceEntry(t *docTab, cleanRoot string, style fsutil.PathStyle) (cleanPath, kind string, ok bool) {
+	if t == nil || t.isUntitled() || t.access != workspaceDocument || cleanRoot == "" {
+		return "", "", false
+	}
+	var raw string
+	switch t.kind {
+	case kindSettings, kindSnippets, kindRevision, kindSelectionHistory, kindLoading, kindFailed:
+		return "", "", false
+	case kindText:
+		if t.st == nil || t.st.Buffer == nil {
+			return "", "", false
+		}
+		raw, kind = t.path, "text"
+	case kindDiff:
+		if t.diff != nil && t.diff.file != "" {
+			raw = t.diff.file
+		} else {
+			raw = t.path
+		}
+		kind = "diff"
+	case kindMerge:
+		if t.merge != nil && t.merge.file != "" {
+			raw = t.merge.file
+		} else {
+			raw = t.path
+		}
+		kind = "merge"
+	case kindImage:
+		raw, kind = t.path, "image"
+	case kindVideo:
+		raw, kind = t.path, "video"
+	case kindAudio:
+		raw, kind = t.path, "audio"
+	case kindBinary:
+		raw, kind = t.path, "binary"
+	case kindTooLarge:
+		raw, kind = t.path, "too_large"
+	default:
+		return "", "", false
+	}
+	if raw == "" {
+		return "", "", false
+	}
+	cleanPath = style.Clean(raw)
+	if style.Within(cleanRoot, cleanPath) {
+		return cleanPath, kind, true
+	}
+	if !style.IsPOSIX() {
+		if resolved, within := aiResolvePathWithin(cleanRoot, cleanPath); within {
+			return resolved, kind, true
+		}
+	}
+	return "", "", false
+}
+
+// aiResolvePathWithin checks symlink containment for local workspace paths
+// (for example /var vs /private/var on macOS) and returns the canonicalized
+// path when it lies within cleanRoot.
+func aiResolvePathWithin(cleanRoot, cleanPath string) (string, bool) {
+	within, err := fsutil.Within(cleanRoot, cleanPath)
+	if err != nil || !within {
+		return "", false
+	}
+	// Resolve the deepest existing ancestor so relativePath matches cleanRoot.
+	cur := cleanPath
+	var tail []string
+	for {
+		if resolved, err := filepath.EvalSymlinks(cur); err == nil {
+			for i := len(tail) - 1; i >= 0; i-- {
+				resolved = filepath.Join(resolved, tail[i])
+			}
+			return filepath.Clean(resolved), true
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return cleanPath, true
+		}
+		tail = append(tail, filepath.Base(cur))
+		cur = parent
+	}
+}
+
+func aiTabSafeDirty(t *docTab) bool {
+	if t == nil {
+		return false
+	}
+	if t.kind == kindText && (t.st == nil || t.st.Buffer == nil) {
+		return t.metaDirty || t.recovered
+	}
+	return t.dirty()
+}
+
+func aiTabHasSelection(t *docTab) bool {
+	if t == nil || t.kind != kindText || t.st == nil || t.st.Buffer == nil {
+		return false
+	}
+	for _, sel := range t.st.Selections() {
+		if sel.Anchor != sel.Head {
+			return true
+		}
+	}
+	return false
+}
+
+func buildIDEMCPActiveEditor(t *docTab, cleanPath, kind, cleanRoot string) *idemcp.ActiveEditor {
+	ae := &idemcp.ActiveEditor{
+		Path:         cleanPath,
+		RelativePath: aiRelDisplayPath(cleanPath, cleanRoot),
+		Kind:         kind,
+		Group:        t.group,
+		IsDirty:      aiTabSafeDirty(t),
+		IsPreview:    t.preview,
+	}
+	if t.kind != kindText || t.st == nil || t.st.Buffer == nil {
+		return ae
+	}
+	buf := t.st.Buffer
+	ae.IsReadOnly = t.st.ReadOnly
+	ae.LineCount = buf.LineCount()
+	pos := t.st.CursorPos()
+	ae.Cursor = &idemcp.CursorPos{
+		Line:   max(1, pos.Line+1),
+		Column: max(1, pos.Col+1),
+	}
+
+	var selections []idemcp.Selection
+	totalBytes := 0
+	for _, sel := range t.st.Selections() {
+		if sel.Anchor == sel.Head {
+			continue
+		}
+		startOff, endOff := min(sel.Anchor, sel.Head), max(sel.Anchor, sel.Head)
+		lo, hi := buf.Pos(startOff), buf.Pos(endOff)
+		byteLen := endOff - startOff
+		totalBytes += byteLen
+		item := idemcp.Selection{
+			StartLine:   max(1, lo.Line+1),
+			StartColumn: max(1, lo.Col+1),
+			EndLine:     max(1, hi.Line+1),
+			EndColumn:   max(1, hi.Col+1),
+			ByteLength:  byteLen,
+		}
+		if totalBytes <= idemcp.MaxSelectionBytes {
+			item.Text = buf.Slice(startOff, endOff)
+		} else {
+			item.Truncated = true
+		}
+		selections = append(selections, item)
+	}
+	if totalBytes > idemcp.MaxSelectionBytes {
+		for i := range selections {
+			selections[i].Text = ""
+			selections[i].Truncated = true
+		}
+	}
+	ae.Selections = selections
+	return ae
 }
 
 // aiToggleSessionEditorContext toggles whether the current conversation session
@@ -192,6 +483,68 @@ func aiRefFileURI(ref agents.Ref) string {
 	return uri
 }
 
+func aiMoreTabsSuffix(extra int) string {
+	if extra <= 0 {
+		return ""
+	}
+	if extra == 1 {
+		return locales.AiContextMoreTabsOne()
+	}
+	return locales.AiContextMoreTabs(extra)
+}
+
+func aiOpenTabsLabel(count int) string {
+	if count == 1 {
+		return locales.AiContextOpenTabsOne()
+	}
+	return locales.AiContextOpenTabsLabel(count)
+}
+
+func (w *Workbench) aiComposerContextItem(st aiComposerContextStatus, root string) aiAttachItem {
+	if !st.HasRef {
+		tip := locales.AiContextOpenTabsTip(st.OpenTabs)
+		if st.Excluded {
+			tip = locales.AiContextOpenTabsExcludedTip(st.OpenTabs)
+		}
+		it := aiAttachItem{
+			Key:     "implicit-tabs",
+			Name:    aiOpenTabsLabel(st.OpenTabs),
+			Icon:    icons.OpenFile,
+			Badge:   locales.AiContextAutoBadge(),
+			Muted:   st.Excluded,
+			Tooltip: tip,
+		}
+		it.Action = w.aiSessionEditorContextAction(st.Excluded)
+		return it
+	}
+	it := w.aiImplicitComposerItem(st.Ref, st.Excluded, root)
+	if extra := st.OpenTabs - 1; extra > 0 {
+		suffix := aiMoreTabsSuffix(extra)
+		if st.Ref.Kind == agents.RefFile && st.Ref.StartLine > 0 {
+			it.Subtitle = aiLineRangeText(st.Ref.StartLine, 0) + " · " + suffix
+		} else {
+			it.Subtitle = suffix
+		}
+	}
+	return it
+}
+
+func (w *Workbench) aiSessionEditorContextAction(excluded bool) *aiAttachAction {
+	if excluded {
+		return &aiAttachAction{
+			Icon:    icons.EyeOff,
+			Label:   locales.AiContextIncludeSession(),
+			Quiet:   true,
+			OnClick: w.aiToggleSessionEditorContext,
+		}
+	}
+	return &aiAttachAction{
+		Icon:    icons.Eye,
+		Label:   locales.AiContextExcludeSession(),
+		OnClick: w.aiToggleSessionEditorContext,
+	}
+}
+
 func (w *Workbench) aiImplicitComposerItem(ref agents.Ref, excluded bool, root string) aiAttachItem {
 	base := aiPathBase(ref.Path)
 	relDir := aiRelParentDir(ref.Path, root)
@@ -235,21 +588,7 @@ func (w *Workbench) aiImplicitComposerItem(ref agents.Ref, excluded bool, root s
 		}
 	}
 	it.Tooltip += "\n" + locales.AiContextPinTip()
-
-	if excluded {
-		it.Action = &aiAttachAction{
-			Icon:    icons.EyeOff,
-			Label:   locales.AiContextIncludeSession(),
-			Quiet:   true,
-			OnClick: w.aiToggleSessionEditorContext,
-		}
-	} else {
-		it.Action = &aiAttachAction{
-			Icon:    icons.Eye,
-			Label:   locales.AiContextExcludeSession(),
-			OnClick: w.aiToggleSessionEditorContext,
-		}
-	}
+	it.Action = w.aiSessionEditorContextAction(excluded)
 	return it
 }
 
