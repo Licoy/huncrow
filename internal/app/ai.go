@@ -85,8 +85,9 @@ func (w *Workbench) aiPanel(c *ui.Context, p *theme.Palette, width float32) {
 			if w.ai.chat != nil && w.ai.chat.transcript != nil && w.ai.chat.transcript.Usage != nil {
 				if usageText := formatAIUsageShort(w.ai.chat.transcript.Usage); usageText != "" {
 					tip := formatAIUsageTooltip(w.ai.chat.transcript.Usage)
-					ui.Text(c.Key("ai-usage"), usageText).Font(theme.CodeFont).FontSize(theme.FontCaption).
-						TextColor(p.Text3).SingleLine().Shrink(0).Padding(0, theme.Space4, 0, 0).Tooltip(tip)
+					usage := ui.Text(c.Key("ai-usage"), usageText).Font(theme.CodeFont).FontSize(theme.FontCaption).
+						TextColor(p.Text3).SingleLine().Shrink(0).Padding(0, theme.Space4, 0, 0)
+					attachTooltip(c, p, usage, tip, TooltipAuto)
 				}
 			}
 			ui.Row(c).Shrink(0).Children(func() {

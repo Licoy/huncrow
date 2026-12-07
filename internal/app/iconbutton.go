@@ -20,6 +20,21 @@ const (
 	Compact
 )
 
+// TooltipSide chooses which side of an anchor its tooltip opens on.
+type TooltipSide uint8
+
+// Tooltip placements.
+const (
+	// TooltipAuto opens above the anchor and flips below when opening above
+	// would overlap the native title bar window controls.
+	TooltipAuto TooltipSide = iota
+	// TooltipEnd opens on the anchor's inline-end side (right in LTR, left
+	// in RTL), used by the vertical activity rail.
+	TooltipEnd
+	// TooltipBottom opens below the anchor.
+	TooltipBottom
+)
+
 // IconButton is a button showing only an icon. Every button of only an icon
 // is one.
 type IconButton struct {
@@ -29,6 +44,8 @@ type IconButton struct {
 	Label string
 	// Tooltip overrides the tooltip when it needs different text than Label.
 	Tooltip string
+	// TooltipSide selects where the tooltip attaches relative to the button.
+	TooltipSide TooltipSide
 	// Keys is the shortcut of the button's action, shown in its tooltip.
 	Keys Shortcut
 	// Description tells assistive technology more, as what Badge counts.
@@ -97,7 +114,7 @@ func (b IconButton) Build(c *ui.Context) ui.Element {
 	if b.Tooltip != "" {
 		tip = b.Tooltip
 	}
-	e.Tooltip(tip)
+	attachTooltip(c, p, e, tip, b.TooltipSide)
 	if b.Description != "" {
 		e.Description(b.Description)
 	}
@@ -186,4 +203,66 @@ func badge(c *ui.Context, p *theme.Palette, text, description string, top, right
 		Label(description).PassThrough().Children(func() {
 		ui.Text(c, text).FontSize(theme.FontBadge).FontWeight(theme.WeightBold).TextColor(p.OnAccent).SingleLine()
 	})
+}
+
+// attachTooltip attaches a themed tooltip to anchor on side and sets anchor's
+// accessible description to text. Callers that need a richer accessible
+// description should call anchor.Description after attachTooltip.
+func attachTooltip(c *ui.Context, p *theme.Palette, anchor ui.Element, text string, side TooltipSide) {
+	if text == "" {
+		return
+	}
+	anchor.Description(text)
+	ui.TooltipBase(c, anchor, func(tip ui.Element) {
+		winW, _ := c.Size()
+		placement := resolveTooltipSide(side, c.TitleBar(), winW, anchor.Bounds())
+		tip.MaxWidth(theme.TooltipMaxWidth).Padding(theme.Space5, theme.Space8).Radius(theme.RadiusS).
+			Background(p.Text).TextColor(p.Base).FontSize(theme.FontSmall)
+		theme.ShadowTooltip.On(tip, p)
+		tip.Children(func() { ui.Text(c, text) })
+		switch placement {
+		case TooltipEnd:
+			tip.AttachTo(anchor, ui.AnchorEnd, ui.AnchorStart).MarginStart(theme.Space10)
+		case TooltipBottom:
+			tip.AttachTo(anchor, ui.AnchorBottom, ui.AnchorTop).Margin(theme.Space6, 0, 0, 0)
+		default:
+			tip.AttachTo(anchor, ui.AnchorTop, ui.AnchorBottom).Margin(0, 0, theme.Space6, 0)
+		}
+	})
+}
+
+// resolveTooltipSide chooses the effective tooltip placement for an anchor,
+// avoiding native window controls reported by bar when side is TooltipAuto.
+func resolveTooltipSide(side TooltipSide, bar ui.TitleBar, winW float32, anchor ui.Rect) TooltipSide {
+	if side != TooltipAuto {
+		return side
+	}
+	if tooltipAboveOverlapsTitleBar(bar, winW, anchor) {
+		return TooltipBottom
+	}
+	return TooltipAuto
+}
+
+// tooltipAboveOverlapsTitleBar reports whether a tooltip placed above anchor
+// could intersect the native window control region (macOS traffic lights or
+// Windows/Linux caption buttons) reported by bar.
+func tooltipAboveOverlapsTitleBar(bar ui.TitleBar, winW float32, anchor ui.Rect) bool {
+	if bar.Bottom <= 0 || (bar.Left <= 0 && bar.Right <= 0) {
+		return false
+	}
+	if anchor.W <= 0 || anchor.H <= 0 {
+		return false
+	}
+	if anchor.Y-theme.TooltipTopClearance >= bar.Bottom {
+		return false
+	}
+	cx := anchor.X + anchor.W/2
+	halfMax := theme.TooltipMaxWidth / 2
+	if bar.Left > 0 && cx-halfMax < bar.Left {
+		return true
+	}
+	if bar.Right > 0 && winW > 0 && cx+halfMax > winW-bar.Right {
+		return true
+	}
+	return false
 }

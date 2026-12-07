@@ -31,7 +31,7 @@ func (w *Workbench) rail(c *ui.Context, p *theme.Palette) {
 		} {
 			b := IconButton{
 				Icon: v.icon, Label: v.label, Keys: w.shortcut(v.action), Size: Regular, RailSize: rs,
-				On: w.leftOpen && w.view == v.view,
+				On: w.leftOpen && w.view == v.view, TooltipSide: TooltipEnd,
 			}
 			if n := w.gitChangeCount(); v.view == viewGit && n > 0 {
 				b.Badge = badgeCount(n)
@@ -41,7 +41,7 @@ func (w *Workbench) rail(c *ui.Context, p *theme.Palette) {
 		}
 		aiBtn := IconButton{
 			Icon: icons.AI, Label: locales.ViewAI(), Keys: w.shortcut("view.ai"),
-			Size: Regular, RailSize: rs, On: w.aiOpen,
+			Size: Regular, RailSize: rs, On: w.aiOpen, TooltipSide: TooltipEnd,
 		}
 		if !w.aiOpen {
 			if n := w.aiPendingPermissionCount(); n > 0 {
@@ -54,10 +54,11 @@ func (w *Workbench) rail(c *ui.Context, p *theme.Palette) {
 		ui.Spacer(c)
 		IconButton{
 			Icon: icons.Terminal, Label: locales.PanelTerminal(), Keys: w.shortcut("terminal.toggle"),
-			Size: Regular, RailSize: rs, On: w.bottomOpen,
+			Size: Regular, RailSize: rs, On: w.bottomOpen, TooltipSide: TooltipEnd,
 		}.Build(c.Key("rail-terminal")).OnClick(w.toggleTerminalButton)
 		settingsBtn := IconButton{
-			Icon: icons.Settings, Label: locales.RailSettings(), Keys: w.shortcut("settings.open"), Size: Regular, RailSize: rs,
+			Icon: icons.Settings, Label: locales.RailSettings(), Keys: w.shortcut("settings.open"),
+			Size: Regular, RailSize: rs, TooltipSide: TooltipEnd,
 		}.Build(c.Key("rail-settings"))
 		w.popupMenu(c, p, settingsBtn, popupMenuOptions{
 			ID:         "rail-settings",

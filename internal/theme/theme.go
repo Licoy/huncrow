@@ -448,6 +448,10 @@ const (
 	KbdBottomWidth float32 = 2
 	DotSize        float32 = 7
 
+	// Tooltip metrics, matching MyGo's default tooltip proportions.
+	TooltipMaxWidth     float32 = 320
+	TooltipTopClearance float32 = 40
+
 	// TabMinWidth is the narrowest a capsule tab shrinks to when the bar
 	// is full; TabTitleMax the widest its title grows; TabBarPadY is the
 	// vertical padding of the tab bar when multi-row wrapping is enabled.
@@ -779,6 +783,7 @@ type Shadow struct {
 var (
 	ShadowTab     = Shadow{Y: 1, Blur: 2, Alpha: 0.05}
 	ShadowPill    = Shadow{Y: 1, Blur: 2, Alpha: 0.08}
+	ShadowTooltip = Shadow{Y: 2, Blur: 8, Alpha: 0.20}
 	ShadowPopover = Shadow{Y: 10, Blur: 26, Alpha: 0.15}
 	ShadowDialog  = Shadow{Y: 12, Blur: 32, Alpha: 0.20}
 )

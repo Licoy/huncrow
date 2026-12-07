@@ -3,6 +3,8 @@ package app
 import (
 	"testing"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
@@ -128,5 +130,101 @@ func TestRailWidthDynamicLayoutMath(t *testing.T) {
 		if got := w.aiPanelMaxWidth(1280); got != wantMax {
 			t.Fatalf("preset %q aiPanelMaxWidth(1280) = %.1f, want %.1f", tc.preset, got, wantMax)
 		}
+	}
+}
+
+func TestResolveTooltipSide(t *testing.T) {
+	macBar := ui.TitleBar{Height: 40, Left: 68, Bottom: 28}
+	winBar := ui.TitleBar{Height: 32, Right: 138, Bottom: 32}
+
+	tests := []struct {
+		name   string
+		side   TooltipSide
+		bar    ui.TitleBar
+		winW   float32
+		anchor ui.Rect
+		want   TooltipSide
+	}{
+		{
+			name:   "explicit end stays end on macOS",
+			side:   TooltipEnd,
+			bar:    macBar,
+			winW:   1280,
+			anchor: ui.Rect{X: 4.5, Y: 45, W: 29, H: 29},
+			want:   TooltipEnd,
+		},
+		{
+			name:   "explicit bottom stays bottom",
+			side:   TooltipBottom,
+			bar:    ui.TitleBar{},
+			winW:   1280,
+			anchor: ui.Rect{X: 400, Y: 300, W: 24, H: 24},
+			want:   TooltipBottom,
+		},
+		{
+			name:   "auto stays above in fullscreen without title bar controls",
+			side:   TooltipAuto,
+			bar:    ui.TitleBar{},
+			winW:   1280,
+			anchor: ui.Rect{X: 45, Y: 48, W: 24, H: 24},
+			want:   TooltipAuto,
+		},
+		{
+			name:   "auto ignores zero bounds before first layout",
+			side:   TooltipAuto,
+			bar:    macBar,
+			winW:   1280,
+			anchor: ui.Rect{},
+			want:   TooltipAuto,
+		},
+		{
+			name:   "auto flips below near macOS traffic lights",
+			side:   TooltipAuto,
+			bar:    macBar,
+			winW:   1280,
+			anchor: ui.Rect{X: 45, Y: 48, W: 24, H: 24},
+			want:   TooltipBottom,
+		},
+		{
+			name:   "auto stays above when horizontally clear of macOS traffic lights",
+			side:   TooltipAuto,
+			bar:    macBar,
+			winW:   1280,
+			anchor: ui.Rect{X: 300, Y: 48, W: 24, H: 24},
+			want:   TooltipAuto,
+		},
+		{
+			name:   "auto stays above when vertically clear of macOS traffic lights",
+			side:   TooltipAuto,
+			bar:    macBar,
+			winW:   1280,
+			anchor: ui.Rect{X: 45, Y: 82, W: 24, H: 24},
+			want:   TooltipAuto,
+		},
+		{
+			name:   "auto flips below near Windows caption buttons",
+			side:   TooltipAuto,
+			bar:    winBar,
+			winW:   1280,
+			anchor: ui.Rect{X: 1248, Y: 48, W: 24, H: 24},
+			want:   TooltipBottom,
+		},
+		{
+			name:   "auto stays above when horizontally clear of Windows caption buttons",
+			side:   TooltipAuto,
+			bar:    winBar,
+			winW:   1280,
+			anchor: ui.Rect{X: 900, Y: 48, W: 24, H: 24},
+			want:   TooltipAuto,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := resolveTooltipSide(tc.side, tc.bar, tc.winW, tc.anchor); got != tc.want {
+				t.Fatalf("resolveTooltipSide(%v, %+v, %.0f, %+v) = %v, want %v",
+					tc.side, tc.bar, tc.winW, tc.anchor, got, tc.want)
+			}
+		})
 	}
 }

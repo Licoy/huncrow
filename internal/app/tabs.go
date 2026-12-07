@@ -1456,24 +1456,26 @@ func (w *Workbench) tabContents(c *ui.Context, p *theme.Palette, t *docTab, grou
 		b.ScrollIntoView()
 		gu.tabRevealID = 0
 	}
+	var tip string
 	switch t.kind {
 	case kindSettings, kindSnippets, kindRevision, kindSelectionHistory:
-		b.Tooltip(name)
+		tip = name
 	case kindMerge:
-		b.Tooltip(w.relPath(t.merge.file))
+		tip = w.relPath(t.merge.file)
 	case kindDiff:
 		if t.diff.mode == diffCompare {
-			b.Tooltip(name)
+			tip = name
 		} else {
-			b.Tooltip(w.relPath(t.diff.file))
+			tip = w.relPath(t.diff.file)
 		}
 	default:
 		if t.path == "" {
-			b.Tooltip(name)
+			tip = name
 		} else {
-			b.Tooltip(w.relPath(t.path))
+			tip = w.relPath(t.path)
 		}
 	}
+	attachTooltip(c, p, b, tip, TooltipAuto)
 	b.Selected(on).Background(ui.Transparent)
 	if on {
 		b.BorderColor(p.Line)
