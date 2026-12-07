@@ -188,6 +188,18 @@ func TestFocusAndActivateCheckExternalChanges(t *testing.T) {
 	if tabA.st.Buffer.String() != "local edit\n" {
 		t.Fatalf("dirty tab overwritten on focus check: %q", tabA.st.Buffer.String())
 	}
+
+	// Tabs without a loaded disk baseline stamp must not be checked on focus or activation.
+	unstamped := &docTab{id: w.nextID, kind: kindText, path: fileB}
+	w.nextID++
+	w.tabs = append(w.tabs, unstamped)
+	if w.tabCheckableOnFocus(unstamped) {
+		t.Fatal("tab with zero disk stamp must not be checkable on focus/activate")
+	}
+	w.activate(unstamped.id, false)
+	if unstamped.checkGen != 0 {
+		t.Fatalf("activate checked unstamped tab: checkGen=%d", unstamped.checkGen)
+	}
 }
 
 func TestSingleFileWatcherForStandaloneAndIgnoredFiles(t *testing.T) {

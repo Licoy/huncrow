@@ -248,8 +248,7 @@ func testVimWriteQuitMetadata(t *testing.T) {
 	waitSignal(t, started, "start Vim save formatter")
 	w.setTabEOL(peer, document.CRLF)
 	close(release)
-	runNextUpdate(t, updates, "finish Vim save formatter")
-	runNextUpdate(t, updates, "finish Vim formatted write")
+	pumpUpdatesUntil(t, updates, func() bool { return !tab.saving })
 	checkFormatSavedFile(t, tab.path, "formatted café\r\n")
 	if !w.hasTab(tab) || !w.hasTab(peer) || tab.dirty() || peer.dirty() || result.Err == nil {
 		t.Fatalf(":wq after changing EOL = %+v, tab present %v, peer present %v, dirty %v/%v",

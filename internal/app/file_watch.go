@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/workspace"
 )
@@ -253,7 +254,7 @@ func (w *Workbench) checkTabFromExternalChange(t *docTab) {
 }
 
 func (w *Workbench) tabCheckableOnFocus(t *docTab) bool {
-	if t == nil || t.path == "" || t.isUntitled() {
+	if t == nil || t.path == "" || t.isUntitled() || t.stamp == (document.Stamp{}) {
 		return false
 	}
 	switch t.kind {
