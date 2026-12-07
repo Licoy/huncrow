@@ -1,12 +1,21 @@
 package app
 
 import (
+	"bytes"
+	"encoding/base64"
 	"errors"
+	"image"
+	"image/color"
+	"image/png"
 	"math"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -80,13 +89,27 @@ func TestMarkdownPreviewSVGRejections(t *testing.T) {
 		{"area.svg", mdpkg.ErrPreviewImageLimit},
 		{"large.svg", mdpkg.ErrPreviewImageLimit},
 		{"dir.svg", fsutil.ErrNotRegular},
-		{"https://example.test/image.svg", mdpkg.ErrPreviewImageLocal},
 		{outside, workspace.ErrOutsideWorkspace},
 	} {
 		if src, err := load(tc.source); src != nil || !errors.Is(err, tc.want) {
 			t.Errorf("load %q: got %T, err = %v; want nil source and %v", tc.source, src, err, tc.want)
 		}
 	}
+	t.Run("remote policy restrictions", func(t *testing.T) {
+		w.set.MarkdownRemoteImages = settings.MarkdownRemoteImagesOff
+		w.onMarkdownImagePolicyChanged()
+		offLoad := w.markdownOptions(&theme.Light, tab).LoadImage
+		if src, err := offLoad("https://example.test/image.svg"); src != nil || !errors.Is(err, mdpkg.ErrPreviewImageLocal) {
+			t.Fatalf("off policy https: got %T, err = %v; want %v", src, err, mdpkg.ErrPreviewImageLocal)
+		}
+
+		w.set.MarkdownRemoteImages = settings.MarkdownRemoteImagesHTTPS
+		w.onMarkdownImagePolicyChanged()
+		httpsLoad := w.markdownOptions(&theme.Light, tab).LoadImage
+		if src, err := httpsLoad("http://example.test/image.svg"); src != nil || !errors.Is(err, mdpkg.ErrPreviewImageHTTPSOnly) {
+			t.Fatalf("https policy http: got %T, err = %v; want %v", src, err, mdpkg.ErrPreviewImageHTTPSOnly)
+		}
+	})
 	t.Run("outside symlink", func(t *testing.T) {
 		if err := os.Symlink(outside, filepath.Join(ws.Root(), "link.svg")); err != nil {
 			t.Skipf("symlinks unavailable: %v", err)
@@ -253,7 +276,7 @@ func TestMarkdownPreviewWidthResolutionAndSettings(t *testing.T) {
 
 	// Settings page wiring: category, accessors, ranges, and labels.
 	s := settings.Defaults()
-	for _, key := range []string{"markdown.openMode", "markdown.previewWidthMode", "markdown.previewWidth"} {
+	for _, key := range []string{"markdown.openMode", "markdown.previewWidthMode", "markdown.previewWidth", "markdown.remoteImages"} {
 		if got := categoryOf(key); got != catEditor {
 			t.Fatalf("categoryOf(%q) = %v; want catEditor", key, got)
 		}
@@ -266,6 +289,9 @@ func TestMarkdownPreviewWidthResolutionAndSettings(t *testing.T) {
 	}
 	if ptr := stringSetting(&s, "markdown.previewWidthMode"); ptr != &s.MarkdownPreviewWidthMode {
 		t.Fatal("stringSetting missing markdown.previewWidthMode")
+	}
+	if ptr := stringSetting(&s, "markdown.remoteImages"); ptr != &s.MarkdownRemoteImages {
+		t.Fatal("stringSetting missing markdown.remoteImages")
 	}
 	lo, hi, step, ok := numberRange("markdown.previewWidth")
 	if !ok || lo != settings.MinMarkdownPreviewWidth || hi != settings.MaxMarkdownPreviewWidth || step != settings.StepMarkdownPreviewWidth {
@@ -452,4 +478,232 @@ func TestMarkdownSettingsPageControls(t *testing.T) {
 	if w.set.MarkdownPreviewWidthMode != settings.MarkdownPreviewWidthCustom {
 		t.Fatalf("MarkdownPreviewWidthMode = %q; want %q", w.set.MarkdownPreviewWidthMode, settings.MarkdownPreviewWidthCustom)
 	}
+}
+
+func makeAppTestPNG(t *testing.T, w, h int) []byte {
+	t.Helper()
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	img.Set(0, 0, color.NRGBA{R: 242, G: 169, B: 59, A: 255})
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func TestComputeMarkdownImageLayout(t *testing.T) {
+	// Explicit width + height preserves aspect ratio without locking fixed height.
+	l := computeMarkdownImageLayout(mdpkg.HTMLNode{
+		Kind:   mdpkg.HTMLImage,
+		Width:  mdpkg.HTMLLength{Value: 651, Unit: mdpkg.HTMLUnitPx},
+		Height: mdpkg.HTMLLength{Value: 324, Unit: mdpkg.HTMLUnitPx},
+	}, 1302, 648, 0)
+	if l.width != 651 || l.height != 0 || math.Abs(float64(l.aspect)-651.0/324.0) > 0.001 {
+		t.Fatalf("width+height layout = %+v", l)
+	}
+
+	// Height-only derives width from natural ratio.
+	l = computeMarkdownImageLayout(mdpkg.HTMLNode{
+		Kind:   mdpkg.HTMLImage,
+		Height: mdpkg.HTMLLength{Value: 200, Unit: mdpkg.HTMLUnitPx},
+	}, 800, 400, 0)
+	if l.width != 400 || math.Abs(float64(l.aspect)-2.0) > 0.001 {
+		t.Fatalf("height-only layout = %+v", l)
+	}
+
+	// Percentage width with table max-width cap.
+	l = computeMarkdownImageLayout(mdpkg.HTMLNode{
+		Kind:  mdpkg.HTMLImage,
+		Width: mdpkg.HTMLLength{Value: 50, Unit: mdpkg.HTMLUnitPercent},
+	}, 600, 300, theme.MarkdownTableImageMaxW)
+	if l.widthPct != 50 || l.maxWidth != theme.MarkdownTableImageMaxW || math.Abs(float64(l.aspect)-2.0) > 0.001 {
+		t.Fatalf("percent layout = %+v", l)
+	}
+}
+
+func TestMarkdownHTMLRemoteImagesDetailsLightboxAndRetry(t *testing.T) {
+	pngBytes := makeAppTestPNG(t, 320, 160)
+	svgBytes := []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 20"><rect width="80" height="20" fill="#F2A93B"/></svg>`)
+	dataURI := "data:image/png;base64," + base64.StdEncoding.EncodeToString(makeAppTestPNG(t, 40, 20))
+
+	var flakyOK atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/redirect":
+			http.Redirect(w, r, "/assets/no-ext-png", http.StatusFound)
+		case "/assets/no-ext-png":
+			w.Header().Set("Content-Type", "application/octet-stream")
+			_, _ = w.Write(pngBytes)
+		case "/assets/badge":
+			w.Header().Set("Content-Type", "image/svg+xml")
+			_, _ = w.Write(svgBytes)
+		case "/assets/flaky":
+			if !flakyOK.Load() {
+				http.Error(w, "temporary", http.StatusNotFound)
+				return
+			}
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write(pngBytes)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	src := strings.Join([]string{
+		"<!-- hidden comment -->",
+		"",
+		`<img width="651" height="324" alt="Screen Shot" src="` + srv.URL + `/redirect" />`,
+		"",
+		`<p align="center"><a href="https://example.com" title="Repo"><img src="` + srv.URL + `/assets/badge" alt="CI Badge"></a></p>`,
+		"",
+		`<img alt="Flaky Pic" src="` + srv.URL + `/assets/flaky" />`,
+		"",
+		`<figure><img alt="Inline Pic" src="` + dataURI + `" /><figcaption>Data Fig</figcaption></figure>`,
+		"",
+		`<details>`,
+		`<summary>Expandable Section</summary>`,
+		"",
+		`- [ ] Task inside details`,
+		"",
+		`</details>`,
+		"",
+		`| Name | Preview |`,
+		`| --- | --- |`,
+		`| Demo | <img width="120" alt="Table Shot" src="` + srv.URL + `/assets/no-ext-png" /> |`,
+	}, "\n")
+
+	w := New(Options{SkipOnboarding: true})
+	t.Cleanup(w.shutdown)
+	// No workspace opened: remote and data: images must still load.
+	tab := makeEditorTab(1, "/tmp/README.md", src)
+	tab.mdMode = mdModePreview
+	w.tabs = []*docTab{tab}
+	w.active = tab.id
+	w.groupActive[0] = tab.id
+
+	tt := ui.NewTester(w.View, 1280, 1400)
+	tt.Frame()
+
+	// Wait until remote images settle in the shared image store.
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		tt.Frame()
+		w.mdImages.mu.Lock()
+		readyCount := 0
+		failedCount := 0
+		for _, e := range w.mdImages.entries {
+			switch e.state {
+			case mdImageReady:
+				readyCount++
+			case mdImageFailed:
+				failedCount++
+			}
+		}
+		w.mdImages.mu.Unlock()
+		if readyCount >= 4 && failedCount >= 1 {
+			break
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+	tt.Frame()
+
+	// Raw HTML <img ...> source must not be shown verbatim; images are rendered as RoleImage.
+	if _, ok := tt.AccessByRole(ui.RoleImage, "Screen Shot"); !ok {
+		t.Fatal("expected Screen Shot image element to be rendered")
+	}
+	if _, ok := tt.AccessByRole(ui.RoleImage, "Inline Pic"); !ok {
+		t.Fatal("expected data: URI Inline Pic image element to be rendered")
+	}
+
+	// Clicking a non-linked ready image opens the lightbox modal.
+	shot, ok := tt.AccessByRole(ui.RoleImage, "Screen Shot")
+	if !ok {
+		t.Fatal("missing Screen Shot for lightbox click")
+	}
+	tt.ClickAt(shot.Bounds.X+shot.Bounds.W/2, shot.Bounds.Y+shot.Bounds.H/2)
+	tt.Frame()
+	if w.mdLightbox == nil || !w.mdLightbox.open || !w.hasModalDialog() {
+		t.Fatalf("expected lightbox modal open after clicking image, got %+v", w.mdLightbox)
+	}
+	closeBtn, ok := tt.AccessByRole(ui.RoleButton, locales.ActionClose())
+	if !ok {
+		t.Fatal("expected close button in lightbox")
+	}
+	tt.ClickAt(closeBtn.Bounds.X+closeBtn.Bounds.W/2, closeBtn.Bounds.Y+closeBtn.Bounds.H/2)
+	tt.Frame()
+	if w.mdLightbox != nil {
+		t.Fatalf("expected lightbox closed after clicking close button, got %+v", w.mdLightbox)
+	}
+
+	// Failed remote image recovers when server succeeds and user clicks Retry.
+	flakyOK.Store(true)
+	retryBtn, ok := tt.AccessByRole(ui.RoleButton, locales.MarkdownImageRetry())
+	if !ok {
+		t.Fatal("expected retry button on failed image card")
+	}
+	tt.ClickAt(retryBtn.Bounds.X+retryBtn.Bounds.W/2, retryBtn.Bounds.Y+retryBtn.Bounds.H/2)
+	tt.Frame()
+
+	flakyKey := mdImageKey{source: srv.URL + "/assets/flaky", isLocal: false}
+	deadline = time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		tt.Frame()
+		w.mdImages.mu.Lock()
+		e := w.mdImages.entries[flakyKey]
+		done := e != nil && e.state == mdImageReady
+		w.mdImages.mu.Unlock()
+		if done {
+			break
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+	w.mdImages.mu.Lock()
+	if e := w.mdImages.entries[flakyKey]; e == nil || e.state != mdImageReady {
+		w.mdImages.mu.Unlock()
+		t.Fatalf("flaky image did not recover after retry: %+v", e)
+	}
+	w.mdImages.mu.Unlock()
+
+	// Expand <details> and toggle task checkbox inside it -> updates exact source line.
+	detBtn, ok := tt.AccessByRole(ui.RoleDisclosure, "Expandable Section")
+	if !ok {
+		t.Fatal("expected <details> Expandable Section trigger")
+	}
+	tt.ClickAt(detBtn.Bounds.X+detBtn.Bounds.W/2, detBtn.Bounds.Y+detBtn.Bounds.H/2)
+	tt.Advance(250 * time.Millisecond)
+	tt.Frame()
+
+	cb, ok := tt.AccessByRole(ui.RoleCheckBox, "Task inside details")
+	if !ok {
+		t.Fatal("expected task checkbox inside expanded <details>")
+	}
+	tt.ClickAt(cb.Bounds.X+cb.Bounds.W/2, cb.Bounds.Y+cb.Bounds.H/2)
+	tt.Frame()
+	if !strings.Contains(tab.st.Buffer.String(), "- [x] Task inside details") {
+		t.Fatalf("toggling task inside <details> did not update source line:\n%s", tab.st.Buffer.String())
+	}
+
+	// Switching policy to off blocks remote images cleanly.
+	w.set.MarkdownRemoteImages = settings.MarkdownRemoteImagesOff
+	w.onMarkdownImagePolicyChanged()
+	tt.Frame()
+	deadline = time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		tt.Frame()
+		w.mdImages.mu.Lock()
+		e := w.mdImages.entries[flakyKey]
+		blocked := e != nil && e.state == mdImageBlocked
+		w.mdImages.mu.Unlock()
+		if blocked {
+			break
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+	w.mdImages.mu.Lock()
+	if e := w.mdImages.entries[flakyKey]; e == nil || e.state != mdImageBlocked {
+		w.mdImages.mu.Unlock()
+		t.Fatalf("expected remote image blocked under off policy, got %+v", e)
+	}
+	w.mdImages.mu.Unlock()
 }

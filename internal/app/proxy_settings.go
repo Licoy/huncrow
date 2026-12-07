@@ -258,6 +258,7 @@ func (w *Workbench) applyEffectiveProxySnapshot(snapshot netproxy.Snapshot) {
 	}
 	w.proxyRevision = snapshot.Revision
 	w.set.Proxy = snapshot.Config
+	w.onMarkdownImageProxyChanged()
 	w.set.Proxy.NoProxy = slices.Clone(snapshot.Config.NoProxy)
 	w.applied.Proxy = snapshot.Config
 	w.applied.Proxy.NoProxy = slices.Clone(snapshot.Config.NoProxy)

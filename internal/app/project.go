@@ -416,6 +416,7 @@ func (w *Workbench) closeWorkspace() {
 	w.stopRemoteReconnectTask()
 	w.resetAIChatOnWorkspaceChange()
 	w.resetStructureOnWorkspaceChange()
+	w.mdImages.invalidateWorkspace(w.ws)
 	w.stopIndex()
 	w.dropResults()
 	w.stopRepoDiscovery()

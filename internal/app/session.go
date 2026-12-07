@@ -287,6 +287,7 @@ func (w *Workbench) shutdown() {
 	}
 	w.closeAllSessions()
 	w.shutdownAI()
+	w.mdImages.closeIdleClient()
 	w.closeDrafts()
 	w.closeStandaloneDrafts()
 	w.closeWorkspace()

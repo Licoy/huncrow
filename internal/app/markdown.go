@@ -255,34 +255,77 @@ func (w *Workbench) markdownOptions(p *theme.Palette, t *docTab) *mygomd.Options
 	if t.path != "" {
 		dir = t.pathStyle().Dir(t.path)
 	}
-	if t.mdOpts == nil || t.mdDir != dir || t.mdImageRoot != w.ws {
+	if t.mdOpts == nil || t.mdDir != dir || t.mdImageRoot != w.ws || t.mdImageVer != w.mdImageVer {
 		t.mdOpts = &mygomd.Options{}
-		t.mdDir, t.mdImageRoot = dir, w.ws
-		if t.path != "" && w.ws != nil && w.wsCtx != nil {
-			images := mdpkg.NewPreviewImages(w.wsCtx, w.ws, t.path, markdownSVGParser(p))
-			t.mdOpts.LoadImage = func(source string) (ui.ImageSource, error) {
-				var bitmap ui.ImageSource
-				err := images.Load(source, func(img image.Image) { bitmap = ui.NewBitmap(img) })
-				return bitmap, err
-			}
-		}
+		t.mdDir, t.mdImageRoot, t.mdImageVer = dir, w.ws, w.mdImageVer
 	}
-	opts := t.mdOpts
-	opts.Theme = w.markdownTheme(p)
-	opts.Anchor = t.mdAnchor
-	opts.AnchorVersion = t.mdAnchorVer
+	w.populateMarkdownOptions(t.mdOpts, p, t, 1, 0, mdpkg.HTMLAlignNone, 0, "")
+	return t.mdOpts
+}
+
+func (w *Workbench) populateMarkdownOptions(
+	opts *mygomd.Options,
+	p *theme.Palette,
+	t *docTab,
+	startLine, endLine int,
+	align mdpkg.HTMLAlign,
+	anchorLine int,
+	scopeSuffix string,
+) {
+	th := w.markdownTheme(p)
+	opts.Theme = th
+
+	pal := p
 	tab := t
-	opts.AnchorBlock = func(d *parser.Document, name string) int {
-		return w.resolveMarkdownAnchorBlock(tab, d, name)
+	ws := w.ws
+	docPath := ""
+	if tab != nil {
+		docPath = tab.path
 	}
+	opts.LoadImage = func(source string) (ui.ImageSource, error) {
+		return w.mdImages.loadSync(w, ws, docPath, pal, source)
+	}
+
+	if scopeSuffix == "" {
+		opts.Anchor = t.mdAnchor
+		opts.AnchorVersion = t.mdAnchorVer
+		opts.AnchorBlock = func(d *parser.Document, name string) int {
+			return w.resolveMarkdownAnchorBlock(tab, d, name)
+		}
+	} else if anchorLine > 0 && anchorLine >= startLine && (endLine == 0 || anchorLine <= endLine) {
+		relLine := anchorLine - startLine + 1
+		opts.Anchor = formatMarkdownLineAnchor(relLine)
+		opts.AnchorVersion = t.mdAnchorVer
+		opts.AnchorBlock = func(d *parser.Document, name string) int {
+			if line, ok := parseMarkdownLineAnchor(name); ok {
+				return findHeadingBlockAtLine(d, line)
+			}
+			return -1
+		}
+	} else {
+		opts.Anchor = ""
+		opts.AnchorVersion = t.mdAnchorVer
+		opts.AnchorBlock = nil
+	}
+
 	opts.OnLink = func(rawURL string) {
 		w.handleMarkdownLink(tab, rawURL)
 	}
+	lineOffset := max(0, startLine-1)
 	opts.OnTask = func(line int, checked bool) {
-		w.applyMarkdownTask(tab, line, checked)
+		w.applyMarkdownTask(tab, lineOffset+line, checked)
 	}
-	opts.Code = w.mermaidCodeBlocks(p, "tab:"+strconv.Itoa(t.id)+":"+t.path)
-	return opts
+	scope := "tab:" + strconv.Itoa(t.id) + ":" + t.path
+	if scopeSuffix != "" {
+		scope += ":" + scopeSuffix
+	}
+	opts.Code = w.mermaidCodeBlocks(p, scope)
+	opts.HTML = func(c *ui.Context, raw string) {
+		w.renderMarkdownHTMLBlock(c, pal, tab, th, raw, align)
+	}
+	opts.Block = func(c *ui.Context, d *parser.Document, i int) bool {
+		return w.renderMarkdownCustomBlock(c, pal, tab, th, d, i, align)
+	}
 }
 
 // setMarkdownAnchor requests scrolling t's Markdown preview to anchor on the
@@ -550,14 +593,14 @@ func (w *Workbench) markdownPreviewPane(c *ui.Context, p *theme.Palette, t *docT
 					content.MaxWidth(maxW)
 				}
 				content.Children(func() {
-					mygomd.View(c.Key("md-view-"+strconv.Itoa(t.id)), src, opts)
+					w.renderMarkdownDocument(c, p, t, src, opts)
 				})
 			})
 			return
 		}
 		ui.Column(c).WidthPercent(100).AlignItems(ui.Stretch).
 			Padding(theme.Space20, theme.Space24).Children(func() {
-			mygomd.View(c.Key("md-view-"+strconv.Itoa(t.id)), src, opts)
+			w.renderMarkdownDocument(c, p, t, src, opts)
 		})
 	})
 	if appliedAnchor != "" && t.mdAnchorVer == appliedVer {

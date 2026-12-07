@@ -145,6 +145,7 @@ var settingTexts = map[string][2]func() string{
 	"markdown.openMode":             {locales.SettingMarkdownOpenMode, locales.SettingMarkdownOpenModeHint},
 	"markdown.previewWidthMode":     {locales.SettingMarkdownPreviewWidthMode, locales.SettingMarkdownPreviewWidthModeHint},
 	"markdown.previewWidth":         {locales.SettingMarkdownPreviewWidth, locales.SettingMarkdownPreviewWidthHint},
+	"markdown.remoteImages":         {locales.SettingMarkdownRemoteImages, locales.SettingMarkdownRemoteImagesHint},
 	"format.formatters":             {locales.SettingFormatFormatters, locales.SettingFormatFormattersHint},
 	"format.default":                {locales.SettingFormatDefault, locales.SettingFormatDefaultHint},
 	"files.encoding":                {locales.SettingFilesEncoding, locales.SettingFilesEncodingHint},
@@ -272,6 +273,12 @@ func enumLabel(key, value string) string {
 		return locales.SettingMarkdownWidthFull()
 	case "markdown.previewWidthMode=custom":
 		return locales.SettingMarkdownWidthCustom()
+	case "markdown.remoteImages=all":
+		return locales.SettingMarkdownRemoteImagesAll()
+	case "markdown.remoteImages=https":
+		return locales.SettingMarkdownRemoteImagesHTTPS()
+	case "markdown.remoteImages=off":
+		return locales.SettingMarkdownRemoteImagesOff()
 	case "git.updateMethod=merge":
 		return locales.SettingGitUpdateMerge()
 	case "git.updateMethod=rebase":
@@ -1261,6 +1268,8 @@ func stringSetting(s *settings.Settings, key string) *string {
 		return &s.MarkdownOpenMode
 	case "markdown.previewWidthMode":
 		return &s.MarkdownPreviewWidthMode
+	case "markdown.remoteImages":
+		return &s.MarkdownRemoteImages
 	case "files.encoding":
 		return &s.FilesEncoding
 	case "files.eol":

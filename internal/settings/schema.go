@@ -78,6 +78,7 @@ var fields = [...]settingField{
 	enumField("markdown.openMode", func(s *Settings) *string { return &s.MarkdownOpenMode }, MarkdownOpenModeEdit, MarkdownOpenModePreview, MarkdownOpenModeSplit),
 	enumField("markdown.previewWidthMode", func(s *Settings) *string { return &s.MarkdownPreviewWidthMode }, MarkdownPreviewWidthAuto, MarkdownPreviewWidthFull, MarkdownPreviewWidthCustom),
 	field("markdown.previewWidth", func(s *Settings) *int { return &s.MarkdownPreviewWidth }, intRange(MinMarkdownPreviewWidth, MaxMarkdownPreviewWidth)),
+	enumField("markdown.remoteImages", func(s *Settings) *string { return &s.MarkdownRemoteImages }, MarkdownRemoteImagesAll, MarkdownRemoteImagesHTTPS, MarkdownRemoteImagesOff),
 	field(formatFormattersKey, func(s *Settings) *map[string]Formatter { return &s.FormatFormatters }, validateFormatters),
 	field(formatDefaultKey, func(s *Settings) *map[string]string { return &s.FormatDefault }, validateFormatDefault),
 	enumField("files.encoding", func(s *Settings) *string { return &s.FilesEncoding }, "utf-8", "utf-8-bom", "utf-16le", "utf-16be", "gbk", "gb18030", "big5", "shift_jis", "latin1"),

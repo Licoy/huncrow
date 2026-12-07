@@ -55,6 +55,13 @@ const (
 	MarkdownPreviewWidthCustom = "custom"
 )
 
+// Markdown remote image loading policies.
+const (
+	MarkdownRemoteImagesAll   = "all"
+	MarkdownRemoteImagesHTTPS = "https"
+	MarkdownRemoteImagesOff   = "off"
+)
+
 // Markdown preview custom width bounds in DIPs.
 const (
 	MinMarkdownPreviewWidth     = 560
@@ -113,6 +120,7 @@ type Settings struct {
 	MarkdownOpenMode         string
 	MarkdownPreviewWidthMode string
 	MarkdownPreviewWidth     int
+	MarkdownRemoteImages     string
 	FormatFormatters         map[string]Formatter
 	FormatDefault            map[string]string
 	FilesEncoding            string
@@ -197,6 +205,7 @@ func Defaults() Settings {
 		MarkdownOpenMode:         MarkdownOpenModeEdit,
 		MarkdownPreviewWidthMode: MarkdownPreviewWidthAuto,
 		MarkdownPreviewWidth:     DefaultMarkdownPreviewWidth,
+		MarkdownRemoteImages:     MarkdownRemoteImagesAll,
 		FormatFormatters:         map[string]Formatter{},
 		FormatDefault:            map[string]string{},
 		FilesEncoding:            "utf-8",

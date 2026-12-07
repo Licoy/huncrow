@@ -297,6 +297,10 @@ type Workbench struct {
 	mdThemeSize   float32
 	mdThemeCached *mygomd.Theme
 	mdMermaid     mermaidState
+	mdImages      markdownImageStore
+	mdImageVer    uint64
+	mdHTMLCache   mdHTMLParseCache
+	mdLightbox    *markdownLightboxState
 
 	// Status bar language picker search query.
 	statusLangSearch string
@@ -650,6 +654,7 @@ func (w *Workbench) View(c *ui.Context) {
 	w.gitConflictDialogView(c, p)
 	w.confirmDialog(c, p)
 	w.askDialog(c, p)
+	w.markdownLightboxView(c, p)
 	w.keyRecorderView(c, p)
 	w.gitRecoveryView(c, p)
 	w.lspInstallDialogView(c, p)

@@ -31,6 +31,14 @@ func TestLoadMarkdownSettingsValid(t *testing.T) {
 			assertLoadedSettings(t, writeSettings(t, source), want, nil)
 		})
 	}
+	for _, policy := range []string{MarkdownRemoteImagesAll, MarkdownRemoteImagesHTTPS, MarkdownRemoteImagesOff} {
+		t.Run("remoteImages/"+policy, func(t *testing.T) {
+			source := fmt.Sprintf(`{"markdown.remoteImages": %q}`, policy)
+			want := Defaults()
+			want.MarkdownRemoteImages = policy
+			assertLoadedSettings(t, writeSettings(t, source), want, nil)
+		})
+	}
 }
 
 func TestLoadInvalidMarkdownSettings(t *testing.T) {
@@ -41,6 +49,7 @@ func TestLoadInvalidMarkdownSettings(t *testing.T) {
 		{"markdown.openMode", `"preview"`, []string{`"raw"`, `true`, `1`, `null`}},
 		{"markdown.previewWidthMode", `"full"`, []string{`"wide"`, `false`, `820`, `null`}},
 		{"markdown.previewWidth", `1000`, []string{`0`, `-100`, `559`, `2401`, `960.5`, `"960"`, `null`}},
+		{"markdown.remoteImages", `"https"`, []string{`"http"`, `true`, `1`, `null`}},
 	} {
 		for _, invalid := range tc.invalid {
 			t.Run(tc.key+"/"+invalid, func(t *testing.T) {
@@ -63,6 +72,7 @@ func TestSaveMarkdownSettingsRoundTrip(t *testing.T) {
 	const updated = prefix + `  "markdown.openMode": "preview",
   "markdown.previewWidthMode": "custom",
   "markdown.previewWidth": 1120,
+  "markdown.remoteImages": "https",
 }
 `
 	path := writeSettings(t, source)
@@ -70,6 +80,7 @@ func TestSaveMarkdownSettingsRoundTrip(t *testing.T) {
 	s.MarkdownOpenMode = MarkdownOpenModePreview
 	s.MarkdownPreviewWidthMode = MarkdownPreviewWidthCustom
 	s.MarkdownPreviewWidth = 1120
+	s.MarkdownRemoteImages = MarkdownRemoteImagesHTTPS
 
 	saveAndCheck(t, path, s, updated)
 	assertLoadedSettings(t, path, s, []string{"future.option"})

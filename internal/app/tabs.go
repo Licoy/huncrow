@@ -16,6 +16,7 @@ import (
 	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/lsp"
+	mdpkg "github.com/Licoy/huncrow/internal/markdown"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
@@ -151,6 +152,14 @@ type docTab struct {
 	mdOpts             *mygomd.Options
 	mdDir              string
 	mdImageRoot        *workspace.Workspace
+	mdImageVer         uint64
+	mdSplitValid       bool
+	mdSplitVer         uint64
+	mdSplitLen         int
+	mdSplitRes         mdpkg.SplitMarkdownResult
+	mdSegOpts          map[string]*mygomd.Options
+	mdSegImageVer      uint64
+	mdDetailsOpen      map[string]*bool
 	mdScroll           ui.ScrollState
 	mdScrollHandle     ui.Handle
 	mdLastAutoPaneW    float32

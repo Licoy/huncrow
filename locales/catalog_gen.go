@@ -37066,6 +37066,282 @@ func (msgs Messages) SettingMarkdownWidthCustom() string {
 	return Catalog.Format(msgs.locale, "settingMarkdownWidthCustom", nil)
 }
 
+// SettingMarkdownRemoteImages says "Markdown Remote Images"
+// in the language the app shows.
+//
+// Name of the markdown.remoteImages setting.
+func SettingMarkdownRemoteImages() string { return In(i18n.Locale()).SettingMarkdownRemoteImages() }
+
+// SettingMarkdownRemoteImages says "Markdown Remote Images"
+// in the language of msgs.
+//
+// Name of the markdown.remoteImages setting.
+func (msgs Messages) SettingMarkdownRemoteImages() string {
+	return Catalog.Format(msgs.locale, "settingMarkdownRemoteImages", nil)
+}
+
+// SettingMarkdownRemoteImagesHint says "Controls whether Markdown preview loads remote network images: Any (HTTP/HTTPS), HTTPS Only, or Local Only."
+// in the language the app shows.
+//
+// Description of the markdown.remoteImages setting.
+func SettingMarkdownRemoteImagesHint() string {
+	return In(i18n.Locale()).SettingMarkdownRemoteImagesHint()
+}
+
+// SettingMarkdownRemoteImagesHint says "Controls whether Markdown preview loads remote network images: Any (HTTP/HTTPS), HTTPS Only, or Local Only."
+// in the language of msgs.
+//
+// Description of the markdown.remoteImages setting.
+func (msgs Messages) SettingMarkdownRemoteImagesHint() string {
+	return Catalog.Format(msgs.locale, "settingMarkdownRemoteImagesHint", nil)
+}
+
+// SettingMarkdownRemoteImagesAll says "Any"
+// in the language the app shows.
+//
+// Option label allowing both HTTP and HTTPS remote images in Markdown
+// preview.
+func SettingMarkdownRemoteImagesAll() string {
+	return In(i18n.Locale()).SettingMarkdownRemoteImagesAll()
+}
+
+// SettingMarkdownRemoteImagesAll says "Any"
+// in the language of msgs.
+//
+// Option label allowing both HTTP and HTTPS remote images in Markdown
+// preview.
+func (msgs Messages) SettingMarkdownRemoteImagesAll() string {
+	return Catalog.Format(msgs.locale, "settingMarkdownRemoteImagesAll", nil)
+}
+
+// SettingMarkdownRemoteImagesHTTPS says "HTTPS Only"
+// in the language the app shows.
+//
+// Option label allowing only HTTPS remote images in Markdown preview.
+func SettingMarkdownRemoteImagesHTTPS() string {
+	return In(i18n.Locale()).SettingMarkdownRemoteImagesHTTPS()
+}
+
+// SettingMarkdownRemoteImagesHTTPS says "HTTPS Only"
+// in the language of msgs.
+//
+// Option label allowing only HTTPS remote images in Markdown preview.
+func (msgs Messages) SettingMarkdownRemoteImagesHTTPS() string {
+	return Catalog.Format(msgs.locale, "settingMarkdownRemoteImagesHTTPS", nil)
+}
+
+// SettingMarkdownRemoteImagesOff says "Local Only"
+// in the language the app shows.
+//
+// Option label disabling remote images in Markdown preview.
+func SettingMarkdownRemoteImagesOff() string {
+	return In(i18n.Locale()).SettingMarkdownRemoteImagesOff()
+}
+
+// SettingMarkdownRemoteImagesOff says "Local Only"
+// in the language of msgs.
+//
+// Option label disabling remote images in Markdown preview.
+func (msgs Messages) SettingMarkdownRemoteImagesOff() string {
+	return Catalog.Format(msgs.locale, "settingMarkdownRemoteImagesOff", nil)
+}
+
+// MarkdownImageLoading says "Loading image…"
+// in the language the app shows.
+//
+// Placeholder text shown while a Markdown preview image is loading.
+func MarkdownImageLoading() string { return In(i18n.Locale()).MarkdownImageLoading() }
+
+// MarkdownImageLoading says "Loading image…"
+// in the language of msgs.
+//
+// Placeholder text shown while a Markdown preview image is loading.
+func (msgs Messages) MarkdownImageLoading() string {
+	return Catalog.Format(msgs.locale, "markdownImageLoading", nil)
+}
+
+// MarkdownImageLoadFailed says "Could not load image"
+// in the language the app shows.
+//
+// Fallback notice shown when a Markdown preview image fails to load.
+func MarkdownImageLoadFailed() string { return In(i18n.Locale()).MarkdownImageLoadFailed() }
+
+// MarkdownImageLoadFailed says "Could not load image"
+// in the language of msgs.
+//
+// Fallback notice shown when a Markdown preview image fails to load.
+func (msgs Messages) MarkdownImageLoadFailed() string {
+	return Catalog.Format(msgs.locale, "markdownImageLoadFailed", nil)
+}
+
+// MarkdownImageRetry says "Reload Image"
+// in the language the app shows.
+//
+// Tooltip and accessible label for retrying a failed Markdown preview
+// image.
+func MarkdownImageRetry() string { return In(i18n.Locale()).MarkdownImageRetry() }
+
+// MarkdownImageRetry says "Reload Image"
+// in the language of msgs.
+//
+// Tooltip and accessible label for retrying a failed Markdown preview
+// image.
+func (msgs Messages) MarkdownImageRetry() string {
+	return Catalog.Format(msgs.locale, "markdownImageRetry", nil)
+}
+
+// MarkdownImageBlocked says "Remote images are disabled"
+// in the language the app shows.
+//
+// Placeholder notice shown when a remote image is blocked by
+// markdown.remoteImages.
+func MarkdownImageBlocked() string { return In(i18n.Locale()).MarkdownImageBlocked() }
+
+// MarkdownImageBlocked says "Remote images are disabled"
+// in the language of msgs.
+//
+// Placeholder notice shown when a remote image is blocked by
+// markdown.remoteImages.
+func (msgs Messages) MarkdownImageBlocked() string {
+	return Catalog.Format(msgs.locale, "markdownImageBlocked", nil)
+}
+
+// MarkdownImageHTTPSOnly says "Only HTTPS images are allowed"
+// in the language the app shows.
+//
+// Placeholder notice shown when an HTTP image is blocked by HTTPS-only
+// remote image policy.
+func MarkdownImageHTTPSOnly() string { return In(i18n.Locale()).MarkdownImageHTTPSOnly() }
+
+// MarkdownImageHTTPSOnly says "Only HTTPS images are allowed"
+// in the language of msgs.
+//
+// Placeholder notice shown when an HTTP image is blocked by HTTPS-only
+// remote image policy.
+func (msgs Messages) MarkdownImageHTTPSOnly() string {
+	return Catalog.Format(msgs.locale, "markdownImageHTTPSOnly", nil)
+}
+
+// MarkdownImageTooLarge says "Image exceeds size or resolution limit"
+// in the language the app shows.
+//
+// Error detail shown when a Markdown preview image exceeds resource limits.
+func MarkdownImageTooLarge() string { return In(i18n.Locale()).MarkdownImageTooLarge() }
+
+// MarkdownImageTooLarge says "Image exceeds size or resolution limit"
+// in the language of msgs.
+//
+// Error detail shown when a Markdown preview image exceeds resource limits.
+func (msgs Messages) MarkdownImageTooLarge() string {
+	return Catalog.Format(msgs.locale, "markdownImageTooLarge", nil)
+}
+
+// MarkdownImageHTTPFailed says "Image request failed (HTTP {code})"
+// in the language the app shows.
+//
+// Error detail shown when fetching a remote Markdown image returns a
+// non-success HTTP status.
+func MarkdownImageHTTPFailed(code int) string { return In(i18n.Locale()).MarkdownImageHTTPFailed(code) }
+
+// MarkdownImageHTTPFailed says "Image request failed (HTTP {code})"
+// in the language of msgs.
+//
+// Error detail shown when fetching a remote Markdown image returns a
+// non-success HTTP status.
+func (msgs Messages) MarkdownImageHTTPFailed(code int) string {
+	return Catalog.Format(msgs.locale, "markdownImageHTTPFailed", map[string]any{"code": code})
+}
+
+// MarkdownImageZoom says "Inspect Image"
+// in the language the app shows.
+//
+// Tooltip and accessible label for opening a Markdown preview image in the
+// full-size lightbox.
+func MarkdownImageZoom() string { return In(i18n.Locale()).MarkdownImageZoom() }
+
+// MarkdownImageZoom says "Inspect Image"
+// in the language of msgs.
+//
+// Tooltip and accessible label for opening a Markdown preview image in the
+// full-size lightbox.
+func (msgs Messages) MarkdownImageZoom() string {
+	return Catalog.Format(msgs.locale, "markdownImageZoom", nil)
+}
+
+// MarkdownImageOpenExternal says "Open in Browser"
+// in the language the app shows.
+//
+// Button label and tooltip for opening a remote image URL in the system
+// browser.
+func MarkdownImageOpenExternal() string { return In(i18n.Locale()).MarkdownImageOpenExternal() }
+
+// MarkdownImageOpenExternal says "Open in Browser"
+// in the language of msgs.
+//
+// Button label and tooltip for opening a remote image URL in the system
+// browser.
+func (msgs Messages) MarkdownImageOpenExternal() string {
+	return Catalog.Format(msgs.locale, "markdownImageOpenExternal", nil)
+}
+
+// MarkdownImageCopyURL says "Copy Image Address"
+// in the language the app shows.
+//
+// Button label and tooltip for copying a Markdown image URL or path to the
+// clipboard.
+func MarkdownImageCopyURL() string { return In(i18n.Locale()).MarkdownImageCopyURL() }
+
+// MarkdownImageCopyURL says "Copy Image Address"
+// in the language of msgs.
+//
+// Button label and tooltip for copying a Markdown image URL or path to the
+// clipboard.
+func (msgs Messages) MarkdownImageCopyURL() string {
+	return Catalog.Format(msgs.locale, "markdownImageCopyURL", nil)
+}
+
+// MarkdownImageURLCopied says "Image address copied"
+// in the language the app shows.
+//
+// Toast shown after copying a Markdown image address to the clipboard.
+func MarkdownImageURLCopied() string { return In(i18n.Locale()).MarkdownImageURLCopied() }
+
+// MarkdownImageURLCopied says "Image address copied"
+// in the language of msgs.
+//
+// Toast shown after copying a Markdown image address to the clipboard.
+func (msgs Messages) MarkdownImageURLCopied() string {
+	return Catalog.Format(msgs.locale, "markdownImageURLCopied", nil)
+}
+
+// MarkdownImagePreviewLabel says "Image preview"
+// in the language the app shows.
+//
+// Accessible dialog label for the Markdown image lightbox preview.
+func MarkdownImagePreviewLabel() string { return In(i18n.Locale()).MarkdownImagePreviewLabel() }
+
+// MarkdownImagePreviewLabel says "Image preview"
+// in the language of msgs.
+//
+// Accessible dialog label for the Markdown image lightbox preview.
+func (msgs Messages) MarkdownImagePreviewLabel() string {
+	return Catalog.Format(msgs.locale, "markdownImagePreviewLabel", nil)
+}
+
+// MarkdownDetailsDefaultSummary says "Details"
+// in the language the app shows.
+//
+// Fallback trigger label for an HTML <details> element without a <summary>.
+func MarkdownDetailsDefaultSummary() string { return In(i18n.Locale()).MarkdownDetailsDefaultSummary() }
+
+// MarkdownDetailsDefaultSummary says "Details"
+// in the language of msgs.
+//
+// Fallback trigger label for an HTML <details> element without a <summary>.
+func (msgs Messages) MarkdownDetailsDefaultSummary() string {
+	return Catalog.Format(msgs.locale, "markdownDetailsDefaultSummary", nil)
+}
+
 // ActionRemoteSSHConnect says "Remote-SSH: Connect to Host…"
 // in the language the app shows.
 //

@@ -473,6 +473,9 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 			w.win.Invalidate()
 		}
 	}
+	if s.MarkdownRemoteImages != old.MarkdownRemoteImages {
+		w.onMarkdownImagePolicyChanged()
+	}
 	if s.GitBlameInline != old.GitBlameInline {
 		for _, t := range w.tabs {
 			t.setBlameInlay(nil)
