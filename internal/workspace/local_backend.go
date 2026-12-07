@@ -58,16 +58,12 @@ func openLocalBackend(root string, o Options) (*localBackend, error) {
 	if err != nil {
 		return nil, err
 	}
-	quarantine := o.Quarantine
-	if quarantine == nil && recovery.Enabled {
-		quarantine = recovery.Quarantine
-	}
 	return &localBackend{
 		root:       resolved,
 		info:       info,
 		globs:      globs,
 		trasher:    o.Trasher,
-		quarantine: quarantine,
+		quarantine: o.Quarantine,
 		watcher:    o.Watcher,
 	}, nil
 }

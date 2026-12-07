@@ -15,7 +15,8 @@ type Item struct {
 	Payload string // Absolute path in the recovery store.
 }
 
-// Enabled reports whether removals use the app's recovery store on this OS.
+// Enabled reports whether the Windows recovery store is supported on this OS
+// (for restoring existing backups or explicit Quarantine calls).
 const Enabled = runtime.GOOS == "windows"
 
 var errUnavailable = errors.New("recovery: local recovery is unavailable")

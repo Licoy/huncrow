@@ -12,6 +12,33 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+func TestDiscardWindowsUsesPlatformTrashByDefault(t *testing.T) {
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+	repo := discardTestRepo(t, "tracked")
+	putGitFile(t, repo, "untracked", "trash me")
+	var trashed []string
+	repo.SetTrasher(discardTestTrash(func(path string) error {
+		trashed = append(trashed, path)
+		return os.Remove(path)
+	}))
+
+	undo, err := repo.Discard(t.Context(), "untracked")
+	if err != nil {
+		t.Fatalf("Discard = %v", err)
+	}
+	if !undo.Empty() {
+		t.Fatal("trash-only discard unexpectedly returned a recovery backup")
+	}
+	want := filepath.Join(repo.Root(), "untracked")
+	if len(trashed) != 1 || trashed[0] != want {
+		t.Fatalf("trashed = %v, want [%s]", trashed, want)
+	}
+	items, err := recovery.List(repo.Root())
+	if err != nil || len(items) != 0 {
+		t.Fatalf("default discard unexpectedly wrote recovery items = %+v, %v", items, err)
+	}
+}
+
 func TestDiscardWindowsQuarantinePartialFailure(t *testing.T) {
 	t.Setenv("LOCALAPPDATA", t.TempDir())
 	repo := discardTestRepo(t, "tracked")
@@ -22,6 +49,7 @@ func TestDiscardWindowsQuarantinePartialFailure(t *testing.T) {
 		t.Errorf("platform trash called for %s", path)
 		return nil
 	}))
+	repo.SetQuarantine(recovery.Quarantine)
 	path, err := windows.UTF16PtrFromString(filepath.Join(repo.Root(), "locked"))
 	if err != nil {
 		t.Fatal(err)

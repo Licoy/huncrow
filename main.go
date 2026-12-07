@@ -28,7 +28,6 @@ import (
 	"github.com/Licoy/huncrow/internal/langpack"
 	"github.com/Licoy/huncrow/internal/llm"
 	"github.com/Licoy/huncrow/internal/netproxy"
-	"github.com/Licoy/huncrow/internal/recovery"
 	"github.com/Licoy/huncrow/internal/remotessh"
 	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/shellenv"
@@ -198,10 +197,6 @@ func launchOptions(version string) app.Options {
 	if langPackErr != nil {
 		log.Printf("language packs: %v", langPackErr)
 	}
-	var quarantine recovery.QuarantineFunc
-	if recovery.Enabled {
-		quarantine = recovery.Quarantine
-	}
 	open, openSet := os.LookupEnv("HUNCROW_OPEN")
 	_, skipOnboarding := os.LookupEnv("HUNCROW_SKIP_ONBOARDING")
 	devTools := mygo.DevToolsDisabled
@@ -218,7 +213,6 @@ func launchOptions(version string) app.Options {
 		HomeDir:           homeDir(),
 		Environ:           os.Environ,
 		Trasher:           trasher{},
-		Quarantine:        quarantine,
 		Watcher:           watchFiles,
 		Proxy:             proxy,
 		AISecrets:         aiSecrets{mygo.Secrets},

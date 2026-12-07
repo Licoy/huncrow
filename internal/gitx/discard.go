@@ -14,14 +14,14 @@ import (
 	"github.com/Licoy/huncrow/internal/recovery"
 )
 
-// SetTrasher sets the platform trash outside Windows recovery.
+// SetTrasher sets the platform trash for removing untracked files.
 func (r *Repo) SetTrasher(trasher Trasher) {
 	r.settingsMu.Lock()
 	defer r.settingsMu.Unlock()
 	r.trasher = trasher
 }
 
-// SetQuarantine sets the safe adapter for removing untracked files.
+// SetQuarantine optionally overrides the platform trash with a recovery quarantine adapter.
 func (r *Repo) SetQuarantine(quarantine recovery.QuarantineFunc) {
 	r.settingsMu.Lock()
 	defer r.settingsMu.Unlock()
@@ -52,9 +52,6 @@ func (r *Repo) Discard(ctx context.Context, paths ...string) (Undo, error) {
 		r.settingsMu.RLock()
 		trasher, backupDir, quarantine := r.trasher, r.backupDir, r.quarantine
 		r.settingsMu.RUnlock()
-		if quarantine == nil && recovery.Enabled {
-			quarantine = recovery.Quarantine
-		}
 		root, err := os.OpenRoot(r.root)
 		if err != nil {
 			return err

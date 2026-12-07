@@ -177,7 +177,6 @@ func TestDiscardBackupAndUnbornPreflight(t *testing.T) {
 }
 
 func TestDiscardTracksPartialTrashError(t *testing.T) {
-	requirePlatformTrash(t)
 	repo := discardTestRepo(t, "tracked")
 	putGitFile(t, repo, "tracked", "working")
 	putGitFile(t, repo, "discarded", "gone")
@@ -209,7 +208,6 @@ func TestDiscardTracksPartialTrashError(t *testing.T) {
 }
 
 func TestDiscardUsesTrashForUntrackedReplacement(t *testing.T) {
-	requirePlatformTrash(t)
 	repo := discardTestRepo(t, "file")
 	repo.SetBackupDir("")
 	repoGit(t, repo, "rm", "--", "file")
@@ -280,7 +278,6 @@ func TestDiscardUndoResumesAfterPartialRestore(t *testing.T) {
 }
 
 func TestDiscardPreservesFileEditedAfterBackup(t *testing.T) {
-	requirePlatformTrash(t)
 	repo := discardTestRepo(t, "tracked")
 	putGitFile(t, repo, "tracked", "captured content")
 	putGitFile(t, repo, "untracked", "trash content")
@@ -297,13 +294,6 @@ func TestDiscardPreservesFileEditedAfterBackup(t *testing.T) {
 		t.Fatalf("Restore = %v", err)
 	}
 	wantWorktree(t, repo, "tracked", "longer edited content after backup")
-}
-
-func requirePlatformTrash(t *testing.T) {
-	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("platform trash is replaced with Windows recovery")
-	}
 }
 
 func discardTestRepo(t *testing.T, files ...string) *Repo {
