@@ -8,19 +8,14 @@ import (
 	"github.com/Licoy/huncrow/locales"
 )
 
-// projectPickerItems builds omnibar rows for w.recentFolders matching query,
-// preferring matches in the project folder name over matches in its path.
+// projectPickerItems builds omnibar rows for w.recentFolders (and w.recentFiles)
+// matching query, preferring matches in the name over matches in the path.
 func (w *Workbench) projectPickerItems(query string) []omniItem {
-	if len(w.recentFolders) == 0 {
+	if len(w.recentFolders) == 0 && len(w.recentFiles) == 0 {
 		return []omniItem{{title: locales.OmniNoRecentProjects(), icon: icons.Info, disabled: true}}
 	}
 	query = strings.TrimSpace(query)
-	type scored struct {
-		it        omniItem
-		nameMatch bool
-		score     int
-	}
-	found := make([]scored, 0, len(w.recentFolders))
+	found := make([]scoredOmniItem, 0, len(w.recentFolders)+len(w.recentFiles))
 	for i, entry := range w.recentFolders {
 		title := projectBaseName(entry.Path)
 		displayPath := formatDisplayPath(entry.Path, w.opts.HomeDir)
@@ -57,7 +52,7 @@ func (w *Workbench) projectPickerItems(query string) []omniItem {
 		}
 		current := !entry.Missing && w.ws != nil && sameFolder(w.ws.ID(), entry.Path)
 		e := entry
-		found = append(found, scored{
+		found = append(found, scoredOmniItem{
 			it: omniItem{
 				title:    title,
 				hl:       hl,
@@ -78,10 +73,11 @@ func (w *Workbench) projectPickerItems(query string) []omniItem {
 			score:     score,
 		})
 	}
+	found = append(found, w.matchedRecentFileItems(query, len(w.recentFolders))...)
 	if len(found) == 0 {
 		return []omniItem{{title: locales.OmniNoProjects(), icon: icons.Info, disabled: true}}
 	}
-	slices.SortStableFunc(found, func(a, b scored) int {
+	slices.SortStableFunc(found, func(a, b scoredOmniItem) int {
 		if a.nameMatch != b.nameMatch {
 			if a.nameMatch {
 				return -1

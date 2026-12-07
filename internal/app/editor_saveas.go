@@ -497,6 +497,7 @@ func (w *Workbench) savedAs(t *docTab, path string, result saveResult) {
 	w.noteActiveEditorChanged()
 	w.syncOpenDocuments()
 	w.noteRecent(path)
+	w.noteRecentFile(path, t.isRemoteTab())
 	succeeded = true
 	if !t.dirty() {
 		saveErr = nil

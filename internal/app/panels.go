@@ -59,6 +59,7 @@ func (w *Workbench) viewActions(c *ui.Context, p *theme.Palette) {
 		actions = []action{
 			{"files-new-file", icons.NewFile, locales.ActionNewFile(), w.shortcut("tree.newFile"), func() { w.startCreate(false) }},
 			{"files-new-folder", icons.NewFolder, locales.ActionNewFolder(), Shortcut{}, func() { w.startCreate(true) }},
+			{"files-refresh", icons.Refresh, locales.ActionTreeRefresh(), w.shortcut(actionTreeRefresh), w.refreshFileTree},
 			{"files-collapse", icons.CollapseAll, locales.ActionCollapseAll(), Shortcut{}, w.collapseAll},
 		}
 	case viewSearch:
@@ -184,6 +185,8 @@ func (w *Workbench) welcome(c *ui.Context, p *theme.Palette) {
 					b.KeyShortcuts(s.Mods, s.Key)
 				}
 			}
+			branchMenuButton(c.Key("welcome-open-file"), p, menuEntry{Label: locales.OpenDocumentTitle(), Icon: icons.OpenFile}).
+				OnClick(w.chooseDocument)
 			newBtn := branchMenuButton(c.Key("welcome-new-file"), p, menuEntry{Label: locales.ActionFileNew(), Icon: icons.NewFile}).
 				OnClick(func() { w.run("file.new") })
 			if s := w.shortcut("file.new"); !s.IsZero() {

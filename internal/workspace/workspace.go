@@ -507,6 +507,27 @@ func (w *Workspace) Watch(ctx context.Context, fn func([]Change)) error {
 	return w.remoteWatchStart(ctx, fn)
 }
 
+// WatchIgnored reports whether path is excluded from workspace file watching
+// (for example, outside the workspace, under node_modules, or matching Exclude
+// or WatchExclude globs).
+func (w *Workspace) WatchIgnored(path string) bool {
+	if path == "" {
+		return true
+	}
+	if w.local != nil {
+		abs, err := w.local.absolute(path)
+		if err != nil {
+			return true
+		}
+		return w.local.watchIgnored(abs, false)
+	}
+	abs, _, err := w.remoteResolvePath(path)
+	if err != nil {
+		return true
+	}
+	return w.remoteWatchIgnored(abs, false)
+}
+
 // WatchDirs replaces the directory set used when recursive watching degrades.
 func (w *Workspace) WatchDirs(dirs []string) {
 	if !w.remote {

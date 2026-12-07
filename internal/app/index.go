@@ -227,7 +227,7 @@ const recentLimit = 50
 // noteRecent puts path, relative to the folder, first among the files
 // opened lately, which the omnibar shows first.
 func (w *Workbench) noteRecent(path string) {
-	if path == "" || w.ws == nil || !inside(path, w.ws.Root()) {
+	if path == "" || w.ws == nil || !insideWithStyle(w.pathStyle(), path, w.ws.Root()) {
 		return
 	}
 	rel := w.relPath(path)

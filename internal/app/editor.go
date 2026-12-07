@@ -133,7 +133,7 @@ func (w *Workbench) loadWithEncoding(t *docTab, keep bool, enc document.Encoding
 	}
 	before := snapshotReload(t)
 	o := document.LoadOptions{Encoding: enc, Fallback: w.fallbackEncoding()}
-	ctx, hasWindow := w.ctx, w.win != nil
+	ctx, hasUpdater := w.ctx, w.win != nil || w.updateFn != nil
 	// A file opened into view is waited for briefly, so one read in time
 	// replaces the previous file in the same frame instead of flashing
 	// the empty loading state (and the status bar without its items).
@@ -145,7 +145,7 @@ func (w *Workbench) loadWithEncoding(t *docTab, keep bool, enc document.Encoding
 		w.finishReload(t, before, result, keep)
 	}
 	publish := func(result loadResult) {
-		if hasWindow {
+		if hasUpdater {
 			w.update(func() { finish(result) })
 		} else {
 			result.preview.discardAudio()
@@ -166,7 +166,7 @@ func (w *Workbench) loadWithEncoding(t *docTab, keep bool, enc document.Encoding
 	defer timer.Stop()
 	select {
 	case result := <-handoff:
-		if hasWindow && result.doc != nil && result.doc.Kind == document.Audio {
+		if hasUpdater && result.doc != nil && result.doc.Kind == document.Audio {
 			publish(result)
 		} else {
 			finish(result)
@@ -257,6 +257,7 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, p
 	releaseMedia(t)
 	unsupportedAudio := doc != nil && doc.Kind == document.Audio && errors.Is(err, media.ErrUnsupportedAudio)
 	if err != nil && !unsupportedAudio {
+		t.manualReloadGen = 0
 		if (keep || t.isPlaybackMedia()) && errors.Is(err, fs.ErrNotExist) {
 			w.markDiskDeleted(t, true)
 			return
@@ -283,6 +284,13 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, p
 		t.langOverride = false
 		t.customLang = nil
 	}
+	manualReload := t.manualReloadGen != 0 && t.manualReloadGen == t.loadGen
+	t.manualReloadGen = 0
+	notifyManualReload := func() {
+		if manualReload {
+			w.toast(locales.ToastFileReloaded(t.name()))
+		}
+	}
 	switch doc.Kind {
 	case document.Text:
 	case document.Image, document.Video, document.Audio:
@@ -290,16 +298,19 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, p
 		w.cancelTabStructure(t)
 		t.st = nil
 		w.installMediaPreview(t, doc, preview)
+		notifyManualReload()
 		return
 	case document.TooLarge:
 		w.lspCloseTab(t)
 		w.cancelTabStructure(t)
 		t.kind, t.st = kindTooLarge, nil
+		notifyManualReload()
 		return
 	default:
 		w.lspCloseTab(t)
 		w.cancelTabStructure(t)
 		t.kind, t.st = kindBinary, nil
+		notifyManualReload()
 		return
 	}
 	lang := languageFor(t.path)
@@ -411,6 +422,7 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, p
 		t.st.GoTo(caretAtLine(t.st, line, column))
 		t.cliLocation = [2]int{}
 	}
+	notifyManualReload()
 }
 
 // check compares t's file on disk with the one loaded, as the watch says
@@ -1194,6 +1206,14 @@ func (w *Workbench) pathBarFor(c *ui.Context, p *theme.Palette, gi int) {
 			w.setActiveGroup(gi)
 			w.toggleStructure()
 		})
+		canReload := w.canReloadTab(t)
+		IconButton{Icon: icons.Refresh, Label: locales.ActionReloadFile(), Keys: w.shortcut(actionFileReload), Disabled: !canReload}.
+			Build(c.Key("editor-reload-" + gs)).OnClick(func() {
+			w.setActiveGroup(gi)
+			if tab := w.activeTabIn(gi); tab != nil {
+				w.requestReloadTab(tab)
+			}
+		})
 		hasFileMenu := t != nil && (t.file() != "" || t.kind == kindRevision) && t.kind != kindMerge
 		more := IconButton{Icon: icons.More, Label: locales.ActionMore(), Disabled: !hasFileMenu}.
 			Build(c.Key("editor-tools-" + gs))
@@ -1273,14 +1293,24 @@ func (w *Workbench) fileMenuEntries(t *docTab) []menuEntry {
 	}
 	entries := []menuEntry{
 		w.annotateEntry(t),
-		{Sep: true},
-		{
+	}
+	if w.canReloadTab(t) {
+		entries = append(entries, menuEntry{
+			Icon:     icons.Refresh,
+			Label:    actionName(actionFileReload),
+			Shortcut: w.shortcut(actionFileReload).Text,
+			Do:       func() { w.requestReloadTab(t) },
+		})
+	}
+	entries = append(entries,
+		menuEntry{Sep: true},
+		menuEntry{
 			Icon:     icons.Focus,
 			Label:    locales.ActionRevealInFiles(),
 			Disabled: w.ws == nil || !insideWithStyle(style, file, w.ws.Root()),
 			Do:       func() { w.revealPath(file) },
 		},
-	}
+	)
 	if !remoteTab {
 		entries = append(entries, menuEntry{
 			Icon:  icons.FolderOpen,

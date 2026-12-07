@@ -15,6 +15,7 @@ var actionNames = map[string]func() string{
 	"file.save":                 locales.ActionFileSave,
 	actionSaveAs:                locales.ActionFileSaveAs,
 	"file.saveAll":              locales.ActionFileSaveAll,
+	actionFileReload:            locales.ActionFileReload,
 	"tab.close":                 locales.ActionTabClose,
 	"file.new":                  locales.ActionFileNew,
 	actionWindowNew:             locales.ActionWindowNew,
@@ -31,6 +32,7 @@ var actionNames = map[string]func() string{
 	actionRemoteSSHEditConfig:   locales.ActionRemoteSSHEditConfig,
 	actionRemoteSSHPortForward:  locales.ActionRemoteSSHPortForward,
 	actionProjectOpenRecent:     locales.ActionProjectOpenRecent,
+	actionFileOpenRecent:        locales.ActionFileOpenRecent,
 	"view.files":                locales.ActionViewFiles,
 	"view.search":               locales.ActionViewSearch,
 	"view.git":                  locales.ActionViewGit,
@@ -178,6 +180,7 @@ var actionNames = map[string]func() string{
 	"tree.newFile":              locales.ActionTreeNewFile,
 	"tree.newFolder":            locales.ActionTreeNewFolder,
 	"tree.collapseAll":          locales.ActionTreeCollapseAll,
+	actionTreeRefresh:           locales.ActionTreeRefresh,
 	actionTreeCopy:              locales.ActionTreeCopy,
 	actionTreePaste:             locales.ActionTreePaste,
 }

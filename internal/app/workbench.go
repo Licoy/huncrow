@@ -203,22 +203,26 @@ type Workbench struct {
 
 	// saver debounces workspace state writes; sessionReady guards against
 	// saving before a workspace's initial session has been restored.
-	saver             *session.Saver
-	drafts            *draftState
-	standaloneDrafts  *draftState
-	draftClosing      *draftClose
-	standaloneLoad    chan loadedDrafts
-	standaloneBusy    bool
-	standalonePending []standaloneOpen
-	restoreRecent     bool
-	sessionReady      bool
-	lastSession       session.State
-	recentFolders     []session.RecentEntry
-	recentGen         uint64
-	recentJobs        sync.WaitGroup
-	settingsJobs      sync.WaitGroup
-	projects          projectPicker
-	shutDown          bool
+	saver                    *session.Saver
+	drafts                   *draftState
+	standaloneDrafts         *draftState
+	draftClosing             *draftClose
+	standaloneLoad           chan loadedDrafts
+	standaloneBusy           bool
+	standalonePending        []standaloneOpen
+	restoreRecent            bool
+	sessionReady             bool
+	lastSession              session.State
+	recentFolders            []session.RecentEntry
+	recentGen                uint64
+	recentFiles              []session.RecentFileEntry
+	recentFilesGen           uint64
+	welcomeRecentTab         int
+	suppressRecentFileRecord bool
+	recentJobs               sync.WaitGroup
+	settingsJobs             sync.WaitGroup
+	projects                 projectPicker
+	shutDown                 bool
 
 	openingWorkspace        bool
 	folderLoad              uint64
@@ -249,6 +253,13 @@ type Workbench struct {
 	// watchSeq and watchMu keep the folders given to WatchDirs in order.
 	watchSeq atomic.Uint64
 	watchMu  sync.Mutex
+
+	// fileWatches tracks per-file watchers for standalone, external, and
+	// workspace-watch-ignored open tabs.
+	fileWatches    map[string]*fileWatchSlot
+	fileWatchJobs  sync.WaitGroup
+	lastFocusCheck time.Time
+	tabLastCheck   map[int]time.Time
 
 	tabs   []*docTab
 	active int // the id of the active tab, 0 for none
@@ -431,6 +442,7 @@ func (w *Workbench) Attach(win *mygo.Window) {
 			w.gitFocused()
 			w.defaultAppFocused()
 			w.snippetsPageFocused()
+			w.checkOpenTabsOnFocus()
 		})
 	})
 	win.OnBlur(func() {
@@ -664,6 +676,7 @@ func (w *Workbench) View(c *ui.Context) {
 	w.onboardingView(c, p)
 	w.vsCodeImportDialog(c, p)
 	w.syncOpenDocuments()
+	w.syncFileWatches()
 	w.syncVimFocus(c)
 	w.syncDrafts()
 	w.syncAutoSave(c)

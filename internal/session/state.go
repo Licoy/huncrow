@@ -60,7 +60,8 @@ type State struct {
 	PanelOpen   bool     `json:"panelOpen"`
 	PanelView   string   `json:"panelView"`
 	View        string   `json:"view"`
-	Expanded    []string `json:"expanded"` // Slash-separated paths relative to Root.
+	Expanded    []string `json:"expanded"`              // Slash-separated paths relative to Root.
+	RecentFiles []string `json:"recentFiles,omitempty"` // Slash-separated paths relative to Root, newest first.
 	SearchQuery string   `json:"searchQuery"`
 	// GitChangesTree shows the Git changes grouped by folder.
 	GitChangesTree bool `json:"gitChangesTree,omitempty"`
@@ -208,6 +209,7 @@ func loadState(dir, root string, missingFor func([]Tab) func(Tab) bool) (State, 
 	}
 	state.dropMissingTabs(missingFor(state.Tabs))
 	state.deduplicateExpanded()
+	state.deduplicateRecentFiles()
 	return state, nil
 }
 
@@ -274,6 +276,22 @@ func (s *State) deduplicateExpanded() {
 		}
 	}
 	s.Expanded = expanded
+}
+
+func (s *State) deduplicateRecentFiles() {
+	if len(s.RecentFiles) == 0 {
+		return
+	}
+	seen := make(map[string]bool, len(s.RecentFiles))
+	recent := s.RecentFiles[:0]
+	for _, path := range s.RecentFiles {
+		if path == "" || seen[path] {
+			continue
+		}
+		seen[path] = true
+		recent = append(recent, path)
+	}
+	s.RecentFiles = recent
 }
 
 func pathMissing(path string) bool {

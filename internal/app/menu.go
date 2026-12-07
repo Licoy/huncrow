@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
+	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/keymap"
 	"github.com/Licoy/huncrow/internal/remoteuri"
@@ -59,6 +60,7 @@ type nativeMenuSnapshot struct {
 	canClearTerm  bool
 	hasEditor     bool
 	hasWritable   bool
+	canReload     bool
 	vimCommand    bool
 	recordingKey  bool
 	zoom          int
@@ -85,6 +87,7 @@ func (w *Workbench) nativeMenuState() nativeMenuSnapshot {
 		canClearTerm:  w.canClearActiveTerminal(),
 		hasEditor:     w.hasEditor(),
 		hasWritable:   w.hasWritableEditor(),
+		canReload:     w.canReloadTab(w.activeTab()),
 		vimCommand:    w.nativeMenuVimCommand(),
 		recordingKey:  w.isRecordingShortcut(),
 		zoom:          w.zoomPercent(),
@@ -179,27 +182,53 @@ func (w *Workbench) nativeAppMenuItems() []*mygo.MenuItem {
 
 func (w *Workbench) nativeRecentMenuItems() []*mygo.MenuItem {
 	var recentItems []*mygo.MenuItem
-	if len(w.recentFolders) == 0 {
+	hasFolders := len(w.recentFolders) > 0
+	hasFiles := len(w.recentFiles) > 0
+	if !hasFolders && !hasFiles {
 		recentItems = []*mygo.MenuItem{
 			{Label: locales.MenuNoRecent(), Disabled: true},
 		}
 	} else {
-		for _, entry := range w.recentFolders {
-			path := entry.Path
-			recentItems = append(recentItems, &mygo.MenuItem{
-				Label:    projectBaseName(path),
-				Subtitle: formatDisplayPath(path, w.opts.HomeDir),
-				Disabled: entry.Missing,
-				Click:    w.menuClick(func() { w.openFolder(path) }),
-			})
+		if hasFolders {
+			if hasFiles {
+				recentItems = append(recentItems, &mygo.MenuItem{Label: locales.MenuRecentFolders(), Disabled: true})
+			}
+			limit := min(len(w.recentFolders), recentMenuMax)
+			for _, entry := range w.recentFolders[:limit] {
+				path := entry.Path
+				recentItems = append(recentItems, &mygo.MenuItem{
+					Label:    projectBaseName(path),
+					Subtitle: formatDisplayPath(path, w.opts.HomeDir),
+					Disabled: entry.Missing,
+					Click:    w.menuClick(func() { w.openFolder(path) }),
+				})
+			}
+		}
+		if hasFolders && hasFiles {
+			recentItems = append(recentItems, mygo.Separator())
+		}
+		if hasFiles {
+			if hasFolders {
+				recentItems = append(recentItems, &mygo.MenuItem{Label: locales.MenuRecentFiles(), Disabled: true})
+			}
+			limit := min(len(w.recentFiles), recentMenuMax)
+			for _, entry := range w.recentFiles[:limit] {
+				e := entry
+				recentItems = append(recentItems, &mygo.MenuItem{
+					Label:    projectBaseName(e.Path),
+					Subtitle: formatDisplayPath(e.Path, w.opts.HomeDir),
+					Disabled: e.Missing,
+					Click:    w.menuClick(func() { w.openRecentFile(e, false) }),
+				})
+			}
 		}
 	}
 	return append(recentItems,
 		mygo.Separator(),
 		&mygo.MenuItem{
 			Label:    locales.ActionClearRecent(),
-			Disabled: len(w.recentFolders) == 0,
-			Click:    w.menuClick(w.clearRecent),
+			Disabled: !hasFolders && !hasFiles,
+			Click:    w.menuClick(w.clearAllRecent),
 		},
 	)
 }
@@ -268,7 +297,13 @@ func (w *Workbench) syncRecentDocuments(entries []session.RecentEntry, force boo
 	if w.goos != "darwin" || w.host == nil || !mygo.App.IsReady() {
 		return
 	}
-	desired := dockRecentPaths(entries)
+	w.syncRecentDocumentPaths(dockRecentPaths(entries), force)
+}
+
+func (w *Workbench) syncRecentDocumentPaths(desired []string, force bool) {
+	if w.goos != "darwin" || w.host == nil || !mygo.App.IsReady() {
+		return
+	}
 	add, rebuild := recentDocsPlan(mygo.App.RecentDocuments(), desired, force)
 	if add != "" {
 		if err := mygo.App.AddRecentDocument(add); err != nil {
@@ -331,6 +366,11 @@ func (w *Workbench) nativeFileMenuItems() []*mygo.MenuItem {
 			Accelerator: w.nativeMenuAccel(actionProjectOpenRecent),
 			Click:       w.menuClick(func() { w.run(actionProjectOpenRecent) }),
 		},
+		{
+			Label:       actionName(actionFileOpenRecent),
+			Accelerator: w.nativeMenuAccel(actionFileOpenRecent),
+			Click:       w.menuClick(func() { w.run(actionFileOpenRecent) }),
+		},
 		mygo.Separator(),
 		{
 			Label:       locales.ActionFileSave(),
@@ -346,6 +386,12 @@ func (w *Workbench) nativeFileMenuItems() []*mygo.MenuItem {
 			Label:       locales.ActionFileSaveAll(),
 			Accelerator: w.nativeMenuAccel("file.saveAll"),
 			Click:       w.menuClick(w.saveAll),
+		},
+		{
+			Label:       actionName(actionFileReload),
+			Accelerator: w.nativeMenuAccel(actionFileReload),
+			Disabled:    !w.canReloadTab(w.activeTab()),
+			Click:       w.menuClick(w.reloadActiveFile),
 		},
 		mygo.Separator(),
 		{
@@ -747,25 +793,54 @@ func (w *Workbench) titleBarHamburgerEntries() []menuEntry {
 
 func (w *Workbench) appRecentMenuEntries() []menuEntry {
 	var recent []menuEntry
-	if len(w.recentFolders) == 0 {
+	hasFolders := len(w.recentFolders) > 0
+	hasFiles := len(w.recentFiles) > 0
+	if !hasFolders && !hasFiles {
 		recent = []menuEntry{{Label: locales.MenuNoRecent(), Disabled: true}}
 	} else {
-		for _, entry := range w.recentFolders {
-			path := entry.Path
-			recent = append(recent, menuEntry{
-				Label:    projectBaseName(path),
-				Note:     formatDisplayPath(path, w.opts.HomeDir),
-				Disabled: entry.Missing,
-				Do:       func() { w.openFolder(path) },
-			})
+		if hasFolders {
+			if hasFiles {
+				recent = append(recent, menuEntry{Header: true, Label: locales.MenuRecentFolders()})
+			}
+			limit := min(len(w.recentFolders), recentMenuMax)
+			for _, entry := range w.recentFolders[:limit] {
+				path := entry.Path
+				recent = append(recent, menuEntry{
+					Icon:     icons.Project,
+					Label:    projectBaseName(path),
+					Note:     formatDisplayPath(path, w.opts.HomeDir),
+					Disabled: entry.Missing,
+					Do:       func() { w.openFolder(path) },
+				})
+			}
+		}
+		if hasFolders && hasFiles {
+			recent = append(recent, menuEntry{Sep: true})
+		}
+		if hasFiles {
+			if hasFolders {
+				recent = append(recent, menuEntry{Header: true, Label: locales.MenuRecentFiles()})
+			}
+			limit := min(len(w.recentFiles), recentMenuMax)
+			for _, entry := range w.recentFiles[:limit] {
+				e := entry
+				name := projectBaseName(e.Path)
+				recent = append(recent, menuEntry{
+					Image:    fileicons.Lookup(name, false, false),
+					Label:    name,
+					Note:     formatDisplayPath(e.Path, w.opts.HomeDir),
+					Disabled: e.Missing,
+					Do:       func() { w.openRecentFile(e, false) },
+				})
+			}
 		}
 	}
 	return append(recent,
 		menuEntry{Sep: true},
 		menuEntry{
 			Label:    locales.ActionClearRecent(),
-			Disabled: len(w.recentFolders) == 0,
-			Do:       w.clearRecent,
+			Disabled: !hasFolders && !hasFiles,
+			Do:       w.clearAllRecent,
 		},
 	)
 }
@@ -813,6 +888,11 @@ func (w *Workbench) appFileMenuEntries(allowRecentSubmenu bool) []menuEntry {
 			Shortcut: w.shortcut(actionProjectOpenRecent).Text,
 			Do:       func() { w.run(actionProjectOpenRecent) },
 		},
+		{
+			Label:    actionName(actionFileOpenRecent),
+			Shortcut: w.shortcut(actionFileOpenRecent).Text,
+			Do:       func() { w.run(actionFileOpenRecent) },
+		},
 		{Sep: true},
 		{
 			Label:    locales.ActionFileSave(),
@@ -829,6 +909,12 @@ func (w *Workbench) appFileMenuEntries(allowRecentSubmenu bool) []menuEntry {
 			Label:    locales.ActionFileSaveAll(),
 			Shortcut: w.shortcut("file.saveAll").Text,
 			Do:       w.saveAll,
+		},
+		{
+			Label:    actionName(actionFileReload),
+			Shortcut: w.shortcut(actionFileReload).Text,
+			Disabled: !w.canReloadTab(w.activeTab()),
+			Do:       w.reloadActiveFile,
 		},
 		{Sep: true},
 		{

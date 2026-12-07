@@ -46,6 +46,7 @@ const (
 	pickTheme
 	pickLocale
 	pickProject
+	pickRecentFile
 	pickWSL
 	pickSSH
 	pickFormatter
@@ -258,6 +259,10 @@ func (w *Workbench) findFiles(pattern string) {
 	o := &w.omni
 	switch {
 	case w.ws == nil:
+		if len(w.recentFiles) > 0 {
+			w.setOmniItems(w.recentFilePickerItems(pattern))
+			return
+		}
 		w.setOmniItems([]omniItem{{title: locales.OmniNoFolder(), icon: icons.FolderOpen, disabled: true}})
 		return
 	case w.index == nil || !w.index.ready:
@@ -321,7 +326,26 @@ func (w *Workbench) fileItem(rel string, positions []int) omniItem {
 // recentItems are the files opened lately, first the latest.
 func (w *Workbench) recentItems() []omniItem {
 	if w.ws == nil {
-		return nil
+		var items []omniItem
+		for _, entry := range w.recentFiles {
+			if entry.Missing {
+				continue
+			}
+			e := entry
+			name := projectBaseName(e.Path)
+			items = append(items, omniItem{
+				title:  name,
+				detail: formatParentPath(e.Path, w.opts.HomeDir),
+				file:   name,
+				run: func(split bool) {
+					w.openRecentFile(e, split)
+				},
+			})
+			if len(items) == omniRecentLimit {
+				break
+			}
+		}
+		return items
 	}
 	var items []omniItem
 	for _, rel := range w.recent {
@@ -358,6 +382,10 @@ func (w *Workbench) omniCommands() []omniCommand {
 			disabled = !tabHasNonEmptySelection(w.activeTab())
 		case actionDiffEditSource:
 			disabled = !w.canEditDiffSource(w.activeTab())
+		case actionFileReload:
+			disabled = !w.canReloadTab(w.activeTab())
+		case actionTreeRefresh:
+			disabled = w.ws == nil
 		case actionTreeCopy:
 			disabled = !w.canCopyTree()
 		case actionTreePaste:
@@ -434,6 +462,8 @@ func (w *Workbench) pickerItems(query string) []omniItem {
 		return w.themePickerOmniItems(query)
 	case pickProject:
 		return w.projectPickerItems(query)
+	case pickRecentFile:
+		return w.recentFilePickerItems(query)
 	case pickWSL:
 		return w.wslPickerItems(query)
 	case pickSSH:
@@ -825,6 +855,8 @@ func (w *Workbench) omniPlaceholder() string {
 		return locales.CommandPickLocale()
 	case pickProject:
 		return locales.OmniProjectPlaceholder()
+	case pickRecentFile:
+		return locales.OmniRecentFilePlaceholder()
 	case pickSSH:
 		return locales.RemoteSSHPickPlaceholder()
 	case pickFormatter:

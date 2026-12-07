@@ -14,9 +14,12 @@ const (
 	actionImportVSCode          = "import.vscode"
 	actionWindowNew             = "window.new"
 	actionProjectOpenRecent     = "project.openRecent"
+	actionFileOpenRecent        = "file.openRecent"
+	actionFileReload            = "file.reload"
 	actionToggleColumnSelection = "editor.toggleColumnSelection"
 	actionToggleVimMode         = "editor.toggleVimMode"
 	actionDiffEditSource        = "diff.editSource"
+	actionTreeRefresh           = "tree.refresh"
 	actionTreeCopy              = "tree.copy"
 	actionTreePaste             = "tree.paste"
 	actionViewZoomIn            = "view.zoomIn"
@@ -38,6 +41,7 @@ func (w *Workbench) commands() map[string]func() {
 		"file.save":                w.saveActive,
 		actionSaveAs:               w.saveAsActive,
 		"file.saveAll":             w.saveAll,
+		actionFileReload:           w.reloadActiveFile,
 		"tab.close":                w.closeActive,
 		"file.new":                 func() { w.newUntitledTab() },
 		actionWindowNew:            w.newWindow,
@@ -50,6 +54,7 @@ func (w *Workbench) commands() map[string]func() {
 		actionRemoteSSHEditConfig:  w.remoteSSHEditConfig,
 		actionRemoteSSHPortForward: w.remoteSSHPortForward,
 		actionProjectOpenRecent:    func() { w.openPicker(pickProject) },
+		actionFileOpenRecent:       func() { w.openPicker(pickRecentFile) },
 		"view.files":               func() { w.showView(viewFiles) },
 		"view.search":              w.focusSearch,
 		"view.git":                 func() { w.showView(viewGit) },
@@ -183,6 +188,7 @@ func (w *Workbench) commands() map[string]func() {
 		"tree.newFile":              func() { w.startCreate(false) },
 		"tree.newFolder":            func() { w.startCreate(true) },
 		"tree.collapseAll":          w.collapseAll,
+		actionTreeRefresh:           w.refreshFileTree,
 		actionTreeCopy:              w.copySelectedTree,
 		actionTreePaste:             w.pasteTree,
 	}

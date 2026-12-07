@@ -177,9 +177,10 @@ type docTab struct {
 	structure tabStructureState
 
 	// loadGen is the generation of the load under way or last done.
-	loadGen  uint64
-	checkGen uint64
-	pathGen  uint64
+	loadGen         uint64
+	checkGen        uint64
+	pathGen         uint64
+	manualReloadGen uint64
 	// saving spans formatting and writing; recheck records a disk change
 	// notification received while saving.
 	saving, recheck, saveAgain bool
@@ -496,6 +497,7 @@ func (w *Workbench) openRemoteDocument(path string, preview bool, gi int) *docTa
 	}
 	w.bottomMax = false
 	w.noteRecent(path)
+	w.noteRecentFile(path, true)
 	if t := w.scopedTab(path, gi, externalDocument); t != nil && t.externalRemote {
 		if !preview {
 			t.preview = false
@@ -645,6 +647,7 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, access docum
 	}
 	w.bottomMax = false
 	w.noteRecent(path)
+	w.noteRecentFile(path, scope != nil && scope.IsRemote())
 	if t := w.scopedTab(path, gi, access); t != nil {
 		if !preview {
 			t.preview = false
@@ -725,6 +728,7 @@ func (w *Workbench) activate(id int, record bool) {
 	w.active = id
 	w.noteActiveEditorChanged()
 	w.syncAICommitSettingsVisibility()
+	w.checkTabOnActivate(t)
 }
 
 // goBack and goForward go to the places of the history.
@@ -841,6 +845,10 @@ func (w *Workbench) dropTabs(ids []int) {
 		}
 	}
 	w.tabs = slices.DeleteFunc(w.tabs, func(t *docTab) bool { return closing[t.id] })
+	for id := range closing {
+		delete(w.tabLastCheck, id)
+	}
+	w.syncFileWatches()
 	if closedSettings && !slices.ContainsFunc(w.tabs, func(t *docTab) bool { return t.kind == kindSettings }) {
 		w.resetProxySettings()
 	}
@@ -1299,6 +1307,18 @@ func (w *Workbench) tabContextMenuEntries(id int) []menuEntry {
 			},
 		},
 	)
+	if w.canReloadTab(t) {
+		entries = append(entries, menuEntry{
+			Icon:     icons.Refresh,
+			Label:    actionName(actionFileReload),
+			Shortcut: w.shortcut(actionFileReload).Text,
+			Do: func() {
+				if tab := w.tab(id); tab != nil {
+					w.requestReloadTab(tab)
+				}
+			},
+		})
+	}
 	if ref, ok := aiTabRef(t); ok {
 		entries = append(entries, menuEntry{Sep: true}, w.aiRefsMenuEntry([]agents.Ref{ref}))
 	}

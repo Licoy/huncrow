@@ -170,6 +170,7 @@ func (w *Workbench) sessionState() session.State {
 		PanelView:             panelViewName(w.section),
 		View:                  viewName(w.view),
 		Expanded:              expanded,
+		RecentFiles:           slices.Clone(w.recent),
 		SearchQuery:           w.search.query,
 		GitChangesTree:        w.git.changesTree,
 		GitChangesFlat:        w.git.changesFlat,
@@ -210,7 +211,8 @@ func sessionEqual(a, b session.State) bool {
 		a.GitCommit == b.GitCommit &&
 		a.GitUpdateSkipDialog == b.GitUpdateSkipDialog &&
 		slices.Equal(a.Tabs, b.Tabs) &&
-		slices.Equal(a.Expanded, b.Expanded)
+		slices.Equal(a.Expanded, b.Expanded) &&
+		slices.Equal(a.RecentFiles, b.RecentFiles)
 }
 
 func hasSavedSession(st session.State) bool {
@@ -295,9 +297,11 @@ func (w *Workbench) shutdown() {
 	w.stopAIAgents()
 	w.stopFormatSettings()
 	w.stopSnippets()
+	w.stopAllFileWatches(true)
 	w.stopLSP()
 	w.lsp.wordIdx.stop()
 	w.recentGen++
+	w.recentFilesGen++
 	w.recentJobs.Wait()
 	w.flushSettingsWrites()
 }
@@ -318,6 +322,12 @@ func (w *Workbench) restoreSession(st session.State) {
 	w.git.blame = st.GitBlame
 	w.git.commitOptions = st.GitCommit
 	w.git.skipUpdateDialog = st.GitUpdateSkipDialog
+	if len(st.RecentFiles) > 0 {
+		w.recent = slices.Clone(st.RecentFiles)
+		if len(w.recent) > recentLimit {
+			w.recent = w.recent[:recentLimit]
+		}
+	}
 	if !hasSavedSession(st) {
 		w.view = viewFiles
 		w.leftOpen = true
@@ -451,7 +461,7 @@ func (w *Workbench) noteWorkspaceOpened(root string) {
 			if gen == w.recentGen {
 				w.setRecentFolders(entries)
 				if !remoteuri.IsSSH(root) {
-					w.syncRecentDocuments(entries, false)
+					w.syncDockRecentDocuments(false)
 				}
 			}
 		})
@@ -468,9 +478,11 @@ func (w *Workbench) loadRecent(autoOpen bool) {
 		return
 	}
 	w.recentGen++
-	gen := w.recentGen
+	w.recentFilesGen++
+	gen, fileGen := w.recentGen, w.recentFilesGen
 	w.recentJobs.Go(func() {
 		entries := session.Recent(dir)
+		fileEntries := session.RecentFiles(dir)
 		closed := autoOpen && session.FolderClosed(dir)
 		var reopen []string
 		if autoOpen {
@@ -480,10 +492,16 @@ func (w *Workbench) loadRecent(autoOpen bool) {
 			if gen != w.recentGen {
 				return
 			}
+			if fileGen == w.recentFilesGen {
+				w.recentFiles = fileEntries
+			}
 			w.setRecentFolders(entries)
-			w.syncRecentDocuments(entries, slices.ContainsFunc(entries, func(e session.RecentEntry) bool {
+			hasMissing := slices.ContainsFunc(entries, func(e session.RecentEntry) bool {
 				return e.Missing
-			}))
+			}) || slices.ContainsFunc(w.recentFiles, func(e session.RecentFileEntry) bool {
+				return e.Missing
+			})
+			w.syncDockRecentDocuments(hasMissing)
 			if !autoOpen || w.ws != nil || w.folderLoad != 0 || w.opening {
 				return
 			}
@@ -515,7 +533,7 @@ func (w *Workbench) removeRecent(path string) {
 				return
 			}
 			w.setRecentFolders(entries)
-			w.syncRecentDocuments(entries, false)
+			w.syncDockRecentDocuments(false)
 		})
 	})
 }
@@ -535,7 +553,7 @@ func (w *Workbench) clearRecent() {
 				return
 			}
 			w.setRecentFolders(nil)
-			w.syncRecentDocuments(nil, false)
+			w.syncDockRecentDocuments(false)
 		})
 	})
 }
@@ -627,20 +645,43 @@ func (w *Workbench) toggleProjects() {
 	}
 }
 
-// recentProjects renders the recent folders list on the Welcome page.
+// recentProjects renders the recent projects and recent files list on the
+// Welcome page with a compact segmented switcher.
 func (w *Workbench) recentProjects(c *ui.Context, p *theme.Palette) {
 	ui.Column(c).Width(theme.WelcomeWidth).Gap(theme.Space6).Margin(theme.Space20, 0, 0, 0).AlignItems(ui.Stretch).
 		Children(func() {
-			ui.Row(c).Gap(theme.Space6).Children(func() {
+			ui.Row(c).Gap(theme.Space8).Children(func() {
 				ui.Icon(c, icons.Recent).FontSize(theme.IconSmall).TextColor(p.Text3)
-				ui.Text(c, locales.WelcomeRecent()).FontSize(theme.FontSmall).FontWeight(theme.WeightSemibold).
+				ui.Text(c, locales.WelcomeRecentHeading()).FontSize(theme.FontSmall).FontWeight(theme.WeightSemibold).
 					TextColor(p.Text2)
+				Pills(c.Key("welcome-recent-tabs"), locales.WelcomeRecentHeading(), &w.welcomeRecentTab, []Pill{
+					{Text: locales.WelcomeRecentProjects()},
+					{Text: locales.WelcomeRecentFiles()},
+				})
 				ui.Spacer(c)
-				if len(w.recentFolders) > 0 {
+				if w.welcomeRecentTab == 1 {
+					if len(w.recentFiles) > 0 {
+						IconButton{Icon: icons.Delete, Label: locales.ActionClearRecent()}.
+							Build(c.Key("welcome-clear-recent-files")).OnClick(w.clearRecentFiles)
+					}
+				} else if len(w.recentFolders) > 0 {
 					IconButton{Icon: icons.Delete, Label: locales.ActionClearRecent()}.
 						Build(c.Key("welcome-clear-recent")).OnClick(w.clearRecent)
 				}
 			})
+			if w.welcomeRecentTab == 1 {
+				if len(w.recentFiles) == 0 {
+					ui.Text(c, locales.WelcomeRecentFilesEmpty()).FontSize(theme.FontSmall).TextColor(p.Text3)
+					return
+				}
+				limit := min(len(w.recentFiles), theme.RecentListMax)
+				ui.Column(c).Gap(theme.Space2).AlignItems(ui.Stretch).Children(func() {
+					for i := range limit {
+						w.recentFileRow(c.Key("welcome-recent-file-"+strconv.Itoa(i)), p, w.recentFiles[i])
+					}
+				})
+				return
+			}
 			if len(w.recentFolders) == 0 {
 				ui.Text(c, locales.WelcomeRecentEmpty()).FontSize(theme.FontSmall).TextColor(p.Text3)
 				return

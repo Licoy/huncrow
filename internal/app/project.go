@@ -223,7 +223,9 @@ func loadFolder(dir, currentID, stateDir string, fallback document.Encoding, o w
 // openReadme shows the README of a folder just opened without tabs, in a
 // preview tab, rendered when it is Markdown.
 func (w *Workbench) openReadme(path string) {
+	w.suppressRecentFileRecord = true
 	t := w.openFile(path, true)
+	w.suppressRecentFileRecord = false
 	if t != nil && mdpkg.IsMarkdownPath(path) {
 		t.mdMode = mdModePreview
 	}
@@ -472,7 +474,7 @@ func (w *Workbench) applyChanges(changes []workspace.Change) {
 		}
 	}
 	dirs := map[string]bool{}
-	files := map[string]bool{}
+	changedTabs := map[*docTab]bool{}
 	for _, ch := range changes {
 		switch ch.Op {
 		case workspace.Degraded:
@@ -492,7 +494,7 @@ func (w *Workbench) applyChanges(changes []workspace.Change) {
 			}
 			for _, t := range w.tabs {
 				if insideWithStyle(style, t.path, ch.Path) {
-					files[t.path] = true
+					changedTabs[t] = true
 				}
 			}
 			continue
@@ -506,8 +508,8 @@ func (w *Workbench) applyChanges(changes []workspace.Change) {
 				w.tree.forget(p)
 			}
 			for _, t := range w.tabs {
-				if insideWithStyle(style, t.path, p) {
-					files[t.path] = true
+				if insideWithStyle(style, t.path, p) || style.Equal(t.path, p) {
+					changedTabs[t] = true
 				}
 			}
 		}
@@ -518,8 +520,8 @@ func (w *Workbench) applyChanges(changes []workspace.Change) {
 		}
 	}
 	for _, t := range w.tabs {
-		if files[t.path] {
-			w.check(t)
+		if changedTabs[t] {
+			w.checkTabFromExternalChange(t)
 		}
 	}
 }

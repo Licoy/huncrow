@@ -168,6 +168,10 @@ var actionDefaults = [...]struct {
 	{"ai.addToChat", platformKeys{}, platformKeys{}, "", false},
 	{"ai.history", platformKeys{}, platformKeys{}, "", false},
 
+	{"file.openRecent", platformKeys{}, platformKeys{}, "", false},
+	{"file.reload", platformKeys{}, platformKeys{}, "", false},
+	{"tree.refresh", platformKeys{}, platformKeys{}, "treeFocus", false},
+
 	{"onboarding.show", platformKeys{}, platformKeys{}, "", false},
 	{"import.vscode", platformKeys{}, platformKeys{}, "", false},
 

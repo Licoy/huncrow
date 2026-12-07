@@ -41093,3 +41093,313 @@ func ToastWorkbenchZoom(percent int) string { return In(i18n.Locale()).ToastWork
 func (msgs Messages) ToastWorkbenchZoom(percent int) string {
 	return Catalog.Format(msgs.locale, "toastWorkbenchZoom", map[string]any{"percent": percent})
 }
+
+// WelcomeRecentHeading says "Recent"
+// in the language the app shows.
+//
+// Section heading above the recent projects and recent files switcher on
+// the welcome page.
+func WelcomeRecentHeading() string { return In(i18n.Locale()).WelcomeRecentHeading() }
+
+// WelcomeRecentHeading says "Recent"
+// in the language of msgs.
+//
+// Section heading above the recent projects and recent files switcher on
+// the welcome page.
+func (msgs Messages) WelcomeRecentHeading() string {
+	return Catalog.Format(msgs.locale, "welcomeRecentHeading", nil)
+}
+
+// WelcomeRecentProjects says "Projects"
+// in the language the app shows.
+//
+// Segmented tab label for recently opened projects on the welcome page.
+func WelcomeRecentProjects() string { return In(i18n.Locale()).WelcomeRecentProjects() }
+
+// WelcomeRecentProjects says "Projects"
+// in the language of msgs.
+//
+// Segmented tab label for recently opened projects on the welcome page.
+func (msgs Messages) WelcomeRecentProjects() string {
+	return Catalog.Format(msgs.locale, "welcomeRecentProjects", nil)
+}
+
+// WelcomeRecentFiles says "Files"
+// in the language the app shows.
+//
+// Segmented tab label for recently opened files on the welcome page.
+func WelcomeRecentFiles() string { return In(i18n.Locale()).WelcomeRecentFiles() }
+
+// WelcomeRecentFiles says "Files"
+// in the language of msgs.
+//
+// Segmented tab label for recently opened files on the welcome page.
+func (msgs Messages) WelcomeRecentFiles() string {
+	return Catalog.Format(msgs.locale, "welcomeRecentFiles", nil)
+}
+
+// WelcomeRecentFilesEmpty says "Files you open will show up here."
+// in the language the app shows.
+//
+// Empty state hint when no files have been opened yet.
+func WelcomeRecentFilesEmpty() string { return In(i18n.Locale()).WelcomeRecentFilesEmpty() }
+
+// WelcomeRecentFilesEmpty says "Files you open will show up here."
+// in the language of msgs.
+//
+// Empty state hint when no files have been opened yet.
+func (msgs Messages) WelcomeRecentFilesEmpty() string {
+	return Catalog.Format(msgs.locale, "welcomeRecentFilesEmpty", nil)
+}
+
+// RecentFileMissingToast says "This file no longer exists."
+// in the language the app shows.
+//
+// Toast shown when trying to open a missing entry from the recent files
+// list.
+func RecentFileMissingToast() string { return In(i18n.Locale()).RecentFileMissingToast() }
+
+// RecentFileMissingToast says "This file no longer exists."
+// in the language of msgs.
+//
+// Toast shown when trying to open a missing entry from the recent files
+// list.
+func (msgs Messages) RecentFileMissingToast() string {
+	return Catalog.Format(msgs.locale, "recentFileMissingToast", nil)
+}
+
+// ActionFileOpenRecent says "Open Recent File…"
+// in the language the app shows.
+//
+// Command palette and action name opening the recent files picker.
+func ActionFileOpenRecent() string { return In(i18n.Locale()).ActionFileOpenRecent() }
+
+// ActionFileOpenRecent says "Open Recent File…"
+// in the language of msgs.
+//
+// Command palette and action name opening the recent files picker.
+func (msgs Messages) ActionFileOpenRecent() string {
+	return Catalog.Format(msgs.locale, "actionFileOpenRecent", nil)
+}
+
+// OmniRecentFilePlaceholder says "Type a recent file name"
+// in the language the app shows.
+//
+// Placeholder text for the recent files picker in the omnibar.
+func OmniRecentFilePlaceholder() string { return In(i18n.Locale()).OmniRecentFilePlaceholder() }
+
+// OmniRecentFilePlaceholder says "Type a recent file name"
+// in the language of msgs.
+//
+// Placeholder text for the recent files picker in the omnibar.
+func (msgs Messages) OmniRecentFilePlaceholder() string {
+	return Catalog.Format(msgs.locale, "omniRecentFilePlaceholder", nil)
+}
+
+// OmniNoRecentFiles says "No recent files"
+// in the language the app shows.
+//
+// Hint shown in the recent files picker when the recent files list is
+// empty.
+func OmniNoRecentFiles() string { return In(i18n.Locale()).OmniNoRecentFiles() }
+
+// OmniNoRecentFiles says "No recent files"
+// in the language of msgs.
+//
+// Hint shown in the recent files picker when the recent files list is
+// empty.
+func (msgs Messages) OmniNoRecentFiles() string {
+	return Catalog.Format(msgs.locale, "omniNoRecentFiles", nil)
+}
+
+// OmniNoMatchingFiles says "No matching recent files"
+// in the language the app shows.
+//
+// Hint shown in the recent files picker when no recent files match the
+// query.
+func OmniNoMatchingFiles() string { return In(i18n.Locale()).OmniNoMatchingFiles() }
+
+// OmniNoMatchingFiles says "No matching recent files"
+// in the language of msgs.
+//
+// Hint shown in the recent files picker when no recent files match the
+// query.
+func (msgs Messages) OmniNoMatchingFiles() string {
+	return Catalog.Format(msgs.locale, "omniNoMatchingFiles", nil)
+}
+
+// MenuRecentFolders says "Folders"
+// in the language the app shows.
+//
+// Section header for recent folders inside the Open Recent submenu.
+func MenuRecentFolders() string { return In(i18n.Locale()).MenuRecentFolders() }
+
+// MenuRecentFolders says "Folders"
+// in the language of msgs.
+//
+// Section header for recent folders inside the Open Recent submenu.
+func (msgs Messages) MenuRecentFolders() string {
+	return Catalog.Format(msgs.locale, "menuRecentFolders", nil)
+}
+
+// MenuRecentFiles says "Files"
+// in the language the app shows.
+//
+// Section header for recent files inside the Open Recent submenu.
+func MenuRecentFiles() string { return In(i18n.Locale()).MenuRecentFiles() }
+
+// MenuRecentFiles says "Files"
+// in the language of msgs.
+//
+// Section header for recent files inside the Open Recent submenu.
+func (msgs Messages) MenuRecentFiles() string {
+	return Catalog.Format(msgs.locale, "menuRecentFiles", nil)
+}
+
+// ActionOpenToSide says "Open to the Side"
+// in the language the app shows.
+//
+// Context menu item opening a recent file in the other editor group.
+func ActionOpenToSide() string { return In(i18n.Locale()).ActionOpenToSide() }
+
+// ActionOpenToSide says "Open to the Side"
+// in the language of msgs.
+//
+// Context menu item opening a recent file in the other editor group.
+func (msgs Messages) ActionOpenToSide() string {
+	return Catalog.Format(msgs.locale, "actionOpenToSide", nil)
+}
+
+// ActionOpenFile says "Open File"
+// in the language the app shows.
+//
+// Context menu item opening a recent file in the active editor group.
+func ActionOpenFile() string { return In(i18n.Locale()).ActionOpenFile() }
+
+// ActionOpenFile says "Open File"
+// in the language of msgs.
+//
+// Context menu item opening a recent file in the active editor group.
+func (msgs Messages) ActionOpenFile() string {
+	return Catalog.Format(msgs.locale, "actionOpenFile", nil)
+}
+
+// ActionFileReload says "Reload File from Disk"
+// in the language the app shows.
+//
+// Command, menu, and shortcut action reloading the active file from disk.
+func ActionFileReload() string { return In(i18n.Locale()).ActionFileReload() }
+
+// ActionFileReload says "Reload File from Disk"
+// in the language of msgs.
+//
+// Command, menu, and shortcut action reloading the active file from disk.
+func (msgs Messages) ActionFileReload() string {
+	return Catalog.Format(msgs.locale, "actionFileReload", nil)
+}
+
+// ActionReloadFile says "Reload File"
+// in the language the app shows.
+//
+// Tooltip and accessible label for the path bar button that reloads the
+// current file from disk.
+func ActionReloadFile() string { return In(i18n.Locale()).ActionReloadFile() }
+
+// ActionReloadFile says "Reload File"
+// in the language of msgs.
+//
+// Tooltip and accessible label for the path bar button that reloads the
+// current file from disk.
+func (msgs Messages) ActionReloadFile() string {
+	return Catalog.Format(msgs.locale, "actionReloadFile", nil)
+}
+
+// ActionTreeRefresh says "Refresh Files"
+// in the language the app shows.
+//
+// Toolbar button, command, and shortcut action refreshing the workspace
+// file tree.
+func ActionTreeRefresh() string { return In(i18n.Locale()).ActionTreeRefresh() }
+
+// ActionTreeRefresh says "Refresh Files"
+// in the language of msgs.
+//
+// Toolbar button, command, and shortcut action refreshing the workspace
+// file tree.
+func (msgs Messages) ActionTreeRefresh() string {
+	return Catalog.Format(msgs.locale, "actionTreeRefresh", nil)
+}
+
+// ConfirmReloadTitle says "Reload {name} from disk?"
+// in the language the app shows.
+//
+// Confirmation dialog title before reloading a modified file from disk.
+func ConfirmReloadTitle(name string) string { return In(i18n.Locale()).ConfirmReloadTitle(name) }
+
+// ConfirmReloadTitle says "Reload {name} from disk?"
+// in the language of msgs.
+//
+// Confirmation dialog title before reloading a modified file from disk.
+func (msgs Messages) ConfirmReloadTitle(name string) string {
+	return Catalog.Format(msgs.locale, "confirmReloadTitle", map[string]any{"name": name})
+}
+
+// ConfirmReloadBody says "Your unsaved changes will be lost."
+// in the language the app shows.
+//
+// Confirmation dialog body warning that unsaved edits will be discarded
+// when reloading from disk.
+func ConfirmReloadBody() string { return In(i18n.Locale()).ConfirmReloadBody() }
+
+// ConfirmReloadBody says "Your unsaved changes will be lost."
+// in the language of msgs.
+//
+// Confirmation dialog body warning that unsaved edits will be discarded
+// when reloading from disk.
+func (msgs Messages) ConfirmReloadBody() string {
+	return Catalog.Format(msgs.locale, "confirmReloadBody", nil)
+}
+
+// ActionReload says "Reload"
+// in the language the app shows.
+//
+// Confirm button label in the reload-from-disk confirmation dialog.
+func ActionReload() string { return In(i18n.Locale()).ActionReload() }
+
+// ActionReload says "Reload"
+// in the language of msgs.
+//
+// Confirm button label in the reload-from-disk confirmation dialog.
+func (msgs Messages) ActionReload() string {
+	return Catalog.Format(msgs.locale, "actionReload", nil)
+}
+
+// ToastFileReloaded says "Reloaded {name} from disk"
+// in the language the app shows.
+//
+// Toast shown after manually reloading a file from disk.
+func ToastFileReloaded(name string) string { return In(i18n.Locale()).ToastFileReloaded(name) }
+
+// ToastFileReloaded says "Reloaded {name} from disk"
+// in the language of msgs.
+//
+// Toast shown after manually reloading a file from disk.
+func (msgs Messages) ToastFileReloaded(name string) string {
+	return Catalog.Format(msgs.locale, "toastFileReloaded", map[string]any{"name": name})
+}
+
+// ToastFileUpToDate says "{name} is already up to date"
+// in the language the app shows.
+//
+// Toast shown when manually reloading a file whose contents already match
+// disk.
+func ToastFileUpToDate(name string) string { return In(i18n.Locale()).ToastFileUpToDate(name) }
+
+// ToastFileUpToDate says "{name} is already up to date"
+// in the language of msgs.
+//
+// Toast shown when manually reloading a file whose contents already match
+// disk.
+func (msgs Messages) ToastFileUpToDate(name string) string {
+	return Catalog.Format(msgs.locale, "toastFileUpToDate", map[string]any{"name": name})
+}
