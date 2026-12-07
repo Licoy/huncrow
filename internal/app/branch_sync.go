@@ -171,10 +171,65 @@ func computeBranchSyncSummary(syncEnabled bool, syncRepos []*repoState) branchSy
 	}
 }
 
+type branchDivergedRow struct {
+	repo   *repoState
+	name   string
+	branch string
+}
+
+// branchDivergedRows returns participating repositories with known branch state
+// grouped by branch/detached HEAD, placing smaller (outlier) branch groups
+// first while preserving discovery order for ties and within each group.
+func branchDivergedRows(syncRepos []*repoState) ([]branchDivergedRow, int) {
+	type group struct {
+		key   string
+		repos []branchDivergedRow
+	}
+	byKey := make(map[string]int, len(syncRepos))
+	var groups []group
+	for _, rs := range syncRepos {
+		if rs == nil || rs.closed {
+			continue
+		}
+		if !rs.loaded && rs.status.Branch == "" && rs.status.Head == "" {
+			continue
+		}
+		var key string
+		if rs.status.Detached {
+			key = "d:" + rs.status.Head
+		} else {
+			key = "b:" + rs.status.Branch
+		}
+		row := branchDivergedRow{
+			repo:   rs,
+			name:   rs.displayName(),
+			branch: branchDisplayLabel(rs.status),
+		}
+		if idx, ok := byKey[key]; ok {
+			groups[idx].repos = append(groups[idx].repos, row)
+		} else {
+			byKey[key] = len(groups)
+			groups = append(groups, group{key: key, repos: []branchDivergedRow{row}})
+		}
+	}
+	slices.SortStableFunc(groups, func(a, b group) int {
+		return len(a.repos) - len(b.repos)
+	})
+	rows := make([]branchDivergedRow, 0, len(syncRepos))
+	for _, g := range groups {
+		rows = append(rows, g.repos...)
+	}
+	return rows, len(groups)
+}
+
 // recomputeBranchSync updates w.git.branchSync on the main thread from current
 // repository statuses.
 func (w *Workbench) recomputeBranchSync() {
 	w.git.branchSync = computeBranchSyncSummary(w.set.GitSyncBranchOperations, w.git.syncBranchRepos())
+	if !w.git.branchSync.diverged {
+		w.branches.divergedExpanded = false
+		w.branches.divergedScroll.Y = 0
+	}
 }
 
 func joinGitNames(names []string) string {

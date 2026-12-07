@@ -8,9 +8,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
 
 	"github.com/Licoy/huncrow/internal/gitmulti"
 	"github.com/Licoy/huncrow/internal/gitx"
+	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -686,4 +690,139 @@ func TestGitBranchSyncSubmoduleBannerAndDrift(t *testing.T) {
 			t.Fatalf("scheduled = %+v; want [libs/b]", scheduled)
 		}
 	})
+}
+
+func TestBranchDivergedRows(t *testing.T) {
+	ws := filepath.FromSlash("/ws")
+	makeRepo := func(name string, loaded bool, closed bool, st gitx.Status) *repoState {
+		return &repoState{
+			target: gitx.DiscoveredRepo{
+				Kind:        gitx.RepoNested,
+				Root:        filepath.Join(ws, name),
+				Rel:         name,
+				Initialized: true,
+			},
+			real:   filepath.Join(ws, name),
+			loaded: loaded,
+			closed: closed,
+			status: st,
+		}
+	}
+
+	r1 := makeRepo("svc-a", true, false, gitx.Status{Branch: "main", Head: "1111111"})
+	r2 := makeRepo("svc-b", true, false, gitx.Status{Branch: "main", Head: "2222222"})
+	r3 := makeRepo("svc-c", true, false, gitx.Status{Branch: "hotfix", Head: "3333333"})
+	r4 := makeRepo("svc-d", true, false, gitx.Status{Detached: true, Head: "abcdef123456"})
+	r5 := makeRepo("svc-e", true, false, gitx.Status{Detached: true, Head: "abcdef999999"})
+	rClosed := makeRepo("svc-closed", true, true, gitx.Status{Branch: "other", Head: "4444444"})
+	rUnloaded := makeRepo("svc-unloaded", false, false, gitx.Status{})
+
+	rows, groups := branchDivergedRows([]*repoState{nil, r1, rClosed, r2, r3, rUnloaded, r4, r5})
+	if groups != 4 {
+		t.Fatalf("groups = %d; want 4 (main, hotfix, two detached heads)", groups)
+	}
+	wantNames := []string{"svc-c", "svc-d", "svc-e", "svc-a", "svc-b"}
+	wantBranches := []string{"hotfix", "abcdef1", "abcdef9", "main", "main"}
+	var gotNames, gotBranches []string
+	for _, row := range rows {
+		gotNames = append(gotNames, row.name)
+		gotBranches = append(gotBranches, row.branch)
+	}
+	if !slices.Equal(gotNames, wantNames) {
+		t.Fatalf("row names = %v; want %v (outliers first, preserving discovery order)", gotNames, wantNames)
+	}
+	if !slices.Equal(gotBranches, wantBranches) {
+		t.Fatalf("row branches = %v; want %v", gotBranches, wantBranches)
+	}
+}
+
+func TestGitBranchDivergedToggleAndNavigation(t *testing.T) {
+	ws := filepath.FromSlash("/ws")
+	tA := gitx.DiscoveredRepo{Kind: gitx.RepoNested, Root: filepath.Join(ws, "app"), Rel: "app", Initialized: true}
+	tB := gitx.DiscoveredRepo{Kind: gitx.RepoNested, Root: filepath.Join(ws, "api"), Rel: "api", Initialized: true}
+	tC := gitx.DiscoveredRepo{Kind: gitx.RepoNested, Root: filepath.Join(ws, "web"), Rel: "web", Initialized: true}
+
+	w := newTestWorkbench(t, "")
+	w.set.GitSyncBranchOperations = true
+	rsA := attachTestRepoState(w, tA, nil)
+	rsB := attachTestRepoState(w, tB, nil)
+	rsC := attachTestRepoState(w, tC, nil)
+	rsA.loaded, rsA.status = true, gitx.Status{Branch: "main", Head: "1111111"}
+	rsB.loaded, rsB.status = true, gitx.Status{Branch: "main", Head: "2222222"}
+	rsC.loaded, rsC.status = true, gitx.Status{Branch: "feature-z", Head: "3333333"}
+	w.git.discovery = gitx.Discovery{Repos: []gitx.DiscoveredRepo{tA, tB, tC}}
+	w.activateRepoState(rsA)
+	w.recomputeBranchSync()
+	w.toggleBranchesFor(rsA)
+
+	tt := ui.NewTester(func(c *ui.Context) {
+		anchor := ui.ButtonBase(c.Key("anchor")).Size(120, 28)
+		w.branchPanel(c, theme.Of(c), anchor)
+	}, 900, 700)
+
+	// Empty common branch list with no search text explains that no common branches exist.
+	if !tt.HasText(locales.GitBranchNoCommon()) {
+		t.Fatalf("empty common branch state missing %q; texts=%q", locales.GitBranchNoCommon(), tt.Texts())
+	}
+
+	// Visible inline warning label appears without needing hover.
+	if !tt.HasText(locales.GitBranchDivergedShort()) {
+		t.Fatalf("diverged badge missing short label %q; texts=%q", locales.GitBranchDivergedShort(), tt.Texts())
+	}
+
+	// Hovering the diverged badge shows pointer cursor and full divergence tooltip.
+	badgeRect, ok := tt.Find(locales.GitBranchDivergedLabel())
+	if !ok {
+		t.Fatalf("diverged badge %q not found", locales.GitBranchDivergedLabel())
+	}
+	tt.Move(badgeRect.X+badgeRect.W/2, badgeRect.Y+badgeRect.H/2)
+	if tt.Cursor() != ui.CursorPointer {
+		t.Fatalf("cursor on diverged badge = %v; want CursorPointer", tt.Cursor())
+	}
+	tt.Advance(time.Second)
+	wantTip := locales.GitBranchDivergedTooltip(w.git.branchSync.tooltip)
+	if !tt.HasText(wantTip) {
+		t.Fatalf("hovering diverged badge did not show tooltip %q; texts=%q", wantTip, tt.Texts())
+	}
+
+	// Clicking the badge expands the diverged repository breakdown with summary.
+	if err := tt.Click(locales.GitBranchDivergedLabel()); err != nil {
+		t.Fatalf("click diverged badge: %v", err)
+	}
+	if !w.branches.divergedExpanded {
+		t.Fatal("clicking diverged badge did not expand diverged list")
+	}
+	wantSummary := locales.GitBranchDivergedSummary(3, 2)
+	if !tt.HasText(wantSummary) {
+		t.Fatalf("expanded diverged list missing summary %q; texts=%q", wantSummary, tt.Texts())
+	}
+
+	// Clicking a repository row in the expanded breakdown opens that repo's branch view and collapses the breakdown.
+	if err := tt.Click(locales.GitBranchDivergedItem("web", "feature-z")); err != nil {
+		t.Fatalf("click diverged repo row: %v", err)
+	}
+	if w.branches.view != branchViewRepo || w.branchRepo() != rsC {
+		t.Fatalf("after clicking diverged repo: view=%v repo=%v; want branchViewRepo, rsC", w.branches.view, w.branchRepo())
+	}
+	if w.branches.divergedExpanded {
+		t.Fatal("entering repo view did not collapse diverged list")
+	}
+
+	// Returning to All Repositories and searching shows BranchNone when query matches nothing.
+	w.leaveBranchRepo()
+	w.branches.text = "nonexistent"
+	tt.Frame()
+	if !tt.HasText(locales.BranchNone()) {
+		t.Fatalf("filtered empty state missing %q; texts=%q", locales.BranchNone(), tt.Texts())
+	}
+
+	// Expanding again and resolving divergence collapses automatically via recomputeBranchSync.
+	w.branches.text = ""
+	w.branches.divergedExpanded = true
+	tt.Frame()
+	rsC.status.Branch = "main"
+	w.recomputeBranchSync()
+	if w.git.branchSync.diverged || w.branches.divergedExpanded {
+		t.Fatalf("resolving divergence left diverged=%v expanded=%v", w.git.branchSync.diverged, w.branches.divergedExpanded)
+	}
 }

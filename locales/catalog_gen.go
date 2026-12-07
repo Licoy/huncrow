@@ -30084,6 +30084,58 @@ func (msgs Messages) GitBranchDivergedLabel() string {
 	return Catalog.Format(msgs.locale, "gitBranchDivergedLabel", nil)
 }
 
+// GitBranchDivergedShort says "Branches differ"
+// in the language the app shows.
+//
+// Compact warning label beside All Repositories in the branch picker when
+// synchronized repositories are on different branches.
+func GitBranchDivergedShort() string { return In(i18n.Locale()).GitBranchDivergedShort() }
+
+// GitBranchDivergedShort says "Branches differ"
+// in the language of msgs.
+//
+// Compact warning label beside All Repositories in the branch picker when
+// synchronized repositories are on different branches.
+func (msgs Messages) GitBranchDivergedShort() string {
+	return Catalog.Format(msgs.locale, "gitBranchDivergedShort", nil)
+}
+
+// GitBranchDivergedSummary says "{repos} repositories on {branches} different branches"
+// in the language the app shows.
+//
+// Summary heading above the expanded list of repositories with differing
+// current branches in the branch picker.
+func GitBranchDivergedSummary(repos int, branches int) string {
+	return In(i18n.Locale()).GitBranchDivergedSummary(repos, branches)
+}
+
+// GitBranchDivergedSummary says "{repos} repositories on {branches} different branches"
+// in the language of msgs.
+//
+// Summary heading above the expanded list of repositories with differing
+// current branches in the branch picker.
+func (msgs Messages) GitBranchDivergedSummary(repos int, branches int) string {
+	return Catalog.Format(msgs.locale, "gitBranchDivergedSummary", map[string]any{"repos": repos, "branches": branches})
+}
+
+// GitBranchNoCommon says "No common branches across repositories"
+// in the language the app shows.
+//
+// Empty state shown in the All Repositories branch view when participating
+// repositories share no common checkoutable branch and no search query is
+// entered.
+func GitBranchNoCommon() string { return In(i18n.Locale()).GitBranchNoCommon() }
+
+// GitBranchNoCommon says "No common branches across repositories"
+// in the language of msgs.
+//
+// Empty state shown in the All Repositories branch view when participating
+// repositories share no common checkoutable branch and no search query is
+// entered.
+func (msgs Messages) GitBranchNoCommon() string {
+	return Catalog.Format(msgs.locale, "gitBranchNoCommon", nil)
+}
+
 // GitBranchSyncRepoBusy says "Another Git write operation is in progress in {repos}."
 // in the language the app shows.
 //

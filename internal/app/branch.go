@@ -32,29 +32,31 @@ const (
 )
 
 type branchPicker struct {
-	open, loading   bool
-	view            branchPickerView
-	repo            *repoState
-	repoGen         uint64
-	originRepo      *repoState
-	originRepoGen   uint64
-	text, built     string
-	input           ui.Handle
-	sel, subSel     int
-	list            ui.ListState
-	repoScroll      ui.ScrollState
-	branches        []gitx.Branch
-	tags            []gitx.Tag
-	remotes         []gitx.Remote
-	hostingDefaults map[string]string
-	recent          []string
-	common          gitmulti.CommonBranches
-	commonRepos     []gitmulti.RepoBranches
-	collapsed       map[string]bool
-	sub             branchItem
-	err             string
-	gen             uint64
-	lastBatch       *branchBatchReport
+	open, loading    bool
+	view             branchPickerView
+	repo             *repoState
+	repoGen          uint64
+	originRepo       *repoState
+	originRepoGen    uint64
+	text, built      string
+	input            ui.Handle
+	sel, subSel      int
+	list             ui.ListState
+	repoScroll       ui.ScrollState
+	divergedExpanded bool
+	divergedScroll   ui.ScrollState
+	branches         []gitx.Branch
+	tags             []gitx.Tag
+	remotes          []gitx.Remote
+	hostingDefaults  map[string]string
+	recent           []string
+	common           gitmulti.CommonBranches
+	commonRepos      []gitmulti.RepoBranches
+	collapsed        map[string]bool
+	sub              branchItem
+	err              string
+	gen              uint64
+	lastBatch        *branchBatchReport
 }
 
 type branchItem struct {
@@ -136,6 +138,8 @@ func (w *Workbench) toggleBranchesFor(rs *repoState) {
 	b.sub = branchItem{}
 	b.list.ScrollTo(0, ui.Start)
 	b.repoScroll.Y = 0
+	b.divergedExpanded = false
+	b.divergedScroll.Y = 0
 	b.collapsed = map[string]bool{"tags": true}
 	w.loadBranches()
 }
@@ -149,6 +153,8 @@ func (w *Workbench) enterBranchRepo(rs *repoState) {
 	b.repo, b.repoGen = rs, rs.gen
 	b.text, b.built, b.sel, b.err = "", "", -1, ""
 	b.sub = branchItem{}
+	b.divergedExpanded = false
+	b.divergedScroll.Y = 0
 	b.branches, b.tags, b.remotes, b.recent, b.hostingDefaults = nil, nil, nil, nil, nil
 	b.list.ScrollTo(0, ui.Start)
 	if b.collapsed == nil {
@@ -161,6 +167,8 @@ func (w *Workbench) leaveBranchRepo() {
 	b := &w.branches
 	b.text, b.built, b.sel, b.err = "", "", -1, ""
 	b.sub = branchItem{}
+	b.divergedExpanded = false
+	b.divergedScroll.Y = 0
 	b.list.ScrollTo(0, ui.Start)
 	if b.originRepo != nil && w.git.repoValid(b.originRepo, b.originRepoGen) {
 		b.repo, b.repoGen = b.originRepo, b.originRepoGen
@@ -189,6 +197,8 @@ func (w *Workbench) openBranchReposView() {
 	b.view = branchViewRepos
 	b.sub = branchItem{}
 	b.repoScroll.Y = 0
+	b.divergedExpanded = false
+	b.divergedScroll.Y = 0
 }
 
 func (w *Workbench) loadBranches() {
@@ -691,18 +701,93 @@ func (w *Workbench) branchReposSection(c *ui.Context, p *theme.Palette, repos []
 }
 
 func (w *Workbench) branchAllHeader(c *ui.Context, p *theme.Palette, count int) {
-	div := w.git.branchSync
+	b, div := &w.branches, w.git.branchSync
 	ui.Row(c.Key("branch-all-header")).Padding(theme.Space6, theme.Space10, theme.Space2, theme.Space10).
 		Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, locales.GitBranchAllRepos(count)).FontSize(theme.FontCaption).
-			FontWeight(theme.WeightSemibold).TextColor(p.Text2).SingleLine()
+			FontWeight(theme.WeightSemibold).TextColor(p.Text2).SingleLine().Shrink(0)
 		if div.diverged {
-			ui.Row(c.Key("branch-all-diverged")).AlignItems(ui.Center).
-				Tooltip(locales.GitBranchDivergedTooltip(div.tooltip)).
-				Label(locales.GitBranchDivergedLabel()).Children(func() {
-				ui.Icon(c, icons.Warning).FontSize(theme.IconSmall).TextColor(p.Warning)
+			ui.Spacer(c)
+			btn := ui.ButtonBase(c.Key("branch-all-diverged")).MinHeight(theme.PillHeight).
+				Padding(theme.Space2, theme.Space6).Gap(theme.Space4).Radius(theme.RadiusS).
+				Justify(ui.Start).AlignItems(ui.Center).MinWidth(0).Shrink(1).
+				Background(p.WarnSoft).Cursor(ui.CursorPointer).
+				Label(locales.GitBranchDivergedLabel()).Expanded(b.divergedExpanded)
+			if btn.Hovered() || btn.Pressed() {
+				btn.Background(p.Hover.Over(p.WarnSoft))
+			}
+			attachTooltip(c, p, btn, locales.GitBranchDivergedTooltip(div.tooltip), TooltipAuto)
+			btn.Children(func() {
+				ui.Icon(c, icons.Warning).FontSize(theme.IconSmall).TextColor(p.Warning).Shrink(0)
+				ui.Text(c, locales.GitBranchDivergedShort()).FontSize(theme.FontCaption).
+					FontWeight(theme.WeightMedium).TextColor(p.Warning).SingleLine().MinWidth(0).Shrink(1)
+				chev := icons.ChevronRight
+				if b.divergedExpanded {
+					chev = icons.ChevronDown
+				}
+				ui.Icon(c, chev).FontSize(theme.IconSmall).TextColor(p.Warning).Shrink(0)
+			})
+			btn.OnClick(func() {
+				b.divergedExpanded = !b.divergedExpanded
+				if b.divergedExpanded {
+					b.divergedScroll.Y = 0
+				}
 			})
 		}
+	})
+	if div.diverged && b.divergedExpanded {
+		w.branchDivergedList(c, p)
+	}
+}
+
+func (w *Workbench) branchDivergedList(c *ui.Context, p *theme.Palette) {
+	b := &w.branches
+	rows, groupCount := branchDivergedRows(w.git.syncBranchRepos())
+	if len(rows) == 0 {
+		return
+	}
+	ui.Column(c.Key("branch-all-diverged-panel")).Padding(theme.Space4, theme.Space8, theme.Space4, theme.Space8).
+		AlignItems(ui.Stretch).Children(func() {
+		ui.Column(c).Radius(theme.RadiusM).Background(p.Chrome).Border(theme.Hairline, p.Line).
+			AlignItems(ui.Stretch).Children(func() {
+			ui.Row(c.Key("branch-all-diverged-summary")).Padding(theme.Space6, theme.Space8, theme.Space4, theme.Space8).
+				AlignItems(ui.Center).Children(func() {
+				ui.Text(c, locales.GitBranchDivergedSummary(len(rows), groupCount)).
+					FontSize(theme.FontCaption).TextColor(p.Text2).SingleLine().MinWidth(0).Shrink(1)
+			})
+			ui.Box(c).Height(theme.Hairline).Background(p.Line)
+			ui.Scroll(c.Key("branch-all-diverged-scroll")).TrackScroll(&b.divergedScroll).MaxHeight(theme.DialogListMax).
+				Padding(theme.Space2, theme.ScrollbarGutter, theme.Space2, theme.Space2).
+				AlignItems(ui.Stretch).Children(func() {
+				for i, item := range rows {
+					repo := item.repo
+					rowKey := nonempty(repo.key(), strconv.Itoa(i))
+					itemLabel := locales.GitBranchDivergedItem(item.name, item.branch)
+					row := ui.ButtonBase(c.Key("branch-diverged-repo-"+rowKey)).FillWidth().Height(theme.MenuRowHeight).
+						Padding(0, theme.Space6).Gap(theme.Space6).Justify(ui.Start).AlignItems(ui.Center).
+						Radius(theme.RadiusS).FontSize(theme.FontSmall).TextColor(p.Text).
+						Cursor(ui.CursorPointer).Label(itemLabel)
+					if row.Hovered() || row.Pressed() {
+						row.Background(p.Hover)
+					}
+					attachTooltip(c, p, row, itemLabel, TooltipAuto)
+					row.Children(func() {
+						ui.Icon(c, repoIcon(repo.target)).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
+						ui.Text(c, item.name).TextColor(p.Text).SingleLine().MinWidth(0).Shrink(1)
+						ui.Spacer(c)
+						if item.branch != "" {
+							ui.Text(c, item.branch).FontSize(theme.FontCaption).FontWeight(theme.WeightMedium).
+								TextColor(p.Warning).SingleLine().MaxWidth(theme.GitRefMaxWidth).Shrink(0)
+						}
+						ui.Icon(c, icons.ChevronRight).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
+					})
+					row.OnClick(func() {
+						w.enterBranchRepo(repo)
+						w.branches.input.Focus(c)
+					})
+				}
+			})
+		})
 	})
 }
 
@@ -740,6 +825,8 @@ func (w *Workbench) branchList(c *ui.Context, p *theme.Palette, items []branchIt
 			msg = locales.BranchLoading()
 		case b.view == branchViewAll && b.err != "":
 			msg = b.err
+		case b.view == branchViewAll && strings.TrimSpace(b.text) == "":
+			msg = locales.GitBranchNoCommon()
 		case b.view != branchViewAll && b.loading && ((rs != nil && rs.repo != nil) || (rs == w.git.repoState && w.git.opening)):
 			msg = locales.BranchLoading()
 		case b.err != "":
