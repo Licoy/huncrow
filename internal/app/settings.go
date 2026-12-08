@@ -67,6 +67,33 @@ func (w *Workbench) railMetrics() theme.RailMetrics {
 	return theme.RailMetricsFor(w.railSize())
 }
 
+// initialLeftOpenFor reports whether a new window or workspace without a saved
+// session starts with the left panel open under mode.
+func initialLeftOpenFor(mode string) bool {
+	return mode != settings.LeftPanelStartupClosed
+}
+
+// restoredLeftOpenFor resolves the left panel visibility when restoring a
+// saved workspace session under mode.
+func restoredLeftOpenFor(mode string, saved bool) bool {
+	switch mode {
+	case settings.LeftPanelStartupOpen:
+		return true
+	case settings.LeftPanelStartupClosed:
+		return false
+	default:
+		return saved
+	}
+}
+
+func (w *Workbench) initialLeftOpen() bool {
+	return initialLeftOpenFor(w.set.WorkbenchLeftPanelStartup)
+}
+
+func (w *Workbench) restoredLeftOpen(saved bool) bool {
+	return restoredLeftOpenFor(w.set.WorkbenchLeftPanelStartup, saved)
+}
+
 // setLocale shows the app in the language of tag, which the user wrote in
 // settings.json: a tag MyGo knows no language of changes nothing.
 func setLocale(tag string) {

@@ -55,6 +55,7 @@ var fields = [...]settingField{
 	field(colorCustomizationsKey, func(s *Settings) *map[string]string { return &s.ColorCustomizations }, nil),
 	field("workbench.tabsWrap", func(s *Settings) *bool { return &s.WorkbenchTabsWrap }, nil),
 	enumField("workbench.railIconSize", func(s *Settings) *string { return &s.WorkbenchRailIconSize }, RailIconSizeSmall, RailIconSizeMedium, RailIconSizeLarge),
+	enumField("workbench.leftPanelStartup", func(s *Settings) *string { return &s.WorkbenchLeftPanelStartup }, LeftPanelStartupRemember, LeftPanelStartupOpen, LeftPanelStartupClosed),
 	field("workbench.zoom", func(s *Settings) *int { return &s.WorkbenchZoom }, intRange(MinWorkbenchZoom, MaxWorkbenchZoom)),
 	field("workbench.fontFamily", func(s *Settings) *string { return &s.WorkbenchFontFamily }, nil),
 	enumField("workbench.keymap", func(s *Settings) *string { return &s.WorkbenchKeymap }, "vscode", "jetbrains"),

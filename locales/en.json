@@ -8514,5 +8514,15 @@
   "toastFileReloaded": "Reloaded {name} from disk",
   "@toastFileReloaded": {"description": "Toast shown after manually reloading a file from disk.", "placeholders": {"name": {"type": "String"}}},
   "toastFileUpToDate": "{name} is already up to date",
-  "@toastFileUpToDate": {"description": "Toast shown when manually reloading a file whose contents already match disk.", "placeholders": {"name": {"type": "String"}}}
+  "@toastFileUpToDate": {"description": "Toast shown when manually reloading a file whose contents already match disk.", "placeholders": {"name": {"type": "String"}}},
+  "settingWorkbenchLeftPanelStartup": "Left Panel on Startup",
+  "@settingWorkbenchLeftPanelStartup": {"description": "Name of the workbench.leftPanelStartup setting."},
+  "settingWorkbenchLeftPanelStartupHint": "Controls whether the left sidebar panel starts open or closed on launch, in new windows, or when opening folders. Remember restores each workspace's last state and opens by default for new windows.",
+  "@settingWorkbenchLeftPanelStartupHint": {"description": "Description of the workbench.leftPanelStartup setting."},
+  "settingWorkbenchLeftPanelStartupRemember": "Remember",
+  "@settingWorkbenchLeftPanelStartupRemember": {"description": "Remember option label for workbench.leftPanelStartup."},
+  "settingWorkbenchLeftPanelStartupOpen": "Open",
+  "@settingWorkbenchLeftPanelStartupOpen": {"description": "Open option label for workbench.leftPanelStartup."},
+  "settingWorkbenchLeftPanelStartupClosed": "Closed",
+  "@settingWorkbenchLeftPanelStartupClosed": {"description": "Closed option label for workbench.leftPanelStartup."}
 }

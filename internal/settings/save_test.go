@@ -107,6 +107,36 @@ func TestSaveWorkbenchRailIconSizeRoundTrip(t *testing.T) {
 	assertLoadedSettings(t, path, settings, nil)
 }
 
+func TestSaveWorkbenchLeftPanelStartupRoundTrip(t *testing.T) {
+	const source = `// Workbench settings
+{
+  "workbench.tabsWrap": true // keep tabs
+}
+`
+	path := writeSettings(t, source)
+	settings := Defaults()
+	settings.WorkbenchTabsWrap = true
+	settings.WorkbenchLeftPanelStartup = LeftPanelStartupClosed
+	saveAndCheck(t, path, settings, `// Workbench settings
+{
+  "workbench.tabsWrap": true, // keep tabs
+  "workbench.leftPanelStartup": "closed"
+}
+`)
+	assertLoadedSettings(t, path, settings, nil)
+	settings.WorkbenchLeftPanelStartup = LeftPanelStartupOpen
+	saveAndCheck(t, path, settings, `// Workbench settings
+{
+  "workbench.tabsWrap": true, // keep tabs
+  "workbench.leftPanelStartup": "open"
+}
+`)
+	assertLoadedSettings(t, path, settings, nil)
+	settings.WorkbenchLeftPanelStartup = LeftPanelStartupRemember
+	saveAndCheck(t, path, settings, source)
+	assertLoadedSettings(t, path, settings, nil)
+}
+
 func TestSaveWorkbenchZoomAndFontRoundTrip(t *testing.T) {
 	const source = `// Workbench settings
 {
@@ -380,6 +410,7 @@ func TestSaveValidatesValuesBeforeWriting(t *testing.T) {
 
 		"git.repositoryScanMaxDepth": func(s *Settings) { s.GitRepositoryScanMaxDepth = 9 },
 		"ai.panelSide":               func(s *Settings) { s.AIPanelSide = "bottom" },
+		"workbench.leftPanelStartup": func(s *Settings) { s.WorkbenchLeftPanelStartup = "hidden" },
 	}
 	for key, change := range tests {
 		t.Run(key, func(t *testing.T) {

@@ -2786,5 +2786,10 @@
   "confirmReloadBody": "未保存的更改将会丢失",
   "actionReload": "重新加载",
   "toastFileReloaded": "已从磁盘重新加载 {name}",
-  "toastFileUpToDate": "{name} 已是最新内容"
+  "toastFileUpToDate": "{name} 已是最新内容",
+  "settingWorkbenchLeftPanelStartup": "左侧面板默认状态",
+  "settingWorkbenchLeftPanelStartupHint": "控制启动、新建窗口或打开文件夹时左侧文件与侧边栏面板的默认状态，支持默认关闭或展开；选择“记住上次”时，已保存的工作区恢复上次状态，新窗口默认展开。",
+  "settingWorkbenchLeftPanelStartupRemember": "记住上次",
+  "settingWorkbenchLeftPanelStartupOpen": "展开",
+  "settingWorkbenchLeftPanelStartupClosed": "关闭"
 }

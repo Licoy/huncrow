@@ -13,6 +13,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 	want := []string{
 		`workbench.locale=""`, `workbench.theme="system"`, `workbench.colorTheme="huncrow"`,
 		`workbench.colorCustomizations={}`, `workbench.tabsWrap=false`, `workbench.railIconSize="small"`,
+		`workbench.leftPanelStartup="remember"`,
 		`workbench.zoom=100`, `workbench.fontFamily=""`, `workbench.keymap="vscode"`,
 		`editor.fontSize=13`, `editor.fontFamily=""`, `editor.tabSize=4`, `editor.insertSpaces=true`,
 		`editor.detectIndentation=true`, `editor.wordWrap=false`, `editor.vimMode=false`,
@@ -46,6 +47,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 	enums := map[string][]string{
 		"workbench.theme":              {"system", "light", "dark"},
 		"workbench.railIconSize":       {"small", "medium", "large"},
+		"workbench.leftPanelStartup":   {"remember", "open", "closed"},
 		"workbench.keymap":             {"vscode", "jetbrains"},
 		"editor.selectionMode":         {"line", "column"},
 		"editor.renderWhitespace":      {"selection", "none", "all", "trailing", "boundary"},
@@ -85,6 +87,9 @@ func TestDefaultsAndKeys(t *testing.T) {
 	}
 	if settings.WorkbenchRailIconSize != RailIconSizeSmall {
 		t.Fatalf("default workbench rail icon size = %q, want %q", settings.WorkbenchRailIconSize, RailIconSizeSmall)
+	}
+	if settings.WorkbenchLeftPanelStartup != LeftPanelStartupRemember {
+		t.Fatalf("default workbench left panel startup = %q, want %q", settings.WorkbenchLeftPanelStartup, LeftPanelStartupRemember)
 	}
 	if settings.WorkbenchZoom != DefaultWorkbenchZoom {
 		t.Fatalf("default workbench zoom = %d, want %d", settings.WorkbenchZoom, DefaultWorkbenchZoom)
@@ -239,6 +244,37 @@ func TestLoadWorkbenchRailIconSize(t *testing.T) {
 			if test.wantWarning {
 				if len(warnings) != 1 || warnings[0].Key != "workbench.railIconSize" || warnings[0].Line != 3 || warnings[0].Msg == "" {
 					t.Fatalf("Load warnings = %v, want workbench.railIconSize on line 3", warnings)
+				}
+			} else if len(warnings) != 0 {
+				t.Fatalf("Load warnings = %v, want none", warnings)
+			}
+		})
+	}
+}
+
+func TestLoadWorkbenchLeftPanelStartup(t *testing.T) {
+	tests := []struct {
+		value       string
+		want        string
+		wantWarning bool
+	}{
+		{`"remember"`, LeftPanelStartupRemember, false},
+		{`"open"`, LeftPanelStartupOpen, false},
+		{`"closed"`, LeftPanelStartupClosed, false},
+		{`"collapsed"`, LeftPanelStartupRemember, true},
+		{`false`, LeftPanelStartupRemember, true},
+		{`null`, LeftPanelStartupRemember, true},
+	}
+	for _, test := range tests {
+		t.Run(test.value, func(t *testing.T) {
+			const source = "{\n  \"workbench.leftPanelStartup\": \"closed\",\n  \"workbench.leftPanelStartup\": "
+			got, warnings, err := Load(writeSettings(t, source+test.value+"\n}\n"))
+			if err != nil || got.WorkbenchLeftPanelStartup != test.want {
+				t.Fatalf("Load WorkbenchLeftPanelStartup = %q, error = %v, want %q", got.WorkbenchLeftPanelStartup, err, test.want)
+			}
+			if test.wantWarning {
+				if len(warnings) != 1 || warnings[0].Key != "workbench.leftPanelStartup" || warnings[0].Line != 3 || warnings[0].Msg == "" {
+					t.Fatalf("Load warnings = %v, want workbench.leftPanelStartup on line 3", warnings)
 				}
 			} else if len(warnings) != 0 {
 				t.Fatalf("Load warnings = %v, want none", warnings)

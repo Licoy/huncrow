@@ -384,7 +384,6 @@ func New(o Options) *Workbench {
 	w := &Workbench{
 		goos:           runtime.GOOS,
 		opts:           o,
-		leftOpen:       true,
 		leftWidth:      theme.LeftPanelWidth,
 		structureWidth: theme.StructurePanelWidth,
 		aiWidth:        theme.AIPanelWidth,
@@ -419,6 +418,7 @@ func New(o Options) *Workbench {
 	w.mode = modeOf(w.set.Theme)
 	w.initThemes()
 	w.wrap = w.set.EditorWordWrap
+	w.leftOpen = w.initialLeftOpen()
 	w.rebuildKeymap()
 	return w
 }

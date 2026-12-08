@@ -41421,3 +41421,83 @@ func ToastFileUpToDate(name string) string { return In(i18n.Locale()).ToastFileU
 func (msgs Messages) ToastFileUpToDate(name string) string {
 	return Catalog.Format(msgs.locale, "toastFileUpToDate", map[string]any{"name": name})
 }
+
+// SettingWorkbenchLeftPanelStartup says "Left Panel on Startup"
+// in the language the app shows.
+//
+// Name of the workbench.leftPanelStartup setting.
+func SettingWorkbenchLeftPanelStartup() string {
+	return In(i18n.Locale()).SettingWorkbenchLeftPanelStartup()
+}
+
+// SettingWorkbenchLeftPanelStartup says "Left Panel on Startup"
+// in the language of msgs.
+//
+// Name of the workbench.leftPanelStartup setting.
+func (msgs Messages) SettingWorkbenchLeftPanelStartup() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchLeftPanelStartup", nil)
+}
+
+// SettingWorkbenchLeftPanelStartupHint says "Controls whether the left sidebar panel starts open or closed on launch, in new windows, or when opening folders. Rem…"
+// in the language the app shows.
+//
+// Description of the workbench.leftPanelStartup setting.
+func SettingWorkbenchLeftPanelStartupHint() string {
+	return In(i18n.Locale()).SettingWorkbenchLeftPanelStartupHint()
+}
+
+// SettingWorkbenchLeftPanelStartupHint says "Controls whether the left sidebar panel starts open or closed on launch, in new windows, or when opening folders. Rem…"
+// in the language of msgs.
+//
+// Description of the workbench.leftPanelStartup setting.
+func (msgs Messages) SettingWorkbenchLeftPanelStartupHint() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchLeftPanelStartupHint", nil)
+}
+
+// SettingWorkbenchLeftPanelStartupRemember says "Remember"
+// in the language the app shows.
+//
+// Remember option label for workbench.leftPanelStartup.
+func SettingWorkbenchLeftPanelStartupRemember() string {
+	return In(i18n.Locale()).SettingWorkbenchLeftPanelStartupRemember()
+}
+
+// SettingWorkbenchLeftPanelStartupRemember says "Remember"
+// in the language of msgs.
+//
+// Remember option label for workbench.leftPanelStartup.
+func (msgs Messages) SettingWorkbenchLeftPanelStartupRemember() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchLeftPanelStartupRemember", nil)
+}
+
+// SettingWorkbenchLeftPanelStartupOpen says "Open"
+// in the language the app shows.
+//
+// Open option label for workbench.leftPanelStartup.
+func SettingWorkbenchLeftPanelStartupOpen() string {
+	return In(i18n.Locale()).SettingWorkbenchLeftPanelStartupOpen()
+}
+
+// SettingWorkbenchLeftPanelStartupOpen says "Open"
+// in the language of msgs.
+//
+// Open option label for workbench.leftPanelStartup.
+func (msgs Messages) SettingWorkbenchLeftPanelStartupOpen() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchLeftPanelStartupOpen", nil)
+}
+
+// SettingWorkbenchLeftPanelStartupClosed says "Closed"
+// in the language the app shows.
+//
+// Closed option label for workbench.leftPanelStartup.
+func SettingWorkbenchLeftPanelStartupClosed() string {
+	return In(i18n.Locale()).SettingWorkbenchLeftPanelStartupClosed()
+}
+
+// SettingWorkbenchLeftPanelStartupClosed says "Closed"
+// in the language of msgs.
+//
+// Closed option label for workbench.leftPanelStartup.
+func (msgs Messages) SettingWorkbenchLeftPanelStartupClosed() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchLeftPanelStartupClosed", nil)
+}

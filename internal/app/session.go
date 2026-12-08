@@ -14,6 +14,7 @@ import (
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/remoteuri"
 	"github.com/Licoy/huncrow/internal/session"
+	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -330,7 +331,7 @@ func (w *Workbench) restoreSession(st session.State) {
 	}
 	if !hasSavedSession(st) {
 		w.view = viewFiles
-		w.leftOpen = true
+		w.leftOpen = w.initialLeftOpen()
 		w.leftWidth = theme.LeftPanelWidth
 		w.structureOpen = false
 		w.structureWidth = theme.StructurePanelWidth
@@ -348,7 +349,7 @@ func (w *Workbench) restoreSession(st session.State) {
 		return
 	}
 	w.view = parseLeftView(st.View)
-	w.leftOpen = st.SidebarOpen
+	w.leftOpen = w.restoredLeftOpen(st.SidebarOpen)
 	if st.SidebarW > 0 {
 		w.leftWidth = max(theme.LeftPanelMin, min(st.SidebarW, theme.LeftPanelMax))
 	}
@@ -594,6 +595,9 @@ func (w *Workbench) finishCloseFolder() {
 	w.resetTerminalsOnWorkspaceChange()
 	if w.section == sectionTerminal {
 		w.bottomOpen = false
+	}
+	if w.set.WorkbenchLeftPanelStartup == settings.LeftPanelStartupClosed {
+		w.leftOpen = false
 	}
 	w.tree.forgetAll()
 	w.nav = navHistory{}

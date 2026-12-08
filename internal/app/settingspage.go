@@ -123,6 +123,7 @@ var settingTexts = map[string][2]func() string{
 	"workbench.colorCustomizations": {themeStrSettingCustomizations, themeStrSettingCustomizationsHint},
 	"workbench.tabsWrap":            {locales.SettingWorkbenchTabsWrap, locales.SettingWorkbenchTabsWrapHint},
 	"workbench.railIconSize":        {locales.SettingWorkbenchRailIconSize, locales.SettingWorkbenchRailIconSizeHint},
+	"workbench.leftPanelStartup":    {locales.SettingWorkbenchLeftPanelStartup, locales.SettingWorkbenchLeftPanelStartupHint},
 	"workbench.zoom":                {locales.SettingWorkbenchZoom, locales.SettingWorkbenchZoomHint},
 	"workbench.fontFamily":          {locales.SettingWorkbenchFontFamily, locales.SettingWorkbenchFontFamilyHint},
 	"editor.fontSize":               {locales.SettingEditorFontSize, locales.SettingEditorFontSizeHint},
@@ -231,6 +232,12 @@ func enumLabel(key, value string) string {
 		return locales.SettingWorkbenchRailIconSizeMedium()
 	case "workbench.railIconSize=large":
 		return locales.SettingWorkbenchRailIconSizeLarge()
+	case "workbench.leftPanelStartup=" + settings.LeftPanelStartupRemember:
+		return locales.SettingWorkbenchLeftPanelStartupRemember()
+	case "workbench.leftPanelStartup=" + settings.LeftPanelStartupOpen:
+		return locales.SettingWorkbenchLeftPanelStartupOpen()
+	case "workbench.leftPanelStartup=" + settings.LeftPanelStartupClosed:
+		return locales.SettingWorkbenchLeftPanelStartupClosed()
 	case "files.eol=auto":
 		return locales.SettingValueAuto()
 	case "files.eol=lf":
@@ -1383,6 +1390,8 @@ func stringSetting(s *settings.Settings, key string) *string {
 		return &s.WorkbenchKeymap
 	case "workbench.railIconSize":
 		return &s.WorkbenchRailIconSize
+	case "workbench.leftPanelStartup":
+		return &s.WorkbenchLeftPanelStartup
 	case "workbench.fontFamily":
 		return &s.WorkbenchFontFamily
 	case "editor.fontFamily":

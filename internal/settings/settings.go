@@ -30,6 +30,13 @@ const (
 	RailIconSizeLarge  = "large"
 )
 
+// Left panel startup visibility presets.
+const (
+	LeftPanelStartupRemember = "remember"
+	LeftPanelStartupOpen     = "open"
+	LeftPanelStartupClosed   = "closed"
+)
+
 // Workbench UI zoom bounds and input step, in percent (100 is 100%).
 const (
 	MinWorkbenchZoom     = 75
@@ -189,6 +196,8 @@ type Settings struct {
 	RemoteSSHServerDownloadURL string
 	RemoteSSHDaemonIdleTimeout int // Minutes; zero exits immediately on disconnect.
 	RemoteSSHHostAuth          map[string]RemoteSSHHostAuth
+
+	WorkbenchLeftPanelStartup string
 }
 
 // Defaults returns a fresh snapshot with the application's default settings.
@@ -262,6 +271,8 @@ func Defaults() Settings {
 		RemoteSSHServerInstallMode: RemoteSSHServerInstallLocalUpload,
 		RemoteSSHDaemonIdleTimeout: DefaultRemoteSSHDaemonIdleTimeout,
 		RemoteSSHHostAuth:          map[string]RemoteSSHHostAuth{},
+
+		WorkbenchLeftPanelStartup: LeftPanelStartupRemember,
 	}
 }
 
