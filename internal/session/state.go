@@ -82,6 +82,9 @@ type State struct {
 	GitUpdateMethod     string `json:"gitUpdateMethod,omitempty"`
 	GitUpdateAutoStash  bool   `json:"gitUpdateAutoStash,omitempty"`
 	GitUpdateSkipDialog bool   `json:"gitUpdateSkipDialog,omitempty"`
+	// PythonEnv is the workspace's configured Python interpreter or virtual
+	// environment path; empty selects automatic detection.
+	PythonEnv string `json:"pythonEnv,omitempty"`
 }
 
 // GitCommit stores workspace commit options. The zero preference inherits settings.

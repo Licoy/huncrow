@@ -451,11 +451,14 @@ func (w *Workbench) loadLSPWorkspaceSettings() {
 	w.lsp.settingsGen++
 	result := lspWorkspaceSettings{lspGen: w.lsp.gen, readGen: w.lsp.settingsGen, root: w.ws.Root()}
 	ws, ctx, check, targetOS := w.ws, w.trust.ctx, w.trustGuard(), w.remoteOS()
+	configuredPython := strings.TrimSpace(w.python.configured)
+	homeDir := w.pythonEnvHomeDir()
+	baseEnv := slices.Clone(w.lspEnvironment())
 	go func() {
 		if ctx.Err() != nil {
 			return
 		}
-		result.configuration, result.err = readLSPWorkspaceConfigurationFrom(ctx, ws, result.root, targetOS)
+		result.configuration, result.err = readLSPWorkspaceConfigurationWithPython(ctx, ws, result.root, targetOS, configuredPython, homeDir, baseEnv)
 		if result.err == nil {
 			result.err = check()
 		}

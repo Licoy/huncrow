@@ -1200,6 +1200,23 @@ func (w *Workbench) tabContextMenuEntries(id int) []menuEntry {
 	rightIDs := tabCloseRightIDs(gt, id)
 	savedIDs := tabCloseSavedIDs(gt)
 	var entries []menuEntry
+	if isPythonTab(t) {
+		entries = append(entries,
+			menuEntry{
+				Icon:     icons.Play,
+				Label:    locales.ActionPythonRunFile(),
+				Shortcut: w.shortcut(actionPythonRunFile).Text,
+				Disabled: w.pythonRunDisabled(t),
+				Do: func() {
+					if tab := w.tab(id); tab != nil {
+						w.activate(id, true)
+						w.runPythonTab(tab)
+					}
+				},
+			},
+			menuEntry{Sep: true},
+		)
+	}
 	if isMarkdownTab(t) {
 		entries = append(entries,
 			menuEntry{

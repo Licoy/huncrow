@@ -224,6 +224,9 @@ var actionDefaults = [...]struct {
 	{"remote.ssh.newTerminal", platformKeys{}, platformKeys{}, "", false},
 	{"remote.ssh.editConfig", platformKeys{}, platformKeys{}, "", false},
 	{"remote.ssh.portForward", platformKeys{}, platformKeys{}, "", false},
+
+	{"python.runFile", platformKeys{}, platformKeys{}, "", false},
+	{"python.selectEnv", platformKeys{}, platformKeys{}, "", false},
 }
 
 // Presets returns the built-in shortcut layouts in display order.

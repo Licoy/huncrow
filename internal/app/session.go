@@ -182,6 +182,7 @@ func (w *Workbench) sessionState() session.State {
 		GitBlame:              w.git.blame,
 		GitCommit:             w.git.commitOptions,
 		GitUpdateSkipDialog:   w.git.skipUpdateDialog,
+		PythonEnv:             w.python.configured,
 	}
 }
 
@@ -211,6 +212,7 @@ func sessionEqual(a, b session.State) bool {
 		a.GitBlame == b.GitBlame &&
 		a.GitCommit == b.GitCommit &&
 		a.GitUpdateSkipDialog == b.GitUpdateSkipDialog &&
+		a.PythonEnv == b.PythonEnv &&
 		slices.Equal(a.Tabs, b.Tabs) &&
 		slices.Equal(a.Expanded, b.Expanded) &&
 		slices.Equal(a.RecentFiles, b.RecentFiles)
@@ -299,6 +301,7 @@ func (w *Workbench) shutdown() {
 	w.stopFormatSettings()
 	w.stopSnippets()
 	w.stopAllFileWatches(true)
+	w.stopPythonEnv()
 	w.stopLSP()
 	w.lsp.wordIdx.stop()
 	w.recentGen++
@@ -323,6 +326,10 @@ func (w *Workbench) restoreSession(st session.State) {
 	w.git.blame = st.GitBlame
 	w.git.commitOptions = st.GitCommit
 	w.git.skipUpdateDialog = st.GitUpdateSkipDialog
+	w.python.configured = strings.TrimSpace(st.PythonEnv)
+	w.python.settingsInput = w.python.configured
+	w.python.settingsInputSet = true
+	w.python.settingsErr = ""
 	if len(st.RecentFiles) > 0 {
 		w.recent = slices.Clone(st.RecentFiles)
 		if len(w.recent) > recentLimit {
@@ -592,6 +599,7 @@ func (w *Workbench) finishCloseFolder() {
 	w.wsGen++
 	w.closeDrafts()
 	w.closeWorkspace()
+	w.resetPythonEnvState()
 	w.resetTerminalsOnWorkspaceChange()
 	if w.section == sectionTerminal {
 		w.bottomOpen = false

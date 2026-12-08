@@ -27,6 +27,19 @@ func (w *Workbench) editorContextMenuEntries(t *docTab) []menuEntry {
 	}
 
 	var entries []menuEntry
+	if isPythonTab(t) {
+		tab := t
+		entries = append(entries,
+			menuEntry{
+				Icon:     icons.Play,
+				Label:    locales.ActionPythonRunFile(),
+				Shortcut: w.shortcut(actionPythonRunFile).Text,
+				Disabled: w.pythonRunDisabled(tab),
+				Do:       func() { w.runPythonTab(tab) },
+			},
+			menuEntry{Sep: true},
+		)
+	}
 	if st.OnDefinition != nil {
 		entries = append(entries, menuEntry{
 			Icon:     icons.CodeFile,

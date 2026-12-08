@@ -50,6 +50,7 @@ const (
 	pickWSL
 	pickSSH
 	pickFormatter
+	pickPythonEnv
 )
 
 // omniState is the omnibar: open over its entry, the text typed, and the
@@ -196,6 +197,11 @@ func (w *Workbench) refreshOmni() {
 	switch {
 	case o.picker == pickFormatter:
 		items := w.formatPickerItems(text)
+		w.setOmniItemsAt(items, slices.IndexFunc(items, func(it omniItem) bool { return it.on }))
+		return
+	case o.picker == pickPythonEnv:
+		o.filesMode = false
+		items := w.pythonEnvPickerItems(text)
 		w.setOmniItemsAt(items, slices.IndexFunc(items, func(it omniItem) bool { return it.on }))
 		return
 	case o.picker != pickNone:
@@ -390,6 +396,10 @@ func (w *Workbench) omniCommands() []omniCommand {
 			disabled = !w.canCopyTree()
 		case actionTreePaste:
 			disabled = !w.canPasteTree()
+		case actionPythonRunFile:
+			disabled = w.pythonRunDisabled(w.activeTab())
+		case actionPythonSelectEnv:
+			disabled = w.ws == nil
 		}
 		cmds = append(cmds, omniCommand{name: actionName(a), action: a, detail: note, disabled: disabled, run: func() { w.run(a) }})
 	}
@@ -468,6 +478,8 @@ func (w *Workbench) pickerItems(query string) []omniItem {
 		return w.wslPickerItems(query)
 	case pickSSH:
 		return w.sshHostPickerItems(query)
+	case pickPythonEnv:
+		return w.pythonEnvPickerItems(query)
 	case pickLocale:
 		for _, choice := range w.localeChoices() {
 			title := choice.label()
@@ -861,6 +873,8 @@ func (w *Workbench) omniPlaceholder() string {
 		return locales.RemoteSSHPickPlaceholder()
 	case pickFormatter:
 		return locales.FormatPickerTitle()
+	case pickPythonEnv:
+		return locales.PythonEnvSearchPlaceholder()
 	default:
 		return locales.OmnibarPlaceholder()
 	}
@@ -948,7 +962,7 @@ func (w *Workbench) omniList(c *ui.Context, p *theme.Palette) {
 		if it.tooltip != "" {
 			b.Tooltip(it.tooltip)
 		}
-		if o.picker == pickFormatter && it.on {
+		if (o.picker == pickFormatter || o.picker == pickPythonEnv) && it.on {
 			b.Current(ui.CurrentItem)
 		}
 		if !it.disabled {
@@ -1055,7 +1069,7 @@ func (w *Workbench) omniFooter(c *ui.Context, p *theme.Palette) {
 		BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).FontSize(theme.FontCaption).TextColor(p.Text3).
 		KeepFocus().Children(func() {
 		ui.Text(c, locales.OmniFooterChoose(keys("up")+keys("down"))).SingleLine()
-		if w.omni.picker == pickFormatter {
+		if w.omni.picker == pickFormatter || w.omni.picker == pickPythonEnv {
 			ui.Text(c, locales.FormatPickerConfirm(keys("enter"))).SingleLine()
 		} else {
 			ui.Text(c, locales.OmniFooterOpen(keys("enter"))).SingleLine()

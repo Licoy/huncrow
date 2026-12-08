@@ -41501,3 +41501,691 @@ func SettingWorkbenchLeftPanelStartupClosed() string {
 func (msgs Messages) SettingWorkbenchLeftPanelStartupClosed() string {
 	return Catalog.Format(msgs.locale, "settingWorkbenchLeftPanelStartupClosed", nil)
 }
+
+// ActionPythonRunFile says "Run Python File"
+// in the language the app shows.
+//
+// Action, toolbar button, and command name that runs the active Python file
+// in the integrated terminal.
+func ActionPythonRunFile() string { return In(i18n.Locale()).ActionPythonRunFile() }
+
+// ActionPythonRunFile says "Run Python File"
+// in the language of msgs.
+//
+// Action, toolbar button, and command name that runs the active Python file
+// in the integrated terminal.
+func (msgs Messages) ActionPythonRunFile() string {
+	return Catalog.Format(msgs.locale, "actionPythonRunFile", nil)
+}
+
+// ActionPythonSelectEnv says "Python: Select Interpreter"
+// in the language the app shows.
+//
+// Command and action name opening the workspace Python environment picker.
+func ActionPythonSelectEnv() string { return In(i18n.Locale()).ActionPythonSelectEnv() }
+
+// ActionPythonSelectEnv says "Python: Select Interpreter"
+// in the language of msgs.
+//
+// Command and action name opening the workspace Python environment picker.
+func (msgs Messages) ActionPythonSelectEnv() string {
+	return Catalog.Format(msgs.locale, "actionPythonSelectEnv", nil)
+}
+
+// PythonEnvTitle says "Python Environment"
+// in the language the app shows.
+//
+// Section title for the workspace Python environment configuration in
+// Settings.
+func PythonEnvTitle() string { return In(i18n.Locale()).PythonEnvTitle() }
+
+// PythonEnvTitle says "Python Environment"
+// in the language of msgs.
+//
+// Section title for the workspace Python environment configuration in
+// Settings.
+func (msgs Messages) PythonEnvTitle() string {
+	return Catalog.Format(msgs.locale, "pythonEnvTitle", nil)
+}
+
+// PythonEnvWorkspaceHint says "Applies to the current workspace ({name}). Supports a Python executable or a virtual environment directory."
+// in the language the app shows.
+//
+// Description of the workspace Python environment setting when a workspace
+// is open.
+func PythonEnvWorkspaceHint(name string) string {
+	return In(i18n.Locale()).PythonEnvWorkspaceHint(name)
+}
+
+// PythonEnvWorkspaceHint says "Applies to the current workspace ({name}). Supports a Python executable or a virtual environment directory."
+// in the language of msgs.
+//
+// Description of the workspace Python environment setting when a workspace
+// is open.
+func (msgs Messages) PythonEnvWorkspaceHint(name string) string {
+	return Catalog.Format(msgs.locale, "pythonEnvWorkspaceHint", map[string]any{"name": name})
+}
+
+// PythonEnvNoWorkspaceHint says "Open a folder to configure a workspace-specific Python environment."
+// in the language the app shows.
+//
+// Hint shown in Settings when no workspace folder is open.
+func PythonEnvNoWorkspaceHint() string { return In(i18n.Locale()).PythonEnvNoWorkspaceHint() }
+
+// PythonEnvNoWorkspaceHint says "Open a folder to configure a workspace-specific Python environment."
+// in the language of msgs.
+//
+// Hint shown in Settings when no workspace folder is open.
+func (msgs Messages) PythonEnvNoWorkspaceHint() string {
+	return Catalog.Format(msgs.locale, "pythonEnvNoWorkspaceHint", nil)
+}
+
+// PythonEnvAuto says "Auto-detect"
+// in the language the app shows.
+//
+// Option label selecting automatic Python environment detection for the
+// workspace.
+func PythonEnvAuto() string { return In(i18n.Locale()).PythonEnvAuto() }
+
+// PythonEnvAuto says "Auto-detect"
+// in the language of msgs.
+//
+// Option label selecting automatic Python environment detection for the
+// workspace.
+func (msgs Messages) PythonEnvAuto() string {
+	return Catalog.Format(msgs.locale, "pythonEnvAuto", nil)
+}
+
+// PythonEnvAutoUsing says "Auto ({env})"
+// in the language the app shows.
+//
+// Display label when automatic Python detection is active and resolved to
+// an environment.
+func PythonEnvAutoUsing(env string) string { return In(i18n.Locale()).PythonEnvAutoUsing(env) }
+
+// PythonEnvAutoUsing says "Auto ({env})"
+// in the language of msgs.
+//
+// Display label when automatic Python detection is active and resolved to
+// an environment.
+func (msgs Messages) PythonEnvAutoUsing(env string) string {
+	return Catalog.Format(msgs.locale, "pythonEnvAutoUsing", map[string]any{"env": env})
+}
+
+// PythonEnvActive says "Active: {path}"
+// in the language the app shows.
+//
+// Status line displaying the active Python interpreter path.
+func PythonEnvActive(path string) string { return In(i18n.Locale()).PythonEnvActive(path) }
+
+// PythonEnvActive says "Active: {path}"
+// in the language of msgs.
+//
+// Status line displaying the active Python interpreter path.
+func (msgs Messages) PythonEnvActive(path string) string {
+	return Catalog.Format(msgs.locale, "pythonEnvActive", map[string]any{"path": path})
+}
+
+// PythonEnvActiveWithVersion says "Active: {path} (Python {version})"
+// in the language the app shows.
+//
+// Status line displaying the active Python interpreter path and version.
+func PythonEnvActiveWithVersion(path string, version string) string {
+	return In(i18n.Locale()).PythonEnvActiveWithVersion(path, version)
+}
+
+// PythonEnvActiveWithVersion says "Active: {path} (Python {version})"
+// in the language of msgs.
+//
+// Status line displaying the active Python interpreter path and version.
+func (msgs Messages) PythonEnvActiveWithVersion(path string, version string) string {
+	return Catalog.Format(msgs.locale, "pythonEnvActiveWithVersion", map[string]any{"path": path, "version": version})
+}
+
+// PythonEnvSourceVSCode says "From .vscode/settings.json"
+// in the language the app shows.
+//
+// Source badge indicating the active Python environment came from trusted
+// workspace .vscode/settings.json.
+func PythonEnvSourceVSCode() string { return In(i18n.Locale()).PythonEnvSourceVSCode() }
+
+// PythonEnvSourceVSCode says "From .vscode/settings.json"
+// in the language of msgs.
+//
+// Source badge indicating the active Python environment came from trusted
+// workspace .vscode/settings.json.
+func (msgs Messages) PythonEnvSourceVSCode() string {
+	return Catalog.Format(msgs.locale, "pythonEnvSourceVSCode", nil)
+}
+
+// PythonEnvSourceAuto says "Auto-detected"
+// in the language the app shows.
+//
+// Source badge indicating the active Python environment was automatically
+// detected.
+func PythonEnvSourceAuto() string { return In(i18n.Locale()).PythonEnvSourceAuto() }
+
+// PythonEnvSourceAuto says "Auto-detected"
+// in the language of msgs.
+//
+// Source badge indicating the active Python environment was automatically
+// detected.
+func (msgs Messages) PythonEnvSourceAuto() string {
+	return Catalog.Format(msgs.locale, "pythonEnvSourceAuto", nil)
+}
+
+// PythonEnvSourceConfigured says "Workspace setting"
+// in the language the app shows.
+//
+// Source badge indicating the active Python environment was configured in
+// Huncrow for this workspace.
+func PythonEnvSourceConfigured() string { return In(i18n.Locale()).PythonEnvSourceConfigured() }
+
+// PythonEnvSourceConfigured says "Workspace setting"
+// in the language of msgs.
+//
+// Source badge indicating the active Python environment was configured in
+// Huncrow for this workspace.
+func (msgs Messages) PythonEnvSourceConfigured() string {
+	return Catalog.Format(msgs.locale, "pythonEnvSourceConfigured", nil)
+}
+
+// PythonEnvDetecting says "Detecting Python environments…"
+// in the language the app shows.
+//
+// Loading message shown while discovering available Python environments.
+func PythonEnvDetecting() string { return In(i18n.Locale()).PythonEnvDetecting() }
+
+// PythonEnvDetecting says "Detecting Python environments…"
+// in the language of msgs.
+//
+// Loading message shown while discovering available Python environments.
+func (msgs Messages) PythonEnvDetecting() string {
+	return Catalog.Format(msgs.locale, "pythonEnvDetecting", nil)
+}
+
+// PythonEnvNoneDetected says "No Python environments detected"
+// in the language the app shows.
+//
+// Empty state message when automatic discovery finds no Python
+// environments.
+func PythonEnvNoneDetected() string { return In(i18n.Locale()).PythonEnvNoneDetected() }
+
+// PythonEnvNoneDetected says "No Python environments detected"
+// in the language of msgs.
+//
+// Empty state message when automatic discovery finds no Python
+// environments.
+func (msgs Messages) PythonEnvNoneDetected() string {
+	return Catalog.Format(msgs.locale, "pythonEnvNoneDetected", nil)
+}
+
+// PythonEnvRefresh says "Refresh Python Environments"
+// in the language the app shows.
+//
+// Tooltip and menu item label to re-scan available Python environments.
+func PythonEnvRefresh() string { return In(i18n.Locale()).PythonEnvRefresh() }
+
+// PythonEnvRefresh says "Refresh Python Environments"
+// in the language of msgs.
+//
+// Tooltip and menu item label to re-scan available Python environments.
+func (msgs Messages) PythonEnvRefresh() string {
+	return Catalog.Format(msgs.locale, "pythonEnvRefresh", nil)
+}
+
+// PythonEnvReset says "Reset to Auto-detect"
+// in the language the app shows.
+//
+// Tooltip and button label clearing the workspace's explicit Python
+// environment setting.
+func PythonEnvReset() string { return In(i18n.Locale()).PythonEnvReset() }
+
+// PythonEnvReset says "Reset to Auto-detect"
+// in the language of msgs.
+//
+// Tooltip and button label clearing the workspace's explicit Python
+// environment setting.
+func (msgs Messages) PythonEnvReset() string {
+	return Catalog.Format(msgs.locale, "pythonEnvReset", nil)
+}
+
+// PythonEnvEnterPath says "Enter Interpreter or Environment Path…"
+// in the language the app shows.
+//
+// Menu item opening a dialog to enter a custom Python interpreter or
+// virtual environment path.
+func PythonEnvEnterPath() string { return In(i18n.Locale()).PythonEnvEnterPath() }
+
+// PythonEnvEnterPath says "Enter Interpreter or Environment Path…"
+// in the language of msgs.
+//
+// Menu item opening a dialog to enter a custom Python interpreter or
+// virtual environment path.
+func (msgs Messages) PythonEnvEnterPath() string {
+	return Catalog.Format(msgs.locale, "pythonEnvEnterPath", nil)
+}
+
+// PythonEnvCustomTitle says "Set Workspace Python Environment"
+// in the language the app shows.
+//
+// Title of the dialog for entering a custom workspace Python interpreter or
+// virtual environment path.
+func PythonEnvCustomTitle() string { return In(i18n.Locale()).PythonEnvCustomTitle() }
+
+// PythonEnvCustomTitle says "Set Workspace Python Environment"
+// in the language of msgs.
+//
+// Title of the dialog for entering a custom workspace Python interpreter or
+// virtual environment path.
+func (msgs Messages) PythonEnvCustomTitle() string {
+	return Catalog.Format(msgs.locale, "pythonEnvCustomTitle", nil)
+}
+
+// PythonEnvCustomLabel says "Interpreter or environment path"
+// in the language the app shows.
+//
+// Input field label for entering a Python executable or virtual environment
+// folder path.
+func PythonEnvCustomLabel() string { return In(i18n.Locale()).PythonEnvCustomLabel() }
+
+// PythonEnvCustomLabel says "Interpreter or environment path"
+// in the language of msgs.
+//
+// Input field label for entering a Python executable or virtual environment
+// folder path.
+func (msgs Messages) PythonEnvCustomLabel() string {
+	return Catalog.Format(msgs.locale, "pythonEnvCustomLabel", nil)
+}
+
+// PythonEnvCustomPlaceholder says ".venv, /path/to/env, or /path/to/python"
+// in the language the app shows.
+//
+// Placeholder examples for the Python interpreter or environment path
+// input.
+func PythonEnvCustomPlaceholder() string { return In(i18n.Locale()).PythonEnvCustomPlaceholder() }
+
+// PythonEnvCustomPlaceholder says ".venv, /path/to/env, or /path/to/python"
+// in the language of msgs.
+//
+// Placeholder examples for the Python interpreter or environment path
+// input.
+func (msgs Messages) PythonEnvCustomPlaceholder() string {
+	return Catalog.Format(msgs.locale, "pythonEnvCustomPlaceholder", nil)
+}
+
+// PythonEnvCustomHint says "Leave empty to use automatic detection. Relative paths and $'{workspaceFolder}' are resolved against the workspace root."
+// in the language the app shows.
+//
+// Helper hint explaining empty reset and path expansion in the custom
+// Python environment dialog.
+func PythonEnvCustomHint() string { return In(i18n.Locale()).PythonEnvCustomHint() }
+
+// PythonEnvCustomHint says "Leave empty to use automatic detection. Relative paths and $'{workspaceFolder}' are resolved against the workspace root."
+// in the language of msgs.
+//
+// Helper hint explaining empty reset and path expansion in the custom
+// Python environment dialog.
+func (msgs Messages) PythonEnvCustomHint() string {
+	return Catalog.Format(msgs.locale, "pythonEnvCustomHint", nil)
+}
+
+// PythonEnvApply says "Apply"
+// in the language the app shows.
+//
+// Submit button label applying the entered workspace Python environment
+// path.
+func PythonEnvApply() string { return In(i18n.Locale()).PythonEnvApply() }
+
+// PythonEnvApply says "Apply"
+// in the language of msgs.
+//
+// Submit button label applying the entered workspace Python environment
+// path.
+func (msgs Messages) PythonEnvApply() string {
+	return Catalog.Format(msgs.locale, "pythonEnvApply", nil)
+}
+
+// PythonEnvBrowseFile says "Browse Interpreter…"
+// in the language the app shows.
+//
+// Button label opening a native file dialog to pick a Python executable.
+func PythonEnvBrowseFile() string { return In(i18n.Locale()).PythonEnvBrowseFile() }
+
+// PythonEnvBrowseFile says "Browse Interpreter…"
+// in the language of msgs.
+//
+// Button label opening a native file dialog to pick a Python executable.
+func (msgs Messages) PythonEnvBrowseFile() string {
+	return Catalog.Format(msgs.locale, "pythonEnvBrowseFile", nil)
+}
+
+// PythonEnvBrowseFolder says "Browse Environment Folder…"
+// in the language the app shows.
+//
+// Button label opening a native folder dialog to pick a Python virtual or
+// Conda environment directory.
+func PythonEnvBrowseFolder() string { return In(i18n.Locale()).PythonEnvBrowseFolder() }
+
+// PythonEnvBrowseFolder says "Browse Environment Folder…"
+// in the language of msgs.
+//
+// Button label opening a native folder dialog to pick a Python virtual or
+// Conda environment directory.
+func (msgs Messages) PythonEnvBrowseFolder() string {
+	return Catalog.Format(msgs.locale, "pythonEnvBrowseFolder", nil)
+}
+
+// PythonEnvConfigure says "Configure Python Environment"
+// in the language the app shows.
+//
+// Menu and toast action label opening Python environment settings.
+func PythonEnvConfigure() string { return In(i18n.Locale()).PythonEnvConfigure() }
+
+// PythonEnvConfigure says "Configure Python Environment"
+// in the language of msgs.
+//
+// Menu and toast action label opening Python environment settings.
+func (msgs Messages) PythonEnvConfigure() string {
+	return Catalog.Format(msgs.locale, "pythonEnvConfigure", nil)
+}
+
+// PythonEnvSearchPlaceholder says "Filter Python environments"
+// in the language the app shows.
+//
+// Search input placeholder inside the Python environment picker menu.
+func PythonEnvSearchPlaceholder() string { return In(i18n.Locale()).PythonEnvSearchPlaceholder() }
+
+// PythonEnvSearchPlaceholder says "Filter Python environments"
+// in the language of msgs.
+//
+// Search input placeholder inside the Python environment picker menu.
+func (msgs Messages) PythonEnvSearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "pythonEnvSearchPlaceholder", nil)
+}
+
+// PythonEnvStatusTooltip says "Workspace Python environment — click to select"
+// in the language the app shows.
+//
+// Status bar tooltip for the Python environment indicator when no
+// interpreter path is resolved.
+func PythonEnvStatusTooltip() string { return In(i18n.Locale()).PythonEnvStatusTooltip() }
+
+// PythonEnvStatusTooltip says "Workspace Python environment — click to select"
+// in the language of msgs.
+//
+// Status bar tooltip for the Python environment indicator when no
+// interpreter path is resolved.
+func (msgs Messages) PythonEnvStatusTooltip() string {
+	return Catalog.Format(msgs.locale, "pythonEnvStatusTooltip", nil)
+}
+
+// PythonEnvStatusTooltipPath says "Python environment: {path} — click to change"
+// in the language the app shows.
+//
+// Status bar tooltip showing the active Python interpreter path.
+func PythonEnvStatusTooltipPath(path string) string {
+	return In(i18n.Locale()).PythonEnvStatusTooltipPath(path)
+}
+
+// PythonEnvStatusTooltipPath says "Python environment: {path} — click to change"
+// in the language of msgs.
+//
+// Status bar tooltip showing the active Python interpreter path.
+func (msgs Messages) PythonEnvStatusTooltipPath(path string) string {
+	return Catalog.Format(msgs.locale, "pythonEnvStatusTooltipPath", map[string]any{"path": path})
+}
+
+// PythonEnvStatusError says "Python (!)"
+// in the language the app shows.
+//
+// Compact status bar label shown when the configured Python environment is
+// missing or invalid.
+func PythonEnvStatusError() string { return In(i18n.Locale()).PythonEnvStatusError() }
+
+// PythonEnvStatusError says "Python (!)"
+// in the language of msgs.
+//
+// Compact status bar label shown when the configured Python environment is
+// missing or invalid.
+func (msgs Messages) PythonEnvStatusError() string {
+	return Catalog.Format(msgs.locale, "pythonEnvStatusError", nil)
+}
+
+// PythonEnvGroupWorkspace says "Workspace"
+// in the language the app shows.
+//
+// Section header for Python virtual environments located inside the current
+// workspace.
+func PythonEnvGroupWorkspace() string { return In(i18n.Locale()).PythonEnvGroupWorkspace() }
+
+// PythonEnvGroupWorkspace says "Workspace"
+// in the language of msgs.
+//
+// Section header for Python virtual environments located inside the current
+// workspace.
+func (msgs Messages) PythonEnvGroupWorkspace() string {
+	return Catalog.Format(msgs.locale, "pythonEnvGroupWorkspace", nil)
+}
+
+// PythonEnvGroupVirtual says "Virtual & Conda"
+// in the language the app shows.
+//
+// Section header for Conda, Pyenv, Poetry, uv, and other virtual
+// environments.
+func PythonEnvGroupVirtual() string { return In(i18n.Locale()).PythonEnvGroupVirtual() }
+
+// PythonEnvGroupVirtual says "Virtual & Conda"
+// in the language of msgs.
+//
+// Section header for Conda, Pyenv, Poetry, uv, and other virtual
+// environments.
+func (msgs Messages) PythonEnvGroupVirtual() string {
+	return Catalog.Format(msgs.locale, "pythonEnvGroupVirtual", nil)
+}
+
+// PythonEnvGroupSystem says "System"
+// in the language the app shows.
+//
+// Section header for system-installed Python interpreters.
+func PythonEnvGroupSystem() string { return In(i18n.Locale()).PythonEnvGroupSystem() }
+
+// PythonEnvGroupSystem says "System"
+// in the language of msgs.
+//
+// Section header for system-installed Python interpreters.
+func (msgs Messages) PythonEnvGroupSystem() string {
+	return Catalog.Format(msgs.locale, "pythonEnvGroupSystem", nil)
+}
+
+// PythonEnvErrNotFound says "Python environment not found: {path}"
+// in the language the app shows.
+//
+// Error shown when a configured Python interpreter or environment directory
+// does not exist.
+func PythonEnvErrNotFound(path string) string { return In(i18n.Locale()).PythonEnvErrNotFound(path) }
+
+// PythonEnvErrNotFound says "Python environment not found: {path}"
+// in the language of msgs.
+//
+// Error shown when a configured Python interpreter or environment directory
+// does not exist.
+func (msgs Messages) PythonEnvErrNotFound(path string) string {
+	return Catalog.Format(msgs.locale, "pythonEnvErrNotFound", map[string]any{"path": path})
+}
+
+// PythonEnvErrNoInterpreterInDir says "No Python executable found in {path}"
+// in the language the app shows.
+//
+// Error shown when a configured directory does not contain a Python
+// executable.
+func PythonEnvErrNoInterpreterInDir(path string) string {
+	return In(i18n.Locale()).PythonEnvErrNoInterpreterInDir(path)
+}
+
+// PythonEnvErrNoInterpreterInDir says "No Python executable found in {path}"
+// in the language of msgs.
+//
+// Error shown when a configured directory does not contain a Python
+// executable.
+func (msgs Messages) PythonEnvErrNoInterpreterInDir(path string) string {
+	return Catalog.Format(msgs.locale, "pythonEnvErrNoInterpreterInDir", map[string]any{"path": path})
+}
+
+// PythonEnvErrNotExecutable says "Python path is not executable: {path}"
+// in the language the app shows.
+//
+// Error shown when a configured Python path is not an executable file.
+func PythonEnvErrNotExecutable(path string) string {
+	return In(i18n.Locale()).PythonEnvErrNotExecutable(path)
+}
+
+// PythonEnvErrNotExecutable says "Python path is not executable: {path}"
+// in the language of msgs.
+//
+// Error shown when a configured Python path is not an executable file.
+func (msgs Messages) PythonEnvErrNotExecutable(path string) string {
+	return Catalog.Format(msgs.locale, "pythonEnvErrNotExecutable", map[string]any{"path": path})
+}
+
+// PythonEnvErrNoInterpreter says "No Python interpreter found. Configure a Python environment for this workspace."
+// in the language the app shows.
+//
+// Error shown when running a Python file and no Python interpreter can be
+// detected.
+func PythonEnvErrNoInterpreter() string { return In(i18n.Locale()).PythonEnvErrNoInterpreter() }
+
+// PythonEnvErrNoInterpreter says "No Python interpreter found. Configure a Python environment for this workspace."
+// in the language of msgs.
+//
+// Error shown when running a Python file and no Python interpreter can be
+// detected.
+func (msgs Messages) PythonEnvErrNoInterpreter() string {
+	return Catalog.Format(msgs.locale, "pythonEnvErrNoInterpreter", nil)
+}
+
+// PythonEnvErrInvalidPath says "Invalid Python environment path"
+// in the language the app shows.
+//
+// Error shown when a Python environment path contains invalid control
+// characters.
+func PythonEnvErrInvalidPath() string { return In(i18n.Locale()).PythonEnvErrInvalidPath() }
+
+// PythonEnvErrInvalidPath says "Invalid Python environment path"
+// in the language of msgs.
+//
+// Error shown when a Python environment path contains invalid control
+// characters.
+func (msgs Messages) PythonEnvErrInvalidPath() string {
+	return Catalog.Format(msgs.locale, "pythonEnvErrInvalidPath", nil)
+}
+
+// PythonRunTooltipEnv says "{label} ({env})"
+// in the language the app shows.
+//
+// Tooltip for the Run Python File button including the active Python
+// environment.
+func PythonRunTooltipEnv(label string, env string) string {
+	return In(i18n.Locale()).PythonRunTooltipEnv(label, env)
+}
+
+// PythonRunTooltipEnv says "{label} ({env})"
+// in the language of msgs.
+//
+// Tooltip for the Run Python File button including the active Python
+// environment.
+func (msgs Messages) PythonRunTooltipEnv(label string, env string) string {
+	return Catalog.Format(msgs.locale, "pythonRunTooltipEnv", map[string]any{"label": label, "env": env})
+}
+
+// PythonRunSaveConflict says "Resolve the disk conflict before running this Python file."
+// in the language the app shows.
+//
+// Toast shown when clicking Run on a Python file with an unresolved disk
+// conflict.
+func PythonRunSaveConflict() string { return In(i18n.Locale()).PythonRunSaveConflict() }
+
+// PythonRunSaveConflict says "Resolve the disk conflict before running this Python file."
+// in the language of msgs.
+//
+// Toast shown when clicking Run on a Python file with an unresolved disk
+// conflict.
+func (msgs Messages) PythonRunSaveConflict() string {
+	return Catalog.Format(msgs.locale, "pythonRunSaveConflict", nil)
+}
+
+// PythonRunCannotSave says "Could not save this file before running."
+// in the language the app shows.
+//
+// Toast shown when a modified Python file cannot be saved prior to running.
+func PythonRunCannotSave() string { return In(i18n.Locale()).PythonRunCannotSave() }
+
+// PythonRunCannotSave says "Could not save this file before running."
+// in the language of msgs.
+//
+// Toast shown when a modified Python file cannot be saved prior to running.
+func (msgs Messages) PythonRunCannotSave() string {
+	return Catalog.Format(msgs.locale, "pythonRunCannotSave", nil)
+}
+
+// PythonRunStarted says "Running {file} with {env}"
+// in the language the app shows.
+//
+// Output log message recorded when launching a Python file in the
+// integrated terminal.
+func PythonRunStarted(file string, env string) string {
+	return In(i18n.Locale()).PythonRunStarted(file, env)
+}
+
+// PythonRunStarted says "Running {file} with {env}"
+// in the language of msgs.
+//
+// Output log message recorded when launching a Python file in the
+// integrated terminal.
+func (msgs Messages) PythonRunStarted(file string, env string) string {
+	return Catalog.Format(msgs.locale, "pythonRunStarted", map[string]any{"file": file, "env": env})
+}
+
+// PythonRunFailed says "Failed to run Python file: {error}"
+// in the language the app shows.
+//
+// Toast and log message shown when launching a Python file fails.
+func PythonRunFailed(error string) string { return In(i18n.Locale()).PythonRunFailed(error) }
+
+// PythonRunFailed says "Failed to run Python file: {error}"
+// in the language of msgs.
+//
+// Toast and log message shown when launching a Python file fails.
+func (msgs Messages) PythonRunFailed(error string) string {
+	return Catalog.Format(msgs.locale, "pythonRunFailed", map[string]any{"error": error})
+}
+
+// PythonEnvSaved says "Workspace Python environment set to {env}"
+// in the language the app shows.
+//
+// Toast shown after configuring a workspace Python environment.
+func PythonEnvSaved(env string) string { return In(i18n.Locale()).PythonEnvSaved(env) }
+
+// PythonEnvSaved says "Workspace Python environment set to {env}"
+// in the language of msgs.
+//
+// Toast shown after configuring a workspace Python environment.
+func (msgs Messages) PythonEnvSaved(env string) string {
+	return Catalog.Format(msgs.locale, "pythonEnvSaved", map[string]any{"env": env})
+}
+
+// PythonEnvResetDone says "Workspace Python environment reset to Auto-detect"
+// in the language the app shows.
+//
+// Toast shown after resetting the workspace Python environment to automatic
+// detection.
+func PythonEnvResetDone() string { return In(i18n.Locale()).PythonEnvResetDone() }
+
+// PythonEnvResetDone says "Workspace Python environment reset to Auto-detect"
+// in the language of msgs.
+//
+// Toast shown after resetting the workspace Python environment to automatic
+// detection.
+func (msgs Messages) PythonEnvResetDone() string {
+	return Catalog.Format(msgs.locale, "pythonEnvResetDone", nil)
+}

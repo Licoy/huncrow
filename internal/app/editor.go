@@ -1192,6 +1192,20 @@ func (w *Workbench) pathBarFor(c *ui.Context, p *theme.Palette, gi int) {
 		} else {
 			w.closeMarkdownWidthPopover(gi)
 		}
+		if isPythonTab(t) {
+			tab := t
+			IconButton{
+				Icon:     icons.Play,
+				Label:    locales.ActionPythonRunFile(),
+				Tooltip:  w.pythonRunTooltip(),
+				Keys:     w.shortcut(actionPythonRunFile),
+				Disabled: w.pythonRunDisabled(tab),
+			}.Build(c.Key("python-run-btn-" + gs)).OnClick(func() {
+				w.setActiveGroup(gi)
+				w.runPythonTab(tab)
+			})
+			separator(c, p)
+		}
 		editorVisible := text && t.mdMode != mdModePreview
 		IconButton{Icon: icons.Search, Label: locales.ActionFind(), Keys: w.shortcut("editor.find"), Disabled: !editorVisible}.
 			Build(c.Key("editor-find-" + gs)).OnClick(func() {

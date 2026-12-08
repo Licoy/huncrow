@@ -199,6 +199,7 @@ type Workbench struct {
 	problems     problemsState
 	lsp          lspState
 	unnecessary  map[*editor.Buffer]*unnecessaryOverlay
+	python       pythonEnvState
 	wsl          wslState
 	remote       remoteSSHState
 

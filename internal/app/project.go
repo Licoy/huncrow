@@ -315,6 +315,7 @@ func (w *Workbench) activateFolder(folder loadedFolder) {
 		w.resetRemoteAIRuntime()
 	}
 	if !folder.same {
+		w.resetPythonEnvState()
 		w.resetTerminalsOnWorkspaceChange()
 		w.closeDrafts()
 		w.tree.forgetAll()
@@ -372,6 +373,7 @@ func (w *Workbench) setWorkspace(ws *workspace.Workspace, gen uint64, st session
 	}
 	w.sessionReady = true
 	w.lastSession = w.sessionState()
+	w.refreshPythonEnv()
 	w.detectGit()
 	// Trusted local workspaces start indexing once detectGit finishes so they
 	// do not run a throwaway non-Git full-tree walk first.
@@ -414,6 +416,7 @@ func (w *Workbench) closeWorkspace() {
 		w.wsCtx, w.wsCancel = nil, nil
 	}
 	w.stopWorkspaceTrust()
+	w.cancelPythonWork()
 	w.stopLSP()
 	w.stopRemoteReconnectTask()
 	w.resetAIChatOnWorkspaceChange()

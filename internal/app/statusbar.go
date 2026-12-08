@@ -51,6 +51,7 @@ func (w *Workbench) statusBar(c *ui.Context, p *theme.Palette) {
 		w.statusColumnMode(c, p)
 		t := w.activeTab()
 		if t == nil || t.kind != kindText || t.st == nil {
+			w.statusPythonEnv(c, p, t)
 			return
 		}
 		w.statusRightItems(c, p, t)
@@ -111,6 +112,8 @@ func (w *Workbench) statusRightItems(c *ui.Context, p *theme.Palette, t *docTab)
 		Self:         ui.AnchorBottomEnd,
 		MarginBottom: theme.Space4,
 	}, func() []menuEntry { return w.statusEOLMenuEntries(tab) })
+
+	w.statusPythonEnv(c, p, tab)
 
 	langText := locales.StatusPlainText()
 	if l := w.bufferBaseLanguage(tab.st.Buffer); l != nil {

@@ -212,6 +212,7 @@ func (w *Workbench) saveWorkspaceTrust(id gitx.WorkspaceIdentity) {
 			}
 			w.stopWorkspaceTrust()
 			w.allowWorkspace(id)
+			w.refreshPythonEnv()
 			w.detectGit()
 			if isRemote {
 				w.startIndex()
@@ -260,6 +261,7 @@ func (w *Workbench) revokeWorkspaceTrust() {
 		w.revokedTrust[w.trust.id.Workspace.Path] = true
 	}
 	w.stopWorkspaceTrust()
+	w.refreshPythonEnv()
 	w.stopLSP()
 	if isRemote {
 		w.resetRemoteAIRuntime()

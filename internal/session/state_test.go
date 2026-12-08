@@ -52,6 +52,27 @@ func TestStateRoundTrip(t *testing.T) {
 	if strings.Contains(string(data), `"markdownMode"`) {
 		t.Fatalf("expected empty markdownMode to be omitted from JSON: %s", data)
 	}
+	if strings.Contains(string(data), `"pythonEnv"`) {
+		t.Fatalf("expected empty pythonEnv to be omitted from JSON: %s", data)
+	}
+}
+
+func TestStatePythonEnvRoundTrip(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(t.TempDir(), "state")
+	want := State{
+		Version:   1,
+		Root:      root,
+		Active:    [2]int{-1, -1},
+		PythonEnv: filepath.Join(root, ".venv", "bin", "python"),
+	}
+	if err := Save(dir, want); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(dir, root)
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("Load() = %+v, %v; want %+v", got, err, want)
+	}
 }
 
 func TestStateTabMarkdownModeRoundTrip(t *testing.T) {

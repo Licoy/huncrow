@@ -21,6 +21,7 @@ import (
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/keymap"
 	"github.com/Licoy/huncrow/internal/netproxy"
+	"github.com/Licoy/huncrow/internal/pythonenv"
 	"github.com/Licoy/huncrow/internal/remoteproto"
 	"github.com/Licoy/huncrow/internal/remotessh"
 	"github.com/Licoy/huncrow/internal/termsvc"
@@ -42,8 +43,15 @@ type termSession struct {
 	// shell is the shell's name; title the title the program set, ""
 	// until it sets one; name the user's, "" until they rename it.
 	shell, title, name string
+	// shellID and shellPath identify the resolved shell dialect for quoting.
+	shellID, shellPath string
 	// dir is the folder the shell started in.
 	dir string
+	// pythonEnv records the Python interpreter path this session was configured
+	// for (empty for generic sessions); pythonRunEnv carries optional activation
+	// metadata applied on startup.
+	pythonEnv    string
+	pythonRunEnv *pythonenv.Env
 	// remote is true when this session runs over a remote SSH PTY.
 	remote    bool
 	remotePTY *remotessh.RemotePTYConn
@@ -57,8 +65,10 @@ type termSession struct {
 	// session closed.
 	exited, closed bool
 	code           int
-	// send is typed into the terminal once it starts.
-	send []byte
+	// send is typed into the terminal once it starts; sendForShell formats a
+	// shell-specific command once the terminal's actual shell is known.
+	send         []byte
+	sendForShell func(shellID, shellPath string) ([]byte, error)
 	// startCancel aborts in-flight startup work (shell env, proxy, remote PTY)
 	// if the session closes before its terminal attaches.
 	startCancel context.CancelFunc
@@ -354,6 +364,7 @@ type terminalEnvironment struct {
 	dir, version, goos string
 	inherited          []string
 	user, project      map[string]string
+	pythonEnv          *pythonenv.Env
 	proxy              netproxy.Snapshot
 }
 
@@ -373,6 +384,9 @@ type terminalLaunch struct {
 func (e terminalEnvironment) prepare(ctx context.Context, shell termsvc.Shell, base []string) (terminalLaunch, error) {
 	launch := terminalLaunch{command: append([]string{shell.Path}, shell.Args...)}
 	effective := e.resolve(base, e.project)
+	if e.pythonEnv != nil {
+		effective = pythonenv.ApplyActivationEnv(effective, *e.pythonEnv, e.goos)
+	}
 	namedWSL := strings.HasPrefix(shell.ID, "wsl:")
 	if shell.ID == "wsl" || namedWSL {
 		if e.proxy.Config.Terminal {
@@ -471,7 +485,7 @@ func (w *Workbench) openRemoteTerminal(dir string) *termSession {
 // startTerminal starts s's shell in the background: the shell of the
 // settings, in the login shell's environment.
 func (w *Workbench) startTerminal(s *termSession, check func() error) {
-	if w.isRemote() && s.shellOverride == "" {
+	if s.remote || (w.isRemote() && s.shellOverride == "" && s.pythonEnv == "") {
 		w.startRemoteTerminal(s, check)
 		return
 	}
@@ -479,9 +493,15 @@ func (w *Workbench) startTerminal(s *termSession, check func() error) {
 	if s.shellOverride != "" {
 		setting = s.shellOverride
 	}
+	var pyEnvCopy *pythonenv.Env
+	if s.pythonRunEnv != nil {
+		cp := *s.pythonRunEnv
+		pyEnvCopy = &cp
+	}
 	env := terminalEnvironment{
 		dir: s.dir, version: mygo.App.Version(), goos: w.goos,
 		inherited: w.processEnv(), user: maps.Clone(w.set.TerminalEnv),
+		pythonEnv: pyEnvCopy,
 	}
 	proxy := w.opts.Proxy
 	base := w.gitEnv.env
@@ -598,7 +618,7 @@ func (w *Workbench) startTerminal(s *termSession, check func() error) {
 				w.dropSession(s)
 				return
 			}
-			s.term, s.shell, s.theme = term, termsvc.Title(shell), initTheme
+			s.term, s.shell, s.shellID, s.shellPath, s.theme = term, termsvc.Title(shell), shell.ID, shell.Path, initTheme
 			if distro, ok := strings.CutPrefix(shell.ID, "wsl:"); ok {
 				s.wslDistro = distro
 			}
@@ -609,6 +629,17 @@ func (w *Workbench) startTerminal(s *termSession, check func() error) {
 			if len(s.send) > 0 {
 				term.Send(s.send)
 				s.send = nil
+			}
+			if s.sendForShell != nil {
+				fn := s.sendForShell
+				s.sendForShell = nil
+				if data, fmtErr := fn(s.shellID, s.shellPath); fmtErr != nil {
+					msg := locales.PythonRunFailed(fmtErr.Error())
+					w.logf(outputApp, true, msg)
+					w.toast(msg)
+				} else if len(data) > 0 {
+					term.Send(data)
+				}
 			}
 			w.logf(outputApp, false, locales.OutputTerminalStarted(s.shell, s.dir))
 		})
@@ -673,6 +704,11 @@ func (w *Workbench) startRemoteTerminal(s *termSession, check func() error) {
 	remoteOS := w.remoteOS()
 	guard := w.trustGuard()
 	userEnv := maps.Clone(w.set.TerminalEnv)
+	var pyEnvCopy *pythonenv.Env
+	if s.pythonRunEnv != nil {
+		cp := *s.pythonRunEnv
+		pyEnvCopy = &cp
+	}
 	version := w.opts.AppVersion
 	if version == "" {
 		version = mygo.App.Version()
@@ -727,6 +763,14 @@ func (w *Workbench) startRemoteTerminal(s *termSession, check func() error) {
 			}
 			maps.Copy(ptyEnv, wsEnv)
 		}
+		if pyEnvCopy != nil && pyEnvCopy.Root != "" {
+			if act := pythonenv.ActivationEnv(*pyEnvCopy, nil, remoteOS); len(act) > 0 {
+				if ptyEnv == nil {
+					ptyEnv = make(map[string]string, len(act))
+				}
+				maps.Copy(ptyEnv, act)
+			}
+		}
 		ptyConn, err := sess.OpenPTY(startCtx, remotessh.PTYOptions{
 			WorkspaceID: wsHandleID,
 			Dir:         dir,
@@ -771,7 +815,7 @@ func (w *Workbench) startRemoteTerminal(s *termSession, check func() error) {
 			if shellName == "" || shellName == "." || shellName == "/" {
 				shellName = "ssh"
 			}
-			s.term, s.remotePTY, s.shell, s.theme = term, ptyConn, shellName, initTheme
+			s.term, s.remotePTY, s.shell, s.shellID, s.shellPath, s.theme = term, ptyConn, shellName, shellName, ptyConn.Shell(), initTheme
 			if term != nil {
 				if cur := w.terminalTheme(w.currentPalette()); cur != s.theme {
 					s.theme = cur
@@ -781,10 +825,34 @@ func (w *Workbench) startRemoteTerminal(s *termSession, check func() error) {
 					term.Send(s.send)
 					s.send = nil
 				}
-			} else if len(s.send) > 0 {
-				data := slices.Clone(s.send)
-				s.send = nil
-				go func() { _, _ = ptyConn.Write(data) }()
+				if s.sendForShell != nil {
+					fn := s.sendForShell
+					s.sendForShell = nil
+					if data, fmtErr := fn(s.shellID, s.shellPath); fmtErr != nil {
+						msg := locales.PythonRunFailed(fmtErr.Error())
+						w.logf(outputApp, true, msg)
+						w.toast(msg)
+					} else if len(data) > 0 {
+						term.Send(data)
+					}
+				}
+			} else {
+				if len(s.send) > 0 {
+					data := slices.Clone(s.send)
+					s.send = nil
+					go func() { _, _ = ptyConn.Write(data) }()
+				}
+				if s.sendForShell != nil {
+					fn := s.sendForShell
+					s.sendForShell = nil
+					if data, fmtErr := fn(s.shellID, s.shellPath); fmtErr != nil {
+						msg := locales.PythonRunFailed(fmtErr.Error())
+						w.logf(outputApp, true, msg)
+						w.toast(msg)
+					} else if len(data) > 0 {
+						go func() { _, _ = ptyConn.Write(data) }()
+					}
+				}
 			}
 			w.logf(outputApp, false, locales.OutputTerminalStarted(s.shell, s.dir))
 		})
@@ -1239,6 +1307,108 @@ func (w *Workbench) runInTerminal(dir, line string) {
 		s.send = append(s.send, line...)
 	}
 	w.bottomOpen, w.section, w.term.focus, w.term.active = true, sectionTerminal, true, s.id
+}
+
+// executePythonInTerminal runs filePath with env in the integrated terminal,
+// reusing an existing compatible live shell in cwd or starting a new session
+// with env's virtual/Conda activation variables applied.
+func (w *Workbench) executePythonInTerminal(cwd, filePath string, isRemote bool, env pythonenv.Env) {
+	style := fsutil.LocalStyle()
+	if isRemote {
+		style = fsutil.POSIXStyle()
+	}
+	if cwd == "" {
+		cwd = w.termDir()
+	}
+
+	canReuse := func(s *termSession) bool {
+		if s == nil || s.exited || s.closed || (s.term == nil && s.remotePTY == nil) || s.remote != isRemote {
+			return false
+		}
+		if s.pythonEnv == "" || !w.pythonPathMatches(s.pythonEnv, env.Path) {
+			return false
+		}
+		curDir := ""
+		if s.term != nil {
+			curDir = s.term.Dir()
+		}
+		if curDir == "" {
+			curDir = s.dir
+		}
+		return curDir != "" && style.Equal(curDir, cwd)
+	}
+
+	var reusable *termSession
+	if cur := w.term.current(); canReuse(cur) {
+		reusable = cur
+	} else {
+		for _, cand := range w.term.sessions {
+			if canReuse(cand) {
+				reusable = cand
+				break
+			}
+		}
+	}
+
+	goos := w.goos
+	formatFor := func(shellID, shellPath string) ([]byte, error) {
+		cmd, err := formatPythonTerminalCommand(shellID, shellPath, goos, isRemote, env.Path, filePath)
+		if err != nil {
+			return nil, err
+		}
+		return []byte(cmd), nil
+	}
+
+	if reusable != nil {
+		data, err := formatFor(reusable.shellID, reusable.shellPath)
+		if err != nil {
+			msg := locales.PythonRunFailed(err.Error())
+			w.logf(outputApp, true, msg)
+			w.toast(msg)
+			return
+		}
+		if reusable.term != nil {
+			reusable.term.Send(data)
+		} else if reusable.remotePTY != nil {
+			payload := slices.Clone(data)
+			ptyConn := reusable.remotePTY
+			go func() { _, _ = ptyConn.Write(payload) }()
+		}
+		w.bottomOpen, w.section, w.term.focus, w.term.active = true, sectionTerminal, true, reusable.id
+		w.logf(outputApp, false, locales.PythonRunStarted(style.Base(filePath), env.DisplayName()))
+		return
+	}
+
+	s := w.newPythonTerminalSession(cwd, isRemote, env, formatFor)
+	if s != nil {
+		w.logf(outputApp, false, locales.PythonRunStarted(style.Base(filePath), env.DisplayName()))
+	}
+}
+
+func (w *Workbench) newPythonTerminalSession(dir string, isRemote bool, env pythonenv.Env, sendForShell func(shellID, shellPath string) ([]byte, error)) *termSession {
+	if dir == "" {
+		dir = w.termDir()
+	}
+	t := &w.term
+	t.nextID++
+	envCopy := env
+	s := &termSession{
+		id:           t.nextID,
+		dir:          dir,
+		remote:       isRemote,
+		pythonEnv:    env.Path,
+		pythonRunEnv: &envCopy,
+		sendForShell: sendForShell,
+	}
+	t.sessions = append(t.sessions, s)
+	t.active, t.focus = s.id, true
+	w.bottomOpen, w.section = true, sectionTerminal
+	if t.startFn != nil {
+		t.startFn(s, nil)
+	} else {
+		w.startTerminal(s, nil)
+	}
+	return s
 }
 
 // setTerminalFont sizes the text of every session as the settings say.

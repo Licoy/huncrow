@@ -183,6 +183,8 @@ var actionNames = map[string]func() string{
 	actionTreeRefresh:           locales.ActionTreeRefresh,
 	actionTreeCopy:              locales.ActionTreeCopy,
 	actionTreePaste:             locales.ActionTreePaste,
+	actionPythonRunFile:         locales.ActionPythonRunFile,
+	actionPythonSelectEnv:       locales.ActionPythonSelectEnv,
 }
 
 // actionName is the name of action, its ID for one without a name yet.

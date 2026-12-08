@@ -26,6 +26,7 @@ func TestPresetDefaults(t *testing.T) {
 		"remote.ssh.connect", "remote.ssh.openFolder", "remote.ssh.close",
 		"remote.ssh.reconnect", "remote.ssh.newTerminal", "remote.ssh.editConfig",
 		"remote.ssh.portForward",
+		"python.runFile", "python.selectEnv",
 	}
 	actions := Actions()
 	seen := make(map[string]bool)
@@ -58,6 +59,7 @@ func TestPresetDefaults(t *testing.T) {
 		"remote.ssh.connect", "remote.ssh.openFolder", "remote.ssh.close",
 		"remote.ssh.reconnect", "remote.ssh.newTerminal", "remote.ssh.editConfig",
 		"remote.ssh.portForward",
+		"python.runFile", "python.selectEnv",
 	} {
 		newScopes[action] = ""
 	}

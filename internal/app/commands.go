@@ -191,6 +191,8 @@ func (w *Workbench) commands() map[string]func() {
 		actionTreeRefresh:           w.refreshFileTree,
 		actionTreeCopy:              w.copySelectedTree,
 		actionTreePaste:             w.pasteTree,
+		actionPythonRunFile:         w.runActivePythonFile,
+		actionPythonSelectEnv:       w.openPythonEnvPicker,
 	}
 	if w.supportsAction(actionInstallShellCommand) {
 		cmds[actionInstallShellCommand] = func() { w.changeShellCommand(true) }

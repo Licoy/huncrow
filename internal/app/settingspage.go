@@ -551,7 +551,8 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 		defaultApp := cat == catFiles && w.opts.FileAssoc != nil && matches(w.defaultAppSearchTexts(cat)...)
 		manageSnippets := cat == catEditor && matches(snippetsSettingsSearchTexts(cat)...)
 		doubleShift := cat == catKeys && w.doubleShiftSettingMatches(matches)
-		if !about && !defaultApp && !manageSnippets && !doubleShift && len(keys) == 0 && len(actions) == 0 && len(guides) == 0 {
+		pythonEnv := w.pythonSettingsMatches(cat, matches)
+		if !about && !defaultApp && !manageSnippets && !doubleShift && !pythonEnv && len(keys) == 0 && len(actions) == 0 && len(guides) == 0 {
 			continue
 		}
 		found = true
@@ -576,6 +577,9 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 		if cat == catLSP {
 			w.ensureFormattersLookedUp()
 			keys = sortLSPSettingKeys(keys)
+		}
+		if pythonEnv {
+			w.pythonSettingsSection(c.Key("python-env"), p)
 		}
 		if cat == catAI {
 			w.ensureAIAgentsDetected()
