@@ -198,6 +198,7 @@ type Workbench struct {
 	output       outputState
 	problems     problemsState
 	lsp          lspState
+	unnecessary  map[*editor.Buffer]*unnecessaryOverlay
 	wsl          wslState
 	remote       remoteSSHState
 

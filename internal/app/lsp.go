@@ -406,9 +406,13 @@ func (w *Workbench) stopLSP() {
 		t.diagVer = 0
 		if t.st != nil {
 			t.st.SetDiagnostics(t.st.Buffer.Version(), nil)
+			w.clearBufferUnnecessary(t.st.Buffer)
 			t.syncGitEditorInlays()
 			t.st.LineBackgrounds = nil
 		}
+	}
+	for buf := range w.unnecessary {
+		w.clearBufferUnnecessary(buf)
 	}
 	w.clearAllProblems()
 	w.invalidateLSPStructure()
@@ -595,6 +599,9 @@ func (w *Workbench) lspCloseTab(t *docTab) {
 		return
 	}
 	w.cancelTabRequests(t)
+	if t.st != nil {
+		w.clearBufferUnnecessary(t.st.Buffer)
+	}
 	if t.path != "" {
 		w.lsp.wordIdx.remove(t.path)
 		w.clearFileProblems(t.path)

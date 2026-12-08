@@ -73,7 +73,7 @@ type themeState struct {
 
 	// Cached widget themes keyed by palette value for pointer stability on idle frames.
 	cachedEditorPal   theme.Palette
-	cachedEditor      *editor.Theme
+	cachedEditor      [3]*editor.Theme
 	cachedTerminalPal theme.Palette
 	cachedTerminal    *terminal.Theme
 	syncedTermVer     uint64
@@ -324,15 +324,30 @@ func (w *Workbench) setColorTheme(id string) {
 
 // editorTheme returns a cached *editor.Theme matching palette p.
 func (w *Workbench) editorTheme(p *theme.Palette) *editor.Theme {
+	return w.editorThemeForMode(p, theme.UnnecessaryTokensNone)
+}
+
+// editorThemeFor returns a cached *editor.Theme matching palette p and any
+// active unnecessary-code dimming overlay on buf.
+func (w *Workbench) editorThemeFor(p *theme.Palette, buf *editor.Buffer) *editor.Theme {
+	return w.editorThemeForMode(p, w.bufferUnnecessaryMode(buf))
+}
+
+func (w *Workbench) editorThemeForMode(p *theme.Palette, mode theme.UnnecessaryTokenMode) *editor.Theme {
 	if p == nil {
 		p = w.currentPalette()
 	}
-	if w.themes.cachedEditor != nil && w.themes.cachedEditorPal == *p {
-		return w.themes.cachedEditor
+	if w.themes.cachedEditorPal != *p {
+		w.themes.cachedEditorPal = *p
+		w.themes.cachedEditor = [3]*editor.Theme{}
 	}
-	w.themes.cachedEditorPal = *p
-	w.themes.cachedEditor = theme.Editor(p)
-	return w.themes.cachedEditor
+	if int(mode) >= len(w.themes.cachedEditor) {
+		mode = theme.UnnecessaryTokensNone
+	}
+	if w.themes.cachedEditor[mode] == nil {
+		w.themes.cachedEditor[mode] = theme.EditorWithUnnecessary(p, mode)
+	}
+	return w.themes.cachedEditor[mode]
 }
 
 // terminalTheme returns a cached *terminal.Theme matching palette p.

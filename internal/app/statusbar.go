@@ -113,7 +113,7 @@ func (w *Workbench) statusRightItems(c *ui.Context, p *theme.Palette, t *docTab)
 	}, func() []menuEntry { return w.statusEOLMenuEntries(tab) })
 
 	langText := locales.StatusPlainText()
-	if l := tab.st.Buffer.Language(); l != nil {
+	if l := w.bufferBaseLanguage(tab.st.Buffer); l != nil {
 		langText = l.Name
 	}
 	langBtn := statusButton(c.Key("status-language"), p, langText, locales.StatusTooltipLanguage(), func() {
@@ -287,7 +287,7 @@ func (w *Workbench) statusLanguageMenuEntries(t *docTab) []menuEntry {
 	if t == nil || t.st == nil {
 		return nil
 	}
-	cur := t.st.Buffer.Language()
+	cur := w.bufferBaseLanguage(t.st.Buffer)
 	langs := sortedLanguages()
 	entries := make([]menuEntry, 0, len(langs)+3)
 	entries = append(entries,
@@ -403,7 +403,7 @@ func (w *Workbench) setTabLanguage(t *docTab, lang *editor.Language) {
 	if t == nil || t.kind != kindText || t.st == nil {
 		return
 	}
-	t.st.Buffer.SetLanguage(lang)
+	w.setBufferBaseLanguage(t.st.Buffer, lang)
 	for _, tab := range append(w.peerTabs(t), t) {
 		if tab.st == nil || tab.st.Buffer != t.st.Buffer {
 			continue

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sync"
 	"testing"
@@ -180,7 +181,7 @@ func TestManagerStartupSyncAndFeatures(t *testing.T) {
 	select {
 	case got := <-diagnostics:
 		want := Diagnostic{Range: Range{1, 5}, Severity: 2, Message: "fake diagnostic", Source: "test", Code: "42"}
-		if got != want {
+		if !reflect.DeepEqual(got, want) {
 			t.Errorf("diagnostic from version 1 = %+v, want %+v", got, want)
 		}
 	case <-ctx.Done():

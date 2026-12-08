@@ -264,6 +264,9 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, p
 		}
 		t.err = err
 		if !keep || t.st == nil {
+			if t.st != nil && !w.hasSurvivingPeer(t, map[int]bool{t.id: true}) {
+				w.clearBufferUnnecessary(t.st.Buffer)
+			}
 			t.resetVim()
 			t.kind, t.st = kindFailed, nil
 		}
@@ -338,6 +341,7 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, p
 				peer.resetVim()
 			}
 		}
+		w.clearBufferUnnecessary(st.Buffer)
 		st.Buffer.Reset(doc.Text)
 		st.Buffer.SetLanguage(lang)
 		n := st.Buffer.Len()
@@ -803,7 +807,7 @@ func (w *Workbench) configure(t *docTab, p *theme.Palette) {
 	if !editorSelectionModeIsColumn(w.set.EditorSelectionMode) {
 		t.colSel.reset()
 	}
-	st.Theme = w.editorTheme(p)
+	st.Theme = w.editorThemeFor(p, st.Buffer)
 	if st.RenderFindBar == nil {
 		st.RenderFindBar = func(c *ui.Context, bar ui.Element, f *editor.FindBar) {
 			t.findBarSeen = true

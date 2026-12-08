@@ -97,8 +97,13 @@ func initializeParamsForRuntime(rt Runtime, root string, options json.RawMessage
 			},
 			"window": map[string]any{"workDoneProgress": true},
 			"textDocument": map[string]any{
-				"synchronization":    map[string]any{"didSave": true},
-				"publishDiagnostics": map[string]any{"versionSupport": true},
+				"synchronization": map[string]any{"didSave": true},
+				"publishDiagnostics": map[string]any{
+					"versionSupport": true,
+					"tagSupport": map[string]any{
+						"valueSet": []DiagnosticTag{DiagnosticTagUnnecessary},
+					},
+				},
 				"diagnostic": map[string]any{
 					"dynamicRegistration":    false,
 					"relatedDocumentSupport": true,

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -107,7 +108,7 @@ func TestPullDiagnosticsOnActivateOpenAndUnchanged(t *testing.T) {
 	m.Open(pathA, "go", 1, "foo")
 	ev := receiveDiag(t, diags)
 	wantA := []Diagnostic{{Range: Range{0, 3}, Severity: 1, Message: "Cannot find name 'foo'.", Source: "ts", Code: "2304"}}
-	if ev.path != pathA || ev.version != 1 || !slices.Equal(ev.items, wantA) {
+	if ev.path != pathA || ev.version != 1 || !reflect.DeepEqual(ev.items, wantA) {
 		t.Fatalf("activate pull diag = %+v, want path=%q ver=1 items=%+v", ev, pathA, wantA)
 	}
 
@@ -115,7 +116,7 @@ func TestPullDiagnosticsOnActivateOpenAndUnchanged(t *testing.T) {
 	m.Open(pathB, "go", 1, "bar")
 	ev = receiveDiag(t, diags)
 	wantB := []Diagnostic{{Range: Range{0, 3}, Severity: 2, Message: "Unused var.", Source: "ts", Code: "6133"}}
-	if ev.path != pathB || ev.version != 1 || !slices.Equal(ev.items, wantB) {
+	if ev.path != pathB || ev.version != 1 || !reflect.DeepEqual(ev.items, wantB) {
 		t.Fatalf("open pull diag = %+v, want path=%q ver=1 items=%+v", ev, pathB, wantB)
 	}
 
@@ -386,7 +387,7 @@ func TestPullDiagnosticsRelatedDocuments(t *testing.T) {
 		}
 	}
 	want := []Diagnostic{{Range: Range{0, 3}, Severity: 1, Message: "Type mismatch from related doc.", Source: "ts", Code: "2322"}}
-	if !slices.Equal(gotB.items, want) {
+	if !reflect.DeepEqual(gotB.items, want) {
 		t.Fatalf("related doc B diagnostics = %+v, want %+v", gotB.items, want)
 	}
 	m.mu.Lock()

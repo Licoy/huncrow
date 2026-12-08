@@ -93,8 +93,9 @@ func TestInitializeParamsAdvertisesPullDiagnosticsAndCodeActions(t *testing.T) {
 				WorkspaceEdit json.RawMessage `json:"workspaceEdit"`
 			} `json:"workspace"`
 			TextDocument struct {
-				Diagnostic json.RawMessage `json:"diagnostic"`
-				CodeAction json.RawMessage `json:"codeAction"`
+				PublishDiagnostics json.RawMessage `json:"publishDiagnostics"`
+				Diagnostic         json.RawMessage `json:"diagnostic"`
+				CodeAction         json.RawMessage `json:"codeAction"`
 			} `json:"textDocument"`
 		} `json:"capabilities"`
 	}
@@ -106,6 +107,7 @@ func TestInitializeParamsAdvertisesPullDiagnosticsAndCodeActions(t *testing.T) {
 	}
 	assertConfigurationJSON(t, decoded.Capabilities.Workspace.Diagnostics, `{"refreshSupport":true}`)
 	assertConfigurationJSON(t, decoded.Capabilities.Workspace.WorkspaceEdit, `{"documentChanges":true}`)
+	assertConfigurationJSON(t, decoded.Capabilities.TextDocument.PublishDiagnostics, `{"versionSupport":true,"tagSupport":{"valueSet":[1]}}`)
 	assertConfigurationJSON(t, decoded.Capabilities.TextDocument.Diagnostic, `{"dynamicRegistration":false,"relatedDocumentSupport":true}`)
 	assertConfigurationJSON(t, decoded.Capabilities.TextDocument.CodeAction, `{
 		"dynamicRegistration": false,

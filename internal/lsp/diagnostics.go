@@ -108,6 +108,7 @@ type wireDiagnostic struct {
 	Message  string          `json:"message"`
 	Source   string          `json:"source"`
 	Code     json.RawMessage `json:"code"`
+	Tags     []DiagnosticTag `json:"tags"`
 }
 
 type documentDiagnosticParams struct {
@@ -223,12 +224,17 @@ func (m *Manager) applyDocumentDiagnosticsLocked(doc *document, session *serverS
 	m.enqueueEvent(func() {
 		result := make([]Diagnostic, len(items))
 		for i, item := range items {
+			var tags []DiagnosticTag
+			if len(item.wire.Tags) > 0 {
+				tags = slices.Clone(item.wire.Tags)
+			}
 			result[i] = Diagnostic{
 				Range:    item.wire.Range.offsets(snapshot.text, enc),
 				Severity: item.wire.Severity,
 				Message:  item.wire.Message,
 				Source:   item.wire.Source,
 				Code:     item.code,
+				Tags:     tags,
 			}
 		}
 		fn(docPath, snapshot.version, result)

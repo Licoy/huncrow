@@ -524,7 +524,11 @@ const (
 	// TreeDotAlpha fades the dot of a folder of the tree with changes.
 	TreeDotAlpha float32 = 0.6
 	// TreeIgnoredIconAlpha dims file and folder icons for Git-ignored entries in the file tree.
-	TreeIgnoredIconAlpha    float32 = 0.55
+	TreeIgnoredIconAlpha float32 = 0.55
+	// EditorUnnecessaryAlpha dims unused or unnecessary code (LSP
+	// DiagnosticTag.Unnecessary) while preserving syntax hues in light and dark
+	// palettes.
+	EditorUnnecessaryAlpha  float32 = 0.55
 	DialogWidth             float32 = 420
 	GitWideDialogWidth      float32 = 760
 	GitPushListHeight       float32 = 200

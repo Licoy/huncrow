@@ -1,8 +1,18 @@
 package lsp
 
+import "slices"
+
 // Severity is the protocol diagnostic severity (1 error, 2 warning,
 // 3 information, 4 hint).
 type Severity int
+
+// DiagnosticTag is a protocol diagnostic tag (1 unnecessary, 2 deprecated).
+type DiagnosticTag int
+
+const (
+	DiagnosticTagUnnecessary DiagnosticTag = 1
+	DiagnosticTagDeprecated  DiagnosticTag = 2
+)
 
 // Range is a half-open range of UTF-8 byte offsets in a document.
 type Range struct{ Start, End int }
@@ -11,6 +21,12 @@ type Diagnostic struct {
 	Range                 Range
 	Severity              Severity
 	Message, Source, Code string
+	Tags                  []DiagnosticTag
+}
+
+// HasTag reports whether d carries tag.
+func (d Diagnostic) HasTag(tag DiagnosticTag) bool {
+	return slices.Contains(d.Tags, tag)
 }
 
 // Edit describes a replacement whose range refers to the pre-change text.

@@ -125,11 +125,20 @@ func (w *Workbench) onDiagnostics(path string, version int, diags []lsp.Diagnost
 			t.diagVer = version
 		}
 
-		edDiags := make([]editor.Diagnostic, 0, len(diags))
+		ordered := slices.Clone(diags)
+		slices.SortStableFunc(ordered, func(a, b lsp.Diagnostic) int {
+			return cmp.Compare(a.Range.Start, b.Range.Start)
+		})
+
+		edDiags := make([]editor.Diagnostic, 0, len(ordered))
 		bufLen := t.st.Buffer.Len()
-		for _, d := range diags {
-			start := max(0, min(d.Range.Start, bufLen))
-			end := max(start, min(d.Range.End, bufLen))
+		for _, d := range ordered {
+			start := max(0, d.Range.Start)
+			end := max(start, d.Range.End)
+			if diagBufVer == bufVer {
+				start = min(start, bufLen)
+				end = max(start, min(end, bufLen))
+			}
 			edDiags = append(edDiags, editor.Diagnostic{
 				Start:    start,
 				End:      end,
@@ -140,12 +149,15 @@ func (w *Workbench) onDiagnostics(path string, version int, diags []lsp.Diagnost
 		}
 		t.st.SetDiagnostics(diagBufVer, edDiags)
 		moved := t.st.Diagnostics()
+		if unnecessary, ok := unnecessaryRangesFromDiagnostics(ordered, edDiags, moved, bufLen); ok {
+			w.setBufferUnnecessary(t.st.Buffer, unnecessary)
+		}
 		t.syncGitEditorInlays()
 		// LineBackgrounds depend on the active palette and are synced in configure;
 		// invalidate cached version so the next frame refreshes them immediately.
 		t.diagBgVer = ^uint64(0)
 
-		w.setFileProblems(t.path, buildProblemEntries(t.path, t.st.Buffer, diags, moved))
+		w.setFileProblems(t.path, buildProblemEntries(t.path, t.st.Buffer, ordered, moved))
 		return
 	}
 

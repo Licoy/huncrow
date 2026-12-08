@@ -258,7 +258,7 @@ func (w *Workbench) minimapPreviewView(c *ui.Context, p *theme.Palette) {
 	st.NoScrollPastEnd = true
 	st.Whitespace = editor.WhitespaceNone
 	st.LineNumbers = editor.LineNumbersOn
-	edTheme := *w.editorTheme(p)
+	edTheme := *w.editorThemeFor(p, spec.buf)
 	edTheme.Background = p.Elev
 	edTheme.ActiveLineNumber = edTheme.LineNumber
 	st.Theme = &edTheme

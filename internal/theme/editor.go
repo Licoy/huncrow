@@ -63,6 +63,82 @@ func Editor(p *Palette) *editor.Theme {
 	return t
 }
 
+// UnnecessaryTokenMode selects how EditorWithUnnecessary allocates dimmed
+// editor.TokenKind slots for LSP DiagnosticTag.Unnecessary ranges.
+type UnnecessaryTokenMode uint8
+
+const (
+	// UnnecessaryTokensNone keeps the standard editor token palette unchanged.
+	UnnecessaryTokensNone UnnecessaryTokenMode = iota
+	// UnnecessaryTokensMinimal uses only TokenInvalid (never emitted by any
+	// built-in lexer), safe for Markdown and Diff buffers.
+	UnnecessaryTokensMinimal
+	// UnnecessaryTokensFull uses the 7 prose, diff, and invalid slots never
+	// emitted by code lexers so dimmed unused code preserves syntax colors.
+	UnnecessaryTokensFull
+)
+
+// DimTokenKind maps kind to its dimmed counterpart under mode. Comments remain
+// TokenComment so editor folding and bracket matching continue treating them as
+// comments, and strings map to TokenCode in full mode to preserve bracket
+// exclusion.
+func DimTokenKind(kind editor.TokenKind, mode UnnecessaryTokenMode) editor.TokenKind {
+	if mode == UnnecessaryTokensNone {
+		return kind
+	}
+	if kind == editor.TokenComment {
+		return editor.TokenComment
+	}
+	if mode == UnnecessaryTokensMinimal {
+		return editor.TokenInvalid
+	}
+	switch kind {
+	case editor.TokenKeyword, editor.TokenTag:
+		return editor.TokenHeading
+	case editor.TokenString, editor.TokenEscape, editor.TokenRegexp:
+		return editor.TokenCode
+	case editor.TokenType, editor.TokenAttribute:
+		return editor.TokenEmphasis
+	case editor.TokenFunction, editor.TokenLink:
+		return editor.TokenStrong
+	case editor.TokenProperty:
+		return editor.TokenInserted
+	case editor.TokenNumber, editor.TokenConstant:
+		return editor.TokenDeleted
+	case editor.TokenMeta:
+		return editor.TokenMeta
+	default:
+		return editor.TokenInvalid
+	}
+}
+
+// EditorWithUnnecessary returns Editor(p) with dimmed token slots configured
+// for mode so unused code ranges render at reduced opacity while preserving
+// normal syntax tokens across light, dark, and custom palettes.
+func EditorWithUnnecessary(p *Palette, mode UnnecessaryTokenMode) *editor.Theme {
+	t := Editor(p)
+	if mode == UnnecessaryTokensNone {
+		return t
+	}
+	dim := func(c ui.Color) ui.Color {
+		if c.A == 0 {
+			c = p.Text
+		}
+		return c.Alpha(EditorUnnecessaryAlpha)
+	}
+	s := p.Syntax
+	t.Tokens[editor.TokenInvalid] = editor.TokenStyle{Color: dim(p.Text)}
+	if mode == UnnecessaryTokensFull {
+		t.Tokens[editor.TokenHeading] = editor.TokenStyle{Color: dim(s.Keyword)}
+		t.Tokens[editor.TokenCode] = editor.TokenStyle{Color: dim(s.String)}
+		t.Tokens[editor.TokenEmphasis] = editor.TokenStyle{Color: dim(s.Type)}
+		t.Tokens[editor.TokenStrong] = editor.TokenStyle{Color: dim(s.Function)}
+		t.Tokens[editor.TokenInserted] = editor.TokenStyle{Color: dim(s.Field)}
+		t.Tokens[editor.TokenDeleted] = editor.TokenStyle{Color: dim(s.Number)}
+	}
+	return t
+}
+
 // Tree returns the theme of a tree of rows, as the file tree, built on
 // the window's theme base: selected rows sit on the translucent accent with
 // accent foreground, and the pointer's row uses the hover gray.
