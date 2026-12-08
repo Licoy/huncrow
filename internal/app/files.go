@@ -62,10 +62,12 @@ type treeClipboard struct {
 // fileTree is the state of the files view: the folders listed, by their
 // paths, and the rows.
 type fileTree struct {
-	paneHandle ui.Handle
-	state      ui.OutlineState[string]
-	selected   int
-	selection  ui.Selection[string]
+	paneHandle       ui.Handle
+	state            ui.OutlineState[string]
+	scroll           ui.ScrollState
+	selected         int
+	lastSelectedPath string
+	selection        ui.Selection[string]
 	// anchorOverride tracks a programmatically chosen single-selection anchor
 	// (such as right-clicking an unselected row or revealing a path) because
 	// ListState.Choose does not move the list's internal Shift pivot.
@@ -112,6 +114,7 @@ func (t *fileTree) forgetAll() {
 	t.reset()
 	t.state.Open.Clear()
 	t.state.List.ScrollTo(0, ui.Start)
+	t.scroll.X, t.scroll.Y = 0, 0
 	t.clipboard = treeClipboard{}
 	t.reveal, t.revealExtra = "", nil
 	t.focusOutline = false
@@ -131,6 +134,7 @@ func (t *fileTree) reset() {
 	t.watched = ""
 	t.edit = nil
 	t.selected = -1
+	t.lastSelectedPath = ""
 	t.selection.Clear()
 	t.anchorOverride = ""
 	t.shiftExtendPending, t.shiftExtend, t.clearedByToggle = false, false, false
@@ -248,6 +252,7 @@ func (w *Workbench) listDir(dir string) {
 // the workspace root directory.
 func (t *fileTree) selectRoot() {
 	t.selected = -1
+	t.lastSelectedPath = ""
 	t.selection.Clear()
 	t.anchorOverride = ""
 	t.shiftExtendPending, t.shiftExtend, t.clearedByToggle = false, false, false
@@ -529,7 +534,8 @@ func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
 		themed.Children(func() {
 			outline = ui.Outline(c, &t.state, children, w.treeChildren, func(path string) {
 				w.treeRow(c, p, path)
-			}).Grow(1).Padding(0, theme.ScrollbarGutter, theme.Space6, theme.Space6).Label(locales.ViewFiles())
+			}).Grow(1).TrackScroll(&t.scroll).Padding(0, theme.ScrollbarGutter, theme.Space6, theme.Space6).Label(locales.ViewFiles())
+			w.treeStickyOverlay(c, p, outline)
 			if w.isRemote() {
 				if paths := outline.DroppedFiles(); len(paths) > 0 {
 					w.uploadDroppedLocalPaths(paths, root)
@@ -539,6 +545,7 @@ func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
 		})
 	})
 	t.applyAnchorOverride(c)
+	w.ensureSelectedClearsSticky(outline.Bounds().H)
 	if t.selection.Len() > 0 || t.selected < 0 {
 		t.clearedByToggle = false
 	} else if t.selected >= 0 {
@@ -1151,7 +1158,8 @@ func (w *Workbench) afterTree(c *ui.Context, root string) {
 			} else {
 				t.selectOnly(t.reveal)
 			}
-			t.state.List.ScrollIntoView(idx)
+			w.scrollTreeRowIntoView(idx, t.state.List.Bounds(c).H)
+			t.lastSelectedPath = t.reveal
 			t.reveal = ""
 			t.revealExtra = nil
 		}

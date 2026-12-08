@@ -514,6 +514,11 @@ const (
 	TreeGuideX  float32 = 7
 	// TreeInputHeight is the inline input of a tree row.
 	TreeInputHeight float32 = 20
+	// TreeStickyMaxLines caps how many ancestor directory rows pin at the top
+	// of the file tree; TreeStickyMaxHeightRatio further caps the sticky stack
+	// to a fraction of the viewport height so rows below stay visible.
+	TreeStickyMaxLines               = 7
+	TreeStickyMaxHeightRatio float32 = 0.40
 
 	PathIconSize float32 = 12
 
@@ -787,11 +792,12 @@ type Shadow struct {
 
 // The three shadows of the design system, and the pill's lift.
 var (
-	ShadowTab     = Shadow{Y: 1, Blur: 2, Alpha: 0.05}
-	ShadowPill    = Shadow{Y: 1, Blur: 2, Alpha: 0.08}
-	ShadowTooltip = Shadow{Y: 2, Blur: 8, Alpha: 0.20}
-	ShadowPopover = Shadow{Y: 10, Blur: 26, Alpha: 0.15}
-	ShadowDialog  = Shadow{Y: 12, Blur: 32, Alpha: 0.20}
+	ShadowTab        = Shadow{Y: 1, Blur: 2, Alpha: 0.05}
+	ShadowPill       = Shadow{Y: 1, Blur: 2, Alpha: 0.08}
+	ShadowTreeSticky = Shadow{Y: 2, Blur: 6, Alpha: 0.08}
+	ShadowTooltip    = Shadow{Y: 2, Blur: 8, Alpha: 0.20}
+	ShadowPopover    = Shadow{Y: 10, Blur: 26, Alpha: 0.15}
+	ShadowDialog     = Shadow{Y: 12, Blur: 32, Alpha: 0.20}
 )
 
 // On casts s on e in p's shadow color.
