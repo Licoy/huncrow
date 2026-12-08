@@ -6,10 +6,9 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
-	"sync"
 	"testing"
+	"time"
 )
 
 func TestWorkspaceFileRoundTripAndJSONC(t *testing.T) {
@@ -317,20 +316,19 @@ func TestMultiRootWatch(t *testing.T) {
 	base := t.TempDir()
 	dirA := filepath.Join(base, "a")
 	dirB := filepath.Join(base, "b")
-	if err := os.MkdirAll(dirA, 0o755); err != nil {
+	subA := filepath.Join(dirA, "sub")
+	if err := os.MkdirAll(subA, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(dirB, 0o755); err != nil {
 		t.Fatal(err)
 	}
 
-	var mu sync.Mutex
-	var watchedDirs []string
+	started := make(chan *fakeMultiWatcher, 8)
 	fakeWatch := func(ctx context.Context, dir string, o WatchOptions) (Watcher, error) {
-		mu.Lock()
-		watchedDirs = append(watchedDirs, dir)
-		mu.Unlock()
-		return &fakeMultiWatcher{dir: dir, ch: make(chan []WatchEvent, 1)}, nil
+		w := &fakeMultiWatcher{dir: dir, ch: make(chan []WatchEvent, 4)}
+		started <- w
+		return w, nil
 	}
 
 	ws, _, err := OpenMulti(MultiOptions{
@@ -339,23 +337,62 @@ func TestMultiRootWatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	roots := ws.Roots()
+
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	if err := ws.Watch(ctx, func([]Change) {}); err != nil {
+	gotChanges := make(chan []Change, 8)
+	if err := ws.Watch(ctx, func(changes []Change) {
+		gotChanges <- changes
+	}); err != nil {
 		t.Fatalf("Watch: %v", err)
 	}
-	ws.WatchDirs(ws.Roots())
+	ws.WatchDirs([]string{roots[0], filepath.Join(roots[0], "sub"), roots[1]})
+
+	// Wait until both root watchers are actually started by their background goroutines.
+	watchers := make(map[string]*fakeMultiWatcher, len(roots))
+	deadline := time.After(5 * time.Second)
+	for len(watchers) < len(roots) {
+		select {
+		case fw := <-started:
+			watchers[fw.dir] = fw
+		case <-deadline:
+			t.Fatalf("timed out waiting for watchers; started = %v, want %v", watchers, roots)
+		}
+	}
+	for _, r := range roots {
+		if watchers[r] == nil {
+			t.Fatalf("missing watcher for root %q; started = %v", r, watchers)
+		}
+	}
+
+	// Emit one event on each root watcher and verify both aggregate through ws.Watch.
+	wantA := filepath.Join(roots[0], "a.txt")
+	wantB := filepath.Join(roots[1], "b.txt")
+	watchers[roots[0]].ch <- []WatchEvent{{Op: Created, Path: "a.txt"}}
+	watchers[roots[1]].ch <- []WatchEvent{{Op: Modified, Path: "b.txt"}}
+
+	seen := make(map[string]ChangeOp, 2)
+	eventDeadline := time.After(5 * time.Second)
+	for len(seen) < 2 {
+		select {
+		case batch := <-gotChanges:
+			for _, ch := range batch {
+				if ch.Path == wantA || ch.Path == wantB {
+					seen[ch.Path] = ch.Op
+				}
+			}
+		case <-eventDeadline:
+			t.Fatalf("timed out waiting for multi-root watch changes; seen = %v", seen)
+		}
+	}
+	if seen[wantA] != Created || seen[wantB] != Modified {
+		t.Fatalf("unexpected change ops: %v", seen)
+	}
+
 	cancel()
 	if err := ws.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
-	}
-
-	mu.Lock()
-	defer mu.Unlock()
-	for _, r := range ws.Roots() {
-		if !slices.Contains(watchedDirs, r) {
-			t.Errorf("watchedDirs = %v, missing root %q", watchedDirs, r)
-		}
 	}
 }
 
