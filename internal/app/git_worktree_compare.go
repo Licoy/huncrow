@@ -12,7 +12,7 @@ import (
 func (w *Workbench) withGitTextTab(file string, ready func(*docTab)) {
 	t := w.tabFor(file)
 	if t == nil {
-		if w.ws == nil || !inside(file, w.ws.Root()) {
+		if w.ws == nil || !w.ws.Contains(file) {
 			w.toast(locales.GitFileOutsideRepo())
 			return
 		}

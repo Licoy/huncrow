@@ -55,6 +55,10 @@ func initializeParamsFor(wslDistro, root string, options json.RawMessage) (map[s
 }
 
 func initializeParamsForRuntime(rt Runtime, root string, options json.RawMessage) (map[string]any, error) {
+	return initializeParamsForRuntimeWithFolders(rt, root, nil, options)
+}
+
+func initializeParamsForRuntimeWithFolders(rt Runtime, root string, folders []WorkspaceFolder, options json.RawMessage) (map[string]any, error) {
 	var serverPath string
 	var remoteOrWSL bool
 	if local, ok := rt.(serverRuntime); ok {
@@ -82,18 +86,36 @@ func initializeParamsForRuntime(rt Runtime, root string, options json.RawMessage
 	if !rt.IsRemote() {
 		folderName = filepath.Base(root)
 	}
+	wsFolders := make([]map[string]string, 0, max(1, len(folders)))
+	if len(folders) > 1 {
+		for _, f := range folders {
+			name := f.Name
+			if name == "" {
+				if rt.IsRemote() {
+					name = rt.PathStyle().Base(f.Path)
+				} else {
+					name = filepath.Base(f.Path)
+				}
+			}
+			wsFolders = append(wsFolders, map[string]string{
+				"uri":  rt.FileURI(f.Path),
+				"name": name,
+			})
+		}
+	} else {
+		wsFolders = append(wsFolders, map[string]string{"uri": rootURI, "name": folderName})
+	}
 	params := map[string]any{
-		"processId": processID,
-		"rootUri":   rootURI,
-		"workspaceFolders": []map[string]string{
-			{"uri": rootURI, "name": folderName},
-		},
+		"processId":        processID,
+		"rootUri":          rootURI,
+		"workspaceFolders": wsFolders,
 		"capabilities": map[string]any{
 			"general": map[string]any{"positionEncodings": []PosEncoding{PositionUTF8, PositionUTF16}},
 			"workspace": map[string]any{
-				"configuration": true,
-				"diagnostics":   map[string]any{"refreshSupport": true},
-				"workspaceEdit": map[string]any{"documentChanges": true},
+				"configuration":    true,
+				"workspaceFolders": true,
+				"diagnostics":      map[string]any{"refreshSupport": true},
+				"workspaceEdit":    map[string]any{"documentChanges": true},
 			},
 			"window": map[string]any{"workDoneProgress": true},
 			"textDocument": map[string]any{
@@ -191,7 +213,7 @@ func expandWorkspaceFolderValue(value any, root string) any {
 }
 
 func (m *Manager) initialize(ctx context.Context, s *server, session *serverSession, root string) error {
-	params, err := initializeParamsForRuntime(session.runtime, root, s.spec.InitOptions)
+	params, err := initializeParamsForRuntimeWithFolders(session.runtime, root, m.workspaceFoldersSnapshot(), s.spec.InitOptions)
 	if err != nil {
 		return err
 	}

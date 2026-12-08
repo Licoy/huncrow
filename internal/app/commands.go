@@ -13,6 +13,10 @@ const (
 	actionOnboarding            = "onboarding.show"
 	actionImportVSCode          = "import.vscode"
 	actionWindowNew             = "window.new"
+	actionWorkspaceAddFolder    = "workspace.addFolder"
+	actionWorkspaceOpenFile     = "workspace.openFile"
+	actionWorkspaceSaveAs       = "workspace.saveAs"
+	actionWorkspaceOpenConfig   = "workspace.openConfig"
 	actionProjectOpenRecent     = "project.openRecent"
 	actionFileOpenRecent        = "file.openRecent"
 	actionFileReload            = "file.reload"
@@ -46,6 +50,10 @@ func (w *Workbench) commands() map[string]func() {
 		"file.new":                 func() { w.newUntitledTab() },
 		actionWindowNew:            w.newWindow,
 		"folder.open":              w.chooseFolder,
+		actionWorkspaceAddFolder:   w.chooseAddFolders,
+		actionWorkspaceOpenFile:    w.chooseWorkspaceFile,
+		actionWorkspaceSaveAs:      w.saveWorkspaceAs,
+		actionWorkspaceOpenConfig:  w.openWorkspaceConfigFile,
 		actionRemoteSSHConnect:     w.remoteSSHConnect,
 		actionRemoteSSHOpenFolder:  w.remoteSSHOpenFolder,
 		actionRemoteSSHClose:       w.remoteSSHClose,

@@ -198,7 +198,7 @@ func (w *Workbench) treeChildren(dir string) []string {
 	if dir == newItemKey {
 		return nil
 	}
-	if w.ws == nil || dir != w.ws.Root() {
+	if w.ws == nil || !w.ws.IsRoot(dir) {
 		if e, ok := t.info[dir]; !ok || !e.IsDir {
 			return nil
 		}
@@ -238,7 +238,7 @@ func (w *Workbench) listDir(dir string) {
 			delete(t.loading, dir)
 			if err != nil {
 				t.forget(dir)
-				if dir == ws.Root() {
+				if ws.IsRoot(dir) {
 					w.toast(locales.ListFailed(err.Error()))
 				}
 				return
@@ -433,7 +433,7 @@ func (w *Workbench) selectedPath() string {
 }
 
 func (w *Workbench) isDir(path string) bool {
-	if w.ws != nil && path == w.ws.Root() {
+	if w.ws != nil && w.ws.IsRoot(path) {
 		return true
 	}
 	e, ok := w.tree.info[path]
@@ -455,15 +455,24 @@ func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
 	}
 	t := &w.tree
 	root := w.ws.Root()
+	multi := w.ws.IsMultiRoot()
 	t.state.List.Selected = &t.selected
 	t.state.List.Selection = &t.selection
 	t.state.Generation = t.gen
 	style := w.pathStyle()
-	t.state.List.Label = func(i int) string { return style.Base(t.state.Item(i)) }
+	t.state.List.Label = func(i int) string {
+		item := t.state.Item(i)
+		if multi && w.ws.IsRoot(item) {
+			if f, ok := w.ws.FolderFor(item); ok {
+				return f.Name
+			}
+		}
+		return style.Base(item)
+	}
 	t.state.List.DragRows = func(rows []int) any {
 		var d treeDrag
 		for _, r := range rows {
-			if it := t.state.Item(r); it != newItemKey {
+			if it := t.state.Item(r); it != newItemKey && !w.ws.IsRoot(it) {
 				d = append(d, it)
 			}
 		}
@@ -477,15 +486,22 @@ func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
 	var outline ui.Element
 	pane := ui.Column(c.Key("files-pane")).Bind(&t.paneHandle).Grow(1).MinHeight(0).AlignItems(ui.Stretch)
 	pane.Children(func() {
-		w.treeRootRow(c, p, root)
-		children := w.treeChildren(root)
-		if t.loaded(root) && !t.loading[root] && len(children) == 0 {
-			ui.Column(c).Shrink(0).Gap(theme.Space6).Padding(theme.Space12).Children(func() {
-				ui.Text(c, locales.FilesFolderEmpty()).FontSize(theme.FontSmall).TextColor(p.Text3)
-				textButton(c.Key("files-empty-create"), p, locales.ActionNewFile(), buttonNormal).
-					Tooltip(w.withKeys(locales.ActionNewFile(), "tree.newFile")).
-					OnClick(func() { w.startCreateAt(root, false) })
-			})
+		var topItems []string
+		if multi {
+			w.treeWorkspaceHeader(c, p)
+			topItems = w.ws.Roots()
+		} else {
+			w.treeRootRow(c, p, root)
+			children := w.treeChildren(root)
+			topItems = children
+			if t.loaded(root) && !t.loading[root] && len(children) == 0 {
+				ui.Column(c).Shrink(0).Gap(theme.Space6).Padding(theme.Space12).Children(func() {
+					ui.Text(c, locales.FilesFolderEmpty()).FontSize(theme.FontSmall).TextColor(p.Text3)
+					textButton(c.Key("files-empty-create"), p, locales.ActionNewFile(), buttonNormal).
+						Tooltip(w.withKeys(locales.ActionNewFile(), "tree.newFile")).
+						OnClick(func() { w.startCreateAt(root, false) })
+				})
+			}
 		}
 		themed := ui.Themed(c, theme.Tree(c.Theme(), p)).Grow(1).MinHeight(0).AlignItems(ui.Stretch).
 			Background(ui.Transparent)
@@ -532,7 +548,7 @@ func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
 			}
 		})
 		themed.Children(func() {
-			outline = ui.Outline(c, &t.state, children, w.treeChildren, func(path string) {
+			outline = ui.Outline(c, &t.state, topItems, w.treeChildren, func(path string) {
 				w.treeRow(c, p, path)
 			}).Grow(1).TrackScroll(&t.scroll).Padding(0, theme.ScrollbarGutter, theme.Space6, theme.Space6).Label(locales.ViewFiles())
 			w.treeStickyOverlay(c, p, outline)
@@ -565,7 +581,11 @@ func (w *Workbench) treeOutlineContextMenu(outline ui.Element, root string) {
 		if ev.Kind == ui.InputPointerDown {
 			if ev.Button == 1 || (isDarwin && ev.Button == 0 && ev.Mods&ui.Ctrl != 0) {
 				w.tree.selectRoot()
-				w.openContextMenu(bounds.X+ev.X, bounds.Y+ev.Y, w.treeRootMenuEntries(root))
+				if w.isMultiRoot() {
+					w.openContextMenu(bounds.X+ev.X, bounds.Y+ev.Y, w.treeWorkspaceMenuEntries())
+				} else {
+					w.openContextMenu(bounds.X+ev.X, bounds.Y+ev.Y, w.treeRootMenuEntries(root))
+				}
 				return true
 			}
 			if ev.Button == 0 {
@@ -588,7 +608,67 @@ func (w *Workbench) openTreeKeyboardContextMenu(bounds ui.Rect, root string) {
 		w.openKeyboardContextMenu(bounds, w.liveTreeRowMenu(sel))
 		return
 	}
+	if w.isMultiRoot() {
+		w.openKeyboardContextMenu(bounds, w.treeWorkspaceMenuEntries())
+		return
+	}
 	w.openKeyboardContextMenu(bounds, w.treeRootMenuEntries(root))
+}
+
+// treeWorkspaceHeader renders the multi-root workspace banner above the
+// Explorer outline, showing the workspace name, folder count, and quick add
+// button.
+func (w *Workbench) treeWorkspaceHeader(c *ui.Context, p *theme.Palette) {
+	row := ui.Row(c.Key("tree-workspace-header")).Height(theme.TreeRowHeight).Shrink(0).
+		Margin(0, theme.Space6, theme.Space2, theme.Space6).
+		Padding(0, theme.Space4, 0, theme.Space8).Gap(theme.Space6).
+		Radius(theme.RadiusS).AlignItems(ui.Center)
+	row.Children(func() {
+		ui.Icon(c, icons.Files).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
+		ui.Text(c, w.projectName()).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).
+			TextColor(p.Text2).SingleLine().MinWidth(0).Shrink(1)
+		ui.Spacer(c)
+		ui.Text(c, locales.WorkspaceHeaderFolders(len(w.ws.Folders()))).FontSize(theme.FontCaption).
+			TextColor(p.Text3).SingleLine().Shrink(0)
+		IconButton{Icon: icons.NewFolder, Label: locales.ActionWorkspaceAddFolder()}.
+			Build(c.Key("tree-ws-add-folder")).OnClick(w.chooseAddFolders)
+	})
+	w.contextMenu(row, func() []menuEntry {
+		return w.treeWorkspaceMenuEntries()
+	})
+}
+
+func (w *Workbench) treeWorkspaceMenuEntries() []menuEntry {
+	entries := []menuEntry{
+		{
+			Icon:     icons.NewFolder,
+			Label:    locales.ActionWorkspaceAddFolder(),
+			Disabled: w.isRemote(),
+			Do:       w.chooseAddFolders,
+		},
+		{
+			Icon:     icons.Save,
+			Label:    locales.ActionWorkspaceSaveAs(),
+			Disabled: w.ws == nil || w.isRemote(),
+			Do:       w.saveWorkspaceAs,
+		},
+	}
+	if w.ws != nil && w.ws.WorkspaceFile() != "" {
+		entries = append(entries, menuEntry{
+			Icon:  icons.CodeFile,
+			Label: locales.ActionWorkspaceOpenConfig(),
+			Do:    w.openWorkspaceConfigFile,
+		})
+	}
+	entries = append(entries,
+		menuEntry{Sep: true},
+		menuEntry{
+			Icon:  icons.CollapseAll,
+			Label: locales.ActionCollapseAll(),
+			Do:    w.collapseAll,
+		},
+	)
+	return entries
 }
 
 // treeRootRow renders the clickable workspace root header above the file tree.
@@ -678,6 +758,10 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 					Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
 				w.treeInput(c, p, ed)
 			})
+		return
+	}
+	if w.ws != nil && w.ws.IsMultiRoot() && w.ws.IsRoot(path) {
+		w.treeMultiRootRow(c, p, path)
 		return
 	}
 	e := t.info[path]
@@ -876,10 +960,75 @@ func editLabel(k editKind) string {
 	return locales.ActionNewFile()
 }
 
+// treeMultiRootRow renders one top-level folder root inside a multi-root
+// workspace outline.
+func (w *Workbench) treeMultiRootRow(c *ui.Context, p *theme.Palette, root string) {
+	t := &w.tree
+	open := t.state.Open.Has(root)
+	iconName := w.pathStyle().Base(root)
+	name := iconName
+	if f, ok := w.ws.FolderFor(root); ok && f.Name != "" {
+		name = f.Name
+		iconName = f.Name
+	}
+	if labels := w.ws.DisambiguatedFolderLabels(); labels[root] != "" {
+		name = labels[root]
+	}
+	row := ui.Row(c).Grow(1).MinWidth(0).Height(theme.TreeRowHeight).Gap(theme.Space6).
+		Padding(0, theme.Space8, 0, theme.Space6).FontSize(theme.FontBody).
+		Cursor(ui.CursorPointer).Tooltip(formatDisplayPath(root, w.opts.HomeDir))
+	row.Children(func() {
+		kind := w.git.treeDirMark(root)
+		color := p.Text
+		if t.selection.Has(root) {
+			color = p.AccentText
+		}
+		ui.Image(c, fileicons.Lookup(iconName, true, open)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+		ui.Text(c, name).FontWeight(theme.WeightSemibold).SingleLine().MinWidth(0).Shrink(1).TextColor(color)
+		if kind != markNone {
+			ui.Spacer(c)
+			ui.Box(c).Size(theme.TreeDotSize, theme.TreeDotSize).Shrink(0).Radius(theme.RadiusFull).
+				Background(markColor(p, kind).Alpha(theme.TreeDotAlpha)).Label(locales.TreeHasChanges())
+		}
+	})
+	if d, ok := ui.Drop[treeDrag](row); ok {
+		w.dropOn(d, root, c.Modifiers()&ui.Alt != 0)
+	}
+	if _, ok := ui.DragOver[treeDrag](row); ok {
+		row.Background(p.Hover)
+		if !open {
+			t.springSeen = true
+			if t.spring != root {
+				t.spring, t.springAt = root, time.Now()
+			}
+			if wait := springDelay - time.Since(t.springAt); wait > 0 {
+				c.After(wait)
+			} else {
+				t.state.Open.Add(root)
+				t.spring = ""
+			}
+		}
+	}
+	if row.RowClicked() {
+		if open {
+			t.state.Open.Remove(root)
+		} else {
+			t.state.Open.Add(root)
+		}
+	}
+	itemRoot := root
+	w.contextMenu(row, func() []menuEntry {
+		w.prepareTreeContextSelection(itemRoot)
+		return w.liveTreeRowMenu(itemRoot)
+	})
+}
+
 // treeRowMenuEntries builds the context menu for a file or subfolder row.
 func (w *Workbench) treeRowMenuEntries(path string) []menuEntry {
-	root := w.ws != nil && path == w.ws.Root()
-	if root {
+	if w.ws != nil && w.ws.IsRoot(path) {
+		if w.ws.IsMultiRoot() {
+			return w.treeMultiRootMenuEntries(path)
+		}
 		return w.treeRootMenuEntries(path)
 	}
 	targets := w.treeContextPaths(path)
@@ -1037,10 +1186,44 @@ func (w *Workbench) treeRootMenuEntries(root string) []menuEntry {
 			Do:    func() { w.openPathInTerminal(root) },
 		},
 		menuEntry{Sep: true},
+	)
+	if !w.isRemote() && !w.isMultiRoot() {
+		entries = append(entries,
+			menuEntry{
+				Icon:  icons.NewFolder,
+				Label: locales.ActionWorkspaceAddFolder(),
+				Do:    w.chooseAddFolders,
+			},
+			menuEntry{Sep: true},
+		)
+	}
+	entries = append(entries,
 		menuEntry{
 			Icon:  icons.CollapseAll,
 			Label: locales.ActionCollapseAll(),
 			Do:    w.collapseAll,
+		},
+	)
+	return entries
+}
+
+// treeMultiRootMenuEntries builds the context menu for one root folder row in
+// a multi-root workspace.
+func (w *Workbench) treeMultiRootMenuEntries(root string) []menuEntry {
+	entries := w.treeRootMenuEntries(root)
+	canRemove := w.ws != nil && len(w.ws.Folders()) > 1
+	entries = append(entries,
+		menuEntry{Sep: true},
+		menuEntry{
+			Icon:  icons.NewFolder,
+			Label: locales.ActionWorkspaceAddFolder(),
+			Do:    w.chooseAddFolders,
+		},
+		menuEntry{
+			Icon:     icons.Close,
+			Label:    locales.ActionWorkspaceRemoveFolder(),
+			Disabled: !canRemove,
+			Do:       func() { w.removeFolderFromWorkspace(root) },
 		},
 	)
 	return entries
@@ -1139,16 +1322,28 @@ func (w *Workbench) afterTree(c *ui.Context, root string) {
 		}
 	}
 	t.opened = now
-	dirs := []string{root}
+	roots := w.ws.Roots()
+	dirs := slices.Clone(roots)
 	for dir := range now {
-		dirs = append(dirs, dir)
+		if !slices.Contains(dirs, dir) {
+			dirs = append(dirs, dir)
+		}
 	}
-	slices.Sort(dirs[1:])
+	if len(dirs) > len(roots) {
+		slices.Sort(dirs[len(roots):])
+	}
 	if sig := strings.Join(dirs, "\x00"); sig != t.watched {
 		t.watched = sig
 		w.watchDirs(dirs)
 	}
-	if t.loaded(root) && (t.selection.Len() > 0 || t.anchorOverride != "") {
+	rootsLoaded := true
+	for _, r := range roots {
+		if !t.loaded(r) {
+			rootsLoaded = false
+			break
+		}
+	}
+	if rootsLoaded && (t.selection.Len() > 0 || t.anchorOverride != "") {
 		w.pruneHiddenSelection(root)
 	}
 	if t.reveal != "" {
@@ -1178,9 +1373,15 @@ func (w *Workbench) pruneHiddenSelection(root string) {
 		visible[t.state.Item(i)] = true
 	}
 	loadingAncestor := func(path string) bool {
+		if w.ws != nil && w.ws.IsRoot(path) {
+			return false
+		}
 		loading := false
 		for d := style.Dir(path); ; d = style.Dir(d) {
-			if style.Equal(d, root) {
+			if w.ws != nil && w.ws.IsRoot(d) {
+				if w.ws.IsMultiRoot() && !t.state.Open.Has(d) {
+					return false
+				}
 				return loading || t.loading[d]
 			}
 			if !t.state.Open.Has(d) {
@@ -1230,12 +1431,18 @@ func (w *Workbench) revealPath(path string) {
 		return
 	}
 	style := w.pathStyle()
-	root := w.ws.Root()
-	if !insideWithStyle(style, path, root) || style.Equal(path, root) {
+	ownerRoot := w.ws.RootFor(path)
+	if ownerRoot == "" {
+		return
+	}
+	if !w.ws.IsMultiRoot() && style.Equal(path, ownerRoot) {
 		return
 	}
 	w.showView(viewFiles)
-	for d := style.Dir(path); !style.Equal(d, root) && insideWithStyle(style, d, root); d = style.Dir(d) {
+	if w.ws.IsMultiRoot() {
+		w.tree.state.Open.Add(ownerRoot)
+	}
+	for d := style.Dir(path); !style.Equal(d, ownerRoot) && insideWithStyle(style, d, ownerRoot); d = style.Dir(d) {
 		w.tree.state.Open.Add(d)
 	}
 	w.tree.reveal = path
@@ -1249,6 +1456,13 @@ func (w *Workbench) startCreate(folder bool) {
 		return
 	}
 	path := w.selectedPath()
+	if path == "" {
+		if t := w.activeTab(); t != nil && t.path != "" {
+			if r := w.ws.RootFor(t.path); r != "" {
+				path = r
+			}
+		}
+	}
 	if path == "" {
 		path = w.ws.Root()
 	}
@@ -1266,7 +1480,7 @@ func (w *Workbench) startCreateAt(path string, folder bool) {
 	}
 	if !w.isDir(path) {
 		ed.dir, ed.after = style.Dir(path), path
-	} else if !style.Equal(path, w.ws.Root()) {
+	} else if w.ws.IsMultiRoot() || !w.ws.IsRoot(path) {
 		w.tree.state.Open.Add(path)
 	}
 	w.showView(viewFiles)
@@ -1277,7 +1491,7 @@ func (w *Workbench) startCreateAt(path string, folder bool) {
 // startRename shows the input of path's new name in its row.
 func (w *Workbench) startRename(path string) {
 	style := w.pathStyle()
-	if w.ws == nil || path == "" || style.Equal(path, w.ws.Root()) {
+	if w.ws == nil || path == "" || w.ws.IsRoot(path) {
 		return
 	}
 	w.tree.edit = &treeEdit{kind: editRename, target: path, text: style.Base(path)}
@@ -1463,7 +1677,15 @@ func (w *Workbench) workspaceOpContext() context.Context {
 }
 
 func (w *Workbench) canCopyTree() bool {
-	return w.ws != nil && len(w.treeSelectedPaths()) > 0
+	if w.ws == nil {
+		return false
+	}
+	for _, p := range w.treeSelectedPaths() {
+		if !w.ws.IsRoot(p) {
+			return true
+		}
+	}
+	return false
 }
 
 func (w *Workbench) canPasteTree() bool {
@@ -1505,13 +1727,12 @@ func (w *Workbench) copyTreePaths(paths []string) bool {
 		return false
 	}
 	style := w.pathStyle()
-	root := w.ws.Root()
 	valid := make([]string, 0, len(paths))
 	for _, p := range paths {
-		if p == "" || p == newItemKey || style.Equal(p, root) || w.tree.info[p].Outside {
+		if p == "" || p == newItemKey || w.ws.IsRoot(p) || w.tree.info[p].Outside {
 			continue
 		}
-		if !insideWithStyle(style, p, root) {
+		if !w.ws.Contains(p) {
 			continue
 		}
 		valid = append(valid, p)
@@ -1567,7 +1788,7 @@ func (w *Workbench) pasteTreeInto(dir string) {
 			if err != nil {
 				w.toast(locales.CopyFailed(opError(err)))
 			}
-			if len(copied) > 0 && w.ws != nil && !style.Equal(dir, w.ws.Root()) {
+			if len(copied) > 0 && w.ws != nil && (w.ws.IsMultiRoot() || !w.ws.IsRoot(dir)) {
 				w.tree.state.Open.Add(dir)
 			}
 			w.listDir(dir)
@@ -1598,10 +1819,9 @@ func (w *Workbench) trashPaths(paths []string) {
 		return
 	}
 	style := w.pathStyle()
-	root := w.ws.Root()
 	valid := make([]string, 0, len(paths))
 	for _, p := range paths {
-		if p == "" || p == newItemKey || style.Equal(p, root) || w.tree.info[p].Outside {
+		if p == "" || p == newItemKey || w.ws.IsRoot(p) || w.tree.info[p].Outside {
 			continue
 		}
 		valid = append(valid, p)
@@ -1641,7 +1861,7 @@ func (w *Workbench) trashPaths(paths []string) {
 // on remote SSH workspaces).
 func (w *Workbench) trash(path string) {
 	style := w.pathStyle()
-	if w.ws == nil || path == "" || style.Equal(path, w.ws.Root()) {
+	if w.ws == nil || path == "" || w.ws.IsRoot(path) {
 		return
 	}
 	if w.ws.IsRemote() {
@@ -1757,7 +1977,7 @@ func (w *Workbench) dropOn(paths treeDrag, dir string, copying bool) {
 					w.listDir(style.Dir(src))
 				}
 			}
-			if w.ws != nil && !style.Equal(dir, w.ws.Root()) {
+			if w.ws != nil && (w.ws.IsMultiRoot() || !w.ws.IsRoot(dir)) {
 				w.tree.state.Open.Add(dir)
 			}
 			w.listDir(dir)
@@ -1825,8 +2045,14 @@ func (w *Workbench) moved(old, new string) {
 		t := mt.tab
 		if t.scope != nil && t.stamp.WorkspaceTarget != "" {
 			ts := t.scope.Style()
-			base := t.scope.Root()
+			base := t.scope.RootFor(t.path)
+			if base == "" {
+				base = t.scope.Root()
+			}
 			if target, ok := movedPathWithStyle(ts, ts.Join(base, t.stamp.WorkspaceTarget), old, new); ok {
+				if nextBase := t.scope.RootFor(target); nextBase != "" {
+					base = nextBase
+				}
 				t.stamp.WorkspaceTarget, _ = ts.Rel(base, target)
 			}
 		}

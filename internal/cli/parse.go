@@ -13,6 +13,7 @@ import (
 	"syscall"
 
 	"github.com/Licoy/huncrow/internal/remoteuri"
+	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/internal/wsl"
 )
 
@@ -287,6 +288,8 @@ func classifyPaths(req Request, targets []rawTarget, wd string) (Request, error)
 		case err != nil:
 			return Request{}, err
 		case info.IsDir():
+			req.Folders = append(req.Folders, clean)
+		case info.Mode().IsRegular() && !entry.gotoFlag && workspace.IsWorkspaceFile(clean):
 			req.Folders = append(req.Folders, clean)
 		case info.Mode().IsRegular():
 			target.Path = clean

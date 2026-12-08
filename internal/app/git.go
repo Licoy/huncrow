@@ -762,8 +762,14 @@ func (w *Workbench) shouldRefreshRepoImmediately(rs *repoState) bool {
 // schedule immediately, while other repositories record a pending flag until
 // window focus, a .git change, or manual refresh.
 func (w *Workbench) gitWorkspaceChanged(changes []workspace.Change) {
-	if w.ws != nil && changesAffectDiscoveryWithStyle(w.pathStyle(), w.ws.Root(), changes) {
-		w.scheduleDiscoverRepos()
+	if w.ws != nil {
+		style := w.pathStyle()
+		for _, root := range w.ws.Roots() {
+			if changesAffectDiscoveryWithStyle(style, root, changes) {
+				w.scheduleDiscoverRepos()
+				break
+			}
+		}
 	}
 	discovered := w.git.discovery.Repos
 	for _, rs := range w.git.openRepoStates() {

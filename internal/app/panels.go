@@ -185,6 +185,8 @@ func (w *Workbench) welcome(c *ui.Context, p *theme.Palette) {
 					b.KeyShortcuts(s.Mods, s.Key)
 				}
 			}
+			branchMenuButton(c.Key("welcome-open-workspace"), p, menuEntry{Label: locales.ActionWorkspaceOpenFile(), Icon: icons.Files}).
+				OnClick(w.chooseWorkspaceFile)
 			branchMenuButton(c.Key("welcome-open-file"), p, menuEntry{Label: locales.OpenDocumentTitle(), Icon: icons.OpenFile}).
 				OnClick(w.chooseDocument)
 			newBtn := branchMenuButton(c.Key("welcome-new-file"), p, menuEntry{Label: locales.ActionFileNew(), Icon: icons.NewFile}).

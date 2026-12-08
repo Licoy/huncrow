@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -134,7 +135,11 @@ func (w *Workbench) loadFolder(dir string) {
 		Exclude: slices.Clone(w.set.FilesExclude), WatchExclude: defaultWorkspaceWatchExclude,
 		Trasher: w.opts.Trasher, Quarantine: w.opts.Quarantine, Watcher: w.opts.Watcher,
 	}
+	waitDrafts := w.draftReleaseDone
 	go func() {
+		if waitDrafts != nil {
+			<-waitDrafts
+		}
 		folder, err := loadFolder(dir, currentID, stateDir, fallback, o)
 		result <- folderResult{folder: folder, err: err}
 		w.update(func() {
@@ -148,15 +153,18 @@ func (w *Workbench) loadFolder(dir string) {
 }
 
 type loadedFolder struct {
-	ws            *workspace.Workspace
-	remoteBackend *remotessh.WorkspaceBackend
-	same          bool
-	drafts        loadedDrafts
-	state         session.State
-	stateErr      error
-	trust         gitx.WorkspaceIdentity
-	trusted       bool
-	trustErr      error
+	ws             *workspace.Workspace
+	wsFileRaw      map[string]json.RawMessage
+	skippedFolders []workspace.FolderError
+	remoteBackend  *remotessh.WorkspaceBackend
+	same           bool
+	drafts         loadedDrafts
+	state          session.State
+	stateErr       error
+	trust          gitx.WorkspaceIdentity
+	trustIDs       []gitx.WorkspaceIdentity
+	trusted        bool
+	trustErr       error
 	// readme is the folder's README to open when it restores no tabs.
 	readme string
 }
@@ -202,12 +210,16 @@ func loadRemoteFolder(ctx context.Context, sess *remotessh.Session, remotePath, 
 }
 
 func loadFolder(dir, currentID, stateDir string, fallback document.Encoding, o workspace.Options) (loadedFolder, error) {
+	if workspace.IsWorkspaceFile(dir) {
+		return loadWorkspaceFile(dir, currentID, stateDir, fallback, o)
+	}
 	ws, err := workspace.Open(dir, o)
 	if err != nil {
 		return loadedFolder{}, err
 	}
 	folder := loadedFolder{ws: ws, same: currentID != "" && sameFolder(ws.ID(), currentID)}
 	folder.trust, folder.trusted, folder.trustErr = session.LoadWorkspaceTrust(stateDir, ws.Root())
+	folder.trustIDs = []gitx.WorkspaceIdentity{folder.trust}
 	if !folder.same && stateDir != "" {
 		folder.drafts = openWorkspaceDrafts(stateDir, ws, fallback)
 		if folder.drafts.err == nil {
@@ -244,7 +256,11 @@ func (w *Workbench) finishFolderLoad(load uint64, folder loadedFolder, err error
 		return
 	}
 	if err != nil {
-		w.toast(locales.OpenFolderFailed(err.Error()))
+		if workspace.IsWorkspaceFile(w.openingRoot) {
+			w.toast(locales.WorkspaceOpenFileFailed(err.Error()))
+		} else {
+			w.toast(locales.OpenFolderFailed(err.Error()))
+		}
 		w.finishFolderRequest(false)
 		return
 	}
@@ -329,8 +345,20 @@ func (w *Workbench) activateFolder(folder loadedFolder) {
 		w.logf(outputApp, true, locales.OutputSessionRestoreFailed(folder.stateErr.Error()))
 	}
 	revoked := w.revokedTrust[folder.ws.ID()] || (!folder.ws.IsRemote() && w.revokedTrust[folder.trust.Workspace.Path])
+	if !revoked && !folder.ws.IsRemote() {
+		for _, id := range folder.trustIDs {
+			if w.revokedTrust[id.Workspace.Path] {
+				revoked = true
+				break
+			}
+		}
+	}
 	if folder.trusted && !revoked {
-		w.allowWorkspace(folder.trust)
+		if len(folder.trustIDs) > 0 {
+			w.allowWorkspaceMulti(folder.trustIDs)
+		} else {
+			w.allowWorkspace(folder.trust)
+		}
 	} else if folder.trusted && revoked && folder.ws.IsRemote() && w.remote.session != nil && folder.remoteBackend != nil {
 		sess, handleID := w.remote.session, folder.remoteBackend.HandleID()
 		go func() { _ = sess.SetRestricted(context.Background(), handleID, true) }()
@@ -338,6 +366,8 @@ func (w *Workbench) activateFolder(folder loadedFolder) {
 	if folder.trustErr != nil {
 		w.logf(outputApp, true, locales.WorkspaceTrustFailed(folder.trustErr.Error()))
 	}
+	w.wsFileRaw = folder.wsFileRaw
+	w.reportSkippedWorkspaceFolders(folder.skippedFolders)
 	w.setWorkspace(folder.ws, w.wsGen, folder.state, folder.same)
 	if keepTerminalOpen && !hasSavedSession(folder.state) {
 		w.bottomOpen = true
@@ -355,7 +385,7 @@ func (w *Workbench) activateFolder(folder loadedFolder) {
 		w.openReadme(folder.readme)
 	}
 	w.rebuildAppMenu()
-	w.noteWorkspaceOpened(folder.ws.ID())
+	w.noteWorkspaceOpenedMulti(folder.ws)
 	w.reloadSnippets()
 }
 
@@ -380,7 +410,22 @@ func (w *Workbench) setWorkspace(ws *workspace.Workspace, gen uint64, st session
 	if w.trust.ctx == nil || ws.IsRemote() {
 		w.startIndex()
 	}
-	if ws.Root() != "" {
+	if ws.IsMultiRoot() {
+		roots := ws.Roots()
+		if !same && !hasSavedSession(st) {
+			for _, root := range roots {
+				w.tree.state.Open.Add(root)
+			}
+		}
+		for _, root := range roots {
+			w.listDir(root)
+		}
+		for dir := range w.tree.state.Open.All() {
+			if !ws.IsRoot(dir) {
+				w.listDir(dir)
+			}
+		}
+	} else if ws.Root() != "" {
 		w.listDir(ws.Root())
 		for dir := range w.tree.state.Open.All() {
 			w.listDir(dir)
@@ -388,22 +433,7 @@ func (w *Workbench) setWorkspace(ws *workspace.Workspace, gen uint64, st session
 	}
 	w.invalidateProjectSnippetsIfMismatch(ws.Root())
 	w.startProjectSnippetsWatch()
-	if w.opts.Watcher == nil && !ws.IsRemote() {
-		return
-	}
-	ctx, stop := context.WithCancel(w.wsCtx)
-	w.wsStop = stop
-	err := ws.Watch(ctx, func(changes []workspace.Change) {
-		w.update(func() {
-			if gen == w.wsGen {
-				w.applyChanges(changes)
-			}
-		})
-	})
-	if err != nil {
-		stop()
-		w.wsStop = nil
-	}
+	w.startWorkspaceWatch(ws, gen)
 }
 
 // closeWorkspace stops the workspace open, if any.
@@ -434,25 +464,53 @@ func (w *Workbench) closeWorkspace() {
 	}
 	w.remote.wsBackend = nil
 	w.remote.searchBackend = nil
+	w.wsFileRaw = nil
 	if ws := w.ws; ws != nil {
 		w.ws = nil
 		go ws.Close()
 	}
 }
 
-// projectName is the name of the folder open, "" for none.
+// projectName is the name of the folder or workspace open, "" for none.
 func (w *Workbench) projectName() string {
 	if w.ws == nil {
 		return ""
+	}
+	if wsFile := w.ws.WorkspaceFile(); wsFile != "" {
+		return locales.WorkspaceTitleNamed(workspace.WorkspaceFileName(wsFile))
+	}
+	if w.ws.IsMultiRoot() {
+		folders := w.ws.Folders()
+		if len(folders) > 1 {
+			return locales.WorkspaceTitleUntitled(folders[0].Name, len(folders)-1)
+		}
+		if len(folders) == 1 {
+			return folders[0].Name
+		}
 	}
 	return projectBaseName(w.ws.ID())
 }
 
 // relPath returns path relative to the folder open, with slashes, or path
-// itself outside it.
+// itself outside it. In multi-root mode, paths include the disambiguated root
+// folder name prefix.
 func (w *Workbench) relPath(path string) string {
 	if w.ws == nil {
 		return path
+	}
+	if w.ws.IsMultiRoot() {
+		folder, rel, ok := w.ws.RelPath(path)
+		if !ok {
+			return path
+		}
+		label := w.ws.DisambiguatedFolderLabels()[folder.Root]
+		if label == "" {
+			label = folder.Name
+		}
+		if rel == "" || rel == "." {
+			return label
+		}
+		return label + "/" + rel
 	}
 	style := w.pathStyle()
 	rel, err := style.Rel(w.ws.Root(), path)
@@ -488,11 +546,14 @@ func (w *Workbench) applyChanges(changes []workspace.Change) {
 			continue
 		case workspace.Hint:
 			dirs[ch.Path] = true
-			if w.ws != nil && style.Equal(ch.Path, w.ws.Root()) {
-				// A hint at the root may mean the watch lost track of
-				// changes anywhere, so every folder listed may be stale.
+			if w.ws != nil && w.ws.IsRoot(ch.Path) {
+				// A hint at a root may mean the watch lost track of
+				// changes anywhere inside it, so every folder listed in that
+				// root may be stale.
 				for dir := range w.tree.entries {
-					dirs[dir] = true
+					if insideWithStyle(style, dir, ch.Path) {
+						dirs[dir] = true
+					}
 				}
 			}
 			for _, t := range w.tabs {

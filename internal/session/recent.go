@@ -14,9 +14,13 @@ import (
 
 	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/remoteuri"
+	"github.com/Licoy/huncrow/internal/workspace"
 )
 
 func normalizeWorkspaceRoot(root string) (string, error) {
+	if workspace.IsUntitledID(root) {
+		return root, nil
+	}
 	if target, ok := remoteuri.Parse(root); ok {
 		return target.URI(), nil
 	}
@@ -27,6 +31,9 @@ func normalizeWorkspaceRoot(root string) (string, error) {
 }
 
 func equalWorkspaceRoot(a, b string) bool {
+	if workspace.IsUntitledID(a) || workspace.IsUntitledID(b) {
+		return a == b
+	}
 	if remoteuri.IsSSH(a) || remoteuri.IsSSH(b) {
 		return remoteuri.Equal(a, b)
 	}
@@ -41,10 +48,61 @@ const RecentLimit = 20
 var recentMu sync.Mutex
 
 // RecentEntry records an opened workspace. Mutation must be confined to one goroutine.
+// It remains comparable so callers and tests can compare entries directly.
 type RecentEntry struct {
+	Path       string
+	Missing    bool
+	Opened     time.Time
+	foldersKey string // NUL-separated folder paths for untitled multi-root workspaces.
+}
+
+type recentEntryJSON struct {
 	Path    string    `json:"path"`
-	Missing bool      `json:"-"` // Computed when Recent reads the list.
+	Folders []string  `json:"folders,omitempty"`
 	Opened  time.Time `json:"opened"`
+}
+
+// Folders returns the ordered folder roots for an untitled multi-root workspace
+// entry, or nil for single-folder, remote SSH, and .code-workspace entries.
+func (e RecentEntry) Folders() []string {
+	if e.foldersKey == "" {
+		return nil
+	}
+	return strings.Split(e.foldersKey, "\x00")
+}
+
+// WithFolders returns a copy of e with its untitled multi-root folder list set.
+func (e RecentEntry) WithFolders(folders []string) RecentEntry {
+	if len(folders) == 0 {
+		e.foldersKey = ""
+	} else {
+		e.foldersKey = strings.Join(folders, "\x00")
+	}
+	return e
+}
+
+func (e RecentEntry) MarshalJSON() ([]byte, error) {
+	return json.Marshal(recentEntryJSON{
+		Path:    e.Path,
+		Folders: e.Folders(),
+		Opened:  e.Opened,
+	})
+}
+
+func (e *RecentEntry) UnmarshalJSON(data []byte) error {
+	var raw recentEntryJSON
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	e.Path = raw.Path
+	e.Opened = raw.Opened
+	e.Missing = false
+	if len(raw.Folders) > 0 {
+		e.foldersKey = strings.Join(raw.Folders, "\x00")
+	} else {
+		e.foldersKey = ""
+	}
+	return nil
 }
 
 // Recent returns recently opened workspaces in most-recently-opened order.
@@ -59,6 +117,17 @@ func Recent(dir string) []RecentEntry {
 			entries[i].Missing = false
 			continue
 		}
+		if folders := entries[i].Folders(); len(folders) > 0 {
+			allMissing := true
+			for _, f := range folders {
+				if info, err := os.Stat(f); err == nil && info.IsDir() {
+					allMissing = false
+					break
+				}
+			}
+			entries[i].Missing = allMissing
+			continue
+		}
 		entries[i].Missing = pathMissing(entries[i].Path)
 	}
 	return entries
@@ -66,9 +135,41 @@ func Recent(dir string) []RecentEntry {
 
 // AddRecent moves a workspace to the front of the recent list.
 func AddRecent(dir, root string) error {
+	return AddRecentWorkspace(dir, root, nil)
+}
+
+// AddRecentWorkspace moves a folder, .code-workspace file, or untitled
+// multi-root workspace (with non-empty folders) to the front of the recent list.
+func AddRecentWorkspace(dir, root string, folders []string) error {
+	return ReplaceRecentWorkspace(dir, "", root, folders)
+}
+
+// ReplaceRecentWorkspace optionally removes oldRoot (for example when mutating
+// or saving an untitled multi-root workspace) and moves root to the front of
+// the recent list in one atomic update.
+func ReplaceRecentWorkspace(dir, oldRoot, root string, folders []string) error {
 	path, err := normalizeWorkspaceRoot(root)
 	if err != nil {
 		return err
+	}
+	var normFolders []string
+	if len(folders) > 0 {
+		normFolders = make([]string, 0, len(folders))
+		for _, f := range folders {
+			abs, ferr := fsutil.Abs(f)
+			if ferr != nil {
+				return ferr
+			}
+			if !slices.ContainsFunc(normFolders, func(existing string) bool {
+				return fsutil.EqualPath(existing, abs)
+			}) {
+				normFolders = append(normFolders, abs)
+			}
+		}
+	}
+	var normOld string
+	if oldRoot != "" {
+		normOld, _ = normalizeWorkspaceRoot(oldRoot)
 	}
 
 	recentMu.Lock()
@@ -77,8 +178,12 @@ func AddRecent(dir, root string) error {
 	if err != nil {
 		return err
 	}
+	if normOld != "" {
+		entries = withoutRecent(entries, normOld)
+	}
 	entries = withoutRecent(entries, path)
-	entries = append([]RecentEntry{{Path: path, Opened: time.Now().UTC()}}, entries...)
+	entry := RecentEntry{Path: path, Opened: time.Now().UTC()}.WithFolders(normFolders)
+	entries = append([]RecentEntry{entry}, entries...)
 	if len(entries) > RecentLimit {
 		entries = entries[:RecentLimit]
 	}

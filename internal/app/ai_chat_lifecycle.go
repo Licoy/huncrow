@@ -1022,7 +1022,7 @@ func (w *Workbench) aiOpenLocation(path string, line int) {
 		target = style.Join(w.ws.Root(), style.FromSlash(target))
 	}
 	target = style.Clean(target)
-	if !insideWithStyle(style, target, w.ws.Root()) {
+	if !w.ws.Contains(target) {
 		w.toast(locales.WorkspacePathOutside())
 		return
 	}

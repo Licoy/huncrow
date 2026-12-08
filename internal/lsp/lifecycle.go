@@ -113,11 +113,11 @@ func (m *Manager) supervise(s *server, run *serverRun) {
 	if lookupErr != nil {
 		return
 	}
-	root := m.root
+	root := m.folderRootFor(s.path)
 	if _, isLocal := rt.(serverRuntime); isLocal {
-		root = serverRoot(m.root, s.path, s.spec.RootMarkers)
+		root = serverRoot(root, s.path, s.spec.RootMarkers)
 	} else {
-		foundRoot, rootErr := rt.FindServerRoot(run.ctx, m.root, s.spec.RootMarkers)
+		foundRoot, rootErr := rt.FindServerRoot(run.ctx, root, s.spec.RootMarkers)
 		if rootErr == nil && foundRoot != "" {
 			root = foundRoot
 		}

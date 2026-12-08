@@ -120,6 +120,7 @@ func (w *Workbench) detectGit() {
 // they ask for it.
 type fileIndex struct {
 	ix     *search.Index
+	multi  *search.MultiIndex
 	stop   context.CancelFunc
 	mu     sync.Mutex
 	queue  [][]workspace.Change
@@ -127,6 +128,45 @@ type fileIndex struct {
 	gen    uint64
 	ready  bool
 	failed bool
+}
+
+func (fi *fileIndex) refresh(ctx context.Context) error {
+	if fi.multi != nil {
+		return fi.multi.Refresh(ctx)
+	}
+	return fi.ix.Refresh(ctx)
+}
+
+func (fi *fileIndex) apply(changes []workspace.Change) {
+	if fi.multi != nil {
+		fi.multi.Apply(changes)
+		return
+	}
+	fi.ix.Apply(changes)
+}
+
+func (fi *fileIndex) needsRefresh() bool {
+	if fi.multi != nil {
+		return fi.multi.NeedsRefresh()
+	}
+	return fi.ix.NeedsRefresh()
+}
+
+func (fi *fileIndex) setRecent(paths []string) {
+	if fi.multi != nil {
+		fi.multi.SetRecent(paths)
+		return
+	}
+	if fi.ix != nil {
+		fi.ix.SetRecent(paths)
+	}
+}
+
+func (fi *fileIndex) find(pattern string, limit int) []search.FileMatch {
+	if fi.multi != nil {
+		return fi.multi.Find(pattern, limit)
+	}
+	return fi.ix.Find(pattern, limit)
 }
 
 // startIndex indexes the folder open in the background, in place of the
@@ -148,10 +188,15 @@ func (w *Workbench) startIndex() {
 	if opts.Remote == nil {
 		opts.Git, opts.GitBin, opts.Env, opts.GitTrust = w.searchGit()
 	}
-	ix := search.NewIndex(w.ws.Root(), opts)
-	ix.SetRecent(w.recent)
 	ctx, stop := context.WithCancel(context.Background())
-	fi := &fileIndex{ix: ix, stop: stop, wake: make(chan struct{}, 1), gen: w.indexGen}
+	fi := &fileIndex{stop: stop, wake: make(chan struct{}, 1), gen: w.indexGen}
+	if opts.Remote == nil && len(w.ws.Roots()) > 1 {
+		fi.multi = search.NewMultiIndex(w.searchRoots(), opts)
+		fi.multi.SetRecent(w.recent)
+	} else {
+		fi.ix = search.NewIndex(w.ws.Root(), opts)
+		fi.ix.SetRecent(w.recent)
+	}
 	w.index = fi
 	go w.runIndex(ctx, fi)
 }
@@ -166,7 +211,7 @@ func (w *Workbench) stopIndex() {
 // runIndex is fi's worker.
 func (w *Workbench) runIndex(ctx context.Context, fi *fileIndex) {
 	refresh := func() {
-		err := fi.ix.Refresh(ctx)
+		err := fi.refresh(ctx)
 		if ctx.Err() != nil {
 			return
 		}
@@ -191,9 +236,9 @@ func (w *Workbench) runIndex(ctx context.Context, fi *fileIndex) {
 		fi.queue = nil
 		fi.mu.Unlock()
 		for _, changes := range batches {
-			fi.ix.Apply(changes)
+			fi.apply(changes)
 		}
-		if fi.ix.NeedsRefresh() {
+		if fi.needsRefresh() {
 			refresh()
 		} else {
 			w.update(func() {
@@ -227,7 +272,7 @@ const recentLimit = 50
 // noteRecent puts path, relative to the folder, first among the files
 // opened lately, which the omnibar shows first.
 func (w *Workbench) noteRecent(path string) {
-	if path == "" || w.ws == nil || !insideWithStyle(w.pathStyle(), path, w.ws.Root()) {
+	if path == "" || w.ws == nil || !w.ws.Contains(path) {
 		return
 	}
 	rel := w.relPath(path)
@@ -237,6 +282,6 @@ func (w *Workbench) noteRecent(path string) {
 		w.recent = w.recent[:recentLimit]
 	}
 	if w.index != nil {
-		w.index.ix.SetRecent(w.recent)
+		w.index.setRecent(w.recent)
 	}
 }

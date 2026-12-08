@@ -478,11 +478,15 @@ func (w *Workbench) savedAs(t *docTab, path string, result saveResult) {
 			}
 		}
 		if w.tree.tokens != nil {
-			for d := style.Dir(path); insideWithStyle(style, d, w.ws.Root()); d = style.Dir(d) {
-				if w.tree.loaded(d) || style.Equal(d, w.ws.Root()) {
+			ownerRoot := w.ws.RootFor(path)
+			if ownerRoot == "" {
+				ownerRoot = w.ws.Root()
+			}
+			for d := style.Dir(path); insideWithStyle(style, d, ownerRoot); d = style.Dir(d) {
+				if w.tree.loaded(d) || style.Equal(d, ownerRoot) {
 					w.listDir(d)
 				}
-				if style.Equal(d, w.ws.Root()) {
+				if style.Equal(d, ownerRoot) {
 					break
 				}
 			}

@@ -13,6 +13,7 @@ import (
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/shellenv"
 	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -33,7 +34,18 @@ type App struct {
 	lspInstall lspInstallState
 	// lastClosed is the workspace root of the window whose closing left
 	// none open, recorded at the quit that follows.
-	lastClosed string
+	lastClosed      string
+	lastClosedEntry session.OpenWindow
+}
+
+type multiRootWindowHost interface {
+	reopenWindowEntries(windowWorkbench, []session.OpenWindow)
+	openMultiRootInNewWindow([]string)
+}
+
+type multiRootWindowWorkbench interface {
+	openWindowEntry() session.OpenWindow
+	openMultiRootFolders([]string)
 }
 
 type windowHost interface {
@@ -249,10 +261,39 @@ func (a *App) newWindow() { a.focus(a.addWindow(windowStartup{})) }
 // the least to the most recently active, the first in first's window while
 // it has no folder and each other in a new window, then focuses the last.
 func (a *App) reopenWindows(first windowWorkbench, roots []string) {
+	entries := make([]session.OpenWindow, len(roots))
+	for i, root := range roots {
+		entries[i] = session.OpenWindow{Path: root}
+	}
+	a.reopenWindowEntries(first, entries)
+}
+
+func (a *App) reopenWindowEntries(first windowWorkbench, entries []session.OpenWindow) {
 	var last *appWindow
-	for _, root := range roots {
+	for _, entry := range entries {
+		if len(entry.Folders) > 1 {
+			id := workspace.UntitledID(entry.Folders)
+			if a.findFolder(id) != nil {
+				continue
+			}
+			target := a.windowOf(first)
+			if target == nil || target.wb.hasWorkspace() {
+				target = a.addWindow(windowStartup{})
+			}
+			if mw, ok := target.wb.(multiRootWindowWorkbench); ok {
+				mw.openMultiRootFolders(entry.Folders)
+			} else {
+				target.wb.openFolderWithFiles(entry.Folders[0], nil, false)
+			}
+			last = target
+			continue
+		}
+		root := entry.Path
+		if len(entry.Folders) == 1 {
+			root = entry.Folders[0]
+		}
 		root = canonicalFolder(root)
-		if a.findFolder(root) != nil {
+		if root == "" || a.findFolder(root) != nil {
 			continue
 		}
 		target := a.windowOf(first)
@@ -265,6 +306,28 @@ func (a *App) reopenWindows(first windowWorkbench, roots []string) {
 	if last != nil {
 		a.focus(last)
 	}
+}
+
+func (a *App) openMultiRootInNewWindow(dirs []string) {
+	if len(dirs) == 0 {
+		return
+	}
+	if len(dirs) == 1 {
+		a.openFolderInNewWindow(dirs[0])
+		return
+	}
+	id := workspace.UntitledID(dirs)
+	if existing := a.findFolder(id); existing != nil {
+		a.focus(existing)
+		return
+	}
+	target := a.addWindow(windowStartup{})
+	if mw, ok := target.wb.(multiRootWindowWorkbench); ok {
+		mw.openMultiRootFolders(dirs)
+	} else {
+		target.wb.openFolderWithFiles(dirs[0], nil, false)
+	}
+	a.focus(target)
 }
 
 func (a *App) windowOf(wb windowWorkbench) *appWindow {
@@ -294,13 +357,40 @@ func (a *App) openRoots() []string {
 	return roots
 }
 
+// openWindowEntries returns the workspace windows currently open, including
+// untitled multi-root windows, from least to most recently active.
+func (a *App) openWindowEntries() []session.OpenWindow {
+	if len(a.windows) == 0 {
+		if a.lastClosedEntry.Path != "" || len(a.lastClosedEntry.Folders) > 0 {
+			return []session.OpenWindow{a.lastClosedEntry}
+		}
+		if a.lastClosed == "" {
+			return nil
+		}
+		return []session.OpenWindow{{Path: a.lastClosed}}
+	}
+	entries := make([]session.OpenWindow, 0, len(a.windows))
+	for _, w := range a.windows {
+		if mw, ok := w.wb.(multiRootWindowWorkbench); ok {
+			if e := mw.openWindowEntry(); e.Path != "" || len(e.Folders) > 0 {
+				entries = append(entries, e)
+			}
+			continue
+		}
+		if root := w.wb.workspaceRoot(); root != "" {
+			entries = append(entries, session.OpenWindow{Path: root})
+		}
+	}
+	return entries
+}
+
 // rememberWindows records the open workspace windows for the next launch.
 func (a *App) rememberWindows() {
 	dir := stateDirFor(a.opts)
 	if dir == "" {
 		return
 	}
-	if err := session.SaveOpenWindows(dir, a.openRoots()); err != nil {
+	if err := session.SaveOpenWindowEntries(dir, a.openWindowEntries()); err != nil {
 		slog.Error("save open windows", "error", err)
 	}
 }
@@ -362,11 +452,18 @@ func (a *App) addWindow(startup windowStartup) *appWindow {
 	w.win.OnFocus(func() { a.didFocus(w) })
 	w.win.OnClosed(func() {
 		root := w.wb.workspaceRoot()
+		var closedEntry session.OpenWindow
+		if mw, ok := w.wb.(multiRootWindowWorkbench); ok {
+			closedEntry = mw.openWindowEntry()
+		} else if root != "" {
+			closedEntry = session.OpenWindow{Path: root}
+		}
 		w.wb.shutdown()
 		wasActive := w == a.active()
 		a.windows = slices.DeleteFunc(a.windows, func(candidate *appWindow) bool { return candidate == w })
 		if len(a.windows) == 0 {
 			a.lastClosed = root
+			a.lastClosedEntry = closedEntry
 		}
 		if active := a.active(); wasActive && active != nil {
 			active.wb.becameActive()

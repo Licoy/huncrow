@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
@@ -55,16 +57,22 @@ type Options struct {
 	Watcher      WatchFunc
 }
 
-// Workspace represents an open local or remote workspace directory.
+// Workspace represents an open local (single- or multi-root) or remote workspace.
 // Its methods are safe for concurrent use.
 type Workspace struct {
-	id      string
-	root    string
-	remote  bool
-	style   fsutil.PathStyle
-	globs   []excludeGlob
-	backend Backend
-	local   *localBackend // Non-nil only for local workspaces.
+	id               string
+	root             string
+	workspaceFile    string
+	multiRoot        bool
+	borrowed         bool
+	remote           bool
+	style            fsutil.PathStyle
+	globs            []excludeGlob
+	backend          Backend
+	local            *localBackend // Primary local backend; non-nil only for local workspaces.
+	folders          []workspaceFolder
+	multiWatchMu     sync.Mutex
+	multiWatchCancel context.CancelFunc
 
 	remoteWatch remoteWatchState
 }
@@ -83,6 +91,11 @@ func Open(root string, o Options) (*Workspace, error) {
 		globs:   local.globs,
 		backend: local,
 		local:   local,
+		folders: []workspaceFolder{{
+			name:  filepath.Base(local.root),
+			root:  local.root,
+			local: local,
+		}},
 	}, nil
 }
 
@@ -139,13 +152,21 @@ func (w *Workspace) FileRoot(path string) (*os.Root, string, error) {
 	if w.local == nil {
 		return nil, "", fmt.Errorf("workspace: FileRoot is unavailable on remote workspace %q: %w", w.id, errors.ErrUnsupported)
 	}
-	return w.local.fileRoot(path)
+	b, err := w.localBackendFor(path)
+	if err != nil {
+		return nil, "", err
+	}
+	return b.fileRoot(path)
 }
 
 // List returns the visible entries in a directory, sorted with directories first.
 func (w *Workspace) List(dir string) ([]Entry, error) {
 	if !w.remote {
-		return w.backend.List(context.Background(), dir)
+		b, err := w.localBackendFor(dir)
+		if err != nil {
+			return nil, err
+		}
+		return b.List(context.Background(), dir)
 	}
 	absDir, relDir, err := w.remoteResolvePath(dir)
 	if err != nil {
@@ -180,7 +201,11 @@ func (w *Workspace) List(dir string) ([]Entry, error) {
 // CreateFile creates an empty file and any missing parent directories.
 func (w *Workspace) CreateFile(path string) error {
 	if !w.remote {
-		return w.backend.CreateFile(context.Background(), path)
+		b, err := w.localBackendFor(path)
+		if err != nil {
+			return err
+		}
+		return b.CreateFile(context.Background(), path)
 	}
 	abs, _, err := w.remoteResolvePath(path)
 	if err != nil {
@@ -192,7 +217,11 @@ func (w *Workspace) CreateFile(path string) error {
 // CreateDir creates a directory and any missing parents.
 func (w *Workspace) CreateDir(path string) error {
 	if !w.remote {
-		return w.backend.CreateDir(context.Background(), path)
+		b, err := w.localBackendFor(path)
+		if err != nil {
+			return err
+		}
+		return b.CreateDir(context.Background(), path)
 	}
 	abs, _, err := w.remoteResolvePath(path)
 	if err != nil {
@@ -204,7 +233,18 @@ func (w *Workspace) CreateDir(path string) error {
 // Rename moves one entry to an unoccupied name.
 func (w *Workspace) Rename(from, to string) error {
 	if !w.remote {
-		return w.backend.Rename(context.Background(), from, to)
+		bFrom, err := w.localBackendFor(from)
+		if err != nil {
+			return err
+		}
+		bTo, err := w.localBackendFor(to)
+		if err != nil {
+			return err
+		}
+		if bFrom != bTo {
+			return outsidePath(to)
+		}
+		return bFrom.Rename(context.Background(), from, to)
 	}
 	absFrom, _, err := w.remoteResolvePath(from)
 	if err != nil {
@@ -220,6 +260,9 @@ func (w *Workspace) Rename(from, to string) error {
 // Move relocates entries into dstDir. Successful paths retain input order.
 func (w *Workspace) Move(srcs []string, dstDir string) ([]string, error) {
 	if !w.remote {
+		if len(w.folders) > 1 {
+			return w.multiTransfer(context.Background(), srcs, dstDir, false)
+		}
 		return w.backend.Move(context.Background(), srcs, dstDir)
 	}
 	return w.remoteTransfer(context.Background(), srcs, dstDir, false)
@@ -240,6 +283,9 @@ func (w *Workspace) CopyContext(ctx context.Context, srcs []string, dstDir strin
 		return nil, err
 	}
 	if !w.remote {
+		if len(w.folders) > 1 {
+			return w.multiTransfer(ctx, srcs, dstDir, true)
+		}
 		return w.backend.Copy(ctx, srcs, dstDir)
 	}
 	return w.remoteTransfer(ctx, srcs, dstDir, true)
@@ -288,7 +334,29 @@ func (w *Workspace) remoteTransfer(ctx context.Context, srcs []string, dstDir st
 // Trash moves each valid path to trash (or permanently deletes on remote backends).
 func (w *Workspace) Trash(paths []string) error {
 	if !w.remote {
-		return w.backend.Trash(context.Background(), paths)
+		if len(w.folders) <= 1 {
+			return w.backend.Trash(context.Background(), paths)
+		}
+		var errs []error
+		byBackend := make(map[*localBackend][]string, len(w.folders))
+		order := make([]*localBackend, 0, len(w.folders))
+		for _, p := range paths {
+			b, err := w.localBackendFor(p)
+			if err != nil {
+				errs = append(errs, fmt.Errorf("trash %q: %w", p, err))
+				continue
+			}
+			if _, seen := byBackend[b]; !seen {
+				order = append(order, b)
+			}
+			byBackend[b] = append(byBackend[b], p)
+		}
+		for _, b := range order {
+			if err := b.Trash(context.Background(), byBackend[b]); err != nil {
+				errs = append(errs, err)
+			}
+		}
+		return errors.Join(errs...)
 	}
 	valid := make([]string, 0, len(paths))
 	var errs []error
@@ -311,6 +379,14 @@ func (w *Workspace) Trash(paths []string) error {
 // Readme returns the path of the README file at the workspace root, in any
 // case of its name, or "" when it has none.
 func (w *Workspace) Readme() string {
+	if !w.remote && len(w.folders) > 1 {
+		for _, f := range w.folders {
+			if p := f.local.Readme(context.Background()); p != "" {
+				return p
+			}
+		}
+		return ""
+	}
 	return w.backend.Readme(context.Background())
 }
 
@@ -328,7 +404,11 @@ func (w *Workspace) ReadFile(ctx context.Context, path string, opts ReadFileOpti
 		return FileReadResult{}, err
 	}
 	if !w.remote {
-		return w.backend.ReadFile(ctx, path, opts)
+		b, err := w.localBackendFor(path)
+		if err != nil {
+			return FileReadResult{}, err
+		}
+		return b.ReadFile(ctx, path, opts)
 	}
 	abs, _, err := w.remoteResolvePath(path)
 	if err != nil {
@@ -346,7 +426,11 @@ func (w *Workspace) StatFile(ctx context.Context, path string) (FileStat, error)
 		return FileStat{}, err
 	}
 	if !w.remote {
-		return w.backend.StatFile(ctx, path)
+		b, err := w.localBackendFor(path)
+		if err != nil {
+			return FileStat{}, err
+		}
+		return b.StatFile(ctx, path)
 	}
 	abs, _, err := w.remoteResolvePath(path)
 	if err != nil {
@@ -366,7 +450,29 @@ func (w *Workspace) StatBatch(ctx context.Context, paths []string) (map[string]F
 		return nil, err
 	}
 	if !w.remote {
-		return w.backend.StatBatch(ctx, paths)
+		if len(w.folders) <= 1 {
+			return w.backend.StatBatch(ctx, paths)
+		}
+		result := make(map[string]FileStat, len(paths))
+		byBackend := make(map[*localBackend][]string, len(w.folders))
+		for _, p := range paths {
+			b, err := w.localBackendFor(p)
+			if err != nil {
+				result[p] = FileStat{Path: p}
+				continue
+			}
+			byBackend[b] = append(byBackend[b], p)
+		}
+		for b, subset := range byBackend {
+			stats, err := b.StatBatch(ctx, subset)
+			if err != nil {
+				return nil, err
+			}
+			for k, v := range stats {
+				result[k] = v
+			}
+		}
+		return result, nil
 	}
 	result := make(map[string]FileStat, len(paths))
 	if len(paths) == 0 {
@@ -416,7 +522,11 @@ func (w *Workspace) CheckFile(ctx context.Context, path string, expect FileStamp
 		return FileCheckResult{State: FileModified}, err
 	}
 	if !w.remote {
-		return w.backend.CheckFile(ctx, path, expect)
+		b, err := w.localBackendFor(path)
+		if err != nil {
+			return FileCheckResult{State: FileModified}, err
+		}
+		return b.CheckFile(ctx, path, expect)
 	}
 	abs, _, err := w.remoteResolvePath(path)
 	if err != nil {
@@ -435,7 +545,11 @@ func (w *Workspace) WriteFile(ctx context.Context, path string, data []byte, exp
 		return FileStamp{}, err
 	}
 	if !w.remote {
-		return w.backend.WriteFile(ctx, path, data, expect, opts)
+		b, err := w.localBackendFor(path)
+		if err != nil {
+			return FileStamp{}, err
+		}
+		return b.WriteFile(ctx, path, data, expect, opts)
 	}
 	abs, _, err := w.remoteResolvePath(path)
 	if err != nil {
@@ -502,6 +616,9 @@ func (w *Workspace) StatExternal(ctx context.Context, path string) (FileStat, er
 // Only one call can be active at a time.
 func (w *Workspace) Watch(ctx context.Context, fn func([]Change)) error {
 	if !w.remote {
+		if len(w.folders) > 1 {
+			return w.multiWatch(ctx, fn)
+		}
 		return w.backend.Watch(ctx, fn)
 	}
 	return w.remoteWatchStart(ctx, fn)
@@ -515,11 +632,15 @@ func (w *Workspace) WatchIgnored(path string) bool {
 		return true
 	}
 	if w.local != nil {
-		abs, err := w.local.absolute(path)
+		b, err := w.localBackendFor(path)
 		if err != nil {
 			return true
 		}
-		return w.local.watchIgnored(abs, false)
+		abs, err := b.absolute(path)
+		if err != nil {
+			return true
+		}
+		return b.watchIgnored(abs, false)
 	}
 	abs, _, err := w.remoteResolvePath(path)
 	if err != nil {
@@ -531,6 +652,10 @@ func (w *Workspace) WatchIgnored(path string) bool {
 // WatchDirs replaces the directory set used when recursive watching degrades.
 func (w *Workspace) WatchDirs(dirs []string) {
 	if !w.remote {
+		if len(w.folders) > 1 {
+			w.multiWatchDirs(dirs)
+			return
+		}
 		w.backend.WatchDirs(dirs)
 		return
 	}
@@ -541,7 +666,26 @@ func (w *Workspace) WatchDirs(dirs []string) {
 // It can be called from a callback. A callback already in progress may finish
 // after Close returns.
 func (w *Workspace) Close() error {
+	if w.borrowed {
+		return nil
+	}
 	if !w.remote {
+		if len(w.folders) > 1 {
+			w.multiWatchMu.Lock()
+			cancel := w.multiWatchCancel
+			w.multiWatchCancel = nil
+			w.multiWatchMu.Unlock()
+			if cancel != nil {
+				cancel()
+			}
+			var errs []error
+			for _, f := range w.folders {
+				if err := f.local.Close(); err != nil {
+					errs = append(errs, err)
+				}
+			}
+			return errors.Join(errs...)
+		}
 		return w.backend.Close()
 	}
 	return w.remoteClose()

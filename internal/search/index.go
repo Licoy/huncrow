@@ -33,7 +33,9 @@ type IndexOptions struct {
 }
 
 type FileMatch struct {
-	Path      string // Slash-separated path relative to the root.
+	Path      string // Slash-separated path relative to the root (or folder-qualified in multi-root).
+	Root      string // Optional absolute root path set by MultiIndex.
+	Rel       string // Optional slash-separated path relative to Root set by MultiIndex.
 	Score     int
 	Positions []int // Byte offsets of matched characters in Path.
 }

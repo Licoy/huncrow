@@ -598,7 +598,7 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 		return
 	}
 	if !slices.Equal(s.FilesExclude, old.FilesExclude) {
-		w.openFolder(w.ws.Root())
+		w.reloadCurrentWorkspace()
 		return
 	}
 	if !slices.Equal(s.SearchExclude, old.SearchExclude) || s.SearchUseIgnore != old.SearchUseIgnore {

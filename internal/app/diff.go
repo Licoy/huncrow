@@ -374,7 +374,7 @@ func (w *Workbench) loadDiffWith(t *docTab, blocking bool) {
 	}
 	repo, repoGen := rs.repo, rs.gen
 	rel, inRepo := rs.relPath(w.git.discovery.Repos, d.file)
-	inWorkspace := w.ws != nil && inside(d.file, w.ws.Root())
+	inWorkspace := w.ws != nil && w.ws.Contains(d.file)
 	mode, file, originRepoGen := d.mode, d.file, d.repoGen
 	boundRepo := d.repo != nil
 	commitHash, parentHash, commitRel, commitOrig, fileStatus := d.commitHash, d.parentHash, d.relPath, d.origPath, d.fileStatus

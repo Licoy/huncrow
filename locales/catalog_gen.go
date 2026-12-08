@@ -42189,3 +42189,343 @@ func PythonEnvResetDone() string { return In(i18n.Locale()).PythonEnvResetDone()
 func (msgs Messages) PythonEnvResetDone() string {
 	return Catalog.Format(msgs.locale, "pythonEnvResetDone", nil)
 }
+
+// ActionWorkspaceAddFolder says "Add Folder to Workspace…"
+// in the language the app shows.
+//
+// Command and menu action adding one or more folders to the current
+// workspace.
+func ActionWorkspaceAddFolder() string { return In(i18n.Locale()).ActionWorkspaceAddFolder() }
+
+// ActionWorkspaceAddFolder says "Add Folder to Workspace…"
+// in the language of msgs.
+//
+// Command and menu action adding one or more folders to the current
+// workspace.
+func (msgs Messages) ActionWorkspaceAddFolder() string {
+	return Catalog.Format(msgs.locale, "actionWorkspaceAddFolder", nil)
+}
+
+// ActionWorkspaceRemoveFolder says "Remove Folder from Workspace"
+// in the language the app shows.
+//
+// Context menu action removing a root folder from a multi-root workspace.
+func ActionWorkspaceRemoveFolder() string { return In(i18n.Locale()).ActionWorkspaceRemoveFolder() }
+
+// ActionWorkspaceRemoveFolder says "Remove Folder from Workspace"
+// in the language of msgs.
+//
+// Context menu action removing a root folder from a multi-root workspace.
+func (msgs Messages) ActionWorkspaceRemoveFolder() string {
+	return Catalog.Format(msgs.locale, "actionWorkspaceRemoveFolder", nil)
+}
+
+// ActionWorkspaceOpenFile says "Open Workspace from File…"
+// in the language the app shows.
+//
+// Command, menu, and welcome action opening a .code-workspace file.
+func ActionWorkspaceOpenFile() string { return In(i18n.Locale()).ActionWorkspaceOpenFile() }
+
+// ActionWorkspaceOpenFile says "Open Workspace from File…"
+// in the language of msgs.
+//
+// Command, menu, and welcome action opening a .code-workspace file.
+func (msgs Messages) ActionWorkspaceOpenFile() string {
+	return Catalog.Format(msgs.locale, "actionWorkspaceOpenFile", nil)
+}
+
+// ActionWorkspaceSaveAs says "Save Workspace As…"
+// in the language the app shows.
+//
+// Command and menu action saving the current workspace to a .code-workspace
+// file.
+func ActionWorkspaceSaveAs() string { return In(i18n.Locale()).ActionWorkspaceSaveAs() }
+
+// ActionWorkspaceSaveAs says "Save Workspace As…"
+// in the language of msgs.
+//
+// Command and menu action saving the current workspace to a .code-workspace
+// file.
+func (msgs Messages) ActionWorkspaceSaveAs() string {
+	return Catalog.Format(msgs.locale, "actionWorkspaceSaveAs", nil)
+}
+
+// ActionWorkspaceOpenConfig says "Open Workspace Configuration File"
+// in the language the app shows.
+//
+// Command and menu action opening the active .code-workspace JSON file in
+// an editor tab.
+func ActionWorkspaceOpenConfig() string { return In(i18n.Locale()).ActionWorkspaceOpenConfig() }
+
+// ActionWorkspaceOpenConfig says "Open Workspace Configuration File"
+// in the language of msgs.
+//
+// Command and menu action opening the active .code-workspace JSON file in
+// an editor tab.
+func (msgs Messages) ActionWorkspaceOpenConfig() string {
+	return Catalog.Format(msgs.locale, "actionWorkspaceOpenConfig", nil)
+}
+
+// ActionCloseWorkspace says "Close Workspace"
+// in the language the app shows.
+//
+// Command and menu action closing an active multi-root workspace.
+func ActionCloseWorkspace() string { return In(i18n.Locale()).ActionCloseWorkspace() }
+
+// ActionCloseWorkspace says "Close Workspace"
+// in the language of msgs.
+//
+// Command and menu action closing an active multi-root workspace.
+func (msgs Messages) ActionCloseWorkspace() string {
+	return Catalog.Format(msgs.locale, "actionCloseWorkspace", nil)
+}
+
+// WorkspaceAddFolderTitle says "Add Folder to Workspace"
+// in the language the app shows.
+//
+// System folder picker dialog title when adding folders to the workspace.
+func WorkspaceAddFolderTitle() string { return In(i18n.Locale()).WorkspaceAddFolderTitle() }
+
+// WorkspaceAddFolderTitle says "Add Folder to Workspace"
+// in the language of msgs.
+//
+// System folder picker dialog title when adding folders to the workspace.
+func (msgs Messages) WorkspaceAddFolderTitle() string {
+	return Catalog.Format(msgs.locale, "workspaceAddFolderTitle", nil)
+}
+
+// WorkspaceOpenFileTitle says "Open Workspace"
+// in the language the app shows.
+//
+// System file picker dialog title when opening a .code-workspace file.
+func WorkspaceOpenFileTitle() string { return In(i18n.Locale()).WorkspaceOpenFileTitle() }
+
+// WorkspaceOpenFileTitle says "Open Workspace"
+// in the language of msgs.
+//
+// System file picker dialog title when opening a .code-workspace file.
+func (msgs Messages) WorkspaceOpenFileTitle() string {
+	return Catalog.Format(msgs.locale, "workspaceOpenFileTitle", nil)
+}
+
+// WorkspaceSaveAsTitle says "Save Workspace"
+// in the language the app shows.
+//
+// System save dialog title when saving a workspace as a .code-workspace
+// file.
+func WorkspaceSaveAsTitle() string { return In(i18n.Locale()).WorkspaceSaveAsTitle() }
+
+// WorkspaceSaveAsTitle says "Save Workspace"
+// in the language of msgs.
+//
+// System save dialog title when saving a workspace as a .code-workspace
+// file.
+func (msgs Messages) WorkspaceSaveAsTitle() string {
+	return Catalog.Format(msgs.locale, "workspaceSaveAsTitle", nil)
+}
+
+// WorkspaceFileFilterName says "Workspace Files"
+// in the language the app shows.
+//
+// File filter display name for .code-workspace files in open and save
+// dialogs.
+func WorkspaceFileFilterName() string { return In(i18n.Locale()).WorkspaceFileFilterName() }
+
+// WorkspaceFileFilterName says "Workspace Files"
+// in the language of msgs.
+//
+// File filter display name for .code-workspace files in open and save
+// dialogs.
+func (msgs Messages) WorkspaceFileFilterName() string {
+	return Catalog.Format(msgs.locale, "workspaceFileFilterName", nil)
+}
+
+// WorkspaceTitleNamed says "{name} (Workspace)"
+// in the language the app shows.
+//
+// Display title for a workspace backed by a named .code-workspace file.
+func WorkspaceTitleNamed(name string) string { return In(i18n.Locale()).WorkspaceTitleNamed(name) }
+
+// WorkspaceTitleNamed says "{name} (Workspace)"
+// in the language of msgs.
+//
+// Display title for a workspace backed by a named .code-workspace file.
+func (msgs Messages) WorkspaceTitleNamed(name string) string {
+	return Catalog.Format(msgs.locale, "workspaceTitleNamed", map[string]any{"name": name})
+}
+
+// WorkspaceTitleUntitled says "{name} +{count}"
+// in the language the app shows.
+//
+// Compact display title for an untitled multi-root workspace showing the
+// first folder name and count of additional folders.
+func WorkspaceTitleUntitled(name string, count int) string {
+	return In(i18n.Locale()).WorkspaceTitleUntitled(name, count)
+}
+
+// WorkspaceTitleUntitled says "{name} +{count}"
+// in the language of msgs.
+//
+// Compact display title for an untitled multi-root workspace showing the
+// first folder name and count of additional folders.
+func (msgs Messages) WorkspaceTitleUntitled(name string, count int) string {
+	return Catalog.Format(msgs.locale, "workspaceTitleUntitled", map[string]any{"name": name, "count": count})
+}
+
+// WorkspaceBadge says "Workspace"
+// in the language the app shows.
+//
+// Short label identifying a multi-root workspace in recent projects and
+// headers.
+func WorkspaceBadge() string { return In(i18n.Locale()).WorkspaceBadge() }
+
+// WorkspaceBadge says "Workspace"
+// in the language of msgs.
+//
+// Short label identifying a multi-root workspace in recent projects and
+// headers.
+func (msgs Messages) WorkspaceBadge() string {
+	return Catalog.Format(msgs.locale, "workspaceBadge", nil)
+}
+
+// WorkspaceHeaderFolders says "{count} folders"
+// in the language the app shows.
+//
+// Subtitle showing how many root folders are in the current multi-root
+// workspace.
+func WorkspaceHeaderFolders(count int) string { return In(i18n.Locale()).WorkspaceHeaderFolders(count) }
+
+// WorkspaceHeaderFolders says "{count} folders"
+// in the language of msgs.
+//
+// Subtitle showing how many root folders are in the current multi-root
+// workspace.
+func (msgs Messages) WorkspaceHeaderFolders(count int) string {
+	return Catalog.Format(msgs.locale, "workspaceHeaderFolders", map[string]any{"count": count})
+}
+
+// WorkspaceFolderAlreadyAdded says "Folder is already in the workspace"
+// in the language the app shows.
+//
+// Toast shown when all chosen folders are already present in the current
+// workspace.
+func WorkspaceFolderAlreadyAdded() string { return In(i18n.Locale()).WorkspaceFolderAlreadyAdded() }
+
+// WorkspaceFolderAlreadyAdded says "Folder is already in the workspace"
+// in the language of msgs.
+//
+// Toast shown when all chosen folders are already present in the current
+// workspace.
+func (msgs Messages) WorkspaceFolderAlreadyAdded() string {
+	return Catalog.Format(msgs.locale, "workspaceFolderAlreadyAdded", nil)
+}
+
+// WorkspaceMultiRootRemoteUnsupported says "Multi-root workspaces are not supported on Remote SSH"
+// in the language the app shows.
+//
+// Toast shown when attempting multi-root workspace actions on a Remote SSH
+// workspace.
+func WorkspaceMultiRootRemoteUnsupported() string {
+	return In(i18n.Locale()).WorkspaceMultiRootRemoteUnsupported()
+}
+
+// WorkspaceMultiRootRemoteUnsupported says "Multi-root workspaces are not supported on Remote SSH"
+// in the language of msgs.
+//
+// Toast shown when attempting multi-root workspace actions on a Remote SSH
+// workspace.
+func (msgs Messages) WorkspaceMultiRootRemoteUnsupported() string {
+	return Catalog.Format(msgs.locale, "workspaceMultiRootRemoteUnsupported", nil)
+}
+
+// WorkspaceSaveFailed says "Could not save workspace: {err}"
+// in the language the app shows.
+//
+// Toast shown when writing a .code-workspace file fails.
+func WorkspaceSaveFailed(err string) string { return In(i18n.Locale()).WorkspaceSaveFailed(err) }
+
+// WorkspaceSaveFailed says "Could not save workspace: {err}"
+// in the language of msgs.
+//
+// Toast shown when writing a .code-workspace file fails.
+func (msgs Messages) WorkspaceSaveFailed(err string) string {
+	return Catalog.Format(msgs.locale, "workspaceSaveFailed", map[string]any{"err": err})
+}
+
+// WorkspaceSavedToast says "Saved workspace to {name}"
+// in the language the app shows.
+//
+// Toast shown after saving a workspace to a .code-workspace file.
+func WorkspaceSavedToast(name string) string { return In(i18n.Locale()).WorkspaceSavedToast(name) }
+
+// WorkspaceSavedToast says "Saved workspace to {name}"
+// in the language of msgs.
+//
+// Toast shown after saving a workspace to a .code-workspace file.
+func (msgs Messages) WorkspaceSavedToast(name string) string {
+	return Catalog.Format(msgs.locale, "workspaceSavedToast", map[string]any{"name": name})
+}
+
+// WorkspaceOpenFileFailed says "Could not open workspace: {err}"
+// in the language the app shows.
+//
+// Toast shown when reading or opening a .code-workspace file fails.
+func WorkspaceOpenFileFailed(err string) string {
+	return In(i18n.Locale()).WorkspaceOpenFileFailed(err)
+}
+
+// WorkspaceOpenFileFailed says "Could not open workspace: {err}"
+// in the language of msgs.
+//
+// Toast shown when reading or opening a .code-workspace file fails.
+func (msgs Messages) WorkspaceOpenFileFailed(err string) string {
+	return Catalog.Format(msgs.locale, "workspaceOpenFileFailed", map[string]any{"err": err})
+}
+
+// WorkspaceSkippedFolder says "Skipped missing workspace folder: {path}"
+// in the language the app shows.
+//
+// Warning logged or toasted when one folder listed in a workspace no longer
+// exists on disk.
+func WorkspaceSkippedFolder(path string) string {
+	return In(i18n.Locale()).WorkspaceSkippedFolder(path)
+}
+
+// WorkspaceSkippedFolder says "Skipped missing workspace folder: {path}"
+// in the language of msgs.
+//
+// Warning logged or toasted when one folder listed in a workspace no longer
+// exists on disk.
+func (msgs Messages) WorkspaceSkippedFolder(path string) string {
+	return Catalog.Format(msgs.locale, "workspaceSkippedFolder", map[string]any{"path": path})
+}
+
+// WorkspaceRemovedFolder says "Removed {name} from workspace"
+// in the language the app shows.
+//
+// Toast shown after removing a root folder from a multi-root workspace.
+func WorkspaceRemovedFolder(name string) string {
+	return In(i18n.Locale()).WorkspaceRemovedFolder(name)
+}
+
+// WorkspaceRemovedFolder says "Removed {name} from workspace"
+// in the language of msgs.
+//
+// Toast shown after removing a root folder from a multi-root workspace.
+func (msgs Messages) WorkspaceRemovedFolder(name string) string {
+	return Catalog.Format(msgs.locale, "workspaceRemovedFolder", map[string]any{"name": name})
+}
+
+// WorkspaceAddButtonLabel says "Add"
+// in the language the app shows.
+//
+// Confirm button label in the Add Folder to Workspace file dialog.
+func WorkspaceAddButtonLabel() string { return In(i18n.Locale()).WorkspaceAddButtonLabel() }
+
+// WorkspaceAddButtonLabel says "Add"
+// in the language of msgs.
+//
+// Confirm button label in the Add Folder to Workspace file dialog.
+func (msgs Messages) WorkspaceAddButtonLabel() string {
+	return Catalog.Format(msgs.locale, "workspaceAddButtonLabel", nil)
+}

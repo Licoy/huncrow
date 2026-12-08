@@ -278,14 +278,14 @@ func (w *Workbench) findFiles(pattern string) {
 		w.setOmniItems([]omniItem{{title: locales.OmniIndexing(), icon: icons.Recent, disabled: true}})
 		return
 	}
-	ix, gen := w.index.ix, o.gen
+	fi, gen := w.index, o.gen
 	apply := func(matches []search.FileMatch) {
 		if gen != w.omni.gen || !w.omni.open {
 			return
 		}
 		items := make([]omniItem, 0, len(matches))
 		for _, m := range matches {
-			items = append(items, w.fileItem(m.Path, m.Positions))
+			items = append(items, w.fileItemForMatch(m))
 		}
 		if len(items) == 0 {
 			items = append(items, omniItem{title: locales.OmniNoFiles(), icon: icons.Info, disabled: true})
@@ -293,18 +293,35 @@ func (w *Workbench) findFiles(pattern string) {
 		w.setOmniItems(items)
 	}
 	if w.win == nil {
-		apply(ix.Find(pattern, omniFileLimit))
+		apply(fi.find(pattern, omniFileLimit))
 		return
 	}
 	go func() {
-		matches := ix.Find(pattern, omniFileLimit)
+		matches := fi.find(pattern, omniFileLimit)
 		w.update(func() { apply(matches) })
 	}()
+}
+
+// fileItemForMatch builds an omnibar file row from a search.FileMatch,
+// honoring m.Root and m.Rel in multi-root workspaces.
+func (w *Workbench) fileItemForMatch(m search.FileMatch) omniItem {
+	abs := ""
+	if m.Root != "" && m.Rel != "" {
+		style := w.pathStyle()
+		abs = style.Join(m.Root, style.FromSlash(m.Rel))
+	} else {
+		abs = w.resolveRelPath(m.Path)
+	}
+	return w.fileItemWithAbs(m.Path, abs, m.Positions)
 }
 
 // fileItem is the row of the file at rel, relative to the folder, with
 // the characters at positions in rel matched.
 func (w *Workbench) fileItem(rel string, positions []int) omniItem {
+	return w.fileItemWithAbs(rel, w.resolveRelPath(rel), positions)
+}
+
+func (w *Workbench) fileItemWithAbs(rel, abs string, positions []int) omniItem {
 	cut := strings.LastIndexByte(rel, '/') + 1
 	it := omniItem{title: rel[cut:], file: rel[cut:]}
 	if cut > 0 {
@@ -317,9 +334,10 @@ func (w *Workbench) fileItem(rel string, positions []int) omniItem {
 			it.dhl = append(it.dhl, p)
 		}
 	}
-	root := w.ws.Root()
-	abs := filepath.Join(root, filepath.FromSlash(rel))
 	it.run = func(split bool) {
+		if abs == "" {
+			return
+		}
 		if split {
 			w.openDocumentToSide(abs, true, workspaceDocument)
 			return
@@ -327,6 +345,29 @@ func (w *Workbench) fileItem(rel string, positions []int) omniItem {
 		w.openFile(abs, true)
 	}
 	return it
+}
+
+// resolveRelPath maps a workspace display-relative path (including
+// "<folderLabel>/<rel>" in multi-root workspaces) back to an absolute path.
+func (w *Workbench) resolveRelPath(rel string) string {
+	if w.ws == nil || rel == "" {
+		return ""
+	}
+	style := w.pathStyle()
+	if style.IsAbs(rel) {
+		return rel
+	}
+	if len(w.ws.Roots()) > 1 {
+		labels := w.ws.DisambiguatedFolderLabels()
+		if head, tail, ok := strings.Cut(rel, "/"); ok && tail != "" {
+			for _, f := range w.ws.Folders() {
+				if labels[f.Root] == head || f.Name == head {
+					return style.Join(f.Root, style.FromSlash(tail))
+				}
+			}
+		}
+	}
+	return filepath.Join(w.ws.Root(), filepath.FromSlash(rel))
 }
 
 // recentItems are the files opened lately, first the latest.
@@ -400,11 +441,17 @@ func (w *Workbench) omniCommands() []omniCommand {
 			disabled = w.pythonRunDisabled(w.activeTab())
 		case actionPythonSelectEnv:
 			disabled = w.ws == nil
+		case actionWorkspaceAddFolder:
+			disabled = w.isRemote()
+		case actionWorkspaceSaveAs:
+			disabled = w.ws == nil || w.isRemote()
+		case actionWorkspaceOpenConfig:
+			disabled = w.ws == nil || w.ws.WorkspaceFile() == ""
 		}
 		cmds = append(cmds, omniCommand{name: actionName(a), action: a, detail: note, disabled: disabled, run: func() { w.run(a) }})
 	}
 	if w.ws != nil {
-		cmds = append(cmds, omniCommand{name: locales.ActionCloseFolder(), run: w.closeFolder})
+		cmds = append(cmds, omniCommand{name: w.closeWorkspaceLabel(), run: w.closeFolder})
 	}
 	if t := w.activeTab(); isMarkdownTab(t) {
 		tab := t

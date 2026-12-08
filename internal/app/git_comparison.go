@@ -267,7 +267,7 @@ func (w *Workbench) gitComparisonFiles(c *ui.Context, p *theme.Palette, d *gitCo
 		}
 		file := files[i]
 		abs := rs.absPath(file.Path)
-		if d.folder != "" && d.result.right == "" && file.Status != 'D' && w.ws != nil && inside(abs, w.ws.Root()) {
+		if d.folder != "" && d.result.right == "" && file.Status != 'D' && w.ws != nil && w.ws.Contains(abs) {
 			path := file.Path
 			if file.OrigPath != "" {
 				path = file.OrigPath

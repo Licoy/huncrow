@@ -201,7 +201,7 @@ func (w *Workbench) editorContextMenuEntries(t *docTab) []menuEntry {
 	}
 
 	if file := t.file(); file != "" {
-		inWorkspace := w.ws != nil && inside(file, w.ws.Root())
+		inWorkspace := w.ws != nil && w.ws.Contains(file)
 		entries = append(entries,
 			menuEntry{Sep: true},
 			menuEntry{

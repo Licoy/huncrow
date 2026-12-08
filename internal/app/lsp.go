@@ -332,6 +332,14 @@ func (w *Workbench) startLSP() {
 	}
 	mgr.SetStartGuard(w.trustGuard())
 	mgr.SetWorkspaceFiles(w.ws)
+	if !w.ws.IsRemote() && len(w.ws.Folders()) > 1 {
+		wsFolders := w.ws.Folders()
+		lspFolders := make([]lsp.WorkspaceFolder, len(wsFolders))
+		for i, f := range wsFolders {
+			lspFolders[i] = lsp.WorkspaceFolder{Path: f.Root, Name: f.Name}
+		}
+		mgr.SetWorkspaceFolders(lspFolders)
+	}
 	w.lsp.gen++
 	gen := w.lsp.gen
 	w.lsp.mgr = mgr

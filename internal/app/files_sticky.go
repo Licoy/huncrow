@@ -382,12 +382,23 @@ func (w *Workbench) treeStickyOverlay(c *ui.Context, p *theme.Palette, outline u
 func (w *Workbench) treeStickyRow(c *ui.Context, p *theme.Palette, entry treeStickyEntry, slot int, viewportH float32) {
 	t := &w.tree
 	path := entry.Path
+	isRoot := w.ws != nil && w.ws.IsMultiRoot() && w.ws.IsRoot(path)
 	name := t.info[path].Name
 	if name == "" {
 		name = w.pathStyle().Base(path)
 	}
 	if name == "" {
 		name = path
+	}
+	iconName := name
+	if isRoot {
+		if f, ok := w.ws.FolderFor(path); ok && f.Name != "" {
+			name = f.Name
+			iconName = f.Name
+		}
+		if labels := w.ws.DisambiguatedFolderLabels(); labels[path] != "" {
+			name = labels[path]
+		}
 	}
 
 	selected := t.selection.Has(path)
@@ -446,13 +457,13 @@ func (w *Workbench) treeStickyRow(c *ui.Context, p *theme.Palette, entry treeSti
 		ui.Row(c).Grow(1).MinWidth(0).Height(theme.TreeRowHeight).
 			Gap(theme.Space6).Padding(0, theme.Space8, 0, theme.Space6).
 			AlignItems(ui.Center).FontSize(theme.FontBody).TextColor(p.Text).Children(func() {
-			img := ui.Image(c, fileicons.Lookup(name, true, true)).
+			img := ui.Image(c, fileicons.Lookup(iconName, true, true)).
 				Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
 			if style.dimIcon {
 				img.Opacity(theme.TreeIgnoredIconAlpha)
 			}
 			label := ui.Text(c, name).SingleLine().MinWidth(0).Shrink(1).TextColor(style.textColor)
-			if style.bold {
+			if isRoot || style.bold {
 				label.FontWeight(theme.WeightSemibold)
 			}
 			if kind != markNone {

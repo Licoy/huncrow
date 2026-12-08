@@ -760,6 +760,9 @@ func (w *Workbench) applySavedDocument(t *docTab, result saveResult) {
 	if result.diskState == document.Unchanged && result.verifyErr == nil {
 		w.lspSaveTab(t, result.written)
 	}
+	if w.ws != nil && !w.ws.IsRemote() && w.ws.WorkspaceFile() != "" && t.path != "" && sameFolder(t.path, w.ws.WorkspaceFile()) {
+		w.reloadWorkspaceFromConfigFile()
+	}
 }
 
 func (w *Workbench) saveFailed(t *docTab, err error) {
@@ -1261,10 +1264,21 @@ func (w *Workbench) crumbsFor(c *ui.Context, p *theme.Palette, t *docTab, gs str
 	style := w.pathStyle()
 	var parts []string
 	base := ""
-	if file := t.file(); w.ws != nil && file != "" && insideWithStyle(style, file, w.ws.Root()) {
-		base = w.ws.Root()
-		parts = append([]string{w.projectName()}, strings.Split(w.relPath(file), "/")...)
-	} else {
+	if file := t.file(); w.ws != nil && file != "" {
+		if folder, rel, ok := w.ws.RelPath(file); ok {
+			base = folder.Root
+			rootLabel := folder.Name
+			if !w.ws.IsMultiRoot() {
+				rootLabel = w.projectName()
+			}
+			if rel == "." || rel == "" {
+				parts = []string{rootLabel}
+			} else {
+				parts = append([]string{rootLabel}, strings.Split(rel, "/")...)
+			}
+		}
+	}
+	if len(parts) == 0 {
 		parts = []string{t.name()}
 	}
 	for i, part := range parts {
@@ -1290,6 +1304,11 @@ func (w *Workbench) crumbsFor(c *ui.Context, p *theme.Palette, t *docTab, gs str
 		if b.Clicked() && base != "" {
 			if i == 0 {
 				w.showView(viewFiles)
+				if w.ws != nil && w.ws.IsMultiRoot() {
+					w.tree.state.Open.Add(base)
+					w.tree.reveal = base
+					w.tree.revealExtra = nil
+				}
 			} else {
 				w.revealPath(path)
 			}
@@ -1303,7 +1322,6 @@ func (w *Workbench) fileMenuEntries(t *docTab) []menuEntry {
 		return []menuEntry{w.annotateEntry(t)}
 	}
 	file := t.file()
-	style := w.pathStyle()
 	remoteTab := t.isRemoteTab()
 	copyLabel := locales.ActionCopyPath()
 	if remoteTab {
@@ -1325,7 +1343,7 @@ func (w *Workbench) fileMenuEntries(t *docTab) []menuEntry {
 		menuEntry{
 			Icon:     icons.Focus,
 			Label:    locales.ActionRevealInFiles(),
-			Disabled: w.ws == nil || !insideWithStyle(style, file, w.ws.Root()),
+			Disabled: w.ws == nil || !w.ws.Contains(file),
 			Do:       func() { w.revealPath(file) },
 		},
 	)

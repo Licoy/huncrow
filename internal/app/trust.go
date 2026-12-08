@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/remotessh"
@@ -18,14 +19,47 @@ import (
 
 type workspaceTrust struct {
 	id       gitx.WorkspaceIdentity
+	ids      []gitx.WorkspaceIdentity
 	ctx      context.Context
 	cancel   context.CancelFunc
 	changing bool
 }
 
 func (w *Workbench) allowWorkspace(id gitx.WorkspaceIdentity) {
-	w.trust.id = id
+	w.allowWorkspaceMulti([]gitx.WorkspaceIdentity{id})
+}
+
+func (w *Workbench) allowWorkspaceMulti(ids []gitx.WorkspaceIdentity) {
+	w.trust.ids = slices.Clone(ids)
+	if len(ids) > 0 {
+		w.trust.id = ids[0]
+	} else {
+		w.trust.id = gitx.WorkspaceIdentity{}
+	}
 	w.trust.ctx, w.trust.cancel = context.WithCancel(context.Background())
+}
+
+func (w *Workbench) trustIdentities() []gitx.WorkspaceIdentity {
+	if len(w.trust.ids) > 0 {
+		return w.trust.ids
+	}
+	if w.trust.id.Workspace.Path != "" {
+		return []gitx.WorkspaceIdentity{w.trust.id}
+	}
+	return nil
+}
+
+func (w *Workbench) trustIdentityFor(root string) *gitx.WorkspaceIdentity {
+	if w.trust.ctx == nil || root == "" {
+		return nil
+	}
+	for _, id := range w.trustIdentities() {
+		if fsutil.EqualPath(id.Workspace.Path, root) {
+			copyID := id
+			return &copyID
+		}
+	}
+	return nil
 }
 
 func (w *Workbench) stopWorkspaceTrust() {
@@ -38,13 +72,21 @@ func (w *Workbench) stopWorkspaceTrust() {
 }
 
 func (w *Workbench) trustGuard() func() error {
-	ctx, id := w.trust.ctx, w.trust.id
+	ctx, id, ids := w.trust.ctx, w.trust.id, slices.Clone(w.trust.ids)
 	return func() error {
 		if ctx == nil {
 			return gitx.ErrWorkspaceChanged
 		}
 		if err := ctx.Err(); err != nil {
 			return err
+		}
+		if len(ids) > 0 {
+			for _, item := range ids {
+				if err := item.Validate(); err != nil {
+					return err
+				}
+			}
+			return nil
 		}
 		return id.Validate()
 	}
@@ -118,14 +160,27 @@ func (w *Workbench) manageWorkspaceTrust() {
 		}
 	}
 	w.trust.changing = true
+	roots := ws.Roots()
 	go func() {
-		var id gitx.WorkspaceIdentity
+		var ids []gitx.WorkspaceIdentity
 		var err error
 		if isRemote {
 			remoteGit := (gitx.Git{}).WithRemote(sess.Authority(), sess.GitBackend(wsHandleID))
+			var id gitx.WorkspaceIdentity
 			id, err = remoteGit.InspectWorkspace(ctx, ws.Root())
+			if err == nil {
+				ids = []gitx.WorkspaceIdentity{id}
+			}
 		} else {
-			id, err = gitx.InspectWorkspace(ws.Root())
+			ids = make([]gitx.WorkspaceIdentity, 0, len(roots))
+			for _, root := range roots {
+				id, ierr := gitx.InspectWorkspace(root)
+				if ierr != nil {
+					err = ierr
+					break
+				}
+				ids = append(ids, id)
+			}
 		}
 		w.update(func() {
 			if ws != w.ws {
@@ -136,7 +191,7 @@ func (w *Workbench) manageWorkspaceTrust() {
 				w.reportTrustError(err)
 				return
 			}
-			w.askWorkspaceTrust(id)
+			w.askWorkspaceTrustMulti(ids)
 		})
 	}()
 }
@@ -144,29 +199,44 @@ func (w *Workbench) manageWorkspaceTrust() {
 // askWorkspaceTrust asks whether to trust the open workspace of id; Cancel
 // has the focus and keeps it restricted.
 func (w *Workbench) askWorkspaceTrust(id gitx.WorkspaceIdentity) {
+	w.askWorkspaceTrustMulti([]gitx.WorkspaceIdentity{id})
+}
+
+func (w *Workbench) askWorkspaceTrustMulti(ids []gitx.WorkspaceIdentity) {
 	ws := w.ws
-	w.ask = &askRequest{title: locales.WorkspaceTrustTitle(), body: trustDescription(id),
+	w.ask = &askRequest{title: locales.WorkspaceTrustTitle(), body: trustDescriptionMulti(ids),
 		confirm: locales.WorkspaceTrustTitle(), open: true, do: func() {
 			if ws == w.ws && !w.trust.changing {
-				w.saveWorkspaceTrust(id)
+				w.saveWorkspaceTrustMulti(ids)
 			}
 		}}
 }
 
 func trustDescription(id gitx.WorkspaceIdentity) string {
-	lines := []string{locales.WorkspaceTrustHint(), "", locales.WorkspaceTrustFolder(id.Workspace.Path)}
-	if id.Worktree.Path != "" {
-		lines = append(lines, locales.WorkspaceTrustWorktree(id.Worktree.Path), locales.WorkspaceTrustMetadata(id.GitDir.Path))
-		if id.CommonDir != id.GitDir {
-			lines = append(lines, locales.WorkspaceTrustSharedMetadata(id.CommonDir.Path))
+	return trustDescriptionMulti([]gitx.WorkspaceIdentity{id})
+}
+
+func trustDescriptionMulti(ids []gitx.WorkspaceIdentity) string {
+	lines := []string{locales.WorkspaceTrustHint()}
+	for _, id := range ids {
+		lines = append(lines, "", locales.WorkspaceTrustFolder(id.Workspace.Path))
+		if id.Worktree.Path != "" {
+			lines = append(lines, locales.WorkspaceTrustWorktree(id.Worktree.Path), locales.WorkspaceTrustMetadata(id.GitDir.Path))
+			if id.CommonDir != id.GitDir {
+				lines = append(lines, locales.WorkspaceTrustSharedMetadata(id.CommonDir.Path))
+			}
 		}
 	}
 	return strings.Join(lines, "\n")
 }
 
 func (w *Workbench) saveWorkspaceTrust(id gitx.WorkspaceIdentity) {
+	w.saveWorkspaceTrustMulti([]gitx.WorkspaceIdentity{id})
+}
+
+func (w *Workbench) saveWorkspaceTrustMulti(ids []gitx.WorkspaceIdentity) {
 	ws, dir := w.ws, w.stateDir()
-	if ws == nil {
+	if ws == nil || len(ids) == 0 {
 		return
 	}
 	isRemote := ws.IsRemote()
@@ -186,16 +256,22 @@ func (w *Workbench) saveWorkspaceTrust(id gitx.WorkspaceIdentity) {
 		}
 	}
 	w.trust.changing = true
+	savedIDs := slices.Clone(ids)
 	go func() {
 		var err error
 		if isRemote {
 			if sess == nil || wsHandleID == "" {
 				err = remotessh.ErrSessionDisconnected
-			} else if err = session.SaveRemoteWorkspaceTrust(dir, wsID, id); err == nil {
+			} else if err = session.SaveRemoteWorkspaceTrust(dir, wsID, savedIDs[0]); err == nil {
 				err = sess.SetRestricted(ctx, wsHandleID, false)
 			}
 		} else {
-			err = session.SaveWorkspaceTrust(dir, id)
+			for _, id := range savedIDs {
+				if serr := session.SaveWorkspaceTrust(dir, id); serr != nil {
+					err = serr
+					break
+				}
+			}
 		}
 		w.update(func() {
 			if ws != w.ws {
@@ -208,10 +284,12 @@ func (w *Workbench) saveWorkspaceTrust(id gitx.WorkspaceIdentity) {
 			}
 			delete(w.revokedTrust, wsID)
 			if !isRemote {
-				delete(w.revokedTrust, id.Workspace.Path)
+				for _, id := range savedIDs {
+					delete(w.revokedTrust, id.Workspace.Path)
+				}
 			}
 			w.stopWorkspaceTrust()
-			w.allowWorkspace(id)
+			w.allowWorkspaceMulti(savedIDs)
 			w.refreshPythonEnv()
 			w.detectGit()
 			if isRemote {
@@ -239,6 +317,7 @@ func (w *Workbench) revokeWorkspaceTrust() {
 	ws, dir := w.ws, w.stateDir()
 	isRemote := ws.IsRemote()
 	wsID := ws.ID()
+	roots := ws.Roots()
 	var sess *remotessh.Session
 	var wsHandleID string
 	var ctx context.Context
@@ -257,8 +336,15 @@ func (w *Workbench) revokeWorkspaceTrust() {
 		w.revokedTrust = make(map[string]bool)
 	}
 	w.revokedTrust[wsID] = true
-	if !isRemote && w.trust.id.Workspace.Path != "" {
-		w.revokedTrust[w.trust.id.Workspace.Path] = true
+	if !isRemote {
+		for _, id := range w.trustIdentities() {
+			if id.Workspace.Path != "" {
+				w.revokedTrust[id.Workspace.Path] = true
+			}
+		}
+		for _, r := range roots {
+			w.revokedTrust[r] = true
+		}
 	}
 	w.stopWorkspaceTrust()
 	w.refreshPythonEnv()
@@ -271,7 +357,7 @@ func (w *Workbench) revokeWorkspaceTrust() {
 	w.stopRepoDiscovery()
 	w.closeAllRepos()
 	for _, term := range slices.Clone(w.term.sessions) {
-		if term.autoRoot == ws.Root() || term.autoRoot == wsID {
+		if term.autoRoot == wsID || slices.Contains(roots, term.autoRoot) {
 			w.closeSession(term.id)
 		}
 	}
@@ -279,10 +365,19 @@ func (w *Workbench) revokeWorkspaceTrust() {
 	w.startIndex()
 	w.trust.changing = true
 	go func() {
-		err := session.RevokeWorkspaceTrust(dir, wsID)
-		if isRemote && sess != nil && wsHandleID != "" {
-			if setErr := sess.SetRestricted(ctx, wsHandleID, true); setErr != nil {
-				err = errors.Join(err, setErr)
+		var err error
+		if isRemote {
+			err = session.RevokeWorkspaceTrust(dir, wsID)
+			if sess != nil && wsHandleID != "" {
+				if setErr := sess.SetRestricted(ctx, wsHandleID, true); setErr != nil {
+					err = errors.Join(err, setErr)
+				}
+			}
+		} else {
+			for _, r := range roots {
+				if rerr := session.RevokeWorkspaceTrust(dir, r); rerr != nil {
+					err = errors.Join(err, rerr)
+				}
 			}
 		}
 		w.update(func() {

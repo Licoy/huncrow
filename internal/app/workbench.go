@@ -3,6 +3,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -237,13 +238,15 @@ type Workbench struct {
 	// ws is the folder open, nil for none; wsGen orders the folders
 	// opened, and stops the results of one closed since; wsStop stops its
 	// watch.
-	ws           *workspace.Workspace
-	wsGen        uint64
-	wsStop       context.CancelFunc
-	wsCtx        context.Context
-	wsCancel     context.CancelFunc
-	trust        workspaceTrust
-	revokedTrust map[string]bool
+	ws               *workspace.Workspace
+	wsFileRaw        map[string]json.RawMessage
+	draftReleaseDone chan struct{}
+	wsGen            uint64
+	wsStop           context.CancelFunc
+	wsCtx            context.Context
+	wsCancel         context.CancelFunc
+	trust            workspaceTrust
+	revokedTrust     map[string]bool
 	// trustBannerClosed holds the workspace roots whose restricted mode
 	// banner the user closed in this run.
 	trustBannerClosed map[string]bool

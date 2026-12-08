@@ -127,7 +127,7 @@ func (w *Workbench) diffSourceTarget(t *docTab) (linked *docTab, path string, ok
 		path = style.Join(w.ws.Root(), style.FromSlash(path))
 	}
 	path = style.Clean(path)
-	if w.ws == nil || !insideWithStyle(style, path, w.ws.Root()) || w.isDir(path) {
+	if w.ws == nil || !w.ws.Contains(path) || w.isDir(path) {
 		return nil, "", false
 	}
 	if (d.mode == diffCommit || d.mode == diffCompareFile) && d.fileStatus == 'D' {

@@ -17,6 +17,7 @@ import (
 	"github.com/Licoy/huncrow/internal/remoteuri"
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -45,7 +46,7 @@ func (w *Workbench) recentFileRecordPath(path string, isRemote bool) (recordPath
 	}
 	path = filepath.Clean(path)
 	wsID := ""
-	if w.ws != nil && !w.ws.IsRemote() && insideWithStyle(w.pathStyle(), path, w.ws.Root()) {
+	if w.ws != nil && !w.ws.IsRemote() && w.ws.Contains(path) {
 		wsID = w.ws.ID()
 	}
 	return path, wsID, true
@@ -195,7 +196,7 @@ func dockRecentCombinedPaths(folders []session.RecentEntry, files []session.Rece
 	}
 	all := make([]candidate, 0, len(folders)+len(files))
 	for i, e := range folders {
-		if e.Missing || e.Path == "" || remoteuri.IsSSH(e.Path) {
+		if e.Missing || e.Path == "" || remoteuri.IsSSH(e.Path) || workspace.IsUntitledID(e.Path) {
 			continue
 		}
 		all = append(all, candidate{path: e.Path, opened: e.Opened, rank: i})
@@ -261,7 +262,7 @@ func (w *Workbench) openRecentFile(e session.RecentFileEntry, toSide bool) {
 		return
 	}
 	if w.ws != nil && !w.ws.IsRemote() {
-		if pathInWS := cliWorkspacePath(w.ws.Root(), e.Path); pathInWS != "" {
+		if pathInWS := cliWorkspacePathInRoots(w.ws.ID(), w.ws.Roots(), e.Path); pathInWS != "" {
 			if toSide {
 				w.openDocumentToSide(pathInWS, false, workspaceDocument)
 			} else {

@@ -17,8 +17,7 @@ func (w *Workbench) projectPickerItems(query string) []omniItem {
 	query = strings.TrimSpace(query)
 	found := make([]scoredOmniItem, 0, len(w.recentFolders)+len(w.recentFiles))
 	for i, entry := range w.recentFolders {
-		title := projectBaseName(entry.Path)
-		displayPath := formatDisplayPath(entry.Path, w.opts.HomeDir)
+		title, _, displayPath, isWS := recentEntryDisplay(entry, w.opts.HomeDir)
 		hl, score, ok := fuzzy(query, title)
 		nameMatch := ok
 		var dhl []int
@@ -52,13 +51,17 @@ func (w *Workbench) projectPickerItems(query string) []omniItem {
 		}
 		current := !entry.Missing && w.ws != nil && sameFolder(w.ws.ID(), entry.Path)
 		e := entry
+		icon := icons.Project
+		if isWS {
+			icon = icons.Files
+		}
 		found = append(found, scoredOmniItem{
 			it: omniItem{
 				title:    title,
 				hl:       hl,
 				detail:   detail,
 				dhl:      dhl,
-				icon:     icons.Project,
+				icon:     icon,
 				on:       current,
 				disabled: e.Missing,
 				run: func(split bool) {

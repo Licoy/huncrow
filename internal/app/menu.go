@@ -15,6 +15,7 @@ import (
 	"github.com/Licoy/huncrow/internal/remoteuri"
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/settings"
+	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -42,6 +43,9 @@ type titleBarMenuSection struct {
 // rebuilds the native menu when something actually changed.
 type nativeMenuSnapshot struct {
 	hasWS         bool
+	isMultiRoot   bool
+	isRemote      bool
+	hasWSFile     bool
 	hasTabs       bool
 	leftOpen      bool
 	structureOpen bool
@@ -69,6 +73,9 @@ type nativeMenuSnapshot struct {
 func (w *Workbench) nativeMenuState() nativeMenuSnapshot {
 	return nativeMenuSnapshot{
 		hasWS:         w.ws != nil,
+		isMultiRoot:   w.isMultiRoot(),
+		isRemote:      w.isRemote(),
+		hasWSFile:     w.ws != nil && w.ws.WorkspaceFile() != "",
 		hasTabs:       len(w.tabs) > 0,
 		leftOpen:      w.leftOpen,
 		structureOpen: w.structureOpen,
@@ -195,12 +202,14 @@ func (w *Workbench) nativeRecentMenuItems() []*mygo.MenuItem {
 			}
 			limit := min(len(w.recentFolders), recentMenuMax)
 			for _, entry := range w.recentFolders[:limit] {
-				path := entry.Path
+				e := entry
+				title, _, tip, _ := recentEntryDisplay(e, w.opts.HomeDir)
+				subtitle := strings.ReplaceAll(tip, "\n", ", ")
 				recentItems = append(recentItems, &mygo.MenuItem{
-					Label:    projectBaseName(path),
-					Subtitle: formatDisplayPath(path, w.opts.HomeDir),
-					Disabled: entry.Missing,
-					Click:    w.menuClick(func() { w.openFolder(path) }),
+					Label:    title,
+					Subtitle: subtitle,
+					Disabled: e.Missing,
+					Click:    w.menuClick(func() { w.openRecentProject(e, false) }),
 				})
 			}
 		}
@@ -260,7 +269,7 @@ func (w *Workbench) syncDockMenu() {
 func dockRecentPaths(entries []session.RecentEntry) []string {
 	var paths []string
 	for _, entry := range entries {
-		if entry.Missing || entry.Path == "" || remoteuri.IsSSH(entry.Path) {
+		if entry.Missing || entry.Path == "" || remoteuri.IsSSH(entry.Path) || workspace.IsUntitledID(entry.Path) {
 			continue
 		}
 		paths = append(paths, entry.Path)
@@ -348,6 +357,23 @@ func (w *Workbench) nativeFileMenuItems() []*mygo.MenuItem {
 			Click:       w.menuClick(w.chooseFolder),
 		},
 		{
+			Label:       locales.ActionWorkspaceOpenFile(),
+			Accelerator: w.nativeMenuAccel(actionWorkspaceOpenFile),
+			Click:       w.menuClick(w.chooseWorkspaceFile),
+		},
+		{
+			Label:       locales.ActionWorkspaceAddFolder(),
+			Accelerator: w.nativeMenuAccel(actionWorkspaceAddFolder),
+			Disabled:    w.isRemote(),
+			Click:       w.menuClick(w.chooseAddFolders),
+		},
+		{
+			Label:       locales.ActionWorkspaceSaveAs(),
+			Accelerator: w.nativeMenuAccel(actionWorkspaceSaveAs),
+			Disabled:    w.ws == nil || w.isRemote(),
+			Click:       w.menuClick(w.saveWorkspaceAs),
+		},
+		{
 			Label:       actionName(actionRemoteSSHConnect),
 			Accelerator: w.nativeMenuAccel(actionRemoteSSHConnect),
 			Click:       w.menuClick(func() { w.run(actionRemoteSSHConnect) }),
@@ -422,7 +448,7 @@ func (w *Workbench) nativeFileMenuItems() []*mygo.MenuItem {
 			Click:    w.menuClick(func() { w.closeTabs(w.tabIDs()) }),
 		},
 		{
-			Label:    locales.ActionCloseFolder(),
+			Label:    w.closeWorkspaceLabel(),
 			Disabled: w.ws == nil,
 			Click:    w.menuClick(w.closeFolder),
 		},
@@ -804,13 +830,18 @@ func (w *Workbench) appRecentMenuEntries() []menuEntry {
 			}
 			limit := min(len(w.recentFolders), recentMenuMax)
 			for _, entry := range w.recentFolders[:limit] {
-				path := entry.Path
+				e := entry
+				title, _, tip, isWS := recentEntryDisplay(e, w.opts.HomeDir)
+				icon := icons.Project
+				if isWS {
+					icon = icons.Files
+				}
 				recent = append(recent, menuEntry{
-					Icon:     icons.Project,
-					Label:    projectBaseName(path),
-					Note:     formatDisplayPath(path, w.opts.HomeDir),
-					Disabled: entry.Missing,
-					Do:       func() { w.openFolder(path) },
+					Icon:     icon,
+					Label:    title,
+					Note:     strings.ReplaceAll(tip, "\n", ", "),
+					Disabled: e.Missing,
+					Do:       func() { w.openRecentProject(e, false) },
 				})
 			}
 		}
@@ -875,6 +906,23 @@ func (w *Workbench) appFileMenuEntries(allowRecentSubmenu bool) []menuEntry {
 			Label:    locales.ActionOpenFolderEllipsis(),
 			Shortcut: w.shortcut("folder.open").Text,
 			Do:       w.chooseFolder,
+		},
+		{
+			Label:    locales.ActionWorkspaceOpenFile(),
+			Shortcut: w.shortcut(actionWorkspaceOpenFile).Text,
+			Do:       w.chooseWorkspaceFile,
+		},
+		{
+			Label:    locales.ActionWorkspaceAddFolder(),
+			Shortcut: w.shortcut(actionWorkspaceAddFolder).Text,
+			Disabled: w.isRemote(),
+			Do:       w.chooseAddFolders,
+		},
+		{
+			Label:    locales.ActionWorkspaceSaveAs(),
+			Shortcut: w.shortcut(actionWorkspaceSaveAs).Text,
+			Disabled: w.ws == nil || w.isRemote(),
+			Do:       w.saveWorkspaceAs,
 		},
 		{
 			Label:    actionName(actionRemoteSSHConnect),
@@ -945,7 +993,7 @@ func (w *Workbench) appFileMenuEntries(allowRecentSubmenu bool) []menuEntry {
 			Do:       func() { w.closeTabs(w.tabIDs()) },
 		},
 		{
-			Label:    locales.ActionCloseFolder(),
+			Label:    w.closeWorkspaceLabel(),
 			Disabled: w.ws == nil,
 			Do:       w.closeFolder,
 		},

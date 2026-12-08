@@ -549,7 +549,7 @@ func (w *Workbench) aiFindCompletionFiles(pattern string, gen uint64) {
 		}})
 		return
 	}
-	ix := w.index.ix
+	fi := w.index
 	root := w.ws.Root()
 	style := w.pathStyle()
 	apply := func(matches []search.FileMatch) {
@@ -558,7 +558,27 @@ func (w *Workbench) aiFindCompletionFiles(pattern string, gen uint64) {
 		}
 		items := make([]aiCompItem, 0, len(matches))
 		for _, m := range matches {
-			items = append(items, aiFileCompItemWithStyle(style, root, m.Path, m.Positions))
+			itemRoot, itemRel := root, m.Path
+			if m.Root != "" && m.Rel != "" {
+				itemRoot, itemRel = m.Root, m.Rel
+			}
+			it := aiFileCompItemWithStyle(style, itemRoot, itemRel, m.Positions)
+			if m.Root != "" && m.Path != itemRel {
+				cut := strings.LastIndexByte(m.Path, '/') + 1
+				it.title = m.Path[cut:]
+				if cut > 0 {
+					it.detail = m.Path[:cut-1]
+				}
+				it.hl, it.dhl = nil, nil
+				for _, pos := range m.Positions {
+					if pos >= cut {
+						it.hl = append(it.hl, pos-cut)
+					} else if pos < cut-1 {
+						it.dhl = append(it.dhl, pos)
+					}
+				}
+			}
+			items = append(items, it)
 		}
 		if len(items) == 0 {
 			items = append(items, aiCompItem{
@@ -571,11 +591,11 @@ func (w *Workbench) aiFindCompletionFiles(pattern string, gen uint64) {
 		w.aiSetCompItems(items)
 	}
 	if w.win == nil {
-		apply(ix.Find(pattern, aiCompFileLimit))
+		apply(fi.find(pattern, aiCompFileLimit))
 		return
 	}
 	go func() {
-		matches := ix.Find(pattern, aiCompFileLimit)
+		matches := fi.find(pattern, aiCompFileLimit)
 		w.updateLive(func() { apply(matches) })
 	}()
 }

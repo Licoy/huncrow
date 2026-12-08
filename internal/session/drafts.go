@@ -120,6 +120,10 @@ func resolveDraftTarget(dir, root string) (filePath, canonRoot string, style fsu
 	if dir == "" {
 		return "", "", fsutil.LocalStyle(), errors.New("session: drafts require a state directory and an absolute workspace root")
 	}
+	if workspace.IsUntitledID(root) {
+		sum := sha256.Sum256([]byte(root))
+		return filepath.Join(dir, "drafts", fmt.Sprintf("%x.json", sum)), root, fsutil.LocalStyle(), nil
+	}
 	if target, ok := remoteuri.Parse(root); ok {
 		canon := target.URI()
 		sum := sha256.Sum256([]byte(canon))

@@ -200,10 +200,16 @@ func (w *Workbench) showTerminal() {
 	w.term.focus = true
 }
 
-// termDir is where a session starts by default: the folder open, else the
-// home folder injected by main.
+// termDir is where a session starts by default: the active tab's workspace
+// folder root (when inside a multi-root workspace), else the primary workspace
+// root, else the home folder injected by main.
 func (w *Workbench) termDir() string {
 	if w.ws != nil {
+		if t := w.activeTab(); t != nil && t.path != "" {
+			if root := w.ws.RootFor(t.path); root != "" {
+				return root
+			}
+		}
 		return w.ws.Root()
 	}
 	if w.isRemote() && w.remote.session != nil {
@@ -515,7 +521,11 @@ func (w *Workbench) startTerminal(s *termSession, check func() error) {
 	ws, trust := w.ws, w.trust.ctx
 	var root string
 	if ws != nil {
-		root = ws.Root()
+		if r := ws.RootFor(env.dir); r != "" {
+			root = r
+		} else {
+			root = ws.Root()
+		}
 	}
 	guard := w.trustGuard()
 
@@ -1065,7 +1075,7 @@ func (w *Workbench) terminalLinkRoots() []string {
 	if w.ws == nil {
 		return nil
 	}
-	roots := []string{w.ws.Root()}
+	roots := slices.Clone(w.ws.Roots())
 	for _, repo := range w.git.discovery.Repos {
 		if repo.Root != "" && !slices.Contains(roots, repo.Root) {
 			roots = append(roots, repo.Root)
@@ -1080,10 +1090,16 @@ func (w *Workbench) terminalLinkRoots() []string {
 }
 
 func (w *Workbench) revealTerminalDirectory(path string) {
-	if path == w.ws.Root() {
+	if w.ws != nil && w.ws.IsRoot(path) {
 		w.showView(viewFiles)
-		w.tree.reveal = ""
-		w.tree.selectRoot()
+		if !w.ws.IsMultiRoot() {
+			w.tree.reveal = ""
+			w.tree.selectRoot()
+			return
+		}
+		w.tree.state.Open.Add(path)
+		w.tree.reveal = path
+		w.tree.revealExtra = nil
 		return
 	}
 	w.revealPath(path)

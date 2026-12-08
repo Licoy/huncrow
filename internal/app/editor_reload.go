@@ -168,21 +168,34 @@ func (w *Workbench) refreshFileTree() {
 	if w.ws == nil {
 		return
 	}
-	root := w.ws.Root()
-	dirs := make([]string, 0, len(w.tree.entries)+1)
-	if root != "" {
-		dirs = append(dirs, root)
+	roots := w.ws.Roots()
+	seen := make(map[string]bool, len(roots)+len(w.tree.entries))
+	dirs := make([]string, 0, len(roots)+len(w.tree.entries))
+	for _, root := range roots {
+		if root != "" && !seen[root] {
+			seen[root] = true
+			dirs = append(dirs, root)
+		}
 	}
 	for dir := range w.tree.entries {
-		if dir != root {
+		if !seen[dir] {
+			seen[dir] = true
 			dirs = append(dirs, dir)
 		}
 	}
 	for _, dir := range dirs {
 		w.listDir(dir)
 	}
-	if root != "" {
-		w.indexChanges([]workspace.Change{{Op: workspace.Hint, Path: root, IsDir: true}})
+	if len(roots) > 0 {
+		hints := make([]workspace.Change, 0, len(roots))
+		for _, root := range roots {
+			if root != "" {
+				hints = append(hints, workspace.Change{Op: workspace.Hint, Path: root, IsDir: true})
+			}
+		}
+		if len(hints) > 0 {
+			w.indexChanges(hints)
+		}
 	}
 	for _, t := range w.tabs {
 		if t.path == "" || t.isUntitled() {

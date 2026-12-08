@@ -17,6 +17,12 @@ import (
 	"github.com/Licoy/huncrow/internal/workspace"
 )
 
+// WorkspaceFolder describes one root folder in a multi-root LSP workspace.
+type WorkspaceFolder struct {
+	Path string
+	Name string
+}
+
 // Manager owns language servers and their open documents. Its methods are safe
 // for concurrent use. Call Shutdown to release its resources.
 type Manager struct {
@@ -28,17 +34,18 @@ type Manager struct {
 	servers []*server
 	proxy   atomic.Pointer[netproxy.Service]
 
-	mu             sync.Mutex
-	docs           map[string]*document
-	closing        bool
-	stopped        chan struct{}
-	force          context.Context
-	forceStop      context.CancelFunc
-	workers        sync.WaitGroup
-	shutdownErr    error
-	startGuard     func() error
-	workspaceFiles *workspace.Workspace
-	configuration  map[string]any
+	mu               sync.Mutex
+	docs             map[string]*document
+	closing          bool
+	stopped          chan struct{}
+	force            context.Context
+	forceStop        context.CancelFunc
+	workers          sync.WaitGroup
+	shutdownErr      error
+	startGuard       func() error
+	workspaceFiles   *workspace.Workspace
+	workspaceFolders []WorkspaceFolder
+	configuration    map[string]any
 
 	diagFn      func(string, int, []Diagnostic)
 	statusFn    func([]ServerStatus)
@@ -159,6 +166,67 @@ func (m *Manager) SetWorkspaceFiles(ws *workspace.Workspace) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.workspaceFiles = ws
+}
+
+// SetWorkspaceFolders configures the workspace folders advertised to language
+// servers during initialize and used to select each server's root directory.
+func (m *Manager) SetWorkspaceFolders(folders []WorkspaceFolder) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(folders) == 0 {
+		m.workspaceFolders = nil
+		return
+	}
+	rt := m.runtime
+	style := rt.PathStyle()
+	cleaned := make([]WorkspaceFolder, 0, len(folders))
+	for _, f := range folders {
+		if f.Path == "" {
+			continue
+		}
+		resolved, err := resolveManagerRoot(f.Path, rt)
+		if err != nil {
+			resolved = style.Clean(f.Path)
+		}
+		if slices.ContainsFunc(cleaned, func(existing WorkspaceFolder) bool {
+			return style.Equal(existing.Path, resolved)
+		}) {
+			continue
+		}
+		name := f.Name
+		if name == "" {
+			name = style.Base(resolved)
+		}
+		cleaned = append(cleaned, WorkspaceFolder{Path: resolved, Name: name})
+	}
+	m.workspaceFolders = cleaned
+}
+
+func (m *Manager) folderRootFor(path string) string {
+	m.mu.Lock()
+	folders := slices.Clone(m.workspaceFolders)
+	fallback := m.root
+	style := m.runtime.PathStyle()
+	m.mu.Unlock()
+	if len(folders) == 0 || path == "" {
+		return fallback
+	}
+	best := ""
+	for _, f := range folders {
+		if style.Within(f.Path, path) && len(f.Path) > len(best) {
+			best = f.Path
+		}
+	}
+	if best != "" {
+		return best
+	}
+	return fallback
+}
+
+func (m *Manager) workspaceFoldersSnapshot() []WorkspaceFolder {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Clone(m.workspaceFolders)
 }
 
 // OnStatus replaces the callback for future status changes. Callbacks execute

@@ -608,12 +608,21 @@ func (w *Workbench) planWorkspaceEdit(edit lsp.WorkspaceEdit) (workspaceEditPlan
 	if w.ws == nil {
 		return workspaceEditPlan{}, codeActionApplyError{kind: applyErrOutsideWorkspace}
 	}
-	root := w.ws.Root()
+	roots := w.ws.Roots()
 	style := w.pathStyle()
 	plan := workspaceEditPlan{ws: w.ws}
 
 	for _, fe := range edit.Files {
-		if fe.Path == "" || !pathLexicallyInsideWithStyle(style, fe.Path, root) {
+		inAnyRoot := false
+		if fe.Path != "" {
+			for _, root := range roots {
+				if pathLexicallyInsideWithStyle(style, fe.Path, root) {
+					inAnyRoot = true
+					break
+				}
+			}
+		}
+		if !inAnyRoot {
 			return workspaceEditPlan{}, codeActionApplyError{kind: applyErrOutsideWorkspace, path: fe.Path}
 		}
 		if err := validateTextEdits(fe.Text, fe.Edits); err != nil {

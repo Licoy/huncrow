@@ -16,6 +16,7 @@ import (
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -136,7 +137,15 @@ func (w *Workbench) sessionState() session.State {
 		tabs = append(tabs, stTab)
 	}
 	var expanded []string
-	if wsRoot != "" {
+	var expandedPaths []string
+	if w.ws != nil && w.ws.IsMultiRoot() {
+		for dir := range w.tree.state.Open.All() {
+			if w.ws.Contains(dir) {
+				expandedPaths = append(expandedPaths, dir)
+			}
+		}
+		slices.Sort(expandedPaths)
+	} else if wsRoot != "" {
 		style := w.pathStyle()
 		for dir := range w.tree.state.Open.All() {
 			if style.Equal(dir, wsRoot) || !insideWithStyle(style, dir, wsRoot) {
@@ -171,6 +180,7 @@ func (w *Workbench) sessionState() session.State {
 		PanelView:             panelViewName(w.section),
 		View:                  viewName(w.view),
 		Expanded:              expanded,
+		ExpandedPaths:         expandedPaths,
 		RecentFiles:           slices.Clone(w.recent),
 		SearchQuery:           w.search.query,
 		GitChangesTree:        w.git.changesTree,
@@ -215,6 +225,7 @@ func sessionEqual(a, b session.State) bool {
 		a.PythonEnv == b.PythonEnv &&
 		slices.Equal(a.Tabs, b.Tabs) &&
 		slices.Equal(a.Expanded, b.Expanded) &&
+		slices.Equal(a.ExpandedPaths, b.ExpandedPaths) &&
 		slices.Equal(a.RecentFiles, b.RecentFiles)
 }
 
@@ -227,6 +238,7 @@ func hasSavedSession(st session.State) bool {
 		st.PanelView != "" ||
 		len(st.Tabs) > 0 ||
 		len(st.Expanded) > 0 ||
+		len(st.ExpandedPaths) > 0 ||
 		st.SearchQuery != "" ||
 		st.SidebarOpen ||
 		st.StructureOpen ||
@@ -294,6 +306,10 @@ func (w *Workbench) shutdown() {
 	w.shutdownAI()
 	w.mdImages.closeIdleClient()
 	w.closeDrafts()
+	if w.draftReleaseDone != nil {
+		<-w.draftReleaseDone
+		w.draftReleaseDone = nil
+	}
 	w.closeStandaloneDrafts()
 	w.closeWorkspace()
 	w.teardownRemoteSession(true)
@@ -388,17 +404,34 @@ func (w *Workbench) restoreSession(st session.State) {
 
 	root := w.ws.Root()
 	style := w.pathStyle()
-	for _, rel := range st.Expanded {
-		rel = strings.TrimSpace(rel)
-		if rel == "" || rel == "." {
-			continue
+	if w.ws.IsMultiRoot() {
+		for _, abs := range st.ExpandedPaths {
+			abs = strings.TrimSpace(abs)
+			if abs == "" {
+				continue
+			}
+			ownerRoot := w.ws.RootFor(abs)
+			if ownerRoot == "" {
+				continue
+			}
+			w.tree.state.Open.Add(ownerRoot)
+			for d := abs; !style.Equal(d, ownerRoot) && insideWithStyle(style, d, ownerRoot); d = style.Dir(d) {
+				w.tree.state.Open.Add(d)
+			}
 		}
-		abs := style.Join(root, style.FromSlash(rel))
-		if !insideWithStyle(style, abs, root) || style.Equal(abs, root) {
-			continue
-		}
-		for d := abs; !style.Equal(d, root) && insideWithStyle(style, d, root); d = style.Dir(d) {
-			w.tree.state.Open.Add(d)
+	} else {
+		for _, rel := range st.Expanded {
+			rel = strings.TrimSpace(rel)
+			if rel == "" || rel == "." {
+				continue
+			}
+			abs := style.Join(root, style.FromSlash(rel))
+			if !insideWithStyle(style, abs, root) || style.Equal(abs, root) {
+				continue
+			}
+			for d := abs; !style.Equal(d, root) && insideWithStyle(style, d, root); d = style.Dir(d) {
+				w.tree.state.Open.Add(d)
+			}
 		}
 	}
 
@@ -492,9 +525,9 @@ func (w *Workbench) loadRecent(autoOpen bool) {
 		entries := session.Recent(dir)
 		fileEntries := session.RecentFiles(dir)
 		closed := autoOpen && session.FolderClosed(dir)
-		var reopen []string
+		var reopenEntries []session.OpenWindow
 		if autoOpen {
-			reopen = session.OpenWindows(dir)
+			reopenEntries = session.OpenWindowEntries(dir)
 		}
 		w.update(func() {
 			if gen != w.recentGen {
@@ -513,13 +546,37 @@ func (w *Workbench) loadRecent(autoOpen bool) {
 			if !autoOpen || w.ws != nil || w.folderLoad != 0 || w.opening {
 				return
 			}
+			hasMultiWindow := slices.ContainsFunc(reopenEntries, func(e session.OpenWindow) bool {
+				return len(e.Folders) > 1
+			})
 			switch {
-			case len(reopen) > 0 && w.host != nil:
-				w.host.reopenWindows(w, reopen)
-			case len(reopen) > 0:
-				w.openFolder(reopen[len(reopen)-1])
+			case len(reopenEntries) > 0 && w.host != nil:
+				if hasMultiWindow {
+					if mh, ok := w.host.(multiRootWindowHost); ok {
+						mh.reopenWindowEntries(w, reopenEntries)
+						return
+					}
+				}
+				roots := make([]string, 0, len(reopenEntries))
+				for _, e := range reopenEntries {
+					if len(e.Folders) > 0 {
+						roots = append(roots, e.Folders[0])
+					} else if e.Path != "" {
+						roots = append(roots, e.Path)
+					}
+				}
+				w.host.reopenWindows(w, roots)
+			case len(reopenEntries) > 0:
+				last := reopenEntries[len(reopenEntries)-1]
+				if len(last.Folders) > 1 {
+					w.openMultiRootPaths(last.Folders)
+				} else if len(last.Folders) == 1 {
+					w.openFolder(last.Folders[0])
+				} else {
+					w.openFolder(last.Path)
+				}
 			case !closed && len(entries) > 0 && !entries[0].Missing:
-				w.openFolder(entries[0].Path)
+				w.openRecentProject(entries[0], false)
 			}
 		})
 	})
@@ -710,9 +767,7 @@ func (w *Workbench) recentProjects(c *ui.Context, p *theme.Palette) {
 // recentProjectRow renders one recent folder entry (used on both the Welcome
 // page and the title bar project switcher popover).
 func (w *Workbench) recentProjectRow(c *ui.Context, p *theme.Palette, e session.RecentEntry, inPopover bool) ui.Element {
-	name := projectBaseName(e.Path)
-	parent := formatParentPath(e.Path, w.opts.HomeDir)
-	tip := formatDisplayPath(e.Path, w.opts.HomeDir)
+	name, parent, tip, isWS := recentEntryDisplay(e, w.opts.HomeDir)
 	current := w.ws != nil && sameFolder(w.ws.ID(), e.Path)
 
 	row := ui.Row(c).Height(theme.RecentRowHeight).Gap(theme.Space2).Radius(theme.RadiusS).
@@ -741,6 +796,9 @@ func (w *Workbench) recentProjectRow(c *ui.Context, p *theme.Palette, e session.
 		}
 		btn.Children(func() {
 			icon := icons.Project
+			if isWS {
+				icon = icons.Files
+			}
 			if current {
 				icon = icons.Check
 			}
@@ -774,6 +832,7 @@ func (w *Workbench) recentProjectRow(c *ui.Context, p *theme.Palette, e session.
 
 func (w *Workbench) recentMenuEntries(e session.RecentEntry) []menuEntry {
 	unavailable := e.Missing || w.ws != nil && sameFolder(w.ws.ID(), e.Path)
+	untitled := workspace.IsUntitledID(e.Path)
 	return []menuEntry{
 		{
 			Icon:     icons.FolderOpen,
@@ -789,14 +848,15 @@ func (w *Workbench) recentMenuEntries(e session.RecentEntry) []menuEntry {
 		},
 		{Sep: true},
 		{
-			Icon:  icons.Copy,
-			Label: locales.ActionCopyPath(),
-			Do:    func() { w.services.WriteClipboard(e.Path) },
+			Icon:     icons.Copy,
+			Label:    locales.ActionCopyPath(),
+			Disabled: untitled,
+			Do:       func() { w.services.WriteClipboard(e.Path) },
 		},
 		{
 			Icon:     icons.FolderOpen,
 			Label:    w.revealLabel(),
-			Disabled: e.Missing,
+			Disabled: e.Missing || untitled,
 			Do:       func() { mygo.Shell.ShowItemInFolder(e.Path) },
 		},
 		{Sep: true},
@@ -822,6 +882,10 @@ func (w *Workbench) openRecentProject(e session.RecentEntry, inPopover bool) {
 		w.projects.open = false
 	}
 	if w.ws == nil || !sameFolder(w.ws.ID(), e.Path) {
+		if folders := e.Folders(); len(folders) > 0 {
+			w.openMultiRootPaths(folders)
+			return
+		}
 		w.openFolder(e.Path)
 	}
 }
@@ -833,6 +897,12 @@ func (w *Workbench) openRecentInNewWindow(e session.RecentEntry) {
 	}
 	if w.host != nil {
 		w.projects.open = false
+		if folders := e.Folders(); len(folders) > 1 {
+			if mh, ok := w.host.(multiRootWindowHost); ok {
+				mh.openMultiRootInNewWindow(folders)
+				return
+			}
+		}
 		w.host.openFolderInNewWindow(e.Path)
 	}
 }
@@ -909,6 +979,25 @@ func (w *Workbench) projectPanel(c *ui.Context, p *theme.Palette, entry ui.Eleme
 						w.projects.open = false
 						w.chooseFolder()
 					})
+				w.projectActionRow(c.Key("project-open-workspace"), p, icons.Files,
+					locales.ActionWorkspaceOpenFile(), w.shortcut(actionWorkspaceOpenFile).Text, func() {
+						w.projects.open = false
+						w.chooseWorkspaceFile()
+					})
+				if !w.isRemote() {
+					w.projectActionRow(c.Key("project-add-folder"), p, icons.NewFolder,
+						locales.ActionWorkspaceAddFolder(), w.shortcut(actionWorkspaceAddFolder).Text, func() {
+							w.projects.open = false
+							w.chooseAddFolders()
+						})
+				}
+				if w.ws != nil && !w.ws.IsRemote() {
+					w.projectActionRow(c.Key("project-save-workspace"), p, icons.Save,
+						locales.ActionWorkspaceSaveAs(), w.shortcut(actionWorkspaceSaveAs).Text, func() {
+							w.projects.open = false
+							w.saveWorkspaceAs()
+						})
+				}
 				w.projectActionRow(c.Key("project-connect-ssh"), p, icons.RemoteSSH,
 					actionName(actionRemoteSSHConnect), w.shortcut(actionRemoteSSHConnect).Text, func() {
 						w.projects.open = false
@@ -926,7 +1015,7 @@ func (w *Workbench) projectPanel(c *ui.Context, p *theme.Palette, entry ui.Eleme
 				}
 				if w.ws != nil {
 					w.projectActionRow(c.Key("project-close-folder"), p, icons.Close,
-						locales.ActionCloseFolder(), "", func() {
+						w.closeWorkspaceLabel(), "", func() {
 							w.projects.open = false
 							w.closeFolder()
 						})

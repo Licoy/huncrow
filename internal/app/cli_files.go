@@ -7,6 +7,7 @@ import (
 	"github.com/Licoy/huncrow/internal/cli"
 	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/remoteuri"
+	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -16,6 +17,9 @@ type cliFolder struct {
 }
 
 func canonicalFolder(path string) string {
+	if workspace.IsUntitledID(path) {
+		return path
+	}
 	if target, ok := remoteuri.Parse(path); ok {
 		return target.URI()
 	}
@@ -50,6 +54,9 @@ func (w *Workbench) workspaceRoot() string {
 func sameFolder(root, path string) bool {
 	if root == "" || path == "" {
 		return false
+	}
+	if workspace.IsUntitledID(root) || workspace.IsUntitledID(path) {
+		return root == path
 	}
 	if remoteuri.IsSSH(root) || remoteuri.IsSSH(path) {
 		return remoteuri.Equal(root, path)
@@ -119,11 +126,11 @@ func (w *Workbench) openCLIFilesAfter(files []cli.Target, done func()) {
 		w.showCLIFiles(files, nil, w.wsGen, done)
 		return
 	}
-	root, gen := w.ws.ID(), w.wsGen
+	wsID, roots, gen := w.ws.ID(), w.ws.Roots(), w.wsGen
 	go func() {
 		inside := make(map[string]string)
 		for _, file := range files {
-			if path := cliWorkspacePath(root, file.Path); path != "" {
+			if path := cliWorkspacePathInRoots(wsID, roots, file.Path); path != "" {
 				inside[file.Path] = path
 			}
 		}
@@ -137,6 +144,21 @@ func (w *Workbench) openCLIFilesAfter(files []cli.Target, done func()) {
 			w.showCLIFiles(files, inside, gen, done)
 		})
 	}()
+}
+
+func cliWorkspacePathInRoots(wsID string, roots []string, path string) string {
+	if remoteuri.IsSSH(wsID) {
+		return cliWorkspacePath(wsID, path)
+	}
+	bestRoot := ""
+	bestPath := ""
+	for _, root := range roots {
+		if matched := cliWorkspacePath(root, path); matched != "" && len(root) > len(bestRoot) {
+			bestRoot = root
+			bestPath = matched
+		}
+	}
+	return bestPath
 }
 
 func cliWorkspacePath(root, path string) string {

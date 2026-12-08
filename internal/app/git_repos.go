@@ -340,7 +340,12 @@ func (w *Workbench) discoverRepos() {
 	g.discoverCancel = cancel
 	g.discovering = true
 
-	bin, id, check := w.gitEnv.bin, w.trust.id, w.trustGuard()
+	bin, id, ids, check := w.gitEnv.bin, w.trust.id, slices.Clone(w.trustIdentities()), w.trustGuard()
+	isRemote := w.ws.IsRemote()
+	var labels map[string]string
+	if !isRemote && len(ids) > 1 {
+		labels = w.ws.DisambiguatedFolderLabels()
+	}
 	ignored := slices.Clone(w.set.GitIgnoredRepositories)
 	g.ignoredRepos = ignored
 	g.invalidateRepoForCache()
@@ -353,7 +358,11 @@ func (w *Workbench) discoverRepos() {
 		var disc gitx.Discovery
 		err := check()
 		if err == nil {
-			disc, err = bin.DiscoverRepositories(ctx, id, opts)
+			if isRemote || len(ids) <= 1 {
+				disc, err = bin.DiscoverRepositories(ctx, id, opts)
+			} else {
+				disc, err = discoverMultiRootRepositories(ctx, bin, ids, labels, opts)
+			}
 		}
 		// The result is judged by gen alone: ctx is canceled by a newer discovery,
 		// which advances gen, or by trust ending, which clears w.trust.
@@ -377,6 +386,61 @@ func (w *Workbench) discoverRepos() {
 			w.applyDiscovery(disc)
 		})
 	}()
+}
+
+// discoverMultiRootRepositories discovers repositories across all trusted
+// folders in a multi-root workspace, qualifying Rel paths with each folder's
+// disambiguated label and deduplicating shared repositories.
+func discoverMultiRootRepositories(
+	ctx context.Context,
+	bin gitx.Git,
+	ids []gitx.WorkspaceIdentity,
+	labels map[string]string,
+	opts gitx.DiscoverOptions,
+) (gitx.Discovery, error) {
+	limit := opts.Limit
+	if limit <= 0 {
+		limit = gitx.DefaultRepoLimit
+	}
+	var combined gitx.Discovery
+	seen := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if err := ctx.Err(); err != nil {
+			return gitx.Discovery{}, err
+		}
+		part, err := bin.DiscoverRepositories(ctx, id, opts)
+		if err != nil {
+			return gitx.Discovery{}, err
+		}
+		if part.Truncated {
+			combined.Truncated = true
+		}
+		label := labels[id.Workspace.Path]
+		if label == "" {
+			label = fsutil.LocalStyle().Base(id.Workspace.Path)
+		}
+		for _, r := range part.Repos {
+			if r.Root != "" && slices.ContainsFunc(seen, func(existing string) bool {
+				return fsutil.EqualPath(existing, r.Root)
+			}) {
+				continue
+			}
+			if r.Root != "" {
+				seen = append(seen, r.Root)
+			}
+			if r.Rel == "" || r.Rel == "." {
+				r.Rel = label
+			} else {
+				r.Rel = label + "/" + r.Rel
+			}
+			if len(combined.Repos) >= limit {
+				combined.Truncated = true
+				break
+			}
+			combined.Repos = append(combined.Repos, r)
+		}
+	}
+	return combined, nil
 }
 
 // scheduleDiscoverRepos debounces a repository re-discovery triggered by

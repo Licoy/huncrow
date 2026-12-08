@@ -75,6 +75,30 @@ type searchFile struct {
 // its matches.
 type searchRow struct{ file, match int }
 
+// searchRoots returns per-folder SearchRoot entries for multi-root search and
+// file indexing, using disambiguated folder labels and per-folder trust.
+func (w *Workbench) searchRoots() []search.SearchRoot {
+	if w.ws == nil {
+		return nil
+	}
+	folders := w.ws.Folders()
+	labels := w.ws.DisambiguatedFolderLabels()
+	roots := make([]search.SearchRoot, 0, len(folders))
+	for _, f := range folders {
+		sub, ok := w.ws.SubWorkspace(f.Root)
+		if !ok {
+			sub = w.ws
+		}
+		roots = append(roots, search.SearchRoot{
+			Name:      labels[f.Root],
+			Root:      f.Root,
+			Workspace: sub,
+			GitTrust:  w.trustIdentityFor(f.Root),
+		})
+	}
+	return roots
+}
+
 // searchQuery is the query of the view's text and options, with the
 // folders and files the settings exclude.
 func (w *Workbench) searchQuery() search.Query {
@@ -182,6 +206,10 @@ func (w *Workbench) runSearch() {
 	q.Overlay = w.unsavedTexts()
 	s.resultQuery = q
 	root := w.ws.Root()
+	var multiRoots []search.SearchRoot
+	if q.Remote == nil && len(w.ws.Roots()) > 1 {
+		multiRoots = w.searchRoots()
+	}
 	go func() {
 		var mu sync.Mutex
 		var batch []search.FileResult
@@ -212,11 +240,18 @@ func (w *Workbench) runSearch() {
 				}
 			}
 		}()
-		sum, err := search.Run(ctx, root, q, func(r search.FileResult) {
+		emit := func(r search.FileResult) {
 			mu.Lock()
 			batch = append(batch, r)
 			mu.Unlock()
-		})
+		}
+		var sum search.Summary
+		var err error
+		if len(multiRoots) > 1 {
+			sum, err = search.RunMulti(ctx, multiRoots, q, emit)
+		} else {
+			sum, err = search.Run(ctx, root, q, emit)
+		}
 		close(done)
 		<-tickerDone
 		w.update(func() {

@@ -1340,8 +1340,7 @@ func (w *Workbench) tabContextMenuEntries(id int) []menuEntry {
 		entries = append(entries, menuEntry{Sep: true}, w.aiRefsMenuEntry([]agents.Ref{ref}))
 	}
 	if file := t.file(); file != "" {
-		style := w.pathStyle()
-		inWorkspace := w.ws != nil && insideWithStyle(style, file, w.ws.Root())
+		inWorkspace := w.ws != nil && w.ws.Contains(file)
 		remoteTab := t.isRemoteTab()
 		copyLabel := locales.ActionCopyPath()
 		if remoteTab {

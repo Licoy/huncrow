@@ -56,13 +56,14 @@ type State struct {
 	AIW    float32 `json:"aiW"` // Zero uses the default width.
 	AIOpen bool    `json:"aiOpen"`
 
-	PanelH      float32  `json:"panelH"`
-	PanelOpen   bool     `json:"panelOpen"`
-	PanelView   string   `json:"panelView"`
-	View        string   `json:"view"`
-	Expanded    []string `json:"expanded"`              // Slash-separated paths relative to Root.
-	RecentFiles []string `json:"recentFiles,omitempty"` // Slash-separated paths relative to Root, newest first.
-	SearchQuery string   `json:"searchQuery"`
+	PanelH        float32  `json:"panelH"`
+	PanelOpen     bool     `json:"panelOpen"`
+	PanelView     string   `json:"panelView"`
+	View          string   `json:"view"`
+	Expanded      []string `json:"expanded"`                // Slash-separated paths relative to Root.
+	ExpandedPaths []string `json:"expandedPaths,omitempty"` // Absolute expanded directory paths for multi-root workspaces.
+	RecentFiles   []string `json:"recentFiles,omitempty"`   // Slash-separated paths relative to Root, newest first.
+	SearchQuery   string   `json:"searchQuery"`
 	// GitChangesTree shows the Git changes grouped by folder.
 	GitChangesTree bool `json:"gitChangesTree,omitempty"`
 	// GitChangesFlat lists the changes of several repositories together
@@ -235,6 +236,10 @@ func Delete(dir, root string) error {
 }
 
 func stateFilePath(dir, root, goos string) (string, error) {
+	if workspace.IsUntitledID(root) {
+		sum := sha256.Sum256([]byte(root))
+		return filepath.Join(dir, "workspaces", hex.EncodeToString(sum[:8])+".json"), nil
+	}
 	if target, ok := remoteuri.Parse(root); ok {
 		sum := sha256.Sum256([]byte(target.URI()))
 		return filepath.Join(dir, "workspaces", hex.EncodeToString(sum[:8])+".json"), nil
@@ -279,6 +284,17 @@ func (s *State) deduplicateExpanded() {
 		}
 	}
 	s.Expanded = expanded
+	if len(s.ExpandedPaths) > 0 {
+		seenAbs := make(map[string]bool, len(s.ExpandedPaths))
+		expandedAbs := s.ExpandedPaths[:0]
+		for _, path := range s.ExpandedPaths {
+			if path != "" && !seenAbs[path] {
+				seenAbs[path] = true
+				expandedAbs = append(expandedAbs, path)
+			}
+		}
+		s.ExpandedPaths = expandedAbs
+	}
 }
 
 func (s *State) deduplicateRecentFiles() {

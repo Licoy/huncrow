@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/workspace"
 )
 
 // watchFileDrops opens what is dropped on the window from another app, such
@@ -26,8 +27,16 @@ func (w *Workbench) openDropped(dirs, files []string) {
 	if w.shutDown {
 		return
 	}
-	if len(dirs) > 0 {
+	if len(dirs) > 1 {
+		w.openMultiRootPaths(dirs)
+		return
+	}
+	if len(dirs) == 1 {
 		w.openFolder(dirs[0])
+		return
+	}
+	if len(files) == 1 && workspace.IsWorkspaceFile(files[0]) {
+		w.openFolder(files[0])
 		return
 	}
 	if w.isRemote() && w.ws != nil && w.ws.IsRemote() {
