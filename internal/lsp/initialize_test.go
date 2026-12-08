@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -181,6 +182,32 @@ func TestDecodeDiagnosticAndCodeActionProviders(t *testing.T) {
 			if enabled != tc.enabled || resolve != tc.resolve {
 				t.Errorf("decodeCodeActionProvider(%s) = (%t, %t), want (%t, %t)",
 					tc.raw, enabled, resolve, tc.enabled, tc.resolve)
+			}
+		})
+	}
+
+	for _, tc := range []struct {
+		name    string
+		raw     string
+		enabled bool
+		resolve bool
+		kinds   []string
+		wantErr bool
+	}{
+		{"boolean true", "true", true, false, nil, false},
+		{"omitted kinds", `{"resolveProvider":true}`, true, true, nil, false},
+		{"empty kinds", `{"codeActionKinds":[]}`, true, false, []string{}, false},
+		{"explicit kinds", `{"codeActionKinds":["quickfix","source.organizeImports"],"resolveProvider":true}`, true, true, []string{"quickfix", "source.organizeImports"}, false},
+		{"invalid kinds type", `{"codeActionKinds":"quickfix"}`, false, false, nil, true},
+	} {
+		t.Run("codeActionKinds/"+tc.name, func(t *testing.T) {
+			enabled, resolve, kinds, err := decodeCodeActionCapabilities(json.RawMessage(tc.raw))
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("decodeCodeActionCapabilities(%s) err = %v, wantErr %t", tc.raw, err, tc.wantErr)
+			}
+			if enabled != tc.enabled || resolve != tc.resolve || !slices.Equal(kinds, tc.kinds) {
+				t.Errorf("decodeCodeActionCapabilities(%s) = (%t, %t, %v), want (%t, %t, %v)",
+					tc.raw, enabled, resolve, kinds, tc.enabled, tc.resolve, tc.kinds)
 			}
 		})
 	}

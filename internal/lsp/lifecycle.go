@@ -35,6 +35,7 @@ type serverSession struct {
 	diagnosticInterFile  bool
 	codeAction           bool
 	codeActionResolve    bool
+	codeActionKinds      []string
 	runtime              Runtime
 	redact               func(string) string
 

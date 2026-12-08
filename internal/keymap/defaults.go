@@ -215,7 +215,7 @@ var actionDefaults = [...]struct {
 	{"snippets.manage", platformKeys{}, platformKeys{}, "", false},
 	{"editor.toggleVimMode", platformKeys{}, platformKeys{}, "", false},
 	{"editor.quickFix", platformKeys{{"mod+."}, {"ctrl+."}}, platformKeys{{"alt+enter"}, {"alt+enter"}}, editorFocus, false},
-	{"editor.organizeImports", platformKeys{}, platformKeys{}, editorFocus, false},
+	{"editor.organizeImports", platformKeys{{"shift+alt+o"}, {"shift+alt+o"}}, platformKeys{{"ctrl+alt+o"}, {"ctrl+alt+o"}}, editorFocus, false},
 
 	{"remote.ssh.connect", platformKeys{}, platformKeys{}, "", false},
 	{"remote.ssh.openFolder", platformKeys{}, platformKeys{}, "", false},

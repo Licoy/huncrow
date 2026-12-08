@@ -257,12 +257,12 @@ func TestPresetPlatformShortcuts(t *testing.T) {
 		{PresetJetBrains, "darwin", "editor.quickFix", []string{"alt+enter"}},
 		{PresetJetBrains, "windows", "editor.quickFix", []string{"alt+enter"}},
 		{PresetJetBrains, "linux", "editor.quickFix", []string{"alt+enter"}},
-		{PresetVSCode, "darwin", "editor.organizeImports", nil},
-		{PresetVSCode, "windows", "editor.organizeImports", nil},
-		{PresetVSCode, "linux", "editor.organizeImports", nil},
-		{PresetJetBrains, "darwin", "editor.organizeImports", nil},
-		{PresetJetBrains, "windows", "editor.organizeImports", nil},
-		{PresetJetBrains, "linux", "editor.organizeImports", nil},
+		{PresetVSCode, "darwin", "editor.organizeImports", []string{"shift+alt+o"}},
+		{PresetVSCode, "windows", "editor.organizeImports", []string{"shift+alt+o"}},
+		{PresetVSCode, "linux", "editor.organizeImports", []string{"shift+alt+o"}},
+		{PresetJetBrains, "darwin", "editor.organizeImports", []string{"ctrl+alt+o"}},
+		{PresetJetBrains, "windows", "editor.organizeImports", []string{"ctrl+alt+o"}},
+		{PresetJetBrains, "linux", "editor.organizeImports", []string{"ctrl+alt+o"}},
 	} {
 		km := New(tc.goos, PresetDefaults(tc.preset, tc.goos), nil)
 		var want []Chord

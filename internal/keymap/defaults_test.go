@@ -413,8 +413,22 @@ func TestCodeActionBindings(t *testing.T) {
 				if action, pending := km.Resolve(chord, nil); action != "" || pending {
 					t.Errorf("Resolve(%q, nil) = (%q, %v), want empty", wantKey, action, pending)
 				}
-				if keys := km.KeysFor("editor.organizeImports"); len(keys) != 0 {
-					t.Errorf("KeysFor(editor.organizeImports) = %v, want no default shortcut", keys)
+				wantOrganizeKey := "shift+alt+o"
+				if preset == PresetJetBrains {
+					wantOrganizeKey = "ctrl+alt+o"
+				}
+				orgChord := mustParse(t, wantOrganizeKey, goos)
+				if km.PassToApp(orgChord) {
+					t.Errorf("PassToApp(%q) = true, want false", wantOrganizeKey)
+				}
+				if action, pending := km.Resolve(orgChord, Context{"editorFocus": true}); action != "editor.organizeImports" || pending {
+					t.Errorf("Resolve(%q, editorFocus) = (%q, %v), want (editor.organizeImports, false)", wantOrganizeKey, action, pending)
+				}
+				if action, pending := km.Resolve(orgChord, nil); action != "" || pending {
+					t.Errorf("Resolve(%q, nil) = (%q, %v), want empty", wantOrganizeKey, action, pending)
+				}
+				if keys := km.KeysFor("editor.organizeImports"); len(keys) != 1 || !slices.Equal(keys[0], orgChord) {
+					t.Errorf("KeysFor(editor.organizeImports) = %v, want [%v]", keys, orgChord)
 				}
 				for _, group := range km.Conflicts() {
 					for _, binding := range group {

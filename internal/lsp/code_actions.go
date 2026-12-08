@@ -111,9 +111,85 @@ func (m *Manager) CodeActionSupport(path string) CodeActionSupport {
 	return CodeActionSupport{}
 }
 
+// SupportsCodeActionKind reports whether path's ready language server supports
+// code actions and may provide kind (based on advertised
+// codeActionProvider.codeActionKinds, or any kind when none were listed).
+func (m *Manager) SupportsCodeActionKind(path, kind string) bool {
+	path = m.documentPath(path)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	doc := m.docs[path]
+	if doc == nil || doc.server == nil {
+		return false
+	}
+	s := doc.server
+	if s.status.State != Ready {
+		return false
+	}
+	if session := s.session; session != nil && s.activeSession == session {
+		return session.supportsCodeActionKind(kind)
+	}
+	return false
+}
+
+func (s *serverSession) supportsCodeActionKind(kind string) bool {
+	if !s.codeAction {
+		return false
+	}
+	if kind == "" || len(s.codeActionKinds) == 0 {
+		return true
+	}
+	for _, advertised := range s.codeActionKinds {
+		if advertisedKindSupports(advertised, kind) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *serverSession) supportsAnyCodeActionKind(only []string) bool {
+	if !s.codeAction {
+		return false
+	}
+	if len(only) == 0 || len(s.codeActionKinds) == 0 {
+		return true
+	}
+	for _, requested := range only {
+		if s.supportsCodeActionKind(requested) {
+			return true
+		}
+	}
+	return false
+}
+
+func advertisedKindSupports(advertised, requested string) bool {
+	if advertised == "" || requested == "" {
+		return true
+	}
+	return advertised == requested ||
+		strings.HasPrefix(requested, advertised+".") ||
+		strings.HasPrefix(advertised, requested+".")
+}
+
+func codeActionKindMatches(kind string, only []string) bool {
+	if len(only) == 0 {
+		return true
+	}
+	for _, wanted := range only {
+		if wanted == "" {
+			return true
+		}
+		if kind != "" && (kind == wanted || strings.HasPrefix(kind, wanted+".")) {
+			return true
+		}
+	}
+	return false
+}
+
 // CodeActions requests code actions for a byte range in an open document.
 // Overlapping cached wire diagnostics are passed losslessly in context.diagnostics.
-// It returns ErrUnsupported when the server does not provide code actions.
+// It returns ErrUnsupported when the server does not provide code actions
+// (or explicitly advertises codeActionKinds that exclude opts.Only).
 func (m *Manager) CodeActions(ctx context.Context, path string, span Range, opts CodeActionOptions) (CodeActionResult, error) {
 	if err := ctx.Err(); err != nil {
 		return CodeActionResult{}, err
@@ -123,7 +199,7 @@ func (m *Manager) CodeActions(ctx context.Context, path string, span Range, opts
 	if err != nil {
 		return CodeActionResult{}, err
 	}
-	if !session.codeAction {
+	if !session.codeAction || !session.supportsAnyCodeActionKind(opts.Only) {
 		m.mu.Unlock()
 		return CodeActionResult{}, ErrUnsupported
 	}
@@ -161,7 +237,7 @@ func (m *Manager) CodeActions(ctx context.Context, path string, span Range, opts
 		return CodeActionResult{}, err
 	}
 	source := editSourceSnapshot{path: path, version: snapshot.version, text: snapshot.text, valid: true}
-	actions, err := m.decodeCodeActions(ctx, raw, enc, rt, source)
+	actions, err := m.decodeCodeActions(ctx, raw, enc, rt, source, opts.Only)
 	if err != nil {
 		return CodeActionResult{}, err
 	}
@@ -210,7 +286,7 @@ func (m *Manager) ResolveCodeAction(ctx context.Context, path string, action Cod
 		return CodeAction{}, errors.New("lsp: codeAction/resolve returned null")
 	}
 	source := editSourceSnapshot{path: path, version: snapshot.version, text: snapshot.text, valid: true}
-	resolved, include, err := m.decodeCodeActionItem(ctx, raw, enc, rt, source)
+	resolved, include, err := m.decodeCodeActionItem(ctx, raw, enc, rt, source, nil)
 	if err != nil {
 		return CodeAction{}, err
 	}
@@ -315,7 +391,7 @@ type editSourceSnapshot struct {
 	valid   bool
 }
 
-func (m *Manager) decodeCodeActions(ctx context.Context, raw json.RawMessage, enc PosEncoding, rt Runtime, source editSourceSnapshot) ([]CodeAction, error) {
+func (m *Manager) decodeCodeActions(ctx context.Context, raw json.RawMessage, enc PosEncoding, rt Runtime, source editSourceSnapshot, only []string) ([]CodeAction, error) {
 	raw = bytes.TrimSpace(raw)
 	if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
 		return nil, nil
@@ -332,7 +408,7 @@ func (m *Manager) decodeCodeActions(ctx context.Context, raw json.RawMessage, en
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		action, include, err := m.decodeCodeActionItem(ctx, itemRaw, enc, rt, source)
+		action, include, err := m.decodeCodeActionItem(ctx, itemRaw, enc, rt, source, only)
 		if err != nil {
 			return nil, fmt.Errorf("lsp: decode code action %d: %w", i, err)
 		}
@@ -353,7 +429,7 @@ func (m *Manager) decodeCodeActions(ctx context.Context, raw json.RawMessage, en
 	return actions, nil
 }
 
-func (m *Manager) decodeCodeActionItem(ctx context.Context, raw json.RawMessage, enc PosEncoding, rt Runtime, source editSourceSnapshot) (CodeAction, bool, error) {
+func (m *Manager) decodeCodeActionItem(ctx context.Context, raw json.RawMessage, enc PosEncoding, rt Runtime, source editSourceSnapshot, only []string) (CodeAction, bool, error) {
 	trimmed := bytes.TrimSpace(raw)
 	var wire struct {
 		Title       *string         `json:"title"`
@@ -382,6 +458,9 @@ func (m *Manager) decodeCodeActionItem(ctx context.Context, raw json.RawMessage,
 		if cmdName == "" {
 			return CodeAction{}, false, errors.New("empty command name")
 		}
+		if !codeActionKindMatches("", only) {
+			return CodeAction{}, false, nil
+		}
 		return CodeAction{
 			Title: *wire.Title,
 			Command: &Command{
@@ -393,6 +472,9 @@ func (m *Manager) decodeCodeActionItem(ctx context.Context, raw json.RawMessage,
 	}
 
 	if hasJSONValue(wire.Disabled) {
+		return CodeAction{}, false, nil
+	}
+	if !codeActionKindMatches(wire.Kind, only) {
 		return CodeAction{}, false, nil
 	}
 

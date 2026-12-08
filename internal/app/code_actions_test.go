@@ -447,20 +447,33 @@ func TestEditorContextMenuQuickFixEntry(t *testing.T) {
 	entries := w.editorContextMenuEntries(tab)
 	defIdx := slices.IndexFunc(entries, func(e menuEntry) bool { return e.Label == locales.ActionEditorDefinition() })
 	qfIdx := slices.IndexFunc(entries, func(e menuEntry) bool { return e.Label == locales.ActionEditorQuickFix() })
+	orgIdx := slices.IndexFunc(entries, func(e menuEntry) bool { return e.Label == locales.ActionEditorOrganizeImports() })
 	if defIdx < 0 || qfIdx != defIdx+1 {
 		t.Fatalf("expected Quick Fix directly under Go to Definition; defIdx=%d qfIdx=%d", defIdx, qfIdx)
+	}
+	if orgIdx != qfIdx+1 {
+		t.Fatalf("expected Organize Imports directly under Quick Fix; qfIdx=%d orgIdx=%d", qfIdx, orgIdx)
 	}
 	if entries[qfIdx].Shortcut != w.shortcut(actionQuickFix).Text || entries[qfIdx].Shortcut == "" {
 		t.Fatalf("Quick Fix shortcut = %q, want %q", entries[qfIdx].Shortcut, w.shortcut(actionQuickFix).Text)
 	}
+	if entries[orgIdx].Shortcut != w.shortcut(actionOrganizeImports).Text || entries[orgIdx].Shortcut == "" {
+		t.Fatalf("Organize Imports shortcut = %q, want %q", entries[orgIdx].Shortcut, w.shortcut(actionOrganizeImports).Text)
+	}
 	if !entries[qfIdx].Disabled {
 		t.Fatal("Quick Fix context menu entry should be disabled without ready LSP code action support")
+	}
+	if !entries[orgIdx].Disabled {
+		t.Fatal("Organize Imports context menu entry should be disabled without ready LSP code action support")
 	}
 
 	tab.st.ReadOnly = true
 	entries = w.editorContextMenuEntries(tab)
 	if slices.ContainsFunc(entries, func(e menuEntry) bool { return e.Label == locales.ActionEditorQuickFix() }) {
 		t.Fatal("Quick Fix context menu entry should be omitted when ReadOnly")
+	}
+	if slices.ContainsFunc(entries, func(e menuEntry) bool { return e.Label == locales.ActionEditorOrganizeImports() }) {
+		t.Fatal("Organize Imports context menu entry should be omitted when ReadOnly")
 	}
 }
 
@@ -838,6 +851,462 @@ func runCodeActionFakeLSPServer() {
 				},
 			})
 			// Read client reply to workspace/applyEdit before replying to executeCommand.
+			_, _ = readMsg()
+			writeMsg(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": nil})
+		case "shutdown":
+			writeMsg(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": nil})
+		case "exit":
+			return
+		}
+	}
+}
+
+func TestOrganizeImportsShortcutsAndEdgeCases(t *testing.T) {
+	const helperArg = "organize-imports-fake-lsp-helper"
+	if len(os.Args) >= 2 && os.Args[len(os.Args)-2] == helperArg {
+		runOrganizeImportsFakeLSPServer(os.Args[len(os.Args)-1])
+		os.Exit(0)
+	}
+
+	startFake := func(t *testing.T, mode string, preset keymap.Preset, goos string, initial string) (*Workbench, *docTab, func(func() bool, string)) {
+		t.Helper()
+		w, ws, root := newCodeActionTestWorkbench(t)
+		w.goos = goos
+		w.set.WorkbenchKeymap = string(preset)
+		w.rebuildKeymap()
+
+		filePath := filepath.Join(root, "app.ts")
+		if err := os.WriteFile(filePath, []byte(initial), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		exe, err := os.Executable()
+		if err != nil {
+			t.Fatal(err)
+		}
+		specs := []lsp.ServerSpec{{
+			Name:      "fake-org",
+			Command:   []string{exe, "-test.run=^TestOrganizeImportsShortcutsAndEdgeCases$", "--", helperArg, mode},
+			Languages: []string{"typescript"},
+			FileTypes: map[string]string{".ts": "typescript"},
+		}}
+		mgr := lsp.NewManager(root, []string{"GORACE=atexit_sleep_ms=0"}, specs)
+		mgr.SetWorkspaceFiles(ws)
+		t.Cleanup(func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_ = mgr.Shutdown(ctx)
+		})
+
+		updates := make(chan func(), 32)
+		w.updateFn = func(fn func()) { updates <- fn }
+		ready := make(chan struct{}, 1)
+		w.lsp.gen = 1
+		gen := w.lsp.gen
+		w.lsp.mgr = mgr
+		w.lsp.specs = specs
+		w.lsp.settingsLoaded = true
+		mgr.OnStatus(func(statuses []lsp.ServerStatus) {
+			for _, st := range statuses {
+				if st.State == lsp.Ready {
+					select {
+					case ready <- struct{}{}:
+					default:
+					}
+				}
+			}
+		})
+		mgr.OnApplyEdit(func(label string, edit lsp.WorkspaceEdit) (bool, string) {
+			return w.handleLSPApplyEdit(gen, label, edit)
+		})
+
+		tab := makeWorkspaceTextTab(1, ws, filePath, initial)
+		saved := initial
+		tab.savedText = &saved
+		w.attachEditorLSP(tab)
+		w.tabs, w.active = []*docTab{tab}, tab.id
+		w.lspOpenTab(tab)
+
+		select {
+		case <-ready:
+		case <-time.After(8 * time.Second):
+			t.Fatalf("timed out waiting for fake-org (%s) to become Ready", mode)
+		}
+
+		drainUntil := func(cond func() bool, desc string) {
+			t.Helper()
+			deadline := time.After(8 * time.Second)
+			for !cond() {
+				select {
+				case fn := <-updates:
+					fn()
+				case <-deadline:
+					t.Fatalf("timed out waiting for %s (toasts=%v)", desc, w.toasts)
+				}
+			}
+		}
+		return w, tab, drainUntil
+	}
+
+	lastToast := func(w *Workbench) string {
+		if len(w.toasts) == 0 {
+			return ""
+		}
+		return w.toasts[len(w.toasts)-1].Title
+	}
+
+	t.Run("VS Code Shift+Alt+O applies edit, suppresses macOS Option text, preserves undo and dirty state", func(t *testing.T) {
+		original := "import b from 'b'\nimport a from 'a'\n"
+		w, tab, drainUntil := startFake(t, "edit", keymap.PresetVSCode, "darwin", original)
+
+		if !w.canOrganizeImportsTab(tab) {
+			t.Fatal("canOrganizeImportsTab = false, want true")
+		}
+		// Command palette exposes Organize Imports with its default shortcut.
+		cmdItems := w.commandItems(locales.ActionEditorOrganizeImports())
+		orgCmdIdx := slices.IndexFunc(cmdItems, func(it omniItem) bool { return it.title == locales.ActionEditorOrganizeImports() })
+		if orgCmdIdx < 0 || cmdItems[orgCmdIdx].keys != w.shortcut(actionOrganizeImports).Text || cmdItems[orgCmdIdx].keys == "" {
+			t.Fatalf("command palette Organize Imports item = %+v, want shortcut %q", cmdItems, w.shortcut(actionOrganizeImports).Text)
+		}
+		// Context menu entry is enabled when server supports source.organizeImports.
+		entries := w.editorContextMenuEntries(tab)
+		orgMenuIdx := slices.IndexFunc(entries, func(e menuEntry) bool { return e.Label == locales.ActionEditorOrganizeImports() })
+		if orgMenuIdx < 0 || entries[orgMenuIdx].Disabled {
+			t.Fatalf("context menu Organize Imports should be enabled; idx=%d", orgMenuIdx)
+		}
+
+		// Shift+Alt+O in editorInputFor triggers Organize Imports and suppresses macOS "Ø" text event.
+		if !w.editorInputFor(tab, ui.InputEvent{Kind: ui.InputKeyDown, Mods: ui.Shift | ui.Alt, Key: ui.KeyO, PhysicalKey: ui.KeyO}) {
+			t.Fatal("expected Shift+Alt+O to be handled in editorInputFor")
+		}
+		if !w.editorInputFor(tab, ui.InputEvent{Kind: ui.InputText, Text: "Ø"}) {
+			t.Fatal("expected companion InputText(\"Ø\") to be suppressed after Shift+Alt+O")
+		}
+		want := "import a from 'a'\nimport b from 'b'\n"
+		drainUntil(func() bool { return tab.st.Buffer.String() == want }, "organizeImports edit applied")
+		if !tab.dirty() {
+			t.Fatal("tab should be dirty after Organize Imports edit")
+		}
+		if !tab.st.Buffer.Undo() || tab.st.Buffer.String() != original || tab.st.Buffer.CanUndo() {
+			t.Fatalf("single Undo should restore original text; got %q, CanUndo=%v", tab.st.Buffer.String(), tab.st.Buffer.CanUndo())
+		}
+		if tab.dirty() {
+			t.Fatal("tab should be clean after undoing back to savedText")
+		}
+	})
+
+	t.Run("JetBrains Ctrl+Alt+O triggers Organize Imports command -> applyEdit", func(t *testing.T) {
+		original := "import b from 'b'\nimport a from 'a'\n"
+		w, tab, drainUntil := startFake(t, "command", keymap.PresetJetBrains, "linux", original)
+
+		if !w.editorInputFor(tab, ui.InputEvent{Kind: ui.InputKeyDown, Mods: ui.Ctrl | ui.Alt, Key: ui.KeyO, PhysicalKey: ui.KeyO}) {
+			t.Fatal("expected Ctrl+Alt+O to be handled in editorInputFor for JetBrains preset")
+		}
+		want := "import a from 'a'\nimport b from 'b'\n"
+		drainUntil(func() bool { return tab.st.Buffer.String() == want }, "organizeImports command applyEdit")
+	})
+
+	t.Run("lazy resolve returning empty edit shows Organize Imports no-op toast", func(t *testing.T) {
+		original := "import a from 'a'\n"
+		w, tab, drainUntil := startFake(t, "lazy-empty", keymap.PresetVSCode, "linux", original)
+
+		w.runOrganizeImports(tab)
+		drainUntil(func() bool { return lastToast(w) == locales.LspCodeActionOrganizeImportsNone() }, "lazy-empty no-op toast")
+		if tab.st.Buffer.String() != original || tab.dirty() {
+			t.Fatalf("buffer unexpectedly modified: %q dirty=%v", tab.st.Buffer.String(), tab.dirty())
+		}
+	})
+
+	t.Run("multiple organizeImports actions open picker with Organize Imports title", func(t *testing.T) {
+		original := "import b from 'b'\nimport a from 'a'\n"
+		w, tab, drainUntil := startFake(t, "multiple", keymap.PresetVSCode, "darwin", original)
+
+		w.runOrganizeImports(tab)
+		drainUntil(func() bool { return w.lsp.codeActions.open }, "multiple organizeImports picker")
+		if w.lsp.codeActions.title != locales.ActionEditorOrganizeImports() {
+			t.Fatalf("picker title = %q, want %q", w.lsp.codeActions.title, locales.ActionEditorOrganizeImports())
+		}
+		if len(w.lsp.codeActions.items) != 2 {
+			t.Fatalf("picker items = %d, want 2", len(w.lsp.codeActions.items))
+		}
+	})
+
+	t.Run("server ignoring only filter does not apply unrelated quickfix", func(t *testing.T) {
+		original := "const x = 1\n"
+		w, tab, drainUntil := startFake(t, "unrelated-only", keymap.PresetVSCode, "darwin", original)
+
+		w.runOrganizeImports(tab)
+		drainUntil(func() bool { return lastToast(w) == locales.LspCodeActionOrganizeImportsNone() }, "filtered-out no-op toast")
+		if tab.st.Buffer.String() != original || tab.dirty() {
+			t.Fatalf("unrelated quickfix mutated buffer: %q dirty=%v", tab.st.Buffer.String(), tab.dirty())
+		}
+	})
+
+	t.Run("server advertising only quickfix reports Organize Imports unsupported", func(t *testing.T) {
+		original := "const x = 1\n"
+		w, tab, _ := startFake(t, "quickfix-only", keymap.PresetVSCode, "darwin", original)
+
+		if !w.canQuickFixTab(tab) {
+			t.Fatal("canQuickFixTab = false, want true")
+		}
+		if w.canOrganizeImportsTab(tab) {
+			t.Fatal("canOrganizeImportsTab = true, want false when server only advertises quickfix")
+		}
+		entries := w.editorContextMenuEntries(tab)
+		orgMenuIdx := slices.IndexFunc(entries, func(e menuEntry) bool { return e.Label == locales.ActionEditorOrganizeImports() })
+		if orgMenuIdx < 0 || !entries[orgMenuIdx].Disabled {
+			t.Fatalf("context menu Organize Imports should be disabled for quickfix-only server; idx=%d", orgMenuIdx)
+		}
+		w.runOrganizeImports(tab)
+		if got := lastToast(w); got != locales.LspCodeActionOrganizeImportsUnsupported() {
+			t.Fatalf("toast = %q, want %q", got, locales.LspCodeActionOrganizeImportsUnsupported())
+		}
+	})
+
+	t.Run("server without codeActionProvider reports code actions unsupported", func(t *testing.T) {
+		original := "const x = 1\n"
+		w, tab, _ := startFake(t, "no-code-action", keymap.PresetVSCode, "darwin", original)
+
+		if w.canOrganizeImportsTab(tab) {
+			t.Fatal("canOrganizeImportsTab = true, want false")
+		}
+		w.runOrganizeImports(tab)
+		if got := lastToast(w); got != locales.LspCodeActionUnsupported() {
+			t.Fatalf("toast = %q, want %q", got, locales.LspCodeActionUnsupported())
+		}
+	})
+
+	t.Run("nil, untitled, read-only, and missing LSP tabs show user-visible toasts", func(t *testing.T) {
+		w, ws, root := newCodeActionTestWorkbench(t)
+		w.runOrganizeImports(nil)
+		if got := lastToast(w); got != locales.FormatErrorNoFile() {
+			t.Fatalf("nil tab toast = %q, want %q", got, locales.FormatErrorNoFile())
+		}
+
+		untitled := makeEditorTab(1, "", "const a = 1\n")
+		w.tabs = []*docTab{untitled}
+		w.runOrganizeImports(untitled)
+		if got := lastToast(w); got != locales.FormatErrorNoFile() {
+			t.Fatalf("untitled tab toast = %q, want %q", got, locales.FormatErrorNoFile())
+		}
+
+		roTab := makeWorkspaceTextTab(2, ws, filepath.Join(root, "ro.ts"), "const a = 1\n")
+		roTab.st.ReadOnly = true
+		w.tabs = []*docTab{roTab}
+		w.runOrganizeImports(roTab)
+		if got := lastToast(w); got != locales.LspCodeActionReadOnly() {
+			t.Fatalf("read-only tab toast = %q, want %q", got, locales.LspCodeActionReadOnly())
+		}
+
+		noLSPTab := makeWorkspaceTextTab(3, ws, filepath.Join(root, "plain.ts"), "const a = 1\n")
+		w.tabs = []*docTab{noLSPTab}
+		w.runOrganizeImports(noLSPTab)
+		if got := lastToast(w); got != locales.LspCodeActionUnavailable() {
+			t.Fatalf("missing LSP tab toast = %q, want %q", got, locales.LspCodeActionUnavailable())
+		}
+	})
+}
+
+func runOrganizeImportsFakeLSPServer(mode string) {
+	r := bufio.NewReader(os.Stdin)
+	writeMsg := func(v any) {
+		body, _ := json.Marshal(v)
+		_, _ = fmt.Fprintf(os.Stdout, "Content-Length: %d\r\n\r\n%s", len(body), body)
+	}
+	readMsg := func() ([]byte, error) {
+		contentLen := 0
+		for {
+			line, err := r.ReadString('\n')
+			if err != nil {
+				return nil, err
+			}
+			line = strings.TrimRight(line, "\r\n")
+			if line == "" {
+				break
+			}
+			if k, v, ok := strings.Cut(line, ":"); ok && strings.EqualFold(strings.TrimSpace(k), "Content-Length") {
+				contentLen, _ = strconv.Atoi(strings.TrimSpace(v))
+			}
+		}
+		buf := make([]byte, contentLen)
+		_, err := io.ReadFull(r, buf)
+		return buf, err
+	}
+
+	var docURI string
+	nextServerID := 2000
+	for {
+		raw, err := readMsg()
+		if err != nil {
+			return
+		}
+		var req struct {
+			ID     json.RawMessage `json:"id"`
+			Method string          `json:"method"`
+			Params json.RawMessage `json:"params"`
+		}
+		if json.Unmarshal(raw, &req) != nil {
+			continue
+		}
+		switch req.Method {
+		case "initialize":
+			caps := map[string]any{"textDocumentSync": 1}
+			switch mode {
+			case "no-code-action":
+				caps["codeActionProvider"] = false
+			case "quickfix-only":
+				caps["codeActionProvider"] = map[string]any{"codeActionKinds": []string{"quickfix"}}
+			case "lazy-empty":
+				caps["codeActionProvider"] = map[string]any{
+					"codeActionKinds": []string{"source.organizeImports"},
+					"resolveProvider": true,
+				}
+			default:
+				caps["codeActionProvider"] = map[string]any{
+					"codeActionKinds": []string{"quickfix", "source.organizeImports"},
+					"resolveProvider": true,
+				}
+			}
+			writeMsg(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": map[string]any{"capabilities": caps}})
+		case "textDocument/didOpen":
+			var p struct {
+				TextDocument struct {
+					URI string `json:"uri"`
+				} `json:"textDocument"`
+			}
+			_ = json.Unmarshal(req.Params, &p)
+			docURI = p.TextDocument.URI
+		case "textDocument/codeAction":
+			var p struct {
+				TextDocument struct {
+					URI string `json:"uri"`
+				} `json:"textDocument"`
+			}
+			_ = json.Unmarshal(req.Params, &p)
+			uri := p.TextDocument.URI
+			if uri == "" {
+				uri = docURI
+			}
+			switch mode {
+			case "edit":
+				writeMsg(map[string]any{
+					"jsonrpc": "2.0",
+					"id":      req.ID,
+					"result": []map[string]any{{
+						"title": "Organize Imports",
+						"kind":  "source.organizeImports",
+						"edit": map[string]any{
+							"changes": map[string]any{
+								uri: []map[string]any{{
+									"range": map[string]any{
+										"start": map[string]int{"line": 0, "character": 0},
+										"end":   map[string]int{"line": 2, "character": 0},
+									},
+									"newText": "import a from 'a'\nimport b from 'b'\n",
+								}},
+							},
+						},
+					}},
+				})
+			case "command":
+				writeMsg(map[string]any{
+					"jsonrpc": "2.0",
+					"id":      req.ID,
+					"result": []map[string]any{{
+						"title": "Organize Imports",
+						"kind":  "source.organizeImports",
+						"command": map[string]any{
+							"title":     "Organize Imports",
+							"command":   "ts.organizeImports",
+							"arguments": []string{uri},
+						},
+					}},
+				})
+			case "lazy-empty":
+				writeMsg(map[string]any{
+					"jsonrpc": "2.0",
+					"id":      req.ID,
+					"result": []map[string]any{{
+						"title": "Organize Imports",
+						"kind":  "source.organizeImports",
+						"data":  map[string]any{"uri": uri},
+					}},
+				})
+			case "multiple":
+				writeMsg(map[string]any{
+					"jsonrpc": "2.0",
+					"id":      req.ID,
+					"result": []map[string]any{
+						{"title": "Organize Imports (Ruff)", "kind": "source.organizeImports.ruff", "isPreferred": true, "data": map[string]any{"uri": uri}},
+						{"title": "Organize Imports (Pyright)", "kind": "source.organizeImports", "data": map[string]any{"uri": uri}},
+					},
+				})
+			case "unrelated-only":
+				writeMsg(map[string]any{
+					"jsonrpc": "2.0",
+					"id":      req.ID,
+					"result": []map[string]any{{
+						"title": "Unrelated Quick Fix",
+						"kind":  "quickfix",
+						"edit": map[string]any{
+							"changes": map[string]any{
+								uri: []map[string]any{{
+									"range": map[string]any{
+										"start": map[string]int{"line": 0, "character": 0},
+										"end":   map[string]int{"line": 0, "character": 5},
+									},
+									"newText": "let",
+								}},
+							},
+						},
+					}},
+				})
+			default:
+				writeMsg(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": []any{}})
+			}
+		case "codeAction/resolve":
+			var p struct {
+				Title string `json:"title"`
+				Kind  string `json:"kind"`
+			}
+			_ = json.Unmarshal(req.Params, &p)
+			writeMsg(map[string]any{
+				"jsonrpc": "2.0",
+				"id":      req.ID,
+				"result": map[string]any{
+					"title": p.Title,
+					"kind":  p.Kind,
+					"edit":  map[string]any{},
+				},
+			})
+		case "workspace/executeCommand":
+			var p struct {
+				Arguments []string `json:"arguments"`
+			}
+			_ = json.Unmarshal(req.Params, &p)
+			uri := docURI
+			if len(p.Arguments) > 0 {
+				uri = p.Arguments[0]
+			}
+			nextServerID++
+			writeMsg(map[string]any{
+				"jsonrpc": "2.0",
+				"id":      nextServerID,
+				"method":  "workspace/applyEdit",
+				"params": map[string]any{
+					"label": "Organize Imports",
+					"edit": map[string]any{
+						"changes": map[string]any{
+							uri: []map[string]any{{
+								"range": map[string]any{
+									"start": map[string]int{"line": 0, "character": 0},
+									"end":   map[string]int{"line": 2, "character": 0},
+								},
+								"newText": "import a from 'a'\nimport b from 'b'\n",
+							}},
+						},
+					},
+				},
+			})
 			_, _ = readMsg()
 			writeMsg(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": nil})
 		case "shutdown":

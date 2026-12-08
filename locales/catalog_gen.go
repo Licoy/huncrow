@@ -36637,15 +36637,15 @@ func (msgs Messages) ActionEditorQuickFix() string {
 // ActionEditorOrganizeImports says "Organize Imports"
 // in the language the app shows.
 //
-// Command for running the LSP source.organizeImports code action on the
-// active document.
+// Command and context menu item for running the LSP source.organizeImports
+// code action on the active document.
 func ActionEditorOrganizeImports() string { return In(i18n.Locale()).ActionEditorOrganizeImports() }
 
 // ActionEditorOrganizeImports says "Organize Imports"
 // in the language of msgs.
 //
-// Command for running the LSP source.organizeImports code action on the
-// active document.
+// Command and context menu item for running the LSP source.organizeImports
+// code action on the active document.
 func (msgs Messages) ActionEditorOrganizeImports() string {
 	return Catalog.Format(msgs.locale, "actionEditorOrganizeImports", nil)
 }
@@ -36798,6 +36798,24 @@ func LspCodeActionUnsupported() string { return In(i18n.Locale()).LspCodeActionU
 // action support.
 func (msgs Messages) LspCodeActionUnsupported() string {
 	return Catalog.Format(msgs.locale, "lspCodeActionUnsupported", nil)
+}
+
+// LspCodeActionOrganizeImportsUnsupported says "The active language server does not support Organize Imports"
+// in the language the app shows.
+//
+// Toast shown when the active language server supports code actions but
+// does not advertise source.organizeImports support.
+func LspCodeActionOrganizeImportsUnsupported() string {
+	return In(i18n.Locale()).LspCodeActionOrganizeImportsUnsupported()
+}
+
+// LspCodeActionOrganizeImportsUnsupported says "The active language server does not support Organize Imports"
+// in the language of msgs.
+//
+// Toast shown when the active language server supports code actions but
+// does not advertise source.organizeImports support.
+func (msgs Messages) LspCodeActionOrganizeImportsUnsupported() string {
+	return Catalog.Format(msgs.locale, "lspCodeActionOrganizeImportsUnsupported", nil)
 }
 
 // LspCodeActionTimeout says "Code action request timed out"

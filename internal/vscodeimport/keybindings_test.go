@@ -146,6 +146,21 @@ func TestMapKeybindingsZoomActions(t *testing.T) {
 	}
 }
 
+func TestMapKeybindingsOrganizeImports(t *testing.T) {
+	raw := decodeImportBindings(t, `[
+		{"key":"shift+alt+o", "command":"-editor.action.organizeImports"},
+		{"key":"ctrl+alt+o", "command":"editor.action.organizeImports"}
+	]`)
+	got, skipped := mapKeybindings(raw, "darwin")
+	want := []keymap.Binding{
+		{Action: "-editor.organizeImports", Keys: "shift+alt+o", When: "editorFocus"},
+		{Action: "editor.organizeImports", Keys: "ctrl+alt+o", When: "editorFocus"},
+	}
+	if skipped != 0 || !slices.Equal(got, want) {
+		t.Fatalf("bindings = %+v, skipped = %d, want %+v and 0", got, skipped, want)
+	}
+}
+
 func decodeImportBindings(t *testing.T, raw string) []json.RawMessage {
 	t.Helper()
 	var bindings []json.RawMessage

@@ -218,7 +218,7 @@ func (m *Manager) activate(ctx context.Context, s *server, session *serverSessio
 	if err != nil {
 		return err
 	}
-	session.codeAction, session.codeActionResolve, err = decodeCodeActionProvider(result.Capabilities.CodeActionProvider)
+	session.codeAction, session.codeActionResolve, session.codeActionKinds, err = decodeCodeActionCapabilities(result.Capabilities.CodeActionProvider)
 	if err != nil {
 		return err
 	}
@@ -280,22 +280,28 @@ func decodeDiagnosticProvider(raw json.RawMessage) (enabled bool, identifier str
 }
 
 func decodeCodeActionProvider(raw json.RawMessage) (enabled, resolve bool, err error) {
+	enabled, resolve, _, err = decodeCodeActionCapabilities(raw)
+	return enabled, resolve, err
+}
+
+func decodeCodeActionCapabilities(raw json.RawMessage) (enabled, resolve bool, kinds []string, err error) {
 	raw = bytes.TrimSpace(raw)
 	switch {
 	case len(raw) == 0 || bytes.Equal(raw, []byte("null")) || bytes.Equal(raw, []byte("false")):
-		return false, false, nil
+		return false, false, nil, nil
 	case bytes.Equal(raw, []byte("true")):
-		return true, false, nil
+		return true, false, nil, nil
 	case raw[0] == '{':
 		var opts struct {
-			ResolveProvider bool `json:"resolveProvider"`
+			CodeActionKinds []string `json:"codeActionKinds"`
+			ResolveProvider bool     `json:"resolveProvider"`
 		}
 		if err := json.Unmarshal(raw, &opts); err != nil {
-			return false, false, fmt.Errorf("lsp: decode codeActionProvider: %w", err)
+			return false, false, nil, fmt.Errorf("lsp: decode codeActionProvider: %w", err)
 		}
-		return true, opts.ResolveProvider, nil
+		return true, opts.ResolveProvider, opts.CodeActionKinds, nil
 	default:
-		return false, false, fmt.Errorf("lsp: decode codeActionProvider: unexpected value %s", raw)
+		return false, false, nil, fmt.Errorf("lsp: decode codeActionProvider: unexpected value %s", raw)
 	}
 }
 

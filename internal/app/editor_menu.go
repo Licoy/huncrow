@@ -35,13 +35,22 @@ func (w *Workbench) editorContextMenuEntries(t *docTab) []menuEntry {
 			Do:       runCmd(editor.GoToDefinition),
 		})
 		if !ro {
-			entries = append(entries, menuEntry{
-				Icon:     icons.Thinking,
-				Label:    locales.ActionEditorQuickFix(),
-				Shortcut: w.shortcut(actionQuickFix).Text,
-				Disabled: !w.canQuickFixTab(t),
-				Do:       func() { w.requestQuickFix(t, nil) },
-			})
+			entries = append(entries,
+				menuEntry{
+					Icon:     icons.Thinking,
+					Label:    locales.ActionEditorQuickFix(),
+					Shortcut: w.shortcut(actionQuickFix).Text,
+					Disabled: !w.canQuickFixTab(t),
+					Do:       func() { w.requestQuickFix(t, nil) },
+				},
+				menuEntry{
+					Icon:     icons.Code,
+					Label:    locales.ActionEditorOrganizeImports(),
+					Shortcut: w.shortcut(actionOrganizeImports).Text,
+					Disabled: !w.canOrganizeImportsTab(t),
+					Do:       func() { w.runOrganizeImports(t) },
+				},
+			)
 		}
 		entries = append(entries, menuEntry{Sep: true})
 	}

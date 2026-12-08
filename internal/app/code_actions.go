@@ -45,6 +45,7 @@ type codeActionState struct {
 	tabPathGen  uint64
 	bufVer      uint64
 	anchorLine  int
+	title       string
 	items       []lsp.CodeAction
 	sel         int
 	list        ui.ListState
@@ -107,6 +108,7 @@ func (w *Workbench) cancelCodeActions() {
 		ca.cancel = nil
 	}
 	ca.open = false
+	ca.title = ""
 	ca.items = nil
 	ca.sel = 0
 	ca.tab = nil
@@ -131,6 +133,7 @@ func (w *Workbench) closeCodeActionPicker(refocus bool) {
 	ca := &w.lsp.codeActions
 	target := ca.tab
 	ca.open = false
+	ca.title = ""
 	ca.items = nil
 	ca.sel = 0
 	ca.tab = nil
@@ -151,6 +154,27 @@ func (w *Workbench) canQuickFixTab(t *docTab) bool {
 	}
 	sup := w.lsp.mgr.CodeActionSupport(t.path)
 	return sup.Ready && sup.Supported
+}
+
+// canOrganizeImportsTab reports whether t is a writable workspace tab whose
+// active language server is ready and may provide source.organizeImports.
+func (w *Workbench) canOrganizeImportsTab(t *docTab) bool {
+	return w.canQuickFixTab(t) && w.lsp.mgr.SupportsCodeActionKind(t.path, codeActionKindOrgImports)
+}
+
+func (w *Workbench) supportsAnyCodeActionKind(path string, only []string) bool {
+	if len(only) == 0 {
+		return true
+	}
+	if w.lsp.mgr == nil {
+		return false
+	}
+	for _, kind := range only {
+		if w.lsp.mgr.SupportsCodeActionKind(path, kind) {
+			return true
+		}
+	}
+	return false
 }
 
 // requestQuickFix queries LSP code actions for t at span (or the current
@@ -189,6 +213,14 @@ func (w *Workbench) requestCodeActions(t *docTab, span *lsp.Range, only []string
 	}
 	if !sup.Supported {
 		w.toast(locales.LspCodeActionUnsupported())
+		return
+	}
+	if len(only) > 0 && !w.supportsAnyCodeActionKind(t.path, only) {
+		if autoApplySingle {
+			w.toast(locales.LspCodeActionOrganizeImportsUnsupported())
+		} else {
+			w.toast(locales.LspCodeActionUnsupported())
+		}
 		return
 	}
 
@@ -240,7 +272,7 @@ func (w *Workbench) requestCodeActions(t *docTab, span *lsp.Range, only []string
 					return
 				}
 				w.logf(outputLSP, true, locales.LspCodeActionLogFailed(w.relPath(path), err.Error()))
-				w.toast(codeActionErrorToast(err))
+				w.toast(codeActionErrorToast(err, autoApplySingle))
 				return
 			}
 			if len(res.Actions) == 0 {
@@ -252,12 +284,7 @@ func (w *Workbench) requestCodeActions(t *docTab, span *lsp.Range, only []string
 				return
 			}
 			if autoApplySingle && len(res.Actions) == 1 {
-				act := res.Actions[0]
-				if act.Edit != nil && len(act.Edit.Files) == 0 && act.Command == nil && !act.NeedsResolve() {
-					w.toast(locales.LspCodeActionOrganizeImportsNone())
-					return
-				}
-				w.executeCodeAction(t, act)
+				w.executeCodeActionWithNoOp(t, res.Actions[0], locales.LspCodeActionOrganizeImportsNone())
 				return
 			}
 			if w.splitOpen && t.group != w.activeGroup {
@@ -270,6 +297,11 @@ func (w *Workbench) requestCodeActions(t *docTab, span *lsp.Range, only []string
 			ca.tabPathGen = pathGen
 			ca.bufVer = bufVer
 			ca.anchorLine = anchorLine
+			if autoApplySingle {
+				ca.title = locales.ActionEditorOrganizeImports()
+			} else {
+				ca.title = ""
+			}
 			ca.items = res.Actions
 			ca.sel = 0
 			ca.list.ScrollIntoView(0)
@@ -277,11 +309,14 @@ func (w *Workbench) requestCodeActions(t *docTab, span *lsp.Range, only []string
 	}()
 }
 
-func codeActionErrorToast(err error) string {
+func codeActionErrorToast(err error, organizeImports bool) string {
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
 		return locales.LspCodeActionTimeout()
 	case errors.Is(err, lsp.ErrUnsupported):
+		if organizeImports {
+			return locales.LspCodeActionOrganizeImportsUnsupported()
+		}
 		return locales.LspCodeActionUnsupported()
 	default:
 		return locales.LspCodeActionFailed(err.Error())
@@ -315,6 +350,10 @@ func (w *Workbench) formatApplyError(err error) string {
 // executeCodeAction resolves (when needed), applies the WorkspaceEdit, and runs
 // the optional Command for a chosen code action.
 func (w *Workbench) executeCodeAction(t *docTab, action lsp.CodeAction) {
+	w.executeCodeActionWithNoOp(t, action, "")
+}
+
+func (w *Workbench) executeCodeActionWithNoOp(t *docTab, action lsp.CodeAction, noOpToast string) {
 	if w.lsp.mgr == nil || w.ws == nil || !w.hasTab(t) || t.st == nil {
 		w.toast(locales.LspCodeActionUnavailable())
 		return
@@ -339,7 +378,7 @@ func (w *Workbench) executeCodeAction(t *docTab, action lsp.CodeAction) {
 
 	needsResolve := action.Edit == nil && support.Resolve && action.NeedsResolve()
 	if !needsResolve {
-		w.applyResolvedCodeAction(lspGen, applyGen, mgr, path, label, action)
+		w.applyResolvedCodeAction(lspGen, applyGen, mgr, path, label, action, noOpToast)
 		return
 	}
 
@@ -358,15 +397,15 @@ func (w *Workbench) executeCodeAction(t *docTab, action lsp.CodeAction) {
 					return
 				}
 				w.logf(outputLSP, true, locales.LspCodeActionLogFailed(w.relPath(path), err.Error()))
-				w.toast(codeActionErrorToast(err))
+				w.toast(codeActionErrorToast(err, false))
 				return
 			}
-			w.applyResolvedCodeAction(lspGen, applyGen, mgr, path, label, resolved)
+			w.applyResolvedCodeAction(lspGen, applyGen, mgr, path, label, resolved, noOpToast)
 		})
 	}()
 }
 
-func (w *Workbench) applyResolvedCodeAction(lspGen, applyGen uint64, mgr *lsp.Manager, path, label string, action lsp.CodeAction) {
+func (w *Workbench) applyResolvedCodeAction(lspGen, applyGen uint64, mgr *lsp.Manager, path, label string, action lsp.CodeAction, noOpToast string) {
 	runCmd := func() {
 		if action.Command == nil {
 			return
@@ -386,12 +425,19 @@ func (w *Workbench) applyResolvedCodeAction(lspGen, applyGen uint64, mgr *lsp.Ma
 				}
 				w.lsp.codeActions.applyCancel = nil
 				w.logf(outputLSP, true, locales.LspCodeActionLogFailed(w.relPath(path), err.Error()))
-				w.toast(codeActionErrorToast(err))
+				w.toast(codeActionErrorToast(err, false))
 			})
 		}()
 	}
 
-	if action.Edit == nil {
+	hasEdits := action.Edit != nil && len(action.Edit.Files) > 0
+	if !hasEdits && action.Command == nil {
+		if noOpToast != "" {
+			w.toast(noOpToast)
+		}
+		return
+	}
+	if !hasEdits {
 		runCmd()
 		return
 	}
@@ -880,7 +926,10 @@ func (w *Workbench) codeActionPickerView(c *ui.Context, p *theme.Palette, anchor
 	if ca.sel < 0 || ca.sel >= len(ca.items) {
 		ca.sel = 0
 	}
-	title := locales.LspCodeActionTitle()
+	title := ca.title
+	if title == "" {
+		title = locales.LspCodeActionTitle()
+	}
 	items := ca.items
 	chosen := -1
 
@@ -980,7 +1029,11 @@ func (w *Workbench) codeActionPickerView(c *ui.Context, p *theme.Palette, anchor
 	if chosen >= 0 && chosen < len(items) {
 		action := items[chosen]
 		target := ca.tab
+		noOpToast := ""
+		if ca.title == locales.ActionEditorOrganizeImports() {
+			noOpToast = locales.LspCodeActionOrganizeImportsNone()
+		}
 		w.closeCodeActionPicker(true)
-		w.executeCodeAction(target, action)
+		w.executeCodeActionWithNoOp(target, action, noOpToast)
 	}
 }

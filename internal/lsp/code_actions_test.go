@@ -733,3 +733,114 @@ func TestCodeActionsRejectsInvalidRange(t *testing.T) {
 		t.Errorf("invalid range sent %d requests, want 0", count)
 	}
 }
+
+func TestCodeActionKindSupportAndOrganizeImportsFiltering(t *testing.T) {
+	t.Run("advertised codeActionKinds capability checks", func(t *testing.T) {
+		for _, tc := range []struct {
+			name string
+			caps string
+			want bool
+		}{
+			{"disabled", `{"codeActionProvider":false,"textDocumentSync":2}`, false},
+			{"boolean true", codeActionCapabilities, true},
+			{"omitted kinds", `{"codeActionProvider":{"resolveProvider":true},"textDocumentSync":2}`, true},
+			{"empty kinds", `{"codeActionProvider":{"codeActionKinds":[]},"textDocumentSync":2}`, true},
+			{"generic empty kind", `{"codeActionProvider":{"codeActionKinds":["","quickfix"]},"textDocumentSync":2}`, true},
+			{"generic source kind", `{"codeActionProvider":{"codeActionKinds":["quickfix","source"]},"textDocumentSync":2}`, true},
+			{"exact organizeImports", codeActionResolveCapabilities, true},
+			{"subkind organizeImports.ruff", `{"codeActionProvider":{"codeActionKinds":["quickfix","source.organizeImports.ruff"]},"textDocumentSync":2}`, true},
+			{"only quickfix and refactor", `{"codeActionProvider":{"codeActionKinds":["quickfix","refactor"]},"textDocumentSync":2}`, false},
+			{"source.fixAll only", `{"codeActionProvider":{"codeActionKinds":["source.fixAll"]},"textDocumentSync":2}`, false},
+			{"non-dotted prefix mismatch", `{"codeActionProvider":{"codeActionKinds":["source.organizeImportsExtra"]},"textDocumentSync":2}`, false},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				root := t.TempDir()
+				path := filepath.Join(root, "main.go")
+				m, transcript := fakeManager(t, root, fakeConfig{
+					Capabilities: json.RawMessage(tc.caps),
+					CodeActions:  json.RawMessage(`[]`),
+				})
+				if m.SupportsCodeActionKind(path, "source.organizeImports") {
+					t.Fatal("SupportsCodeActionKind returned true before document open")
+				}
+				m.Open(path, "go", 1, "package main\n")
+				managerReady(t, m)
+
+				if got := m.SupportsCodeActionKind(path, "source.organizeImports"); got != tc.want {
+					t.Errorf("SupportsCodeActionKind = %t, want %t", got, tc.want)
+				}
+				ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+				defer cancel()
+				_, err := m.CodeActions(ctx, path, Range{0, 12}, CodeActionOptions{
+					Only:        []string{"source.organizeImports"},
+					TriggerKind: CodeActionTriggerInvoked,
+				})
+				if tc.want {
+					if err != nil {
+						t.Errorf("CodeActions(organizeImports) err = %v, want nil", err)
+					}
+				} else if !errors.Is(err, ErrUnsupported) {
+					t.Errorf("CodeActions(organizeImports) err = %v, want ErrUnsupported", err)
+				}
+				if _, err := m.Hover(ctx, path, 0); err != nil {
+					t.Fatal(err)
+				}
+				wantReqs := 0
+				if tc.want {
+					wantReqs = 1
+				}
+				if got := len(matchingEvents(t, transcript, codeActionMethod)); got != wantReqs {
+					t.Errorf("codeAction requests = %d, want %d", got, wantReqs)
+				}
+			})
+		}
+	})
+
+	t.Run("client filters returned actions by opts.Only before decoding edits", func(t *testing.T) {
+		root := t.TempDir()
+		path := filepath.Join(root, "main.go")
+		// Server ignores context.only and returns unrelated actions (including a
+		// refactor with an unsupported resource op, a legacy Command, broader "source",
+		// sibling "source.fixAll", and a non-dotted prefix) alongside matching
+		// source.organizeImports actions.
+		rawResponse := fmt.Sprintf(`[
+			{"title": "Unrelated quickfix", "kind": "quickfix", "edit": {"changes": {%q: [{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":7}},"newText":"bad"}]}}},
+			{"title": "Refactor with create op", "kind": "refactor", "edit": {"documentChanges": [{"kind": "create", "uri": "file:///tmp/x.go"}]}},
+			{"title": "Legacy command", "command": "legacy.cmd"},
+			{"title": "Broader source", "kind": "source", "data": {"id": "s"}},
+			{"title": "Sibling fixAll", "kind": "source.fixAll", "data": {"id": "f"}},
+			{"title": "Prefix mismatch", "kind": "source.organizeImportsExtra", "data": {"id": "e"}},
+			{"title": "Disabled organize", "kind": "source.organizeImports", "disabled": {"reason": "none"}},
+			{"title": "Ruff organize", "kind": "source.organizeImports.ruff", "data": {"id": "r"}},
+			{"title": "Organize Imports", "kind": "source.organizeImports", "isPreferred": true, "edit": {"changes": {%q: [{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}},"newText":"// sorted\n"}]}}}
+		]`, fileURI(path), fileURI(path))
+
+		m, _ := fakeManager(t, root, fakeConfig{
+			Capabilities: json.RawMessage(codeActionCapabilities),
+			CodeActions:  json.RawMessage(rawResponse),
+		})
+		m.Open(path, "go", 1, "package main\n")
+		managerReady(t, m)
+
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		res, err := m.CodeActions(ctx, path, Range{0, 13}, CodeActionOptions{
+			Only:        []string{"source.organizeImports"},
+			TriggerKind: CodeActionTriggerInvoked,
+		})
+		if err != nil {
+			t.Fatalf("CodeActions(organizeImports) err = %v", err)
+		}
+		var titles []string
+		for _, a := range res.Actions {
+			titles = append(titles, a.Title)
+		}
+		wantTitles := []string{"Organize Imports", "Ruff organize"}
+		if !slices.Equal(titles, wantTitles) {
+			t.Fatalf("filtered titles = %v, want %v", titles, wantTitles)
+		}
+		if res.Actions[0].Edit == nil || len(res.Actions[0].Edit.Files) != 1 {
+			t.Fatalf("preferred organize action edit = %+v", res.Actions[0].Edit)
+		}
+	})
+}

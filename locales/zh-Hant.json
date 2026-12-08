@@ -2492,6 +2492,7 @@
   "lspCodeActionReadOnly": "程式碼操作無法修改唯讀檔案",
   "lspCodeActionUnavailable": "語言伺服器尚未就緒，無法執行程式碼操作",
   "lspCodeActionUnsupported": "目前語言伺服器不支援程式碼操作",
+  "lspCodeActionOrganizeImportsUnsupported": "目前語言伺服器不支援整理匯入",
   "lspCodeActionTimeout": "程式碼操作請求逾時",
   "lspCodeActionFailed": "程式碼操作失敗：{error}",
   "lspCodeActionApplyFailed": "套用編輯失敗：{error}",
