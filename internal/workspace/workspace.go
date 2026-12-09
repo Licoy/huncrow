@@ -145,8 +145,11 @@ func (w *Workspace) IsRemote() bool { return w.remote }
 // Style returns the lexical path style used by w.
 func (w *Workspace) Style() fsutil.PathStyle { return w.style }
 
-// FileRoot resolves a local workspace path without following links outside the root.
-// The caller closes the returned root. name is the relative resolved target.
+// FileRoot resolves a local workspace path and returns the directory root that
+// holds it with the canonical target relative to the workspace root. The root
+// is the workspace root unless the path passes through a link to a directory
+// outside the workspace, in which case it is that linked directory.
+// The caller closes the returned root.
 // On remote workspaces, FileRoot returns an error wrapping errors.ErrUnsupported.
 func (w *Workspace) FileRoot(path string) (*os.Root, string, error) {
 	if w.local == nil {
@@ -156,7 +159,11 @@ func (w *Workspace) FileRoot(path string) (*os.Root, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	return b.fileRoot(path)
+	p, err := b.fileRoot(path)
+	if err != nil {
+		return nil, "", err
+	}
+	return p.root, p.target, nil
 }
 
 // List returns the visible entries in a directory, sorted with directories first.

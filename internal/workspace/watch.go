@@ -3,6 +3,7 @@ package workspace
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 )
@@ -61,9 +62,16 @@ type WatchFunc func(ctx context.Context, dir string, o WatchOptions) (Watcher, e
 type watchState struct {
 	mu     sync.Mutex
 	dirs   map[string]struct{}
+	mounts map[string]watchMount
 	run    *watchRun
 	closed bool
 	err    error
+}
+
+// watchMount is a directory outside the workspace that a workspace link opens.
+type watchMount struct {
+	dir   string // Resolved directory.
+	alias string // Absolute workspace path of the link.
 }
 
 type watchRun struct {
@@ -71,6 +79,7 @@ type watchRun struct {
 	ctx           context.Context
 	cancel        context.CancelFunc
 	dirsChanged   chan struct{}
+	mountsChanged chan struct{}
 	batches       chan watchBatch
 	workersDone   chan struct{}
 	callbacksDone chan struct{}
@@ -108,6 +117,7 @@ func (w *localBackend) Watch(ctx context.Context, fn func([]Change)) error {
 	run := &watchRun{
 		w: w, ctx: ctx, cancel: cancel,
 		dirsChanged:   make(chan struct{}, 1),
+		mountsChanged: make(chan struct{}, 1),
 		batches:       make(chan watchBatch),
 		workersDone:   make(chan struct{}),
 		callbacksDone: make(chan struct{}),
@@ -121,9 +131,16 @@ func (w *localBackend) Watch(ctx context.Context, fn func([]Change)) error {
 }
 
 // WatchDirs replaces the directory set used when recursive watching degrades.
+// Directories outside the workspace that links open are watched recursively
+// whenever they contain one of dirs.
 func (w *localBackend) WatchDirs(dirs []string) {
 	next := make(map[string]struct{}, len(dirs))
+	mounts := make(map[string]watchMount)
 	for _, dir := range dirs {
+		if m, ok := w.linkedMount(dir); ok {
+			mounts[m.alias+"\x00"+m.dir] = m
+			continue
+		}
 		abs, ignored, err := w.watchEntry(dir, true)
 		if err == nil && !ignored {
 			next[abs] = struct{}{}
@@ -135,12 +152,28 @@ func (w *localBackend) WatchDirs(dirs []string) {
 		return
 	}
 	w.watch.dirs = next
+	w.watch.mounts = mounts
 	if run := w.watch.run; run != nil {
-		select {
-		case run.dirsChanged <- struct{}{}:
-		default:
+		for _, changed := range []chan struct{}{run.dirsChanged, run.mountsChanged} {
+			select {
+			case changed <- struct{}{}:
+			default:
+			}
 		}
 	}
+}
+
+// linkedMount returns the directory outside the workspace that holds dir.
+func (w *localBackend) linkedMount(dir string) (watchMount, bool) {
+	p, err := w.fileRoot(dir)
+	if err != nil {
+		return watchMount{}, false
+	}
+	m := watchMount{dir: p.dir, alias: filepath.Join(w.root, p.mount)}
+	if p.close() != nil || p.mount == "" || w.watchIgnoredRel(filepath.ToSlash(p.mount), true) {
+		return watchMount{}, false
+	}
+	return m, true
 }
 
 // Close stops watching and waits for the adapter subscriptions to close.
@@ -188,7 +221,10 @@ func (r *watchRun) publish(ctx context.Context, changes []Change) {
 func (r *watchRun) supervise() {
 	defer close(r.batches)
 	defer close(r.workersDone)
-	if r.listen(r.ctx, r.w.root, true) {
+	var mounts sync.WaitGroup
+	mounts.Go(r.watchMounts)
+	defer mounts.Wait()
+	if r.listen(r.ctx, r.w.root, r.w.root, true) {
 		r.publish(r.ctx, []Change{{Op: Degraded}})
 		r.watchDirectories()
 	}

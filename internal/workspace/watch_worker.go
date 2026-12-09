@@ -44,15 +44,52 @@ func (r *watchRun) reconcileDirs(active map[string]watchWorker) {
 			active[dir] = watchWorker{cancel: cancel, done: done}
 			go func() {
 				defer close(done)
-				r.listen(ctx, dir, false)
+				r.listen(ctx, dir, dir, false)
 			}()
 		}
 	}
 }
 
-// listen reports whether both recursive modes hit the adapter limit.
-func (r *watchRun) listen(ctx context.Context, dir string, recursive bool) bool {
-	filter := r.w.newWatchIgnoreFilter(dir)
+// watchMounts recursively watches the directories outside the workspace that
+// links to expanded directories open, until the run ends.
+func (r *watchRun) watchMounts() {
+	active := make(map[string]watchWorker)
+	for r.ctx.Err() == nil {
+		r.w.watch.mu.Lock()
+		mounts := r.w.watch.mounts
+		r.w.watch.mu.Unlock()
+		for key, worker := range active {
+			if _, keep := mounts[key]; !keep {
+				worker.cancel()
+				<-worker.done
+				delete(active, key)
+			}
+		}
+		for key, m := range mounts {
+			if _, keep := active[key]; !keep {
+				ctx, cancel := context.WithCancel(r.ctx)
+				done := make(chan struct{})
+				active[key] = watchWorker{cancel: cancel, done: done}
+				go func() {
+					defer close(done)
+					r.listen(ctx, m.dir, m.alias, true)
+				}()
+			}
+		}
+		select {
+		case <-r.mountsChanged:
+		case <-r.ctx.Done():
+		}
+	}
+	for _, worker := range active {
+		<-worker.done
+	}
+}
+
+// listen watches dir and reports its changes under alias, the workspace path
+// that opens it. It reports whether both recursive modes hit the adapter limit.
+func (r *watchRun) listen(ctx context.Context, dir, alias string, recursive bool) bool {
+	filter := r.w.newWatchIgnoreFilter(alias)
 	options := WatchOptions{
 		Recursive: recursive,
 		Ignore:    filter.ignore,
@@ -60,7 +97,7 @@ func (r *watchRun) listen(ctx context.Context, dir string, recursive bool) bool 
 	delays := [...]time.Duration{time.Second, 2 * time.Second, 4 * time.Second}
 	attempt := 0
 	for ctx.Err() == nil {
-		read, err := r.readWatcher(ctx, dir, options, filter)
+		read, err := r.readWatcher(ctx, dir, alias, options, filter)
 		if ctx.Err() != nil {
 			return false
 		}
@@ -76,7 +113,7 @@ func (r *watchRun) listen(ctx context.Context, dir string, recursive bool) bool 
 			attempt = 0
 		}
 		if attempt == len(delays) {
-			r.publish(ctx, []Change{{Path: dir, Op: Hint, IsDir: true}})
+			r.publish(ctx, []Change{{Path: alias, Op: Hint, IsDir: true}})
 			return false
 		}
 		timer := time.NewTimer(delays[attempt])
@@ -90,8 +127,8 @@ func (r *watchRun) listen(ctx context.Context, dir string, recursive bool) bool 
 	return false
 }
 
-func (r *watchRun) readWatcher(ctx context.Context, dir string, options WatchOptions, filter *watchIgnoreFilter) (read bool, err error) {
-	if _, ignored, err := r.w.watchEntry(dir, true); err != nil || ignored {
+func (r *watchRun) readWatcher(ctx context.Context, dir, alias string, options WatchOptions, filter *watchIgnoreFilter) (read bool, err error) {
+	if _, ignored, err := r.w.watchEntry(alias, true); err != nil || ignored {
 		if err == nil {
 			err = fmt.Errorf("workspace: watch directory %q is excluded", dir)
 		}
@@ -121,7 +158,7 @@ func (r *watchRun) readWatcher(ctx context.Context, dir string, options WatchOpt
 		events, err := watcher.Next(ctx)
 		if ctx.Err() == nil {
 			filter.invalidateEvents(events)
-			r.publish(ctx, r.w.watchChanges(dir, events, options.HintsOnly))
+			r.publish(ctx, r.w.watchChanges(alias, filter.mount, events, options.HintsOnly))
 		}
 		if err != nil {
 			return read, err

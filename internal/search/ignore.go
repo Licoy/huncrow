@@ -28,6 +28,8 @@ type ignoreDirectory struct {
 
 type ignoreMatcher struct {
 	files   *os.Root
+	links   *linkedDirs // Directories a listing of listed follows links into.
+	listed  *os.Root
 	prefix  string
 	gitOnly bool
 	exclude []ignoreRule
@@ -122,11 +124,18 @@ func (m *ignoreMatcher) directoryRules(rel string) ([]ignoreRule, error) {
 	if rel == "." {
 		rules = m.exclude
 	}
+	files, dir := m.files, filepath.FromSlash(rel)
+	if listed, ok := strings.CutPrefix(rel+"/", m.prefix); ok && m.links != nil {
+		// Rules behind a followed link are read from the linked directory.
+		if root, name := m.links.root(m.listed, strings.TrimSuffix(listed, "/")); root != m.listed {
+			files, dir = root, name
+		}
+	}
 	for _, name := range []string{".gitignore", ".ignore"} {
 		if m.gitOnly && name == ".gitignore" {
 			continue
 		}
-		raw, err := readIgnoreFile(m.files, filepath.Join(rel, name))
+		raw, err := readIgnoreFile(files, filepath.Join(dir, name))
 		if err != nil {
 			return nil, err
 		}

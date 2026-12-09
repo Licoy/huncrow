@@ -127,7 +127,7 @@ func TestWorkspaceCopyAndRenameLinks(t *testing.T) {
 	workspaceSymlink(t, outside, filepath.Join(tree, "outer-dangling"))
 	workspaceExpect(t, w.CreateFile("tree/dangling"), workspace.ErrExists)
 	workspaceExpect(t, w.CreateDir("tree/chained-dangling"), workspace.ErrExists)
-	workspaceExpect(t, w.CreateFile("tree/outer-dangling"), workspace.ErrOutsideWorkspace)
+	workspaceExpect(t, w.CreateFile("tree/outer-dangling"), workspace.ErrExists)
 	workspaceRequire(t, w.Rename("tree/dangling", "tree/dangling-renamed"))
 
 	paths, err := w.Copy([]string{"tree"}, ".")

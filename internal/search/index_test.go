@@ -160,17 +160,18 @@ func TestIndexSkipsSymlinks(t *testing.T) {
 	if err := os.Symlink(outside, alias); err != nil {
 		t.Fatal(err)
 	}
+	// A link to a file is skipped; a link to a directory is followed.
 	ix := NewIndex(root, IndexOptions{})
 	refreshIndex(t, ix)
-	checkIndex(t, ix)
+	checkIndex(t, ix, "alias/private.txt")
 	ix.Apply([]workspace.Change{
 		{Op: workspace.Created, Path: link},
 		{Op: workspace.Created, Path: alias, IsDir: true},
 		{Op: workspace.Created, Path: filepath.Join(alias, "private.txt")},
 	})
-	checkIndex(t, ix)
+	checkIndex(t, ix, "alias/private.txt")
 	if ix.NeedsRefresh() {
-		t.Fatal("skipping symlinks should not require refresh")
+		t.Fatal("symlinks should not require refresh")
 	}
 }
 

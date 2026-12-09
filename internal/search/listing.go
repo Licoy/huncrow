@@ -90,6 +90,14 @@ func visitGitPaths(ctx context.Context, root, output string, o listOptions, visi
 		return err
 	}
 	defer listing.close(&err)
+	// Git lists a link to a directory as one entry. A walk with every ignore
+	// rule lists what is behind it.
+	var linked *fileListing
+	defer func() {
+		if linked != nil {
+			linked.close(&err)
+		}
+	}()
 	dirs := gitDirectories{listing: listing, cached: make(map[string]map[string]fs.FileMode)}
 	for rel := range strings.SplitSeq(output, "\x00") {
 		if err := ctx.Err(); err != nil {
@@ -104,6 +112,19 @@ func visitGitPaths(ctx context.Context, root, output string, o listOptions, visi
 			return err
 		}
 		mode, ok := entries[name]
+		if ok && mode&fs.ModeSymlink != 0 {
+			if linked == nil {
+				walk, err := openFileListing(ctx, root, o, false, visit)
+				if err != nil {
+					return err
+				}
+				linked = &walk
+			}
+			if err := linked.walkLink(rel); err != nil {
+				return err
+			}
+			continue
+		}
 		if !ok || !mode.IsRegular() {
 			continue
 		}
@@ -173,6 +194,7 @@ func validListedPath(rel string) bool {
 type fileListing struct {
 	ctx     context.Context
 	files   *os.Root
+	links   *linkedDirs
 	exclude globs
 	ignore  *ignoreMatcher
 	visit   func(string) error
@@ -191,7 +213,7 @@ func openFileListing(ctx context.Context, root string, o listOptions, gitOnly bo
 	if err != nil {
 		return fileListing{}, err
 	}
-	listing := fileListing{ctx: ctx, files: files, exclude: o.exclude, visit: visit}
+	listing := fileListing{ctx: ctx, files: files, links: newLinkedDirs(files), exclude: o.exclude, visit: visit}
 	if o.useIgnoreFiles {
 		if o.workspaceOnly || o.trust != nil {
 			var ignoreFiles *os.Root
@@ -205,12 +227,13 @@ func openFileListing(ctx context.Context, root string, o listOptions, gitOnly bo
 		if err != nil {
 			return fileListing{}, errors.Join(err, files.Close())
 		}
+		listing.ignore.links, listing.ignore.listed = listing.links, files
 	}
 	return listing, nil
 }
 
 func (l fileListing) close(err *error) {
-	closeErr := l.files.Close()
+	closeErr := errors.Join(l.links.close(), l.files.Close())
 	if l.ignore != nil {
 		closeErr = errors.Join(closeErr, l.ignore.close())
 	}
@@ -243,19 +266,32 @@ func walkFiles(ctx context.Context, root, start string, o listOptions, visit fun
 func (l fileListing) existingDir(rel string) (bool, error) {
 	var name string
 	for component := range strings.SplitSeq(rel, "/") {
-		name = filepath.Join(name, component)
-		info, err := l.files.Lstat(name)
+		name = path.Join(name, component)
+		info, err := l.lstat(name)
 		if missingEntry(err) {
 			return false, nil
 		}
 		if err != nil {
 			return false, err
 		}
+		if info.Mode()&fs.ModeSymlink != 0 {
+			if followed, err := l.links.follow(l.files, name); !followed || err != nil {
+				return false, err
+			}
+			continue
+		}
 		if !info.IsDir() {
 			return false, nil
 		}
 	}
 	return true, nil
+}
+
+// lstat reports the entry at rel, a slash-separated path that may pass
+// through followed directory links.
+func (l fileListing) lstat(rel string) (fs.FileInfo, error) {
+	root, name := l.links.root(l.files, rel)
+	return root.Lstat(name)
 }
 
 func (l fileListing) walkDir(rel string) error {
@@ -265,7 +301,8 @@ func (l fileListing) walkDir(rel string) error {
 	if skip, err := l.skipped(rel, true); skip || err != nil {
 		return err
 	}
-	dir, err := l.files.Open(filepath.FromSlash(rel))
+	root, name := l.links.root(l.files, rel)
+	dir, err := root.Open(name)
 	if rel != "." && missingEntry(err) {
 		return nil
 	}
@@ -308,10 +345,25 @@ func (l fileListing) visitEntry(rel string, entry fs.DirEntry) error {
 	if entry.IsDir() {
 		return l.walkDir(rel)
 	}
+	if entry.Type()&fs.ModeSymlink != 0 {
+		return l.walkLink(rel)
+	}
 	if entry.Type().IsRegular() && !l.exclude.matchesPath(rel, false) {
 		return l.visitFile(rel)
 	}
 	return nil
+}
+
+// walkLink lists the directory a link resolves to. Links to files are not
+// followed.
+func (l fileListing) walkLink(rel string) error {
+	if skip, err := l.skipped(rel, true); skip || err != nil {
+		return err
+	}
+	if followed, err := l.links.follow(l.files, rel); !followed || err != nil {
+		return err
+	}
+	return l.walkDir(rel)
 }
 
 func (l fileListing) visitFile(rel string) error {

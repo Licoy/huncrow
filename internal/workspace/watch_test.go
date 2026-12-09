@@ -175,7 +175,11 @@ func TestWatchLinkPaths(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		for link, target := range map[string]string{"outside-link": t.TempDir(), "alias": inside, "excluded-link": excluded} {
+		outside, err := filepath.EvalSymlinks(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for link, target := range map[string]string{"outside-link": outside, "alias": inside, "excluded-link": excluded} {
 			if err := os.Symlink(target, filepath.Join(root, link)); err != nil {
 				if runtime.GOOS == "windows" {
 					t.Skipf("cannot create link: %v", err)
@@ -202,11 +206,26 @@ func TestWatchLinkPaths(t *testing.T) {
 			{Op: Renamed, Path: "alias/sub/new", OldPath: "alias/sub/old"},
 		}}
 		aliasDir := filepath.Join(root, "alias", "sub")
+		// The link is an entry of the workspace; what is beyond it is not.
 		assertWatchBatch(t, <-batches, []Change{
+			{Op: Created, Path: filepath.Join(root, "outside-link")},
 			{Op: Renamed, Path: filepath.Join(aliasDir, "new"), OldPath: filepath.Join(aliasDir, "old")},
 		})
 
-		w.WatchDirs([]string{"alias/sub", "outside-link", "excluded-link"})
+		w.WatchDirs([]string{"alias/sub", "outside-link/sub", "excluded-link"})
+		// An expanded directory outside the workspace has its own watcher.
+		linked := <-opens
+		if linked.dir != outside || !linked.options.Recursive || linked.options.HintsOnly {
+			t.Fatalf("unexpected linked watch: %+v", linked)
+		}
+		if !linked.options.Ignore("..", true) || !linked.options.Ignore("../x", false) {
+			t.Error("linked watch filter")
+		}
+		linked.watcher.replies <- watchReply{events: []WatchEvent{
+			{Op: Created, Path: "sub/child"},
+			{Op: Created, Path: "../escape"},
+		}}
+		assertWatchBatch(t, <-batches, []Change{{Op: Created, Path: filepath.Join(root, "outside-link", "sub", "child")}})
 		opened.watcher.replies <- watchReply{err: ErrWatchLimit}
 		hints := <-opens
 		hints.watcher.replies <- watchReply{err: ErrWatchLimit}

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"maps"
 	"path"
-	"path/filepath"
 	"strings"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
@@ -303,7 +302,7 @@ func (u *indexUpdate) add(rel string, isDir bool) error {
 	if err != nil || !exists {
 		return err
 	}
-	info, err := u.listing.files.Lstat(filepath.FromSlash(rel))
+	info, err := u.listing.lstat(rel)
 	if missingEntry(err) {
 		return nil
 	}

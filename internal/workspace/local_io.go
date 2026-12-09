@@ -25,14 +25,15 @@ func (b *localBackend) ReadFile(ctx context.Context, path string, opts ReadFileO
 	if err != nil {
 		return FileReadResult{}, err
 	}
-	root, target, err := b.fileRoot(path)
+	p, err := b.fileRoot(path)
 	if err != nil {
 		return FileReadResult{}, err
 	}
-	defer func() { err = errors.Join(err, root.Close()) }()
+	defer func() { err = errors.Join(err, p.close()) }()
+	root, name, target := p.root, p.name, p.target
 
 	if opts.HashOnly {
-		file, info, oerr := fsutil.OpenRegular(root, target)
+		file, info, oerr := fsutil.OpenRegular(root, name)
 		if oerr != nil {
 			return FileReadResult{}, oerr
 		}
@@ -57,7 +58,7 @@ func (b *localBackend) ReadFile(ctx context.Context, path string, opts ReadFileO
 		mediaKind, mediaMatch = mediaFormatForExt(strings.ToLower(filepath.Ext(path)))
 	}
 
-	statInfo, err := root.Stat(target)
+	statInfo, err := root.Stat(name)
 	if err != nil {
 		return FileReadResult{}, err
 	}
@@ -75,7 +76,7 @@ func (b *localBackend) ReadFile(ctx context.Context, path string, opts ReadFileO
 		}, nil
 	}
 
-	file, info, err := fsutil.OpenRegular(root, target)
+	file, info, err := fsutil.OpenRegular(root, name)
 	if err != nil {
 		return FileReadResult{}, err
 	}
@@ -137,7 +138,7 @@ func (b *localBackend) ReadFile(ctx context.Context, path string, opts ReadFileO
 	size := int64(len(data))
 	readOnly := opts.ReadOnlyOver > 0 && size > opts.ReadOnlyOver
 	if !readOnly && opts.CheckReadOnly {
-		readOnly, err = readOnlyRootFile(root, target, info.Mode())
+		readOnly, err = readOnlyRootFile(root, name, info.Mode())
 		if err != nil {
 			return FileReadResult{}, err
 		}
@@ -157,15 +158,15 @@ func (b *localBackend) StatFile(ctx context.Context, path string) (_ FileStat, e
 	if err := ctx.Err(); err != nil {
 		return FileStat{}, err
 	}
-	root, target, err := b.fileRoot(path)
+	p, err := b.fileRoot(path)
 	if err != nil {
 		return FileStat{}, err
 	}
-	defer func() { err = errors.Join(err, root.Close()) }()
-	return b.statInRoot(root, path, target)
+	defer func() { err = errors.Join(err, p.close()) }()
+	return b.statInRoot(p, path)
 }
 
-func (b *localBackend) StatBatch(ctx context.Context, paths []string) (_ map[string]FileStat, err error) {
+func (b *localBackend) StatBatch(ctx context.Context, paths []string) (map[string]FileStat, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -173,48 +174,34 @@ func (b *localBackend) StatBatch(ctx context.Context, paths []string) (_ map[str
 	if len(paths) == 0 {
 		return result, nil
 	}
-	root, err := b.openRoot()
-	if err != nil {
-		return nil, err
-	}
-	defer func() { err = errors.Join(err, root.Close()) }()
-
-	for _, p := range paths {
+	for _, path := range paths {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		name, rerr := b.fileRelative(p)
-		if rerr != nil {
-			result[p] = FileStat{Path: p}
-			continue
-		}
-		target, rerr := b.resolveFile(root, name)
-		if rerr != nil {
-			result[p] = FileStat{Path: p}
-			continue
-		}
-		st, serr := b.statInRoot(root, p, target)
+		st, serr := b.StatFile(ctx, path)
 		if serr != nil {
-			result[p] = FileStat{Path: p}
-			continue
+			st = FileStat{Path: path}
 		}
-		result[p] = st
+		result[path] = st
 	}
 	return result, nil
 }
 
-func (b *localBackend) statInRoot(root *os.Root, input, target string) (FileStat, error) {
-	info, err := root.Stat(target)
+func (b *localBackend) statInRoot(p place, input string) (FileStat, error) {
+	info, err := p.root.Stat(p.name)
 	if err != nil {
 		return FileStat{}, err
 	}
+	target := p.target
 	canonical := filepath.Join(b.root, target)
 	isSymlink := false
-	if entryRel, relErr := b.fileRelative(input); relErr == nil {
-		cleanRel := filepath.Clean(entryRel)
-		if linfo, lerr := root.Lstat(cleanRel); lerr == nil {
-			isSymlink = linfo.Mode()&fs.ModeSymlink != 0
-			canonical = filepath.Join(b.root, cleanRel)
+	if rel, rerr := b.fileRelative(input); rerr == nil {
+		if entry, eerr := b.entryPlace(input); eerr == nil {
+			if linfo, lerr := entry.root.Lstat(entry.name); lerr == nil {
+				isSymlink = linfo.Mode()&fs.ModeSymlink != 0
+				canonical = filepath.Join(b.root, filepath.Clean(rel))
+			}
+			_ = entry.close()
 		}
 	}
 	return FileStat{
@@ -235,17 +222,18 @@ func (b *localBackend) CheckFile(ctx context.Context, path string, expect FileSt
 	if err := ctx.Err(); err != nil {
 		return FileCheckResult{State: FileModified}, err
 	}
-	root, target, err := b.fileRoot(path)
+	p, err := b.fileRoot(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return FileCheckResult{State: FileDeleted}, nil
 	}
 	if err != nil {
 		return FileCheckResult{State: FileModified}, err
 	}
-	defer func() { err = errors.Join(err, root.Close()) }()
+	defer func() { err = errors.Join(err, p.close()) }()
+	root, name, target := p.root, p.name, p.target
 
 	if expect.Sum == ([32]byte{}) {
-		info, lerr := root.Lstat(target)
+		info, lerr := root.Lstat(name)
 		if errors.Is(lerr, fs.ErrNotExist) {
 			return FileCheckResult{State: FileDeleted}, nil
 		}
@@ -260,7 +248,7 @@ func (b *localBackend) CheckFile(ctx context.Context, path string, expect FileSt
 		return FileCheckResult{State: FileModified, Current: current}, nil
 	}
 
-	file, info, oerr := fsutil.OpenRegular(root, target)
+	file, info, oerr := fsutil.OpenRegular(root, name)
 	if errors.Is(oerr, fs.ErrNotExist) {
 		return FileCheckResult{State: FileDeleted}, nil
 	}
@@ -293,19 +281,20 @@ func (b *localBackend) WriteFile(ctx context.Context, path string, data []byte, 
 	if err := ctx.Err(); err != nil {
 		return FileStamp{}, err
 	}
-	root, target, err := b.fileRoot(path)
+	p, err := b.fileRoot(path)
 	if err != nil {
 		return FileStamp{}, err
 	}
-	defer func() { err = errors.Join(err, root.Close()) }()
+	defer func() { err = errors.Join(err, p.close()) }()
+	target := p.target
 
 	createOnly := opts.CreateOnly || (expect == nil && !opts.Force)
 	if !matchesLocalWriteTarget(b.root, path, target, expect, createOnly) {
 		return FileStamp{}, ErrConflict
 	}
 
-	parent, name := filepath.Dir(target), filepath.Base(target)
-	dir, err := root.OpenRoot(parent)
+	parent, name := filepath.Dir(p.name), filepath.Base(p.name)
+	dir, err := p.root.OpenRoot(parent)
 	if err != nil {
 		return FileStamp{}, err
 	}
@@ -364,15 +353,15 @@ func (b *localBackend) checkWriteCommit(
 	opts WriteFileOptions,
 	createOnly bool,
 ) (err error) {
-	current, resolved, err := b.fileRoot(inputPath)
+	current, err := b.fileRoot(inputPath)
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, current.Close()) }()
-	if resolved != target {
+	defer func() { err = errors.Join(err, current.close()) }()
+	if current.target != target {
 		return ErrConflict
 	}
-	parentInfo, err := current.Stat(filepath.Dir(target))
+	parentInfo, err := current.root.Stat(filepath.Dir(current.name))
 	if err != nil {
 		return err
 	}

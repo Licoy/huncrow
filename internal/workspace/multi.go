@@ -476,65 +476,41 @@ func transferAcrossBackends(ctx context.Context, srcBackend, dstBackend *localBa
 		defer second.mu.Unlock()
 	}
 
-	srcRel, err := srcBackend.checkedRelative(srcPath)
+	src, err := srcBackend.entryPlace(srcPath)
 	if err != nil {
 		return "", err
 	}
-	_, resolvedDst, err := dstBackend.checkedPaths(dstDir)
+	defer src.close()
+	dst, err := dstBackend.fileRoot(dstDir)
 	if err != nil {
 		return "", err
 	}
-	dstRel, err := filepath.Rel(dstBackend.root, resolvedDst)
-	if err != nil {
-		return "", err
-	}
+	defer dst.close()
 
-	srcFiles, err := srcBackend.openRoot()
-	if err != nil {
+	if err := requireDirectory(dst.root, dst.name); err != nil {
 		return "", err
 	}
-	defer srcFiles.Close()
-	dstFiles, err := dstBackend.openRoot()
-	if err != nil {
-		return "", err
-	}
-	defer dstFiles.Close()
-
-	if err := requireDirectory(dstFiles, dstRel); err != nil {
-		return "", err
-	}
-	info, err := srcFiles.Lstat(srcRel)
+	info, err := src.root.Lstat(src.name)
 	if err != nil {
 		return "", err
 	}
 	// Guard against moving/copying a directory into a nested workspace folder
 	// that resides inside srcPath.
-	if info.IsDir() {
-		srcAbs := filepath.Join(srcBackend.root, srcRel)
-		if lexicalWithinLocal(srcAbs, resolvedDst) {
-			return "", ErrIntoSelf
-		}
+	if err := checkIntoSelfPath(info, dst.path()); err != nil {
+		return "", err
 	}
 
 	var targetRel string
 	if copyFiles {
-		targetRel, err = copyWithNameBetween(ctx, srcFiles, dstFiles, srcRel, dstRel, info)
+		targetRel, err = copyWithNameBetween(ctx, src.root, dst.root, src.name, dst.name, info)
 	} else {
-		targetRel = filepath.Join(dstRel, filepath.Base(srcRel))
-		if err = requireVacant(dstFiles, targetRel); err == nil {
-			err = copyEntryBetween(ctx, srcFiles, dstFiles, srcRel, targetRel, info)
-		}
+		targetRel = filepath.Join(dst.name, filepath.Base(src.name))
+		err = moveBetween(ctx, src, dst.root, targetRel, info)
 	}
 	if err != nil {
 		return "", err
 	}
-	if !copyFiles {
-		if err := srcFiles.RemoveAll(srcRel); err != nil {
-			// Roll back destination if removing source failed.
-			return "", errors.Join(err, dstFiles.RemoveAll(targetRel))
-		}
-	}
-	return filepath.Join(dstBackend.root, targetRel), nil
+	return filepath.Join(dstBackend.root, dst.target, filepath.Base(targetRel)), nil
 }
 
 func copyWithNameBetween(ctx context.Context, srcFiles, dstFiles *os.Root, source, dst string, info fs.FileInfo) (string, error) {

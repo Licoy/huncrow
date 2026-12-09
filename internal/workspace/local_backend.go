@@ -115,36 +115,36 @@ func (b *localBackend) List(ctx context.Context, dir string) ([]Entry, error) {
 		return nil, err
 	}
 	entryRel = filepath.Clean(entryRel)
-	files, targetRel, err := b.fileRoot(dir)
+	p, err := b.fileRoot(dir)
 	if err != nil {
 		return nil, err
 	}
-	defer files.Close()
-	if b.excludedInput(dir, true) || excludedByGlobs(b.globs, filepath.ToSlash(entryRel), true) || excludedByGlobs(b.globs, filepath.ToSlash(targetRel), true) {
-		if err := requireDirectory(files, targetRel); err != nil {
+	defer p.close()
+	if b.excludedInput(dir, true) || excludedByGlobs(b.globs, filepath.ToSlash(entryRel), true) || excludedByGlobs(b.globs, filepath.ToSlash(p.target), true) {
+		if err := requireDirectory(p.root, p.name); err != nil {
 			return nil, err
 		}
 		return []Entry{}, nil
 	}
-	return b.listEntries(files, entryRel, targetRel)
+	return b.listEntries(p, entryRel)
 }
 
-func (b *localBackend) listEntries(files *os.Root, entryRel, targetRel string) ([]Entry, error) {
-	entries, err := fs.ReadDir(files.FS(), filepath.ToSlash(targetRel))
+func (b *localBackend) listEntries(p place, entryRel string) ([]Entry, error) {
+	entries, err := fs.ReadDir(p.root.FS(), filepath.ToSlash(p.name))
 	if err != nil {
 		return nil, err
 	}
 	result := make([]Entry, 0, len(entries))
 	for _, child := range entries {
 		name := child.Name()
-		if b.excludedChild(entryRel, targetRel, name, child.IsDir()) {
+		if b.excludedChild(entryRel, p.target, name, child.IsDir()) {
 			continue
 		}
-		entry, err := b.listEntry(files, entryRel, targetRel, name)
+		entry, err := b.listEntry(p, entryRel, name)
 		if err != nil {
 			return nil, err
 		}
-		if !entry.IsSymlink || !entry.IsDir || !b.excludedChild(entryRel, targetRel, name, true) {
+		if !entry.IsSymlink || !entry.IsDir || !b.excludedChild(entryRel, p.target, name, true) {
 			result = append(result, entry)
 		}
 	}
@@ -152,9 +152,8 @@ func (b *localBackend) listEntries(files *os.Root, entryRel, targetRel string) (
 	return result, nil
 }
 
-func (b *localBackend) listEntry(files *os.Root, entryRel, targetRel, name string) (Entry, error) {
-	rel := filepath.Join(targetRel, name)
-	info, err := files.Lstat(rel)
+func (b *localBackend) listEntry(p place, entryRel, name string) (Entry, error) {
+	info, err := p.root.Lstat(filepath.Join(p.name, name))
 	if err != nil {
 		return Entry{}, err
 	}
@@ -164,13 +163,14 @@ func (b *localBackend) listEntry(files *os.Root, entryRel, targetRel, name strin
 		Size: info.Size(), ModTime: info.ModTime(),
 	}
 	if entry.IsSymlink {
-		target, err := b.resolveFile(files, rel)
+		target, err := b.resolvePlace(filepath.Join(p.target, name), false)
 		if err == nil {
 			var targetInfo fs.FileInfo
-			targetInfo, err = files.Stat(target)
+			targetInfo, err = target.root.Stat(target.name)
 			if err == nil {
 				entry.IsDir = targetInfo.IsDir()
 			}
+			err = errors.Join(err, target.close())
 		}
 		switch {
 		case err == nil:
@@ -190,23 +190,19 @@ func (b *localBackend) CreateFile(ctx context.Context, path string) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
-	rel, err := b.checkedRelative(path)
+	p, err := b.entryPlace(path)
 	if err != nil {
 		return err
 	}
-	files, err := b.openRoot()
-	if err != nil {
+	defer p.close()
+	if err := p.root.MkdirAll(filepath.Dir(p.name), 0o777); err != nil {
 		return err
 	}
-	defer files.Close()
-	if err := files.MkdirAll(filepath.Dir(rel), 0o777); err != nil {
-		return err
-	}
-	if err := requireVacant(files, rel); err != nil {
+	if err := requireVacant(p.root, p.name); err != nil {
 		return err
 	}
 
-	file, err := files.OpenFile(rel, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
+	file, err := p.root.OpenFile(p.name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
 	if err != nil {
 		return existingError(err)
 	}
@@ -220,22 +216,18 @@ func (b *localBackend) CreateDir(ctx context.Context, path string) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
-	rel, err := b.checkedRelative(path)
+	p, err := b.entryPlace(path)
 	if err != nil {
 		return err
 	}
-	files, err := b.openRoot()
-	if err != nil {
+	defer p.close()
+	if err := p.root.MkdirAll(filepath.Dir(p.name), 0o777); err != nil {
 		return err
 	}
-	defer files.Close()
-	if err := files.MkdirAll(filepath.Dir(rel), 0o777); err != nil {
+	if err := requireVacant(p.root, p.name); err != nil {
 		return err
 	}
-	if err := requireVacant(files, rel); err != nil {
-		return err
-	}
-	return existingError(files.Mkdir(rel, 0o777))
+	return existingError(p.root.Mkdir(p.name, 0o777))
 }
 
 func (b *localBackend) Trash(ctx context.Context, paths []string) error {
@@ -263,29 +255,28 @@ func (b *localBackend) Trash(ctx context.Context, paths []string) error {
 }
 
 func (b *localBackend) trashOne(path string) (_ recovery.Item, err error) {
-	rel, err := b.checkedRelative(path)
-	if err != nil {
-		return recovery.Item{}, err
-	}
 	if b.quarantine == nil && b.trasher == nil {
 		return recovery.Item{}, errors.New("workspace: trash is unavailable")
 	}
-	files, err := b.openRoot()
+	p, err := b.entryPlace(path)
 	if err != nil {
 		return recovery.Item{}, err
 	}
-	info, statErr := files.Lstat(rel)
+	if p.name == "." {
+		return recovery.Item{}, errors.Join(outsidePath(path), p.close())
+	}
+	info, statErr := p.root.Lstat(p.name)
 	if b.quarantine != nil {
-		defer func() { err = errors.Join(err, files.Close()) }()
+		defer func() { err = errors.Join(err, p.close()) }()
 		if statErr != nil {
 			return recovery.Item{}, statErr
 		}
-		return b.quarantine(files, rel, info)
+		return b.quarantine(p.root, p.name, info)
 	}
-	if err := errors.Join(statErr, files.Close()); err != nil {
+	if err := errors.Join(statErr, p.close()); err != nil {
 		return recovery.Item{}, err
 	}
-	return recovery.Item{}, b.trasher.Trash(filepath.Join(b.root, rel))
+	return recovery.Item{}, b.trasher.Trash(p.path())
 }
 
 func (b *localBackend) Readme(ctx context.Context) string {

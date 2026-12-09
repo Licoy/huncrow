@@ -172,7 +172,7 @@ func TestWorkspaceListSymlinks(t *testing.T) {
 			outside = entry
 		}
 	}
-	if !outside.Outside || outside.IsDir || !outside.IsSymlink {
+	if outside.Outside || !outside.IsDir || !outside.IsSymlink {
 		t.Errorf("out-of-root directory symlink = %#v", outside)
 	}
 	for i, name := range []string{"dangling", "other-dangling"} {
@@ -278,11 +278,13 @@ func TestWorkspaceSymlinkTraversal(t *testing.T) {
 	workspaceSymlink(t, filepath.Join(w.Root(), "inner", "deep"), filepath.Join(w.Root(), "inner-link"))
 
 	sep := string(filepath.Separator)
-	for _, path := range []string{"outside-link" + sep + ".." + sep + "leak", "outside-link/leak", "outside-missing"} {
-		err := w.CreateFile(path)
-		workspaceExpect(t, err, workspace.ErrOutsideWorkspace)
-		workspaceExpect(t, err, fsutil.ErrOutside)
-	}
+	err := w.CreateFile("outside-link" + sep + ".." + sep + "leak")
+	workspaceExpect(t, err, workspace.ErrOutsideWorkspace)
+	workspaceExpect(t, err, fsutil.ErrOutside)
+	workspaceExpect(t, w.CreateFile("outside-missing"), workspace.ErrExists)
+	// A link to a directory outside opens that directory, not its parent.
+	workspaceRequire(t, w.CreateFile("outside-link/leak"))
+	workspaceFileContents(t, filepath.Join(deep, "leak"), "")
 	workspaceExpect(t, w.Rename(filepath.Join(outside, "inside-link"), "rename"), workspace.ErrOutsideWorkspace)
 	workspaceRequire(t, w.CreateFile("inner-link"+sep+".."+sep+"new"))
 	workspaceFileContents(t, filepath.Join(w.Root(), "inner", "new"), "")

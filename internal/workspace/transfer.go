@@ -21,31 +21,49 @@ func (w *localBackend) Rename(ctx context.Context, from, to string) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
-	source, err := w.checkedRelative(from)
+	source, err := w.entryPlace(from)
 	if err != nil {
 		return err
 	}
-	target, err := w.checkedRelative(to)
+	defer source.close()
+	target, err := w.entryPlace(to)
 	if err != nil {
 		return err
 	}
-	files, err := w.openRoot()
-	if err != nil {
-		return err
-	}
-	defer files.Close()
+	defer target.close()
 
-	info, err := files.Lstat(source)
+	info, err := source.root.Lstat(source.name)
 	if err != nil {
 		return err
 	}
-	if source == target {
+	if source.target == target.target {
 		return ErrExists
 	}
-	if err := checkIntoSelf(files, info, filepath.Dir(target)); err != nil {
+	if source.dir != target.dir {
+		if err := checkIntoSelfPath(info, filepath.Dir(target.path())); err != nil {
+			return err
+		}
+		return moveBetween(ctx, source, target.root, target.name, info)
+	}
+	if err := checkIntoSelf(source.root, info, filepath.Dir(target.name)); err != nil {
 		return err
 	}
-	return w.renameEntry(files, source, target)
+	return w.renameEntry(source.root, source.name, target.name)
+}
+
+// moveBetween moves an entry to a vacant name in another directory root by
+// copying it and then removing the source.
+func moveBetween(ctx context.Context, source place, dst *os.Root, name string, info fs.FileInfo) error {
+	if err := requireVacant(dst, name); err != nil {
+		return err
+	}
+	if err := copyEntryBetween(ctx, source.root, dst, source.name, name, info); err != nil {
+		return err
+	}
+	if err := source.root.RemoveAll(source.name); err != nil {
+		return errors.Join(err, dst.RemoveAll(name))
+	}
+	return nil
 }
 
 func (w *localBackend) renameEntry(files *os.Root, from, to string) error {
@@ -189,20 +207,12 @@ func (w *localBackend) transfer(ctx context.Context, srcs []string, dstDir strin
 	if copyFiles {
 		action = "copy"
 	}
-	_, dir, err := w.checkedPaths(dstDir)
+	dst, err := w.fileRoot(dstDir)
 	if err != nil {
 		return nil, fmt.Errorf("%s to %q: %w", action, dstDir, err)
 	}
-	dst, err := filepath.Rel(w.root, dir)
-	if err != nil {
-		return nil, err
-	}
-	files, err := w.openRoot()
-	if err != nil {
-		return nil, err
-	}
-	defer files.Close()
-	if err := requireDirectory(files, dst); err != nil {
+	defer dst.close()
+	if err := requireDirectory(dst.root, dst.name); err != nil {
 		return nil, fmt.Errorf("%s to %q: %w", action, dstDir, err)
 	}
 
@@ -213,7 +223,7 @@ func (w *localBackend) transfer(ctx context.Context, srcs []string, dstDir strin
 			errs = append(errs, err)
 			break
 		}
-		result, err := w.transferOne(ctx, files, path, dst, copyFiles)
+		result, err := w.transferOne(ctx, dst, path, copyFiles)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s %q: %w", action, path, err))
 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
@@ -226,33 +236,68 @@ func (w *localBackend) transfer(ctx context.Context, srcs []string, dstDir strin
 	return paths, errors.Join(errs...)
 }
 
-func (w *localBackend) transferOne(ctx context.Context, files *os.Root, path, dst string, copyFiles bool) (string, error) {
+// transferOne returns the canonical path of the transferred entry.
+func (w *localBackend) transferOne(ctx context.Context, dst place, path string, copyFiles bool) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	source, err := w.checkedRelative(path)
+	source, err := w.entryPlace(path)
 	if err != nil {
 		return "", err
 	}
-	info, err := files.Lstat(source)
+	defer source.close()
+	info, err := source.root.Lstat(source.name)
 	if err != nil {
 		return "", err
 	}
-	if err := checkIntoSelf(files, info, dst); err != nil {
+	if source.dir != dst.dir {
+		if err := checkIntoSelfPath(info, dst.path()); err != nil {
+			return "", err
+		}
+		if copyFiles {
+			name, err := copyWithNameBetween(ctx, source.root, dst.root, source.name, dst.name, info)
+			return filepath.Join(dst.target, filepath.Base(name)), err
+		}
+		name := filepath.Join(dst.name, filepath.Base(source.name))
+		return filepath.Join(dst.target, filepath.Base(name)), moveBetween(ctx, source, dst.root, name, info)
+	}
+	files := source.root
+	if err := checkIntoSelf(files, info, dst.name); err != nil {
 		return "", err
 	}
 	if copyFiles {
-		return copyWithName(ctx, files, source, dst, info)
+		name, err := copyWithName(ctx, files, source.name, dst.name, info)
+		return filepath.Join(dst.target, filepath.Base(name)), err
 	}
-	same, err := sameDirectory(files, filepath.Dir(source), dst)
+	same, err := sameDirectory(files, filepath.Dir(source.name), dst.name)
 	if err != nil {
 		return "", err
 	}
 	if same {
-		return source, nil
+		return source.target, nil
 	}
-	target := filepath.Join(dst, filepath.Base(source))
-	return target, renameVacant(files, source, target)
+	target := filepath.Join(dst.name, filepath.Base(source.name))
+	return filepath.Join(dst.target, filepath.Base(target)), renameVacant(files, source.name, target)
+}
+
+// checkIntoSelfPath reports ErrIntoSelf when dir, an absolute path, is the
+// source directory or lies inside it.
+func checkIntoSelfPath(source fs.FileInfo, dir string) error {
+	if !source.IsDir() {
+		return nil
+	}
+	for current := dir; ; current = filepath.Dir(current) {
+		info, err := os.Stat(current)
+		if err != nil {
+			return err
+		}
+		if os.SameFile(source, info) {
+			return ErrIntoSelf
+		}
+		if filepath.Dir(current) == current {
+			return nil
+		}
+	}
 }
 
 func checkIntoSelf(files *os.Root, source fs.FileInfo, dst string) error {

@@ -134,8 +134,9 @@ func TestListingSymlinks(t *testing.T) {
 	if err := os.Symlink(filepath.Join(root, "keep.txt"), filepath.Join(root, "file-link")); err != nil {
 		t.Fatal(err)
 	}
-	checkListing(t, root, listOptions{git: git, env: env}, "keep.txt")
-	checkListing(t, root, listOptions{}, "keep.txt")
+	// The tracked path behind the link is listed from the link's directory.
+	checkListing(t, root, listOptions{git: git, env: env}, "alias/content.txt", "keep.txt")
+	checkListing(t, root, listOptions{}, "alias/content.txt", "keep.txt")
 }
 
 func TestListingGitRejectsInvalidPaths(t *testing.T) {
