@@ -45,6 +45,11 @@ type ServiceOptions struct {
 	Check func(ctx context.Context) (version string, err error)
 	// ManualCheck starts the interactive user-triggered update flow.
 	ManualCheck func()
+	// Prompt optionally tells the user about a newer version a silent
+	// background check found, such as by opening the update window. It runs
+	// once per version per Service, not for the skipped version, and must
+	// return promptly.
+	Prompt func(version string)
 	// SkippedVersion optionally returns the version the user chose to skip so
 	// background checks do not advertise it again.
 	SkippedVersion func() string
@@ -91,6 +96,7 @@ type Service struct {
 	failed            time.Time
 	manualAt          time.Time
 	skippedVersion    string
+	prompted          string
 	externalAvailable string
 	externalLastCheck time.Time
 
@@ -426,6 +432,7 @@ func (s *Service) runBackgroundCheck(ctx context.Context, gen uint64) {
 		saveTime   time.Time
 		shouldSave bool
 		logErr     error
+		prompt     string
 	)
 
 	s.mu.Lock()
@@ -467,6 +474,10 @@ func (s *Service) runBackgroundCheck(ctx context.Context, gen uint64) {
 			} else {
 				s.available = version
 			}
+			if s.available != "" && s.available != s.prompted && s.opts.Prompt != nil {
+				s.prompted = s.available
+				prompt = s.available
+			}
 		}
 	}
 	if s.available != beforeAvailable || !s.lastCheck.Equal(beforeLastCheck) {
@@ -482,6 +493,9 @@ func (s *Service) runBackgroundCheck(ctx context.Context, gen uint64) {
 		s.saveLastCheck(saveTime)
 	}
 	s.notify(listeners)
+	if prompt != "" {
+		s.opts.Prompt(prompt)
+	}
 }
 
 func (s *Service) notify(listeners []*changeListener) {

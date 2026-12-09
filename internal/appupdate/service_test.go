@@ -306,6 +306,44 @@ func TestServicePeriodicCheckAndResume(t *testing.T) {
 	}
 }
 
+func TestServiceBackgroundCheckPromptsOncePerVersion(t *testing.T) {
+	versions := []string{"0.5.0", "0.5.0", "0.6.0", "0.7.0"}
+	var count atomic.Int32
+	prompts := make(chan string, 8)
+	var manual atomic.Int32
+	svc := NewService(ServiceOptions{
+		Enabled:         true,
+		AutomaticChecks: true,
+		Interval:        10 * time.Millisecond,
+		Check: func(context.Context) (string, error) {
+			if n := int(count.Add(1)); n <= len(versions) {
+				return versions[n-1], nil
+			}
+			return "", nil
+		},
+		ManualCheck:    func() { manual.Add(1) },
+		Prompt:         func(v string) { prompts <- v },
+		SkippedVersion: func() string { return "0.7.0" },
+	})
+	t.Cleanup(svc.Close)
+
+	svc.Start()
+	if v := waitChan(t, prompts, "first prompt"); v != "0.5.0" {
+		t.Fatalf("first prompt = %q, want 0.5.0", v)
+	}
+	if v := waitChan(t, prompts, "second prompt"); v != "0.6.0" {
+		t.Fatalf("second prompt = %q, want 0.6.0", v)
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for count.Load() <= int32(len(versions))+1 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	expectNoEvent(t, prompts, 50*time.Millisecond, "prompt for repeated, skipped or no version")
+	if manual.Load() != 0 {
+		t.Fatalf("manual checks = %d, want 0", manual.Load())
+	}
+}
+
 func TestServiceCloseCancelsInFlightCheckAndDropsNotifications(t *testing.T) {
 	started := make(chan struct{})
 	canceled := make(chan error, 1)

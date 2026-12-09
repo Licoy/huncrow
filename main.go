@@ -432,6 +432,7 @@ func configureUpdates(dataDir string, proxy *netproxy.Service, proxyErr error) a
 			return up.Version, nil
 		},
 		manualCheck:    updater.CheckForUpdates,
+		prompt:         func(string) { updater.CheckForUpdates() },
 		available:      updater.AvailableVersion,
 		lastCheck:      updater.LastCheck,
 		onChange:       updater.OnChange,
@@ -449,6 +450,7 @@ type nativeUpdaterHooks struct {
 	enabled        func() bool
 	check          func(context.Context) (string, error)
 	manualCheck    func()
+	prompt         func(string)
 	available      func() string
 	lastCheck      func() time.Time
 	onChange       func(func()) func()
@@ -484,6 +486,7 @@ func newAppUpdates(appStateDir string, s settings.Settings, h nativeUpdaterHooks
 		InitialLastCheck: initialLastCheck,
 		Check:            h.check,
 		ManualCheck:      h.manualCheck,
+		Prompt:           h.prompt,
 		SkippedVersion:   skipped,
 		Dispatch:         h.dispatch,
 		Logf:             h.logf,
