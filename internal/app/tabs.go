@@ -168,6 +168,7 @@ type docTab struct {
 	mdAnchor           string
 	mdAnchorVer        uint64
 	mdSyncSuppress     bool
+	svg                svgPreview
 	focusEditor        bool
 	findBarHandle      ui.Handle
 	findBarSeen        bool
@@ -1217,7 +1218,7 @@ func (w *Workbench) tabContextMenuEntries(id int) []menuEntry {
 			menuEntry{Sep: true},
 		)
 	}
-	if isMarkdownTab(t) {
+	if isPreviewTab(t) {
 		entries = append(entries,
 			menuEntry{
 				Icon:    icons.Preview,

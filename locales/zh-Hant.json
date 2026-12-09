@@ -2857,5 +2857,14 @@
   "workspaceOpenFileFailed": "無法開啟工作區：{err}",
   "workspaceSkippedFolder": "已略過不存在的工作區資料夾：{path}",
   "workspaceRemovedFolder": "已從工作區移除 {name}",
-  "workspaceAddButtonLabel": "加入"
+  "workspaceAddButtonLabel": "加入",
+  "commandSvgPreview": "SVG：全螢幕預覽",
+  "commandSvgSplit": "SVG：分割對比預覽",
+  "commandSvgEdit": "SVG：返回原始碼編輯",
+  "actionSvgViewSource": "檢視原始碼",
+  "svgPreviewFailedTitle": "無法預覽 SVG",
+  "svgPreviewTooComplex": "SVG 過於複雜，超出預覽限制，仍可編輯原始碼。",
+  "svgPreviewInvalid": "SVG 有錯誤：{error}",
+  "svgPreviewStale": "SVG 有錯誤，顯示的是上一次成功的預覽：{error}",
+  "svgPreviewUnsupported": "未顯示：{features}"
 }

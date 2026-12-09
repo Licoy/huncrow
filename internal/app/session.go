@@ -116,7 +116,7 @@ func (w *Workbench) sessionState() session.State {
 			External:     t.access == externalDocument,
 			Pinned:       !t.preview,
 			Group:        g,
-			MarkdownMode: markdownModeName(t.mdMode),
+			MarkdownMode: markdownModeName(t.path, t.mdMode),
 		}
 		switch {
 		case t.st != nil:

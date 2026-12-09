@@ -501,6 +501,10 @@ const (
 	MermaidWidthBucket         float32 = 64
 	MermaidStrokeWidth         float64 = 1
 
+	// SVGPreviewMaxZoom is the most the SVG preview enlarges a picture past
+	// its own size to fill the pane.
+	SVGPreviewMaxZoom float32 = 8
+
 	// Overflow and status bar popup menus.
 	TabOverflowMenuWidth float32 = 300
 	TabOverflowMaxHeight float32 = 380

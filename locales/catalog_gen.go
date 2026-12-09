@@ -42529,3 +42529,139 @@ func WorkspaceAddButtonLabel() string { return In(i18n.Locale()).WorkspaceAddBut
 func (msgs Messages) WorkspaceAddButtonLabel() string {
 	return Catalog.Format(msgs.locale, "workspaceAddButtonLabel", nil)
 }
+
+// CommandSvgPreview says "SVG: Fullscreen Preview"
+// in the language the app shows.
+//
+// Omnibar command to switch the active SVG tab to fullscreen preview.
+func CommandSvgPreview() string { return In(i18n.Locale()).CommandSvgPreview() }
+
+// CommandSvgPreview says "SVG: Fullscreen Preview"
+// in the language of msgs.
+//
+// Omnibar command to switch the active SVG tab to fullscreen preview.
+func (msgs Messages) CommandSvgPreview() string {
+	return Catalog.Format(msgs.locale, "commandSvgPreview", nil)
+}
+
+// CommandSvgSplit says "SVG: Split Preview"
+// in the language the app shows.
+//
+// Omnibar command to show the active SVG tab's source and preview side by
+// side.
+func CommandSvgSplit() string { return In(i18n.Locale()).CommandSvgSplit() }
+
+// CommandSvgSplit says "SVG: Split Preview"
+// in the language of msgs.
+//
+// Omnibar command to show the active SVG tab's source and preview side by
+// side.
+func (msgs Messages) CommandSvgSplit() string {
+	return Catalog.Format(msgs.locale, "commandSvgSplit", nil)
+}
+
+// CommandSvgEdit says "SVG: Source Edit"
+// in the language the app shows.
+//
+// Omnibar command to switch the active SVG tab to source edit.
+func CommandSvgEdit() string { return In(i18n.Locale()).CommandSvgEdit() }
+
+// CommandSvgEdit says "SVG: Source Edit"
+// in the language of msgs.
+//
+// Omnibar command to switch the active SVG tab to source edit.
+func (msgs Messages) CommandSvgEdit() string {
+	return Catalog.Format(msgs.locale, "commandSvgEdit", nil)
+}
+
+// ActionSvgViewSource says "View Source"
+// in the language the app shows.
+//
+// Button on the SVG preview's error page that switches the tab to source
+// edit.
+func ActionSvgViewSource() string { return In(i18n.Locale()).ActionSvgViewSource() }
+
+// ActionSvgViewSource says "View Source"
+// in the language of msgs.
+//
+// Button on the SVG preview's error page that switches the tab to source
+// edit.
+func (msgs Messages) ActionSvgViewSource() string {
+	return Catalog.Format(msgs.locale, "actionSvgViewSource", nil)
+}
+
+// SvgPreviewFailedTitle says "Can’t Preview SVG"
+// in the language the app shows.
+//
+// Title of the page in place of an SVG preview when the SVG cannot be
+// drawn.
+func SvgPreviewFailedTitle() string { return In(i18n.Locale()).SvgPreviewFailedTitle() }
+
+// SvgPreviewFailedTitle says "Can’t Preview SVG"
+// in the language of msgs.
+//
+// Title of the page in place of an SVG preview when the SVG cannot be
+// drawn.
+func (msgs Messages) SvgPreviewFailedTitle() string {
+	return Catalog.Format(msgs.locale, "svgPreviewFailedTitle", nil)
+}
+
+// SvgPreviewTooComplex says "This SVG is too complex to preview. You can still edit its source."
+// in the language the app shows.
+//
+// Hint when an SVG is over the preview limits on nesting, elements or style
+// rules.
+func SvgPreviewTooComplex() string { return In(i18n.Locale()).SvgPreviewTooComplex() }
+
+// SvgPreviewTooComplex says "This SVG is too complex to preview. You can still edit its source."
+// in the language of msgs.
+//
+// Hint when an SVG is over the preview limits on nesting, elements or style
+// rules.
+func (msgs Messages) SvgPreviewTooComplex() string {
+	return Catalog.Format(msgs.locale, "svgPreviewTooComplex", nil)
+}
+
+// SvgPreviewInvalid says "The SVG has an error: {error}"
+// in the language the app shows.
+//
+// Hint when an SVG cannot be parsed, with the parser's message.
+func SvgPreviewInvalid(error string) string { return In(i18n.Locale()).SvgPreviewInvalid(error) }
+
+// SvgPreviewInvalid says "The SVG has an error: {error}"
+// in the language of msgs.
+//
+// Hint when an SVG cannot be parsed, with the parser's message.
+func (msgs Messages) SvgPreviewInvalid(error string) string {
+	return Catalog.Format(msgs.locale, "svgPreviewInvalid", map[string]any{"error": error})
+}
+
+// SvgPreviewStale says "The SVG has an error, showing the last preview that worked: {error}"
+// in the language the app shows.
+//
+// Banner over an SVG preview whose latest source cannot be drawn.
+func SvgPreviewStale(error string) string { return In(i18n.Locale()).SvgPreviewStale(error) }
+
+// SvgPreviewStale says "The SVG has an error, showing the last preview that worked: {error}"
+// in the language of msgs.
+//
+// Banner over an SVG preview whose latest source cannot be drawn.
+func (msgs Messages) SvgPreviewStale(error string) string {
+	return Catalog.Format(msgs.locale, "svgPreviewStale", map[string]any{"error": error})
+}
+
+// SvgPreviewUnsupported says "Not shown: {features}"
+// in the language the app shows.
+//
+// Note under an SVG preview listing SVG features the preview leaves out.
+func SvgPreviewUnsupported(features string) string {
+	return In(i18n.Locale()).SvgPreviewUnsupported(features)
+}
+
+// SvgPreviewUnsupported says "Not shown: {features}"
+// in the language of msgs.
+//
+// Note under an SVG preview listing SVG features the preview leaves out.
+func (msgs Messages) SvgPreviewUnsupported(features string) string {
+	return Catalog.Format(msgs.locale, "svgPreviewUnsupported", map[string]any{"features": features})
+}

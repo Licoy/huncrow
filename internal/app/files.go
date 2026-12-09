@@ -2085,7 +2085,7 @@ func (w *Workbench) moved(old, new string) {
 			primary.st.Buffer.SetLanguage(languageFor(primary.path))
 		}
 		for _, tab := range group {
-			if !isMarkdownTab(tab) {
+			if !isPreviewTab(tab) {
 				tab.mdMode = mdModeEdit
 			}
 		}

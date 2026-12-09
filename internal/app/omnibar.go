@@ -464,6 +464,14 @@ func (w *Workbench) omniCommands() []omniCommand {
 			omniCommand{name: locales.CommandMarkdownWidthCustom(), run: func() { w.setMarkdownPreviewWidthMode(settings.MarkdownPreviewWidthCustom) }},
 		)
 	}
+	if t := w.activeTab(); isSVGTab(t) {
+		tab := t
+		cmds = append(cmds,
+			omniCommand{name: locales.CommandSvgPreview(), run: func() { w.setMarkdownMode(tab, mdModePreview) }},
+			omniCommand{name: locales.CommandSvgSplit(), run: func() { w.setMarkdownMode(tab, mdModeSplit) }},
+			omniCommand{name: locales.CommandSvgEdit(), run: func() { w.setMarkdownMode(tab, mdModeEdit) }},
+		)
+	}
 	if w.isWindows() {
 		cmds = append(cmds,
 			omniCommand{name: actionName(actionWSLOpenFolder), action: actionWSLOpenFolder, run: func() { w.run(actionWSLOpenFolder) }},

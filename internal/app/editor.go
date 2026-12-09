@@ -926,12 +926,16 @@ func (w *Workbench) editorAreaFor(c *ui.Context, p *theme.Palette, gi int) {
 		if t.preview && t.dirty() {
 			t.preview = false
 		}
-		if !isMarkdownTab(t) {
+		if !isPreviewTab(t) {
 			t.mdMode = mdModeEdit
 		}
 		switch t.mdMode {
 		case mdModeSplit:
-			w.markdownSplitView(c, p, t)
+			if isSVGTab(t) {
+				w.svgSplitView(c, p, t)
+			} else {
+				w.markdownSplitView(c, p, t)
+			}
 			if w.focusGroupPending == gi+1 {
 				w.focusGroupPending = 0
 				w.focusControl(c, &t.editorHandle)
@@ -939,7 +943,11 @@ func (w *Workbench) editorAreaFor(c *ui.Context, p *theme.Palette, gi int) {
 		case mdModePreview:
 			t.focusEditor = false
 			t.findBarWasOpen = false
-			w.markdownPreviewPane(c, p, t, true)
+			if isSVGTab(t) {
+				w.svgPreviewPane(c, p, t, true)
+			} else {
+				w.markdownPreviewPane(c, p, t, true)
+			}
 		default:
 			w.codeEditorView(c, p, t, "editor-"+strconv.Itoa(t.id))
 			if w.focusGroupPending == gi+1 {
@@ -1170,7 +1178,7 @@ func (w *Workbench) pathBarFor(c *ui.Context, p *theme.Palette, gi int) {
 			w.crumbsFor(c, p, t, gs)
 		})
 		text := t != nil && t.kind == kindText
-		if isMarkdownTab(t) {
+		if isPreviewTab(t) {
 			tab := t
 			IconButton{Icon: icons.SplitEditor, Label: locales.ActionMarkdownSplit(), On: tab.mdMode == mdModeSplit}.
 				Build(c.Key("md-split-btn-" + gs)).OnClick(func() {
@@ -1186,7 +1194,7 @@ func (w *Workbench) pathBarFor(c *ui.Context, p *theme.Palette, gi int) {
 				w.setActiveGroup(gi)
 				w.toggleMarkdownPreview(tab)
 			})
-			if tab.mdMode == mdModePreview {
+			if tab.mdMode == mdModePreview && isMarkdownTab(tab) {
 				w.markdownWidthButton(c, p, gi)
 			} else {
 				w.closeMarkdownWidthPopover(gi)

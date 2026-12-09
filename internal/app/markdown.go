@@ -57,25 +57,36 @@ func defaultMarkdownOpenMode(setting string) markdownMode {
 }
 
 func (w *Workbench) initialMarkdownMode(path string) markdownMode {
+	if isSVGPath(path) {
+		return mdModePreview
+	}
 	if !mdpkg.IsMarkdownPath(path) {
 		return mdModeEdit
 	}
 	return defaultMarkdownOpenMode(w.set.MarkdownOpenMode)
 }
 
-func markdownModeName(mode markdownMode) string {
+// markdownModeName is the session name of the mode of a tab of path. An SVG
+// names its source edit, because it opens in preview.
+func markdownModeName(path string, mode markdownMode) string {
 	switch mode {
 	case mdModePreview:
 		return settings.MarkdownOpenModePreview
 	case mdModeSplit:
 		return settings.MarkdownOpenModeSplit
 	default:
+		if isSVGPath(path) {
+			return settings.MarkdownOpenModeEdit
+		}
 		return ""
 	}
 }
 
 func parseMarkdownModeForPath(path, name string) markdownMode {
-	if !mdpkg.IsMarkdownPath(path) {
+	if isSVGPath(path) && name == "" {
+		return mdModePreview
+	}
+	if !mdpkg.IsMarkdownPath(path) && !isSVGPath(path) {
 		return mdModeEdit
 	}
 	return defaultMarkdownOpenMode(name)
@@ -190,9 +201,9 @@ func isMarkdownTab(t *docTab) bool {
 	return false
 }
 
-// setMarkdownMode switches t to mode when t supports Markdown preview.
+// setMarkdownMode switches t to mode when t supports Markdown or SVG preview.
 func (w *Workbench) setMarkdownMode(t *docTab, mode markdownMode) {
-	if !isMarkdownTab(t) {
+	if !isPreviewTab(t) {
 		return
 	}
 	if t.mdMode != mode {
@@ -205,7 +216,7 @@ func (w *Workbench) setMarkdownMode(t *docTab, mode markdownMode) {
 
 // toggleMarkdownSplit toggles t between side-by-side split preview and source edit.
 func (w *Workbench) toggleMarkdownSplit(t *docTab) {
-	if !isMarkdownTab(t) {
+	if !isPreviewTab(t) {
 		return
 	}
 	if t.mdMode == mdModeSplit {
@@ -217,7 +228,7 @@ func (w *Workbench) toggleMarkdownSplit(t *docTab) {
 
 // toggleMarkdownPreview toggles t between fullscreen preview and source edit.
 func (w *Workbench) toggleMarkdownPreview(t *docTab) {
-	if !isMarkdownTab(t) {
+	if !isPreviewTab(t) {
 		return
 	}
 	if t.mdMode == mdModePreview {

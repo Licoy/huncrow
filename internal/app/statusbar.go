@@ -413,7 +413,7 @@ func (w *Workbench) setTabLanguage(t *docTab, lang *editor.Language) {
 		}
 		tab.langOverride = true
 		tab.customLang = lang
-		if !isMarkdownTab(tab) {
+		if !isPreviewTab(tab) {
 			tab.mdMode = mdModeEdit
 		}
 	}

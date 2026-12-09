@@ -748,6 +748,10 @@ func (w *Workbench) jumpToOutlineSymbol(t *docTab, sym outline.Symbol) {
 		return
 	}
 	w.activate(t.id, true)
+	if t.mdMode == mdModePreview && isSVGTab(t) {
+		// An SVG preview has nowhere to scroll to: show the source.
+		t.mdMode = mdModeEdit
+	}
 	if t.mdMode == mdModePreview {
 		if isMarkdownTab(t) && sym.Line > 0 {
 			w.scrollMarkdownPreviewToLine(t, sym.Line, false)
