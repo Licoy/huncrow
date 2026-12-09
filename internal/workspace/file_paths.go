@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+
+	"github.com/Licoy/huncrow/internal/fsutil"
 )
 
 // fileRoot resolves a workspace path without following links outside the root.
@@ -86,6 +88,7 @@ func (w *localBackend) resolveFile(root *os.Root, name string) (string, error) {
 		}
 		if filepath.IsAbs(link) {
 			current = current[:0]
+			link = w.rootPrefixed(link)
 		}
 		link, err = w.fileRelative(link)
 		if err != nil {
@@ -97,4 +100,20 @@ func (w *localBackend) resolveFile(root *os.Root, name string) (string, error) {
 		return ".", nil
 	}
 	return filepath.Join(current...), nil
+}
+
+// rootPrefixed rewrites an absolute link target whose leading components name
+// the workspace root by another spelling, such as a Windows junction target
+// with a lowercase drive letter, so the rest resolves inside the root.
+func (w *localBackend) rootPrefixed(link string) string {
+	n := len(w.root)
+	if len(link) < n || link[:n] == w.root || !fsutil.EqualPath(link[:n], w.root) ||
+		len(link) > n && !os.IsPathSeparator(link[n]) && !os.IsPathSeparator(w.root[n-1]) {
+		return link
+	}
+	info, err := os.Stat(link[:n])
+	if err != nil || !os.SameFile(w.info, info) {
+		return link
+	}
+	return w.root + link[n:]
 }

@@ -2,6 +2,10 @@ module github.com/Licoy/huncrow
 
 go 1.27.4
 
+// Windows directory junctions are reported and resolved as symbolic links, so
+// they follow the same rules as directory symlinks.
+godebug winsymlink=0
+
 tool github.com/egoist/mygo/cmd/mygo
 
 require (

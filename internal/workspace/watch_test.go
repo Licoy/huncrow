@@ -394,9 +394,6 @@ func TestWatchExcludeOnlyAffectsWatching(t *testing.T) {
 }
 
 func TestWatchIgnoreFilterDetectsReplacedDirectory(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("symlinks require elevated privileges on Windows")
-	}
 	root := t.TempDir()
 	outside := t.TempDir()
 	sub := filepath.Join(root, "pkg", "sub")
@@ -426,9 +423,7 @@ func TestWatchIgnoreFilterDetectsReplacedDirectory(t *testing.T) {
 	if err := os.RemoveAll(sub); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(outside, sub); err != nil {
-		t.Fatal(err)
-	}
+	watchDirLink(t, outside, sub) // A junction on Windows.
 	if !filter.ignore("pkg/sub", true) {
 		t.Fatal("cached watch filter failed to ignore outside symlink directory itself")
 	}
