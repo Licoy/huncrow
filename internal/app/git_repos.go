@@ -415,10 +415,7 @@ func discoverMultiRootRepositories(
 		if part.Truncated {
 			combined.Truncated = true
 		}
-		label := labels[id.Workspace.Path]
-		if label == "" {
-			label = fsutil.LocalStyle().Base(id.Workspace.Path)
-		}
+		label := multiRootFolderLabel(labels, id)
 		for _, r := range part.Repos {
 			if r.Root != "" && slices.ContainsFunc(seen, func(existing string) bool {
 				return fsutil.EqualPath(existing, r.Root)
@@ -441,6 +438,63 @@ func discoverMultiRootRepositories(
 		}
 	}
 	return combined, nil
+}
+
+// multiRootFolderLabel is the label that qualifies the Rel of repositories
+// discovered in the workspace folder of id.
+func multiRootFolderLabel(labels map[string]string, id gitx.WorkspaceIdentity) string {
+	if label := labels[id.Workspace.Path]; label != "" {
+		return label
+	}
+	return fsutil.LocalStyle().Base(id.Workspace.Path)
+}
+
+// gitRepoFolder is a folder of a multi-root workspace: its root, and the
+// label that qualifies the Rel of each repository discovered in it.
+type gitRepoFolder struct {
+	root, label string
+}
+
+// gitRepoFolders lists the workspace folders whose labels qualify discovered
+// Rel paths, as discoverMultiRootRepositories names them; nil when Rel paths
+// are relative to the single workspace root.
+func (w *Workbench) gitRepoFolders() []gitRepoFolder {
+	ids := w.trustIdentities()
+	if w.ws == nil || w.ws.IsRemote() || len(ids) <= 1 {
+		return nil
+	}
+	labels := w.ws.DisambiguatedFolderLabels()
+	folders := make([]gitRepoFolder, len(ids))
+	for i, id := range ids {
+		folders[i] = gitRepoFolder{root: id.Workspace.Path, label: multiRootFolderLabel(labels, id)}
+	}
+	return folders
+}
+
+// gitRepoFolderFor returns the folder whose label qualifies rel, a discovered
+// Rel, and rel relative to that folder's root ("." for the folder itself).
+func gitRepoFolderFor(folders []gitRepoFolder, rel string) (gitRepoFolder, string, bool) {
+	var best gitRepoFolder
+	local, found := "", false
+	for _, f := range folders {
+		rest, ok := folderRelOf(f.label, rel)
+		if ok && (!found || len(f.label) > len(best.label)) {
+			best, local, found = f, rest, true
+		}
+	}
+	return best, local, found
+}
+
+// folderRelOf cuts label, the label of a workspace folder, from rel, a
+// discovered Rel; "" label leaves rel unchanged.
+func folderRelOf(label, rel string) (string, bool) {
+	if label == "" {
+		return rel, true
+	}
+	if rel == label {
+		return ".", true
+	}
+	return strings.CutPrefix(rel, label+"/")
 }
 
 // scheduleDiscoverRepos debounces a repository re-discovery triggered by
@@ -1259,7 +1313,7 @@ func (w *Workbench) followActiveEditorRepo() {
 	if target.Root == "" {
 		target = gitx.DiscoveredRepo{
 			Root:        targetRS.repo.Root(),
-			Rel:         targetRS.repoRel,
+			Rel:         targetRS.discoveryRel(),
 			Initialized: true,
 		}
 	}

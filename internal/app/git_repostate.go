@@ -37,6 +37,10 @@ type repoState struct {
 	// repoRel where the repository is in wsRoot in slash form ("" or "."
 	// when the repository contains or equals wsRoot).
 	wsRoot, real, sub, repoRel string
+	// folder is the label that qualifies the Rel of discovered repositories
+	// in a multi-root workspace, where wsRoot is the root of the folder the
+	// repository was discovered in; "" when Rel is relative to wsRoot.
+	folder string
 
 	fileHosting  editorGitHosting
 	treeTracking gitTracking
@@ -382,6 +386,17 @@ func (rs *repoState) pathAnchor() (wsBase, repoBase string) {
 	return rs.wsRoot, sub
 }
 
+// discoveryRel is where rs is as discovery names it in its Rel.
+func (rs *repoState) discoveryRel() string {
+	if rs.folder == "" {
+		return rs.repoRel
+	}
+	if rs.repoRel == "" || rs.repoRel == "." {
+		return rs.folder
+	}
+	return rs.folder + "/" + rs.repoRel
+}
+
 // forEachChildRepo calls fn for each initialized discovered repository whose
 // root lies strictly inside rs.
 func (rs *repoState) forEachChildRepo(discovered []gitx.DiscoveredRepo, fn func(wsRoot, realRoot, relInCurrent string) bool) {
@@ -399,18 +414,22 @@ func (rs *repoState) forEachDiscoveredChildRepo(discovered []gitx.DiscoveredRepo
 		sub = "."
 	}
 	for _, r := range discovered {
-		if (!includeUninit && !r.Initialized) || r.Rel == "" || r.Rel == "." {
+		if !includeUninit && !r.Initialized {
+			continue
+		}
+		rel, inFolder := folderRelOf(rs.folder, r.Rel)
+		if !inFolder || rel == "" || rel == "." {
 			continue
 		}
 		var relInCurrent string
 		if currentRel == "" || currentRel == "." {
 			if sub == "." {
-				relInCurrent = r.Rel
+				relInCurrent = rel
 			} else {
-				relInCurrent = sub + "/" + r.Rel
+				relInCurrent = sub + "/" + rel
 			}
 		} else {
-			rest, ok := cutRelPrefixWithStyle(style, r.Rel, currentRel)
+			rest, ok := cutRelPrefixWithStyle(style, rel, currentRel)
 			if !ok || rest == "." {
 				continue
 			}
@@ -418,7 +437,7 @@ func (rs *repoState) forEachDiscoveredChildRepo(discovered []gitx.DiscoveredRepo
 		}
 		childWS := ""
 		if rs.wsRoot != "" {
-			childWS = style.Join(rs.wsRoot, style.FromSlash(r.Rel))
+			childWS = style.Join(rs.wsRoot, style.FromSlash(rel))
 		}
 		if !fn(childWS, r.Root, relInCurrent) {
 			return
@@ -1237,6 +1256,12 @@ func (w *Workbench) updateCurrentRepo(rs *repoState, gen uint64, fn func()) {
 // openRepoState allocates a new repoState with its own generation, context,
 // scheduler, and Git-directory watcher, and registers it in w.git.repos.
 func (w *Workbench) openRepoState(target gitx.DiscoveredRepo, repo *gitx.Repo, root, real, sub, repoRel string) *repoState {
+	return w.openFolderRepoState(target, repo, "", root, real, sub, repoRel)
+}
+
+// openFolderRepoState is openRepoState for a repository discovered in the
+// multi-root workspace folder labeled folder, rooted at root.
+func (w *Workbench) openFolderRepoState(target gitx.DiscoveredRepo, repo *gitx.Repo, folder, root, real, sub, repoRel string) *repoState {
 	g := &w.git
 	g.init()
 	parentCtx := w.trust.ctx
@@ -1254,6 +1279,7 @@ func (w *Workbench) openRepoState(target gitx.DiscoveredRepo, repo *gitx.Repo, r
 		real:    real,
 		sub:     sub,
 		repoRel: repoRel,
+		folder:  folder,
 		pending: map[string]bool{},
 	}
 	gen := rs.gen

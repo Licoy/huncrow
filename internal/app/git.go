@@ -467,6 +467,12 @@ func (w *Workbench) openBackgroundRepo(target gitx.DiscoveredRepo) {
 
 func (w *Workbench) startOpenRepo(target gitx.DiscoveredRepo, makeActive bool, openGen uint64, userSwitch bool) {
 	bin, root := w.gitEnv.bin, w.ws.Root()
+	// In a multi-root workspace the repository belongs to the folder that
+	// discovered it, and its Rel is qualified with that folder's label.
+	folder, targetRel := "", target.Rel
+	if f, rel, ok := gitRepoFolderFor(w.gitRepoFolders(), target.Rel); ok {
+		root, folder, targetRel = f.root, f.label, rel
+	}
 	ctx, check, id := w.trust.ctx, w.trustGuard(), target.Identity
 	trasher, quarantine, stateDir := w.opts.Trasher, w.opts.Quarantine, w.stateDir()
 	key := repoStateKeyWithStyle(w.git.pathStyle(), target.Root)
@@ -476,7 +482,7 @@ func (w *Workbench) startOpenRepo(target gitx.DiscoveredRepo, makeActive bool, o
 		if err == nil {
 			repo, err = bin.OpenTrusted(ctx, id)
 		}
-		real, sub, repoRel := "", ".", target.Rel
+		real, sub, repoRel := "", ".", targetRel
 		if err == nil {
 			if !repo.IsRemote() {
 				if trasher != nil {
@@ -520,7 +526,7 @@ func (w *Workbench) startOpenRepo(target gitx.DiscoveredRepo, makeActive bool, o
 				} else {
 					w.logf(outputGit, false, locales.OutputGitRepoOpened(real))
 				}
-				rs := w.openRepoState(target, repo, root, real, sub, repoRel)
+				rs := w.openFolderRepoState(target, repo, folder, root, real, sub, repoRel)
 				w.activateRepoState(rs)
 				g.rebuildMergedChangesView()
 				w.setRepo(rs)
@@ -540,7 +546,7 @@ func (w *Workbench) startOpenRepo(target gitx.DiscoveredRepo, makeActive bool, o
 				return
 			}
 			w.logf(outputGit, false, locales.OutputGitRepoOpened(real))
-			rs := w.openRepoState(target, repo, root, real, sub, repoRel)
+			rs := w.openFolderRepoState(target, repo, folder, root, real, sub, repoRel)
 			g.rebuildMergedChangesView()
 			w.syncGitAutoFetch()
 			w.loadEditorGitHostingFor(rs)
