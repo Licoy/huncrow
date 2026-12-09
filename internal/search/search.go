@@ -315,7 +315,7 @@ func (o searchOptions) fileText(path string) (string, FileResult, error) {
 }
 
 func searchable(doc *document.Doc) bool {
-	return doc.Kind == document.Text || (doc.Kind == document.Image && doc.Encoding != "")
+	return doc.Kind == document.Text
 }
 
 func matchPreview(line string, col, end int) (string, int) {

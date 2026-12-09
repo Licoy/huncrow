@@ -15,6 +15,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/Licoy/huncrow/internal/document"
 )
 
 func encodeTestPNG(t *testing.T, w, h int) []byte {
@@ -68,7 +70,7 @@ func TestPreviewImagesRemoteHTTPAndSniffing(t *testing.T) {
 			http.Error(w, "missing", http.StatusNotFound)
 		case "/assets/bad-svg":
 			w.Header().Set("Content-Type", "image/svg+xml")
-			_, _ = w.Write([]byte("<svg>" + strings.Repeat("<g>", previewSVGDepth) + strings.Repeat("</g>", previewSVGDepth) + "</svg>"))
+			_, _ = w.Write([]byte("<svg>" + strings.Repeat("<g>", document.SVGMaxDepth) + strings.Repeat("</g>", document.SVGMaxDepth) + "</svg>"))
 		default:
 			http.NotFound(w, r)
 		}

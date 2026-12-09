@@ -23,7 +23,7 @@ func TestLoadFileKindsAndStamps(t *testing.T) {
 		{"plain.txt", "\xef\xbb\xbf  one\r\n    two\r\n", Text, "  one\n    two\n"},
 		{"plain.bin", "binary\x00data", Binary, ""},
 		{"icon.PNG", "\x89PNG\r\n\x1a\n", Image, ""},
-		{"icon.SVG", "<svg>\r\n</svg>", Image, "<svg>\n</svg>"},
+		{"icon.SVG", "\xef\xbb\xbf<svg>\r\n  <g>\r\n    <rect/>\r\n  </g>\r\n</svg>", Text, "<svg>\n  <g>\n    <rect/>\n  </g>\n</svg>"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := writeFixture(t, tc.name, tc.raw)

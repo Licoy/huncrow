@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/workspace"
 )
@@ -88,9 +89,9 @@ func TestMarkdownSVGPreviewStructureLimits(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct{ name, svg string }{
-		{"depth", "<svg>" + strings.Repeat("<g>", previewSVGDepth) + strings.Repeat("</g>", previewSVGDepth) + "</svg>"},
-		{"elements", "<svg>" + strings.Repeat("<rect/>", previewSVGElements) + "</svg>"},
-		{"styles", "<svg><style>" + strings.Repeat("rect{fill:red}", previewSVGBlocks+1) + "</style></svg>"},
+		{"depth", "<svg>" + strings.Repeat("<g>", document.SVGMaxDepth) + strings.Repeat("</g>", document.SVGMaxDepth) + "</svg>"},
+		{"elements", "<svg>" + strings.Repeat("<rect/>", document.SVGMaxElements) + "</svg>"},
+		{"styles", "<svg><style>" + strings.Repeat("rect{fill:red}", document.SVGMaxStyleBlocks+1) + "</style></svg>"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			writePreviewSVG(t, ws, "image.svg", tc.svg)

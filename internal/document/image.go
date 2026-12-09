@@ -3,16 +3,11 @@ package document
 import (
 	"bytes"
 	"encoding/binary"
-	"encoding/xml"
 	"image"
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
-	"io"
 	"math"
-	"regexp"
-	"strconv"
-	"strings"
 
 	_ "golang.org/x/image/tiff"
 )
@@ -136,80 +131,4 @@ func icoDimensions(data []byte) (int, int) {
 		height = 256
 	}
 	return width, height
-}
-
-var svgNumberPattern = regexp.MustCompile(`^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$`)
-
-func svgDimensions(text string) (int, int) {
-	var root struct {
-		XMLName xml.Name `xml:"svg"`
-		Width   *string  `xml:"width,attr"`
-		Height  *string  `xml:"height,attr"`
-		ViewBox string   `xml:"viewBox,attr"`
-	}
-	decoder := xml.NewDecoder(strings.NewReader(text))
-	// Load already decoded the whole document to UTF-8.
-	decoder.CharsetReader = func(_ string, input io.Reader) (io.Reader, error) { return input, nil }
-	if err := decoder.Decode(&root); err != nil {
-		return 0, 0
-	}
-	var width, height int
-	if root.Width == nil || root.Height == nil {
-		width, height = svgViewBoxDimensions(root.ViewBox)
-	}
-	if root.Width != nil {
-		width = svgLength(*root.Width)
-	}
-	if root.Height != nil {
-		height = svgLength(*root.Height)
-	}
-	return width, height
-}
-
-func svgViewBoxDimensions(value string) (int, int) {
-	var bounds [4]float64
-	index := 0
-	for part := range strings.SplitSeq(value, ",") {
-		start := index
-		for field := range strings.FieldsSeq(part) {
-			number, ok := svgNumber(field)
-			if !ok || index == len(bounds) {
-				return 0, 0
-			}
-			bounds[index] = number
-			index++
-		}
-		if index == start {
-			return 0, 0
-		}
-	}
-	if index != len(bounds) || bounds[2] < 0 || bounds[3] < 0 {
-		return 0, 0
-	}
-	return roundDimension(bounds[2]), roundDimension(bounds[3])
-}
-
-func svgLength(value string) int {
-	value = strings.TrimSuffix(strings.TrimSpace(value), "px")
-	number, ok := svgNumber(value)
-	if !ok {
-		return 0
-	}
-	return roundDimension(number)
-}
-
-func svgNumber(value string) (float64, bool) {
-	if !svgNumberPattern.MatchString(value) {
-		return 0, false
-	}
-	number, err := strconv.ParseFloat(value, 64)
-	return number, err == nil
-}
-
-func roundDimension(value float64) int {
-	rounded := math.Round(value)
-	if rounded <= 0 || rounded >= math.Ldexp(1, strconv.IntSize-1) {
-		return 0
-	}
-	return int(rounded)
 }

@@ -146,36 +146,20 @@ func TestLoadBMPAndICOMetadata(t *testing.T) {
 	}
 }
 
-func TestLoadSVGMetadata(t *testing.T) {
-	for _, tt := range []imageFixture{
-		{"units.SVG", `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="34px"/>`, 12, 34},
-		{"fractional.svg", `<svg width="12.5px" height="34.4"/>`, 13, 34},
-		{"viewbox.svg", `<svg viewBox="-5, 10 20.5,3.35e1"/>`, 21, 34},
-		{"missing-width.svg", `<svg viewBox="0 0 80 60" height="12"/>`, 80, 12},
-		{"missing-height.svg", `<svg viewBox="0 0 80 60" width="12px"/>`, 12, 60},
-		{"percentage.svg", `<svg viewBox="0 0 80 60" width="50%"/>`, 0, 60},
-		{"unsupported-unit.svg", `<svg viewBox="0 0 80 60" width="1em" height="12px"/>`, 0, 12},
-		{"explicit-empty.svg", `<svg viewBox="0 0 80 60" width="" height="12px"/>`, 0, 12},
-		{"invalid-number.svg", `<svg width="0x1p4" height="-2"/>`, 0, 0},
-		{"out-of-range.svg", `<svg width="1e99" height="12px"/>`, 0, 12},
-		{"invalid-viewbox.svg", `<svg width="12" viewBox="0,,0,80,60"/>`, 12, 0},
-		{"missing.svg", `<svg width="12"/>`, 12, 0},
-		{"no-root-dimensions.svg", `<svg><svg width="12" height="34"/></svg>`, 0, 0},
-		{"non-svg-root.svg", `<wrapper><svg width="12" height="34"/></wrapper>`, 0, 0},
-		{"broken-element.svg", `<svg width="12" height="34"><broken></svg>`, 0, 0},
-		{"truncated.svg", `<svg width="12" height="34"`, 0, 0},
-	} {
-		t.Run(tt.name, func(t *testing.T) { loadImageFixture(t, tt) })
-	}
-}
-
-func TestLoadSVGPreservesTextAndOriginalEncoding(t *testing.T) {
+func TestLoadSVGAsText(t *testing.T) {
 	const text = "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n<svg height=\"23\" width=\"12\"><title>測試</title></svg>\r\n"
 	data := []byte{0xff, 0xfe}
 	for _, unit := range utf16.Encode([]rune(text)) {
 		data = binary.LittleEndian.AppendUint16(data, unit)
 	}
-	doc := loadImageFixture(t, imageFixture{"utf16.svg", string(data), 12, 23})
+	path := writeFixture(t, "utf16.svg", string(data))
+	doc, err := Load(path, LoadOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Kind != Text || doc.Data != nil || doc.Width != 0 || doc.Height != 0 {
+		t.Errorf("Load = kind %v, data %d bytes, size %dx%d, want text", doc.Kind, len(doc.Data), doc.Width, doc.Height)
+	}
 	want := strings.ReplaceAll(text, "\r\n", "\n")
 	if doc.Text != want || doc.Encoding != UTF16LE || doc.EOL != CRLF {
 		t.Errorf("Load = (%q, %q, %q), want (%q, %q, %q)", doc.Text, doc.Encoding, doc.EOL, want, UTF16LE, CRLF)
@@ -183,8 +167,8 @@ func TestLoadSVGPreservesTextAndOriginalEncoding(t *testing.T) {
 }
 
 func TestLoadImageDataSizeLimit(t *testing.T) {
-	const raw = `<svg width="12" height="23"/>`
-	path := writeFixture(t, "limited.svg", raw)
+	raw := bmpFixture(12, 23)
+	path := writeFixture(t, "limited.bmp", raw)
 	doc, err := Load(path, LoadOptions{MaxSize: int64(len(raw)) - 1})
 	if err != nil {
 		t.Fatal(err)
@@ -202,9 +186,9 @@ func TestLoadImageDataSizeLimit(t *testing.T) {
 }
 
 func TestDecodeOwnsImageData(t *testing.T) {
-	const raw = `<svg width="12" height="23"/>`
+	raw := bmpFixture(12, 23)
 	data := []byte(raw)
-	doc, err := Decode("icon.svg", data, LoadOptions{})
+	doc, err := Decode("icon.bmp", data, LoadOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

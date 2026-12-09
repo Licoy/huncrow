@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
-	"encoding/xml"
 	"errors"
 	"fmt"
 	"image"
@@ -23,8 +22,8 @@ import (
 	xdraw "golang.org/x/image/draw"
 	_ "golang.org/x/image/tiff"
 	_ "golang.org/x/image/webp"
-	"golang.org/x/text/encoding/charmap"
 
+	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/workspace"
 )
 
@@ -35,9 +34,6 @@ const (
 	previewTotalPixels = 16 << 20
 	previewImageSide   = 4096
 	previewImageCount  = 24
-	previewSVGDepth    = 32
-	previewSVGElements = 8192
-	previewSVGBlocks   = 512
 
 	richPreviewImageCount   = 128
 	richPreviewTotalBytes   = 128 << 20
@@ -670,54 +666,13 @@ func decodeDataImageURI(raw string, maxBytes int) (string, []byte, error) {
 	return mimeType, []byte(unescaped), nil
 }
 
-// MyGo v0.10.0 only resolves in-document references. Bound XML and stylesheet
-// complexity before parsing; nested drawing groups can require full-size layers.
+// checkPreviewSVG bounds XML and stylesheet complexity before parsing.
 func checkPreviewSVG(data []byte) error {
-	d := xml.NewDecoder(bytes.NewReader(data))
-	d.CharsetReader = previewSVGCharset
-	depth, elements, styleDepth, blocks := 0, 0, 0, 0
-	for {
-		token, err := d.Token()
-		if err == io.EOF {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		switch node := token.(type) {
-		case xml.StartElement:
-			depth++
-			elements++
-			if depth > previewSVGDepth || elements > previewSVGElements {
-				return ErrPreviewImageLimit
-			}
-			if styleDepth == 0 && node.Name.Local == "style" {
-				styleDepth = depth
-			}
-		case xml.EndElement:
-			if styleDepth == depth {
-				styleDepth = 0
-			}
-			depth--
-		case xml.CharData:
-			if styleDepth > 0 {
-				blocks += bytes.Count(node, []byte("{"))
-				if blocks > previewSVGBlocks {
-					return ErrPreviewImageLimit
-				}
-			}
-		}
+	err := document.CheckSVG(data)
+	if errors.Is(err, document.ErrSVGTooComplex) {
+		return ErrPreviewImageLimit
 	}
-}
-
-func previewSVGCharset(label string, r io.Reader) (io.Reader, error) {
-	// Match MyGo v0.10.0's handling of legacy SVG XML declarations.
-	switch strings.ToLower(label) {
-	case "iso-8859-1", "latin1", "latin-1", "windows-1252", "cp1252":
-		return charmap.ISO8859_1.NewDecoder().Reader(r), nil
-	default:
-		return r, nil
-	}
+	return err
 }
 
 func (p *PreviewImages) reserve(requests, bytes, pixels int) error {

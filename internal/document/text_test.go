@@ -18,7 +18,7 @@ func TestDetectKind(t *testing.T) {
 		{"picture.gif", "GIF87a\x00", Image},
 		{"picture.GIF", "GIF89a\x00", Image},
 		{"picture.webp", "RIFF\x00\x00\x00\x00WEBP", Image},
-		{"picture.SVG", "<svg/>", Image},
+		{"picture.SVG", "<svg/>", Text},
 		{"picture.ico", "\x00\x00\x01\x00", Image},
 		{"picture.bmp", "BM\x00", Image},
 		{"picture.png", "plain text", Text},

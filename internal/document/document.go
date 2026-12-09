@@ -67,7 +67,7 @@ type Indent struct {
 type Doc struct {
 	Path     string
 	Kind     Kind
-	Text     string // LF-normalized for text and SVG documents.
+	Text     string // LF-normalized for text documents.
 	Data     []byte // Original bytes for images, nil for other kinds.
 	Width    int    // Image width in pixels, zero if unknown.
 	Height   int    // Image height in pixels, zero if unknown.
@@ -183,7 +183,7 @@ func decodeDocument(name string, data []byte, o LoadOptions) (*Doc, error) {
 func decodeDocumentWithStyle(name string, data []byte, o LoadOptions, style fsutil.PathStyle) (*Doc, error) {
 	doc := &Doc{Kind: detectKindWithStyle(name, data, style)}
 	ext := strings.ToLower(style.Ext(name))
-	if doc.Kind == Text || (doc.Kind == Image && ext == ".svg") {
+	if doc.Kind == Text {
 		decoded, encoding, lossy, err := decodeText(data, o.Encoding, o.Fallback)
 		if err != nil {
 			return nil, err
@@ -194,11 +194,7 @@ func decodeDocumentWithStyle(name string, data []byte, o LoadOptions, style fsut
 	}
 	if doc.Kind == Image {
 		doc.Data = data
-		if ext == ".svg" {
-			doc.Width, doc.Height = svgDimensions(doc.Text)
-		} else {
-			doc.Width, doc.Height, doc.Animated = rasterMetadata(ext, data)
-		}
+		doc.Width, doc.Height, doc.Animated = rasterMetadata(ext, data)
 	}
 	return doc, nil
 }

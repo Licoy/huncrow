@@ -36,8 +36,6 @@ func matchesImage(ext string, data []byte) bool {
 		return bytes.HasPrefix(data, []byte("GIF87a")) || bytes.HasPrefix(data, []byte("GIF89a"))
 	case ".webp":
 		return len(data) >= 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WEBP"
-	case ".svg":
-		return true
 	case ".ico":
 		return bytes.HasPrefix(data, []byte("\x00\x00\x01\x00"))
 	case ".cur":

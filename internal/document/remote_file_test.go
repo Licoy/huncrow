@@ -312,7 +312,7 @@ func TestRemoteDocumentLoadCheckSaveAndThresholds(t *testing.T) {
 	const root = "/remote-only/alice/project"
 	backend := newFakeDocBackend(root)
 	backend.put(root+"/main.go", []byte("package main\r\nfunc main() {}\r\n"), false)
-	backend.put(root+`/icon\v1.svg`, []byte(`<svg width="16" height="12"></svg>`), false)
+	backend.put(root+`/icon\v1.bmp`, []byte(bmpFixture(16, 12)), false)
 	backend.put(root+"/readonly.txt", []byte("locked"), true)
 	backend.put(root+"/video.mp4", []byte("\x00\x00\x00\x14ftypisom"), false)
 	backend.putSized(root+"/over20m.txt", defaultReadOnlyOver+1, []byte("big-editable"))
@@ -369,13 +369,13 @@ func TestRemoteDocumentLoadCheckSaveAndThresholds(t *testing.T) {
 	}
 
 	// 4. POSIX path style respected for extension/image detection (backslash is part of name).
-	svgFile := File{Path: root + `/icon\v1.svg`, Workspace: ws}
-	svgDoc, err := svgFile.Load(LoadOptions{})
+	imageFile := File{Path: root + `/icon\v1.bmp`, Workspace: ws}
+	imageDoc, err := imageFile.Load(LoadOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if svgDoc.Kind != Image || svgDoc.Width != 16 || svgDoc.Height != 12 {
-		t.Fatalf("POSIX SVG Load = %+v", svgDoc)
+	if imageDoc.Kind != Image || imageDoc.Width != 16 || imageDoc.Height != 12 {
+		t.Fatalf("POSIX image Load = %+v", imageDoc)
 	}
 
 	// 5. Media probe works without reading body even with small MaxSize.
