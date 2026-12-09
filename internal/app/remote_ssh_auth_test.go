@@ -192,7 +192,7 @@ func TestRemoteSSHHostAuthFormSaveEditSwitchAndDelete(t *testing.T) {
 	w.deleteRemoteSSHHost(remotessh.HostConfig{Alias: "prod-v2", SourceFile: cfgPath})
 	waitRemoteUntil(t, drain, 5*time.Second, func() bool { return !w.remote.deletingHosts["prod-v2"] }, "delete host")
 	if _, exists := w.remoteSSHHostAuthFor("prod-v2"); exists {
-		t.Fatal("deleted host still present in RemoteSSHHostAuth")
+		t.Fatalf("deleted host still present in RemoteSSHHostAuth; toasts: %+v", w.toasts)
 	}
 	rawCfg, _ = os.ReadFile(cfgPath)
 	if strings.Contains(string(rawCfg), "Host prod-v2") {
