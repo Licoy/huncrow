@@ -36,8 +36,19 @@ func (w *Workbench) openGitLogPathForm() {
 	}
 	w.showGitForm(d)
 	if w.ws != nil {
-		w.listGitLogPaths(d, f, w.ws.Root())
+		w.listGitLogPaths(d, f, gitLogPathRoot(w.ws.Root(), w.gitLogRepos()))
 	}
+}
+
+// gitLogPathRoot is the folder the path picker starts in: the workspace
+// folder of the first repository the log shows, or root without one.
+func gitLogPathRoot(root string, repos []*repoState) string {
+	for _, rs := range repos {
+		if rs != nil && rs.wsRoot != "" {
+			return rs.wsRoot
+		}
+	}
+	return root
 }
 
 func (f *gitLogPathPicker) addInput(d *formDialog) bool {
@@ -91,7 +102,7 @@ func (w *Workbench) gitLogPathBody(c *ui.Context, p *theme.Palette, d *formDialo
 		return
 	}
 	parent := filepath.Dir(f.current)
-	if parent != f.current && f.current != w.ws.Root() {
+	if parent != f.current && !w.ws.IsRoot(f.current) {
 		branchMenuButton(c.Key("git-log-path-parent"), p, menuEntry{Label: locales.GitLogParentDirectory(), Icon: icons.ChevronUp}).
 			OnClick(func() { w.listGitLogPaths(d, f, parent) })
 	}

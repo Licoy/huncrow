@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/recovery"
@@ -78,8 +80,9 @@ func (w *Workbench) currentGitRecovery(d *gitRecoveryState) bool {
 func (w *Workbench) loadGitRecovery(d *gitRecoveryState) {
 	d.loading = true
 	stateDir := w.stateDir()
+	roots := gitRecoveryRoots(d.ws, d.rs, d.repo)
 	go func() {
-		items, err := readGitRecovery(d.ctx, d.ws.Root(), d.repo, stateDir != "")
+		items, err := readGitRecovery(d.ctx, roots, d.repo, stateDir != "")
 		w.update(func() {
 			if w.currentGitRecovery(d) {
 				d.items, d.err, d.loading = items, err, false
@@ -88,10 +91,22 @@ func (w *Workbench) loadGitRecovery(d *gitRecoveryState) {
 	}()
 }
 
-func readGitRecovery(ctx context.Context, root string, repo *gitx.Repo, tracked bool) ([]gitRecoveryItem, error) {
+// gitRecoveryRoots are the folders whose removed items the recovery dialog
+// lists: the workspace folder of rs when it has a repository, else every
+// workspace folder.
+func gitRecoveryRoots(ws *workspace.Workspace, rs *repoState, repo *gitx.Repo) []string {
+	if repo != nil && rs != nil && rs.repo == repo && rs.wsRoot != "" {
+		return []string{rs.wsRoot}
+	}
+	return ws.Roots()
+}
+
+// readGitRecovery lists the discard backups of repo and the removed items of
+// roots and of the repository's root.
+func readGitRecovery(ctx context.Context, roots []string, repo *gitx.Repo, tracked bool) ([]gitRecoveryItem, error) {
 	var items []gitRecoveryItem
 	var err error
-	roots := []string{root}
+	roots = slices.Clone(roots)
 	if repo != nil {
 		if tracked {
 			var backups []gitx.DiscardBackup
@@ -100,7 +115,7 @@ func readGitRecovery(ctx context.Context, root string, repo *gitx.Repo, tracked 
 				items = append(items, describeGitBackup(repo.Root(), backup))
 			}
 		}
-		if repo.Root() != root {
+		if !slices.ContainsFunc(roots, func(root string) bool { return fsutil.EqualPath(root, repo.Root()) }) {
 			roots = append(roots, repo.Root())
 		}
 	}
@@ -153,7 +168,7 @@ func (w *Workbench) restoreGitRecovery(d *gitRecoveryState, item gitRecoveryItem
 				if tab := w.scopedTab(path, -1, workspaceDocument); tab != nil {
 					w.check(tab)
 				}
-				if parent := filepath.Dir(path); inside(parent, d.ws.Root()) {
+				if parent := filepath.Dir(path); d.ws.Contains(parent) {
 					w.listDir(parent)
 				}
 			}

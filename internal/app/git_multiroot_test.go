@@ -44,6 +44,19 @@ func TestGitFolderRelOfAndFolderFor(t *testing.T) {
 	if got := rs.discoveryRel(); got != "app" {
 		t.Errorf("discoveryRel = %q, want app", got)
 	}
+
+	g := &gitState{}
+	if g.hasInitializedRepo() {
+		t.Error("no discovered repository")
+	}
+	g.discovery.Repos = []gitx.DiscoveredRepo{{Rel: "sub", Initialized: false}}
+	if g.hasInitializedRepo() {
+		t.Error("an uninitialized submodule cannot be opened")
+	}
+	g.discovery.Repos = append(g.discovery.Repos, gitx.DiscoveredRepo{Rel: "wt", Initialized: true, NeedsConsent: true})
+	if !g.hasInitializedRepo() {
+		t.Error("a repository needing consent can be chosen in the picker")
+	}
 }
 
 // Issue #74: in a multi-root workspace (e.g. a repository and its linked
@@ -125,6 +138,14 @@ func TestGitMultiRootLinkedWorktreeDiff(t *testing.T) {
 			t.Fatalf("file tree has no change mark for %q: %v", file, w.git.treeMarks)
 		}
 
+		// Discard recovery and the log's path picker use the repository's folder.
+		if roots := gitRecoveryRoots(w.ws, rs, rs.repo); len(roots) != 1 || !w.pathStyle().Equal(roots[0], c.root) {
+			t.Fatalf("recovery roots of %q = %v, want its folder", c.root, roots)
+		}
+		if got := gitLogPathRoot(w.ws.Root(), []*repoState{rs}); !w.pathStyle().Equal(got, c.root) {
+			t.Fatalf("log path picker root of %q = %q", c.root, got)
+		}
+
 		w.openDiffFor(rs, diffWorking, rs.absPath("src/f.txt"), -1)
 		tab := w.activeTab()
 		if tab == nil || tab.diff == nil {
@@ -138,6 +159,15 @@ func TestGitMultiRootLinkedWorktreeDiff(t *testing.T) {
 		if old, now := d.st.Old.String(), d.st.New.String(); old != "base\n" || now != c.want {
 			t.Fatalf("diff of %q = %q -> %q, want %q -> %q", file, old, now, "base\n", c.want)
 		}
+	}
+	if roots := gitRecoveryRoots(w.ws, nil, nil); len(roots) != 2 {
+		t.Fatalf("recovery roots without a repository = %v, want every folder", roots)
+	}
+	if got := gitLogPathRoot(mainDir, nil); got != mainDir {
+		t.Fatalf("log path picker root without a repository = %q", got)
+	}
+	if !w.git.hasInitializedRepo() {
+		t.Fatal("discovered repositories should offer the repository picker")
 	}
 	if len(w.git.discovery.Repos) != 2 {
 		t.Fatalf("discovered %+v, want the repository and its linked worktree", w.git.discovery.Repos)
