@@ -333,9 +333,12 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, p
 		t.info = infoNone
 	}
 	sharedPeer := (*docTab)(nil)
+	isLog := document.IsLogName(t.name())
 	if keep && t.st != nil {
 		st := t.st
 		sels, y := st.Selections(), st.ScrollY()
+		// A log view whose caret sits at the end follows what is appended.
+		follow := isLog && caretAtEnd(sels, st.Buffer.Len())
 		for _, peer := range w.peerTabs(t) {
 			if peer.st != nil && peer.st.Buffer == st.Buffer {
 				peer.resetVim()
@@ -345,13 +348,17 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, p
 		st.Buffer.Reset(doc.Text)
 		st.Buffer.SetLanguage(lang)
 		n := st.Buffer.Len()
-		for i := range sels {
-			sels[i].Anchor, sels[i].Head = min(sels[i].Anchor, n), min(sels[i].Head, n)
+		if follow {
+			st.Select(n, n)
+		} else {
+			for i := range sels {
+				sels[i].Anchor, sels[i].Head = min(sels[i].Anchor, n), min(sels[i].Head, n)
+			}
+			if len(sels) > 0 {
+				st.SetSelections(sels...)
+			}
+			st.SetScrollY(y)
 		}
-		if len(sels) > 0 {
-			st.SetSelections(sels...)
-		}
-		st.SetScrollY(y)
 	} else if peer := w.textPeerTab(t); peer != nil {
 		sharedPeer = peer
 		t.copyFileState(peer)
@@ -411,6 +418,11 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, p
 	if keep {
 		w.syncPeerAfterLoad(t)
 	}
+	if !keep && isLog && t.goRange == nil && t.goTo == nil && t.cliLocation[0] <= 0 {
+		// The newest entries of a log are at its end.
+		n := t.st.Buffer.Len()
+		t.st.Select(n, n)
+	}
 	if t.goRange != nil {
 		applyByteRange(t.st, *t.goRange)
 		t.goRange = nil
@@ -427,6 +439,12 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, p
 		t.cliLocation = [2]int{}
 	}
 	notifyManualReload()
+}
+
+// caretAtEnd reports whether sels is a single caret at offset n, the end
+// of the text.
+func caretAtEnd(sels []editor.Selection, n int) bool {
+	return len(sels) == 1 && sels[0].Anchor == n && sels[0].Head == n
 }
 
 // check compares t's file on disk with the one loaded, as the watch says
