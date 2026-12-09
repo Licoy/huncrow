@@ -3,8 +3,10 @@ package app
 import (
 	"context"
 	"log/slog"
+	"os"
 	"runtime"
 	"slices"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -25,6 +27,13 @@ type App struct {
 	activate   func()
 	quit       func()
 	displays   func() []mygo.Display
+	// relaunch quits and starts the app again; relaunching reports whether
+	// the quit under way is one.
+	relaunch    func()
+	relaunching func() bool
+	// launchArgs are the arguments the app started with, which a relaunch
+	// passes on.
+	launchArgs []string
 
 	started    bool
 	pending    []cli.Request
@@ -110,6 +119,11 @@ func NewApp(opts Options) *App {
 		activate:   mygo.App.Focus,
 		quit:       mygo.App.Quit,
 		displays:   mygo.Screen.Displays,
+		relaunch:   func() { mygo.App.Relaunch() },
+		// A relaunch is only requested by the updater once an update is
+		// installed.
+		relaunching: quitFromRelaunch,
+		launchArgs:  os.Args[1:],
 	}
 	if runtime.GOOS != "darwin" {
 		// On Linux (GTK) and Windows, App.Focus activates an arbitrary or
@@ -127,6 +141,11 @@ func NewApp(opts Options) *App {
 // and starts background update checks when configured.
 func (a *App) Start(req cli.Request) {
 	a.started = true
+	if dir := stateDirFor(a.opts); dir != "" && session.TakeRelaunch(dir, a.launchArgs, time.Now()) {
+		// The arguments are those of the instance that quit to relaunch:
+		// restore the windows it left open instead.
+		req = cli.Request{}
+	}
 	switch {
 	case req.Empty() && req.NewWindow:
 		a.focus(a.addWindow(windowStartup{skipStandaloneRecovery: true}))
@@ -384,14 +403,20 @@ func (a *App) openWindowEntries() []session.OpenWindow {
 	return entries
 }
 
-// rememberWindows records the open workspace windows for the next launch.
-func (a *App) rememberWindows() {
+// rememberWindows records the open workspace windows for the next launch,
+// and that it is a relaunch when it is one.
+func (a *App) rememberWindows(relaunch bool) {
 	dir := stateDirFor(a.opts)
 	if dir == "" {
 		return
 	}
 	if err := session.SaveOpenWindowEntries(dir, a.openWindowEntries()); err != nil {
 		slog.Error("save open windows", "error", err)
+	}
+	if relaunch {
+		if err := session.SaveRelaunch(dir, a.launchArgs, time.Now()); err != nil {
+			slog.Error("save relaunch", "error", err)
+		}
 	}
 }
 

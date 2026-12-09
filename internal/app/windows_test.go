@@ -45,6 +45,7 @@ func makeWindowTestApp(opts Options) *windowTestApp {
 	a.opts = opts
 	a.activate = func() { a.events = append(a.events, "activate") }
 	a.quit = func() { a.events = append(a.events, "quit") }
+	a.relaunch = func() { a.events = append(a.events, "relaunch") }
 	a.makeWindow = func(_ windowHost, _ Options, options mygo.WindowOptions) *appWindow {
 		w := &windowTestWindow{opts: options}
 		a.created = append(a.created, w)
