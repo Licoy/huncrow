@@ -12,7 +12,6 @@ import (
 	"math"
 	"os"
 	"strings"
-	"syscall"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
 )
@@ -266,7 +265,7 @@ func readOnlyFile(path string, mode fs.FileMode) (bool, error) {
 	}
 	// Opening without create, truncate, or a write checks access without changing the bytes.
 	file, err := os.OpenFile(path, os.O_WRONLY, 0)
-	if errors.Is(err, fs.ErrPermission) || errors.Is(err, syscall.EROFS) {
+	if fsutil.WriteDenied(err) {
 		return true, nil
 	}
 	if err != nil {

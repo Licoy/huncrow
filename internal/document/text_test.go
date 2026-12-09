@@ -32,6 +32,12 @@ func TestDetectKind(t *testing.T) {
 		{"big-endian.txt", "\xfe\xff\x00A", Text},
 		{"nul-at-probe-end.txt", strings.Repeat("a", 8191) + "\x00", Binary},
 		{"nul-after-probe.txt", strings.Repeat("a", 8192) + "\x00", Text},
+		{"server.log", "start\n\x00\x00\x00\nend\n", Text},
+		{"SERVER.LOG", "\x00\x00\x00resumed\n", Text},
+		{filepath.Join("logs", "app.log.1"), "a\x00b", Text},
+		{"app.log.2026-12-09", "a\x00b", Text},
+		{"app.log.gz", "\x1f\x8b\x08\x00", Binary},
+		{"catalog", "a\x00b", Binary},
 	}
 	for _, tt := range tests {
 		t.Run(tt.path, func(t *testing.T) {
@@ -39,6 +45,27 @@ func TestDetectKind(t *testing.T) {
 				t.Errorf("detectKind(%q) = %v, want %v", tt.path, got, tt.kind)
 			}
 		})
+	}
+}
+
+func TestIsLogName(t *testing.T) {
+	for name, want := range map[string]bool{
+		"app.log":            true,
+		"App.LOG":            true,
+		"app.log.1":          true,
+		"app.log.2026-12-09": true,
+		"app.log.1.gz":       false,
+		"app.log.gz":         false,
+		"app.log.":           false,
+		"app.logs":           false,
+		"catalog":            false,
+		"changelog.md":       false,
+		".log":               false,
+		"":                   false,
+	} {
+		if got := IsLogName(name); got != want {
+			t.Errorf("IsLogName(%q) = %v, want %v", name, got, want)
+		}
 	}
 }
 

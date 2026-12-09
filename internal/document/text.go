@@ -17,13 +17,34 @@ func detectKindWithStyle(path string, data []byte, style fsutil.PathStyle) Kind 
 	if matchesImage(strings.ToLower(style.Ext(path)), data) {
 		return Image
 	}
-	if bytes.IndexByte(data[:min(len(data), binaryProbeSize)], 0) >= 0 {
+	// Logs often hold NUL runs, such as the zero-filled gap a copytruncate
+	// rotation leaves behind, so a NUL does not make them binary.
+	if bytes.IndexByte(data[:min(len(data), binaryProbeSize)], 0) >= 0 && !IsLogName(style.Base(path)) {
 		enc, _ := detectBOM(data)
 		if enc != UTF16LE && enc != UTF16BE {
 			return Binary
 		}
 	}
 	return Text
+}
+
+// IsLogName reports whether the file name names a log: one ending in .log,
+// or a rotated log such as app.log.1 or app.log.2026-12-09.
+// Compressed rotations such as app.log.gz are not logs.
+func IsLogName(name string) bool {
+	name = strings.ToLower(name)
+	i := strings.LastIndex(name, ".log")
+	if i <= 0 {
+		return false
+	}
+	suffix := name[i+len(".log"):]
+	if suffix == "" {
+		return true
+	}
+	if suffix[0] != '.' || len(suffix) == 1 {
+		return false
+	}
+	return strings.Trim(suffix[1:], "0123456789-_.") == ""
 }
 
 func matchesImage(ext string, data []byte) bool {

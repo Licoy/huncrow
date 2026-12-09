@@ -51,6 +51,20 @@ func TestLoadFileKindsAndStamps(t *testing.T) {
 	}
 }
 
+func TestLoadLogWithNULAsText(t *testing.T) {
+	raw := "\x00\x00\x00\x00resumed after rotation\r\nnext\r\n"
+	path := writeFixture(t, "server.log", raw)
+	doc, err := Load(path, LoadOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "\x00\x00\x00\x00resumed after rotation\nnext\n"
+	if doc.Kind != Text || doc.Text != want || doc.Encoding != UTF8 || doc.EOL != CRLF || doc.Lossy || doc.ReadOnly {
+		t.Errorf("Load = %+v", doc)
+	}
+	assertDecodeMatchesLoad(t, path, raw, LoadOptions{}, doc)
+}
+
 func TestLoadThresholds(t *testing.T) {
 	path := writeFixture(t, "threshold.txt", "four")
 	for _, tc := range []struct {

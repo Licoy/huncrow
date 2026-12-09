@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
 )
@@ -503,7 +502,7 @@ func readOnlyRootFile(root *os.Root, name string, mode fs.FileMode) (bool, error
 		return true, nil
 	}
 	file, _, err := fsutil.OpenRegularForWrite(root, name)
-	if errors.Is(err, fs.ErrPermission) || errors.Is(err, syscall.EROFS) {
+	if fsutil.WriteDenied(err) {
 		return true, nil
 	}
 	if err != nil {
