@@ -79,6 +79,11 @@ func (g *gitState) hasMultipleRepos() bool {
 	return len(g.discovery.Repos) >= 2
 }
 
+// hasInitializedRepo reports whether discovery found a repository to open.
+func (g *gitState) hasInitializedRepo() bool {
+	return slices.ContainsFunc(g.discovery.Repos, func(r gitx.DiscoveredRepo) bool { return r.Initialized })
+}
+
 func (g *gitState) activeRepoName() string {
 	if g.hasActiveRepo {
 		return repoDisplayName(g.activeRepo)

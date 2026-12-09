@@ -102,6 +102,13 @@ func (w *Workbench) gitView(c *ui.Context, p *theme.Palette) {
 				b.Cursor(ui.CursorPointer)
 			}
 			b.OnClick(w.initRepo)
+			// Repositories below the folder stay closed while they need
+			// consent (e.g. linked worktrees of a repository outside it);
+			// choosing one in the picker asks for it.
+			if g.hasInitializedRepo() {
+				textButton(c.Key("git-switch-repo"), p, locales.GitSwitchRepo(), buttonNormal).
+					Cursor(ui.CursorPointer).OnClick(func() { w.openRepoPicker(false) })
+			}
 		})
 		return
 	case g.failure == gitBroken:
