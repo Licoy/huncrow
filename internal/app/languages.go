@@ -6,6 +6,8 @@ import (
 	"sync"
 
 	"github.com/egoist/mygo/ui/editor"
+
+	"github.com/Licoy/huncrow/internal/csvtable"
 )
 
 var (
@@ -63,8 +65,12 @@ func isAstroPath(filePath string) bool {
 }
 
 // languageFor matches editor.LanguageFor and also recognizes .ets files as
-// ArkTS, .astro files as Astro, and CMakeLists.txt / .cmake files as CMake.
+// ArkTS, .astro files as Astro, CMakeLists.txt / .cmake files as CMake, and
+// .csv, .tsv and .tab files as CSV or TSV.
 func languageFor(filePath string) *editor.Language {
+	if csvtable.IsTablePath(filePath) {
+		return csvLanguage(csvtable.Delimiter(filePath, ""))
+	}
 	if astroLanguage != nil && isAstroPath(filePath) {
 		return astroLanguage
 	}
@@ -78,8 +84,13 @@ func languageFor(filePath string) *editor.Language {
 }
 
 // languageForText matches editor.LanguageForText and also recognizes .ets
-// files as ArkTS, .astro files as Astro, and CMakeLists.txt / .cmake files as CMake.
+// files as ArkTS, .astro files as Astro, CMakeLists.txt / .cmake files as
+// CMake, and .csv, .tsv and .tab files as CSV or TSV, finding a CSV's
+// delimiter in text.
 func languageForText(filePath, text string) *editor.Language {
+	if csvtable.IsTablePath(filePath) {
+		return csvLanguage(csvtable.Delimiter(filePath, text))
+	}
 	if astroLanguage != nil && isAstroPath(filePath) {
 		return astroLanguage
 	}
@@ -92,13 +103,22 @@ func languageForText(filePath, text string) *editor.Language {
 	return editor.LanguageForText(filePath, text)
 }
 
-// allLanguages returns editor.Languages() plus ArkTS, Astro, and CMake for the
-// status bar language menu.
+// languageForDoc is the language of a document of filePath holding text:
+// languageFor's, with a CSV's delimiter found in text.
+func languageForDoc(filePath, text string) *editor.Language {
+	if csvtable.IsTablePath(filePath) {
+		return languageForText(filePath, text)
+	}
+	return languageFor(filePath)
+}
+
+// allLanguages returns editor.Languages() plus ArkTS, Astro, CMake, CSV and
+// TSV for the status bar language menu.
 func allLanguages() []*editor.Language {
 	base := editor.Languages()
 	arkTS := arkTSLanguage()
 	cmake := cmakeLanguage()
-	out := make([]*editor.Language, len(base), len(base)+3)
+	out := make([]*editor.Language, len(base), len(base)+5)
 	copy(out, base)
 	if arkTS != nil {
 		out = append(out, arkTS)
@@ -109,7 +129,7 @@ func allLanguages() []*editor.Language {
 	if cmake != nil {
 		out = append(out, cmake)
 	}
-	return out
+	return append(out, csvLanguage(csvtable.Comma), csvLanguage(csvtable.Tab))
 }
 
 // astroLanguage is the syntax language of Astro components. MyGo does not

@@ -63,6 +63,18 @@ func Editor(p *Palette) *editor.Theme {
 	return t
 }
 
+// CSVColumnTokens are the token kinds that color the columns of a CSV or TSV
+// source, in turn, as Rainbow CSV does: kinds with distinct syntax colors in
+// Editor, so the columns follow the palette, light, dark or custom.
+var CSVColumnTokens = [...]editor.TokenKind{
+	editor.TokenVariable,
+	editor.TokenKeyword,
+	editor.TokenFunction,
+	editor.TokenString,
+	editor.TokenNumber,
+	editor.TokenType,
+}
+
 // UnnecessaryTokenMode selects how EditorWithUnnecessary allocates dimmed
 // editor.TokenKind slots for LSP DiagnosticTag.Unnecessary ranges.
 type UnnecessaryTokenMode uint8

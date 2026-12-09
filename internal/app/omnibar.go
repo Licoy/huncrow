@@ -472,6 +472,14 @@ func (w *Workbench) omniCommands() []omniCommand {
 			omniCommand{name: locales.CommandSvgEdit(), run: func() { w.setMarkdownMode(tab, mdModeEdit) }},
 		)
 	}
+	if t := w.activeTab(); isCSVTab(t) {
+		tab := t
+		cmds = append(cmds,
+			omniCommand{name: locales.CommandCsvPreview(), run: func() { w.setMarkdownMode(tab, mdModePreview) }},
+			omniCommand{name: locales.CommandCsvSplit(), run: func() { w.setMarkdownMode(tab, mdModeSplit) }},
+			omniCommand{name: locales.CommandCsvEdit(), run: func() { w.setMarkdownMode(tab, mdModeEdit) }},
+		)
+	}
 	if w.isWindows() {
 		cmds = append(cmds,
 			omniCommand{name: actionName(actionWSLOpenFolder), action: actionWSLOpenFolder, run: func() { w.run(actionWSLOpenFolder) }},

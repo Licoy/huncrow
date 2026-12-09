@@ -106,11 +106,11 @@ func TestLanguageForArkTS(t *testing.T) {
 func TestAllLanguagesIncludesArkTSAndAstro(t *testing.T) {
 	base := editor.Languages()
 	all := allLanguages()
-	if len(all) != len(base)+3 {
-		t.Fatalf("len(allLanguages()) = %d, want %d", len(all), len(base)+3)
+	if len(all) != len(base)+5 {
+		t.Fatalf("len(allLanguages()) = %d, want %d", len(all), len(base)+5)
 	}
 
-	for _, want := range []struct{ name, path string }{{"ArkTS", "a.ets"}, {"Astro", "a.astro"}, {"CMake", "CMakeLists.txt"}} {
+	for _, want := range []struct{ name, path string }{{"ArkTS", "a.ets"}, {"Astro", "a.astro"}, {"CMake", "CMakeLists.txt"}, {"CSV", "a.csv"}, {"TSV", "a.tsv"}} {
 		count := 0
 		var ptr *editor.Language
 		for _, l := range all {
@@ -130,12 +130,12 @@ func TestAllLanguagesIncludesArkTSAndAstro(t *testing.T) {
 	// Mutating the slice returned by allLanguages() must not corrupt future calls.
 	all[0] = nil
 	fresh := allLanguages()
-	if fresh[0] == nil || len(fresh) != len(base)+3 {
+	if fresh[0] == nil || len(fresh) != len(base)+5 {
 		t.Fatal("mutating allLanguages() result affected subsequent calls")
 	}
 
 	sorted := sortedLanguages()
-	for _, name := range []string{"ArkTS", "Astro", "CMake"} {
+	for _, name := range []string{"ArkTS", "Astro", "CMake", "CSV", "TSV"} {
 		if !slices.ContainsFunc(sorted, func(l *editor.Language) bool { return l != nil && l.Name == name }) {
 			t.Fatalf("sortedLanguages() missing %s", name)
 		}

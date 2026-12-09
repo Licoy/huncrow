@@ -42665,3 +42665,111 @@ func SvgPreviewUnsupported(features string) string {
 func (msgs Messages) SvgPreviewUnsupported(features string) string {
 	return Catalog.Format(msgs.locale, "svgPreviewUnsupported", map[string]any{"features": features})
 }
+
+// CommandCsvPreview says "CSV: Table Preview"
+// in the language the app shows.
+//
+// Omnibar command to show the active CSV or TSV tab as a read-only table.
+func CommandCsvPreview() string { return In(i18n.Locale()).CommandCsvPreview() }
+
+// CommandCsvPreview says "CSV: Table Preview"
+// in the language of msgs.
+//
+// Omnibar command to show the active CSV or TSV tab as a read-only table.
+func (msgs Messages) CommandCsvPreview() string {
+	return Catalog.Format(msgs.locale, "commandCsvPreview", nil)
+}
+
+// CommandCsvSplit says "CSV: Split Preview"
+// in the language the app shows.
+//
+// Omnibar command to show the active CSV or TSV tab's source and table
+// preview side by side.
+func CommandCsvSplit() string { return In(i18n.Locale()).CommandCsvSplit() }
+
+// CommandCsvSplit says "CSV: Split Preview"
+// in the language of msgs.
+//
+// Omnibar command to show the active CSV or TSV tab's source and table
+// preview side by side.
+func (msgs Messages) CommandCsvSplit() string {
+	return Catalog.Format(msgs.locale, "commandCsvSplit", nil)
+}
+
+// CommandCsvEdit says "CSV: Source Edit"
+// in the language the app shows.
+//
+// Omnibar command to switch the active CSV or TSV tab to source edit.
+func CommandCsvEdit() string { return In(i18n.Locale()).CommandCsvEdit() }
+
+// CommandCsvEdit says "CSV: Source Edit"
+// in the language of msgs.
+//
+// Omnibar command to switch the active CSV or TSV tab to source edit.
+func (msgs Messages) CommandCsvEdit() string {
+	return Catalog.Format(msgs.locale, "commandCsvEdit", nil)
+}
+
+// CsvPreviewEmpty says "No Rows"
+// in the language the app shows.
+//
+// Shown in place of the table preview of a CSV or TSV file that has no
+// rows.
+func CsvPreviewEmpty() string { return In(i18n.Locale()).CsvPreviewEmpty() }
+
+// CsvPreviewEmpty says "No Rows"
+// in the language of msgs.
+//
+// Shown in place of the table preview of a CSV or TSV file that has no
+// rows.
+func (msgs Messages) CsvPreviewEmpty() string {
+	return Catalog.Format(msgs.locale, "csvPreviewEmpty", nil)
+}
+
+// CsvPreviewRowNumber says "#"
+// in the language the app shows.
+//
+// Header of the row number column of the CSV table preview.
+func CsvPreviewRowNumber() string { return In(i18n.Locale()).CsvPreviewRowNumber() }
+
+// CsvPreviewRowNumber says "#"
+// in the language of msgs.
+//
+// Header of the row number column of the CSV table preview.
+func (msgs Messages) CsvPreviewRowNumber() string {
+	return Catalog.Format(msgs.locale, "csvPreviewRowNumber", nil)
+}
+
+// CsvPreviewRowsLimited says "Showing the first {count} rows."
+// in the language the app shows.
+//
+// Banner over the CSV table preview when the file has more rows than the
+// preview reads; the count includes the header row.
+func CsvPreviewRowsLimited(count int) string { return In(i18n.Locale()).CsvPreviewRowsLimited(count) }
+
+// CsvPreviewRowsLimited says "Showing the first {count} rows."
+// in the language of msgs.
+//
+// Banner over the CSV table preview when the file has more rows than the
+// preview reads; the count includes the header row.
+func (msgs Messages) CsvPreviewRowsLimited(count int) string {
+	return Catalog.Format(msgs.locale, "csvPreviewRowsLimited", map[string]any{"count": count})
+}
+
+// CsvPreviewColumnsLimited says "Showing the first {count} columns."
+// in the language the app shows.
+//
+// Banner over the CSV table preview when rows have more columns than the
+// preview reads.
+func CsvPreviewColumnsLimited(count int) string {
+	return In(i18n.Locale()).CsvPreviewColumnsLimited(count)
+}
+
+// CsvPreviewColumnsLimited says "Showing the first {count} columns."
+// in the language of msgs.
+//
+// Banner over the CSV table preview when rows have more columns than the
+// preview reads.
+func (msgs Messages) CsvPreviewColumnsLimited(count int) string {
+	return Catalog.Format(msgs.locale, "csvPreviewColumnsLimited", map[string]any{"count": count})
+}

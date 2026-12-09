@@ -505,6 +505,14 @@ const (
 	// its own size to fill the pane.
 	SVGPreviewMaxZoom float32 = 8
 
+	// CSV table preview: the height of its rows, the narrowest and the
+	// widest a column starts as it fits its widest cell, and the room the
+	// padding of a cell takes beside its text.
+	CSVRowHeight      float32 = 24
+	CSVColumnMinWidth float32 = 40
+	CSVColumnMaxWidth float32 = 320
+	CSVCellPadX       float32 = 24
+
 	// Overflow and status bar popup menus.
 	TabOverflowMenuWidth float32 = 300
 	TabOverflowMaxHeight float32 = 380

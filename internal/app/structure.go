@@ -547,6 +547,7 @@ func (w *Workbench) cancelTabStructure(t *docTab) {
 		return
 	}
 	w.invalidateTabStructure(t)
+	t.csv.reset()
 	t.structure.collapsed = nil
 	t.structure.previewKey = ""
 }
@@ -748,8 +749,8 @@ func (w *Workbench) jumpToOutlineSymbol(t *docTab, sym outline.Symbol) {
 		return
 	}
 	w.activate(t.id, true)
-	if t.mdMode == mdModePreview && isSVGTab(t) {
-		// An SVG preview has nowhere to scroll to: show the source.
+	if t.mdMode == mdModePreview && (isSVGTab(t) || isCSVTab(t)) {
+		// An SVG or table preview has nowhere to scroll to: show the source.
 		t.mdMode = mdModeEdit
 	}
 	if t.mdMode == mdModePreview {

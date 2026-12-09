@@ -2866,5 +2866,12 @@
   "svgPreviewTooComplex": "SVG 過於複雜，超出預覽限制，仍可編輯原始碼。",
   "svgPreviewInvalid": "SVG 有錯誤：{error}",
   "svgPreviewStale": "SVG 有錯誤，顯示的是上一次成功的預覽：{error}",
-  "svgPreviewUnsupported": "未顯示：{features}"
+  "svgPreviewUnsupported": "未顯示：{features}",
+  "commandCsvPreview": "CSV：表格預覽",
+  "commandCsvSplit": "CSV：分割對比預覽",
+  "commandCsvEdit": "CSV：返回原始碼編輯",
+  "csvPreviewEmpty": "沒有資料列",
+  "csvPreviewRowNumber": "#",
+  "csvPreviewRowsLimited": "僅顯示前 {count} 列。",
+  "csvPreviewColumnsLimited": "僅顯示前 {count} 欄。"
 }

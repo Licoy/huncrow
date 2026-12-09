@@ -316,7 +316,7 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, p
 		notifyManualReload()
 		return
 	}
-	lang := languageFor(t.path)
+	lang := languageForDoc(t.path, doc.Text)
 	if keep && t.langOverride {
 		lang = t.customLang
 	}
@@ -951,6 +951,8 @@ func (w *Workbench) editorAreaFor(c *ui.Context, p *theme.Palette, gi int) {
 		case mdModeSplit:
 			if isSVGTab(t) {
 				w.svgSplitView(c, p, t)
+			} else if isCSVTab(t) {
+				w.csvSplitView(c, p, t)
 			} else {
 				w.markdownSplitView(c, p, t)
 			}
@@ -963,6 +965,8 @@ func (w *Workbench) editorAreaFor(c *ui.Context, p *theme.Palette, gi int) {
 			t.findBarWasOpen = false
 			if isSVGTab(t) {
 				w.svgPreviewPane(c, p, t, true)
+			} else if isCSVTab(t) {
+				w.csvPreviewPane(c, p, t)
 			} else {
 				w.markdownPreviewPane(c, p, t, true)
 			}

@@ -11,6 +11,7 @@ import (
 	mygomd "github.com/egoist/mygo/ui/markdown"
 	"github.com/egoist/mygo/ui/markdown/parser"
 
+	"github.com/Licoy/huncrow/internal/csvtable"
 	"github.com/Licoy/huncrow/internal/icons"
 	mdpkg "github.com/Licoy/huncrow/internal/markdown"
 	"github.com/Licoy/huncrow/internal/settings"
@@ -86,7 +87,7 @@ func parseMarkdownModeForPath(path, name string) markdownMode {
 	if isSVGPath(path) && name == "" {
 		return mdModePreview
 	}
-	if !mdpkg.IsMarkdownPath(path) && !isSVGPath(path) {
+	if !mdpkg.IsMarkdownPath(path) && !isSVGPath(path) && !csvtable.IsTablePath(path) {
 		return mdModeEdit
 	}
 	return defaultMarkdownOpenMode(name)

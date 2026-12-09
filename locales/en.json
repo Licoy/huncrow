@@ -8674,5 +8674,19 @@
   "svgPreviewStale": "The SVG has an error, showing the last preview that worked: {error}",
   "@svgPreviewStale": {"description": "Banner over an SVG preview whose latest source cannot be drawn.", "placeholders": {"error": {"type": "String", "example": "XML syntax error on line 3: unexpected EOF"}}},
   "svgPreviewUnsupported": "Not shown: {features}",
-  "@svgPreviewUnsupported": {"description": "Note under an SVG preview listing SVG features the preview leaves out.", "placeholders": {"features": {"type": "String", "example": "<filter>, mask"}}}
+  "@svgPreviewUnsupported": {"description": "Note under an SVG preview listing SVG features the preview leaves out.", "placeholders": {"features": {"type": "String", "example": "<filter>, mask"}}},
+  "commandCsvPreview": "CSV: Table Preview",
+  "@commandCsvPreview": {"description": "Omnibar command to show the active CSV or TSV tab as a read-only table."},
+  "commandCsvSplit": "CSV: Split Preview",
+  "@commandCsvSplit": {"description": "Omnibar command to show the active CSV or TSV tab's source and table preview side by side."},
+  "commandCsvEdit": "CSV: Source Edit",
+  "@commandCsvEdit": {"description": "Omnibar command to switch the active CSV or TSV tab to source edit."},
+  "csvPreviewEmpty": "No Rows",
+  "@csvPreviewEmpty": {"description": "Shown in place of the table preview of a CSV or TSV file that has no rows."},
+  "csvPreviewRowNumber": "#",
+  "@csvPreviewRowNumber": {"description": "Header of the row number column of the CSV table preview."},
+  "csvPreviewRowsLimited": "Showing the first {count} rows.",
+  "@csvPreviewRowsLimited": {"description": "Banner over the CSV table preview when the file has more rows than the preview reads; the count includes the header row.", "placeholders": {"count": {"type": "int", "example": "100000"}}},
+  "csvPreviewColumnsLimited": "Showing the first {count} columns.",
+  "@csvPreviewColumnsLimited": {"description": "Banner over the CSV table preview when rows have more columns than the preview reads.", "placeholders": {"count": {"type": "int", "example": "256"}}}
 }

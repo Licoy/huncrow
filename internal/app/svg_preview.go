@@ -85,7 +85,7 @@ func isSVGTab(t *docTab) bool {
 
 // isPreviewTab reports whether t has the source, split and preview modes.
 func isPreviewTab(t *docTab) bool {
-	return isMarkdownTab(t) || isSVGTab(t)
+	return isMarkdownTab(t) || isSVGTab(t) || isCSVTab(t)
 }
 
 // parseSVGPreview parses an SVG for the preview within document.CheckSVG's

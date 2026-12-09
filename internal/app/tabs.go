@@ -169,6 +169,7 @@ type docTab struct {
 	mdAnchorVer        uint64
 	mdSyncSuppress     bool
 	svg                svgPreview
+	csv                csvPreview
 	focusEditor        bool
 	findBarHandle      ui.Handle
 	findBarSeen        bool
