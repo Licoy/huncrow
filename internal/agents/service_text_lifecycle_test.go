@@ -175,7 +175,9 @@ func TestGenerateTextLifecycle(t *testing.T) {
 		f := newTextFixture(t, "", ServiceOptions{})
 		f.generate(f.agent)
 		p := f.process()
-		ctx, cancel := context.WithTimeout(f.ctx, 400*time.Millisecond)
+		// Long enough for a slow Windows runner to send the prompt before the
+		// deadline, short of the fixture's own 12s.
+		ctx, cancel := context.WithTimeout(f.ctx, 4*time.Second)
 		defer cancel()
 		done := f.start(ctx, "cancel")
 		f.waitEvent("prompt", "cancel")
