@@ -4578,6 +4578,22 @@ func (msgs Messages) SettingsAddGlob() string {
 	return Catalog.Format(msgs.locale, "settingsAddGlob", nil)
 }
 
+// SettingsCatGeneral says "General"
+// in the language the app shows.
+//
+// A category of the settings page: the language, onboarding and import, and
+// what opens at startup.
+func SettingsCatGeneral() string { return In(i18n.Locale()).SettingsCatGeneral() }
+
+// SettingsCatGeneral says "General"
+// in the language of msgs.
+//
+// A category of the settings page: the language, onboarding and import, and
+// what opens at startup.
+func (msgs Messages) SettingsCatGeneral() string {
+	return Catalog.Format(msgs.locale, "settingsCatGeneral", nil)
+}
+
 // SettingsCatAppearance says "Appearance"
 // in the language the app shows.
 //

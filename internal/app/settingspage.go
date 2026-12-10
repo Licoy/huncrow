@@ -37,7 +37,8 @@ func (w *Workbench) keybindingsPath() string {
 type settingsCategory int
 
 const (
-	catAppearance settingsCategory = iota
+	catGeneral settingsCategory = iota
+	catAppearance
 	catEditor
 	catFiles
 	catSearch
@@ -53,15 +54,21 @@ const (
 	catCount
 )
 
-// categoryOf is the category of a setting's key, by its first part.
+// categoryOf is the category of a setting's key, by its first part. The
+// workbench's settings are its appearance, but for the language and what the
+// left panel shows at startup, which are general; so is any other key.
 func categoryOf(key string) settingsCategory {
 	switch key {
 	case "workbench.keymap":
 		return catKeys
 	case "network.proxy":
 		return catProxy
+	case "workbench.locale", "workbench.leftPanelStartup":
+		return catGeneral
 	}
 	switch strings.SplitN(key, ".", 2)[0] {
+	case "workbench":
+		return catAppearance
 	case "editor", "markdown":
 		return catEditor
 	case "files":
@@ -81,11 +88,13 @@ func categoryOf(key string) settingsCategory {
 	case "update":
 		return catUpdate
 	}
-	return catAppearance
+	return catGeneral
 }
 
 func categoryName(cat settingsCategory) string {
 	switch cat {
+	case catAppearance:
+		return locales.SettingsCatAppearance()
 	case catEditor:
 		return locales.SettingsCatEditor()
 	case catFiles:
@@ -111,13 +120,15 @@ func categoryName(cat settingsCategory) string {
 	case catAbout:
 		return locales.SettingsCatAbout()
 	}
-	return locales.SettingsCatAppearance()
+	return locales.SettingsCatGeneral()
 }
 
 // categoryIcon is the icon beside a category's name in the settings
 // navigation.
 func categoryIcon(cat settingsCategory) *ui.SVG {
 	switch cat {
+	case catAppearance:
+		return icons.Palette
 	case catEditor:
 		return icons.Code
 	case catFiles:
@@ -143,7 +154,7 @@ func categoryIcon(cat settingsCategory) *ui.SVG {
 	case catAbout:
 		return icons.Info
 	}
-	return icons.Palette
+	return icons.Settings
 }
 
 // settingTexts are the names and descriptions of the settings, by key.
@@ -571,7 +582,7 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 			}
 		}
 		var guides []guideSetting
-		if cat == catAppearance {
+		if cat == catGeneral {
 			guides = w.guideSettings(matches)
 		}
 		about := cat == catAbout && matches(categoryName(cat), locales.AppName(), locales.SettingsAboutVersion(w.opts.AppVersion),

@@ -1537,6 +1537,10 @@
   "@settingsAddGlob": {
     "description": "The placeholder of a list setting's input of a new glob."
   },
+  "settingsCatGeneral": "General",
+  "@settingsCatGeneral": {
+    "description": "A category of the settings page: the language, onboarding and import, and what opens at startup."
+  },
   "settingsCatAppearance": "Appearance",
   "@settingsCatAppearance": {
     "description": "A category of the settings page."

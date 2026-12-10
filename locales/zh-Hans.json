@@ -315,6 +315,7 @@
   "settingsFilter": "搜索设置",
   "settingsNoMatch": "没有匹配的设置",
   "settingsAddGlob": "添加匹配模式…",
+  "settingsCatGeneral": "通用",
   "settingsCatAppearance": "外观",
   "settingsCatEditor": "编辑器",
   "settingsCatFiles": "文件",
