@@ -608,6 +608,8 @@ func fitWindowSize(opts *mygo.WindowOptions, work mygo.Rectangle) {
 	}
 }
 
+// windowOptions sizes the window controls on Windows and Linux to the
+// workbench's own title bar, so their glyphs line up with its icons.
 func windowOptions(devTools mygo.DevTools) mygo.WindowOptions {
 	return mygo.WindowOptions{
 		Title:                locales.AppName(),
@@ -616,6 +618,7 @@ func windowOptions(devTools mygo.DevTools) mygo.WindowOptions {
 		MinWidth:             theme.WindowMinWidth,
 		MinHeight:            theme.WindowMinHeight,
 		TitleBarStyle:        mygo.TitleBarHidden,
+		TitleBarHeight:       int(theme.TitleBarHeight),
 		TrafficLightPosition: &mygo.Point{X: int(theme.Space14), Y: int(theme.Space14)},
 		BackgroundColor:      theme.WindowBackground(),
 		Page:                 mygo.PageOptions{DevTools: devTools},
