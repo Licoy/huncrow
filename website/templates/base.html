@@ -42,6 +42,9 @@
 <meta property="og:url" content="{{ canonical }}">
 {% endif %}
 <meta property="og:image" content="{{ og_image }}">
+{% if og_image.startswith('https://') %}
+<meta property="og:image:secure_url" content="{{ og_image }}">
+{% endif %}
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -55,7 +58,7 @@
 <meta name="twitter:description" content="{{ description }}">
 <meta name="twitter:image" content="{{ og_image }}">
 <meta name="twitter:image:alt" content="{{ t.meta.og_alt }}">
-<script>(function(d){d.classList.add("js");try{var t=localStorage.getItem("huncrow-theme");if(t==="light"||t==="dark")d.setAttribute("data-theme",t)}catch(e){}try{if(!sessionStorage.getItem("huncrow-booted")&&!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)){d.classList.add("booting")}}catch(e){}})(document.documentElement)</script>
+<script>(function(d){d.classList.add("js");try{var t=localStorage.getItem("huncrow-theme");if(t==="light"||t==="dark")d.setAttribute("data-theme",t)}catch(e){}})(document.documentElement)</script>
 <script>
 (function (d) {
   function match(l) {
@@ -66,16 +69,6 @@
   var pref = "en";
   for (var i = 0; i < list.length; i++) { var m = match(list[i]); if (m) { pref = m; break; } }
   d.setAttribute("data-pref-lang", pref);
-{% if not lang.prefix and alternates %}
-  var chosen = null;
-  try { chosen = localStorage.getItem("huncrow-lang"); } catch (e) {}
-  var want = chosen || pref;
-  var inSite = document.referrer.indexOf(location.origin + {{ file('') | tojson }}) === 0;
-  if (want === {{ lang.code | tojson }} || inSite || /bot|crawl|spider|slurp|yeti/i.test(navigator.userAgent)) return;
-  var alt = null;
-  try { alt = document.querySelector('link[rel="alternate"][hreflang="' + want + '"]'); } catch (e) {}
-  if (alt) location.replace(new URL(alt.href).pathname + location.search + location.hash);
-{% endif %}
 })(document.documentElement);
 </script>
 <link rel="stylesheet" href="{{ css }}">
@@ -85,20 +78,6 @@
 {% endif %}
 </head>
 <body>
-<div class="boot-veil" data-boot aria-hidden="true">
-  <div class="boot-card">
-    <div class="boot-mark">
-      <svg class="boot-ring" viewBox="0 0 88 88" width="88" height="88" aria-hidden="true">
-        <circle class="boot-track" cx="44" cy="44" r="40" fill="none" stroke-width="2"></circle>
-        <circle class="boot-arc" cx="44" cy="44" r="40" fill="none" stroke-width="2.5" stroke-linecap="round"></circle>
-      </svg>
-      <img src="{{ file('icon-192.png') }}" width="56" height="56" alt="" decoding="async">
-    </div>
-    <span class="boot-name">Huncrow</span>
-    <div class="boot-bar"><i></i></div>
-    <span class="boot-status">{{ t.boot.label }}</span>
-  </div>
-</div>
 <a class="skip" href="#main">{{ t.nav.skip }}</a>
 {% set home = url('home') %}
 {% macro theme_switch() %}
@@ -226,6 +205,7 @@
   <button type="button" class="icon-btn langbanner-close" aria-label="{{ t.banner.close }}">{{ icon('x') }}</button>
 </div>
 <script type="application/json" id="site-data">{{ site_data }}</script>
+{{ icon_sprite() }}
 {% block scripts %}{% endblock %}
 </body>
 </html>

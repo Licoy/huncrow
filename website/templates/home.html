@@ -4,18 +4,18 @@
   <canvas class="hero-field" data-field aria-hidden="true"></canvas>
   <div class="hero-aura" aria-hidden="true"></div>
   <div class="wrap hero-in">
-    <h1 class="hero-title reveal">{% for line in t.hero.title %}<span>{{ line }}</span>{{ ' ' if not loop.last }}{% endfor %}</h1>
-    <p class="hero-origin reveal"><em>{{ t.hero.origin }}</em></p>
-    <p class="hero-lead reveal">{{ t.hero.lead }}</p>
-    <div class="hero-cta reveal">
+    <h1 class="hero-title">{% for line in t.hero.title %}<span>{{ line }}</span>{{ ' ' if not loop.last }}{% endfor %}</h1>
+    <p class="hero-origin"><em>{{ t.hero.origin }}</em></p>
+    <p class="hero-lead">{{ t.hero.lead }}</p>
+    <div class="hero-cta">
       <a class="btn btn-primary btn-lg btn-glow" href="{{ url('download') }}" data-dl-cta>{{ icon('download') }}<span data-dl-label>{{ t.hero.cta }}</span></a>
       <a class="btn btn-quiet btn-lg" href="{{ url('download') }}">{{ t.hero.cta_other }}{{ icon('chevron-right') }}</a>
     </div>
-    <p class="hero-note reveal"><span class="dl-meta" data-dl-meta></span>{{ t.hero.note }}</p>
+    <p class="hero-note"><span class="dl-meta" data-dl-meta></span>{{ t.hero.note }}</p>
   </div>
 
   <div class="wrap demo-wrap">
-    <div class="demo reveal" role="region" aria-label="{{ t.demo.aria }}" data-demo>
+    <div class="demo" role="region" aria-label="{{ t.demo.aria }}" data-demo>
       <div class="win" data-win>
         <!-- Title Bar (faithful to internal/app/titlebar.go) -->
         <div class="win-bar">
@@ -224,12 +224,12 @@
       </template>
     </div>
 
-    <div class="demo-presets reveal" data-demo-presets>
+    <div class="demo-presets" data-demo-presets>
       {% for p in t.demo.presets %}
       <button type="button" class="preset-pill{% if loop.first %} on{% endif %}" data-preset="{{ p.key }}">{{ icon(p.icon) }}<span>{{ p.label }}</span></button>
       {% endfor %}
     </div>
-    <p class="demo-hint reveal">{{ icon('mouse') }}<span>{{ t.demo.hint }}</span></p>
+    <p class="demo-hint">{{ icon('mouse') }}<span>{{ t.demo.hint }}</span></p>
   </div>
 </section>
 
@@ -239,27 +239,8 @@
     <div class="lyrics-stage reveal" data-lyrics>
       <canvas class="lyrics-embers" data-embers aria-hidden="true"></canvas>
 
-      <!-- Continuous dual-track kinetic flowing lyrics ribbon -->
-      <div class="lyrics-marquee" aria-hidden="true">
-        <div class="marquee-track">
-          {% for rep in range(2) %}
-          <div class="marquee-group">
-            {% for line in t.lyrics.lines %}
-            <span>{{ line.text }}</span><i>·</i>
-            {% endfor %}
-          </div>
-          {% endfor %}
-        </div>
-        <div class="marquee-track reverse">
-          {% for rep in range(2) %}
-          <div class="marquee-group">
-            {% for line in t.lyrics.lines %}
-            <span>{{ line.text }}</span><i>✦</i>
-            {% endfor %}
-          </div>
-          {% endfor %}
-        </div>
-      </div>
+      <!-- Continuous dual-track kinetic flowing lyrics ribbon (populated by site.js) -->
+      <div class="lyrics-marquee" data-lyrics-marquee aria-hidden="true"></div>
 
       <div class="lyrics-inner">
         <div class="lyrics-top">

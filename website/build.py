@@ -41,7 +41,15 @@ REPOSITORY = "Licoy/huncrow"
 GITHUB = f"https://github.com/{REPOSITORY}"
 LICENSE_URL = f"{GITHUB}/blob/main/LICENSE"
 AUTHOR = "https://github.com/Licoy"
-DEFAULT_BASE_URL = "https://licoy.github.io/huncrow"
+DEFAULT_BASE_URL = "https://huncrow.com"
+SAME_AS = [
+    GITHUB,
+    "https://github.com/Licoy/scoop-bucket",
+    "https://aur.archlinux.org/packages/huncrow-bin",
+    "https://aur.archlinux.org/packages/huncrow",
+    "https://winstall.app/apps/Licoy.Huncrow",
+    "https://pkg.go.dev/github.com/Licoy/huncrow",
+]
 
 
 @dataclass(frozen=True)
@@ -379,31 +387,56 @@ def last_modified(release: dict) -> dt.date:
 COMMENT_RE = re.compile(r"<!--.*?-->\s*", re.S)
 CLASS_ATTR_RE = re.compile(r'\s+class="[^"]*"')
 WH_ATTR_RE = re.compile(r'\s+(?:width|height)="[^"]*"')
+SVG_UNSAFE_RE = re.compile(r"\bid=|<style|<defs", re.I)
+SVG_ROOT_RE = re.compile(r"<svg\b([^>]*)>(.*)</svg>", re.S)
+VIEWBOX_RE = re.compile(r'\bviewBox="([^"]+)"')
+DROP_SYMBOL_ATTR_RE = re.compile(r'\s+(?:xmlns(?::\w+)?|viewBox|width|height|class|aria-[\w-]+|focusable)="[^"]*"')
+
+
+def _svg_to_symbol(raw: str, sym_id: str) -> str | None:
+    if SVG_UNSAFE_RE.search(raw):
+        return None
+    m = SVG_ROOT_RE.fullmatch(raw.strip())
+    if not m:
+        return None
+    attrs, inner = m.group(1), m.group(2).strip()
+    vb = VIEWBOX_RE.search(attrs)
+    if not vb:
+        return None
+    present = re.sub(r"\s+", " ", DROP_SYMBOL_ATTR_RE.sub("", attrs)).strip()
+    body = f"<g {present}>{inner}</g>" if present else inner
+    return f'<symbol id="{sym_id}" viewBox="{vb.group(1)}">{body}</symbol>'
 
 
 @functools.cache
-def icon_svg(name: str) -> str:
+def icon_svg(name: str) -> tuple[str | None, str]:
     for d in (HERE / "icons", REPO / "internal" / "icons" / "svg"):
         p = d / f"{name}.svg"
         if p.exists():
             raw = COMMENT_RE.sub("", p.read_text("utf-8")).strip()
+            sym = _svg_to_symbol(raw, f"i-{name}")
+            if sym is not None:
+                return sym, f'<svg class="i" aria-hidden="true" focusable="false" width="24" height="24"><use href="#i-{name}"/></svg>'
             # Normalize opening <svg ...> tag so our .i class controls sizing cleanly.
             end = raw.find(">")
             head, tail = raw[:end], raw[end:]
             head = CLASS_ATTR_RE.sub("", head)
             head = WH_ATTR_RE.sub("", head)
             head = re.sub(r"\s+", " ", head)
-            return head.replace("<svg", '<svg class="i" aria-hidden="true" focusable="false" width="24" height="24"', 1) + tail
+            return None, head.replace("<svg", '<svg class="i" aria-hidden="true" focusable="false" width="24" height="24"', 1) + tail
     fail(f"no icon {name}.svg in website/icons or internal/icons/svg")
 
 
 @functools.cache
-def file_icon_svg(name: str) -> str:
+def file_icon_svg(name: str) -> tuple[str | None, str]:
     p = REPO / "internal" / "fileicons" / "svg" / f"{name}.svg"
     if not p.exists():
         fail(f"no file icon {name}.svg in internal/fileicons/svg")
     raw = COMMENT_RE.sub("", p.read_text("utf-8")).strip()
-    return raw.replace("<svg ", f'<svg class="fi" data-fi="{name}" aria-hidden="true" focusable="false" width="16" height="16" ', 1)
+    sym = _svg_to_symbol(raw, f"fi-{name}")
+    if sym is not None:
+        return sym, f'<svg class="fi" data-fi="{name}" aria-hidden="true" focusable="false" width="16" height="16"><use href="#fi-{name}"/></svg>'
+    return None, raw.replace("<svg ", f'<svg class="fi" data-fi="{name}" aria-hidden="true" focusable="false" width="16" height="16" ', 1)
 
 
 def fingerprint(out: Path, rel: str, data: bytes) -> str:
@@ -479,8 +512,6 @@ class Site:
         )
         self.env.filters["fill"] = fill
         self.env.globals.update(
-            icon=lambda name: Markup(icon_svg(name)),
-            file_icon=lambda name: Markup(file_icon_svg(name)),
             github=GITHUB,
             license_url=LICENSE_URL,
             platforms=PLATFORMS,
@@ -488,6 +519,32 @@ class Site:
             format_size=format_size,
             themes=THEMES,
         )
+
+    def icon_helpers(self) -> dict:
+        symbols: dict[str, str] = {}
+
+        def use_icon(name: str) -> Markup:
+            sym, markup = icon_svg(name)
+            if sym is not None:
+                symbols.setdefault(f"i-{name}", sym)
+            return Markup(markup)
+
+        def use_file_icon(name: str) -> Markup:
+            sym, markup = file_icon_svg(name)
+            if sym is not None:
+                symbols.setdefault(f"fi-{name}", sym)
+            return Markup(markup)
+
+        def render_sprite() -> Markup:
+            if not symbols:
+                return Markup("")
+            return Markup(
+                '<svg class="icon-sprite" aria-hidden="true" focusable="false"><defs>'
+                + "".join(symbols.values())
+                + "</defs></svg>"
+            )
+
+        return {"icon": use_icon, "file_icon": use_file_icon, "icon_sprite": render_sprite}
 
     def path(self, page: str | Page, lang: Lang = DEFAULT) -> str:
         page = PAGE[page] if isinstance(page, str) else page
@@ -558,7 +615,6 @@ class Site:
         dl = {k: {"url": a[k]["url"], "size": format_size(a[k]["size"])} for k in INSTALLERS if k in a}
         data = {
             "lang": lang.code,
-            "base": self.base_path,
             "version": self.release["version"],
             "copy": t["copy"],
             "banner": {l.code: {**self.cats[l.code]["banner"], "name": self.cats[l.code]["name"]} for l in LANGS},
@@ -571,14 +627,13 @@ class Site:
             },
             "linuxPage": self.path("download-linux", lang),
             "theme": {"auto": t["nav"]["theme_auto"], "light": t["nav"]["theme_light"], "dark": t["nav"]["theme_dark"]},
-            "palette": t["palette"],
         }
         if page.key == "home":
             data["demo"] = {**t["demo"], "logo": self.file("logo-64.png"), "github": GITHUB}
             data["themes"] = THEMES
             data["themeToast"] = t["themes"]["apply_toast"]
-            data["lyrics"] = t["lyrics"]
-            data["perf"] = t["perf"]
+            data["lyrics"] = {"play": t["lyrics"]["play"], "pause": t["lyrics"]["pause"]}
+            data["perf"] = {"running": t["perf"]["running"], "replay": t["perf"]["replay"]}
         return Markup(script_json(data))
 
     def render_page(self, lang: Lang, page: Page) -> None:
@@ -605,6 +660,7 @@ class Site:
             "markdown": self.file(f"{lang.prefix + '/' if lang.prefix else ''}index.md") if page.key == "home" else None,
             "jsonld": Markup(script_json(self.jsonld(lang, page, title, desc))),
             "site_data": self.site_data(lang, page),
+            **self.icon_helpers(),
         }
         html = self.env.get_template(page.template).render(**ctx)
         dest = self.out / path[len(self.base_path) + 1:] / "index.html"
@@ -625,6 +681,7 @@ class Site:
             lang_url=lambda l: self.path("home", l), og_image=self.og[lang.code], og_locales=[],
             css=self.css, js=self.js, verify=[], markdown=None, jsonld=None,
             site_data=self.site_data(lang, page), notfound=Markup(script_json(notfound)),
+            **self.icon_helpers(),
         )
         (self.out / "404.html").write_text(html, "utf-8")
 
@@ -638,9 +695,10 @@ class Site:
             "@type": "SoftwareApplication",
             "@id": f"{root}#software",
             "name": "Huncrow",
-            "alternateName": "Hunger Crow",
+            "alternateName": ["Hunger Crow", "Huncrow Code Editor", "Huncrow Editor"],
             "url": home,
             "description": t["meta"]["description"],
+            "keywords": t["meta"]["keywords"],
             "applicationCategory": "DeveloperApplication",
             "applicationSubCategory": "Code editor",
             "operatingSystem": "macOS 13+, Windows (x64, Arm64), Linux (x64, Arm64)",
@@ -656,21 +714,42 @@ class Site:
             "featureList": [f"{f['title']}: {f['text']}" for f in t["features"]["items"]],
             "inLanguage": [l.code for l in LANGS],
             "author": {"@id": f"{AUTHOR}#person"},
-            "sameAs": [GITHUB],
+            "sameAs": SAME_AS,
             "subjectOf": {"@type": "SoftwareSourceCode", "codeRepository": GITHUB, "programmingLanguage": "Go"},
         }
         if self.release["date"]:
             app["dateModified"] = self.release["date"].isoformat()
+        webpage = {
+            "@type": "WebPage",
+            "@id": f"{url}#webpage",
+            "url": url,
+            "name": title,
+            "description": desc,
+            "inLanguage": lang.code,
+            "isPartOf": {"@id": f"{root}#website"},
+            "about": {"@id": f"{root}#software"},
+            "dateModified": self.lastmod.isoformat(),
+            "primaryImageOfPage": {
+                "@type": "ImageObject",
+                "url": self.og[lang.code],
+                "width": OG_W,
+                "height": OG_H,
+            },
+        }
         graph = [
-            {"@type": "WebSite", "@id": f"{root}#website", "url": root, "name": "Huncrow",
-             "inLanguage": [l.code for l in LANGS], "publisher": {"@id": f"{AUTHOR}#person"}},
+            {
+                "@type": "WebSite",
+                "@id": f"{root}#website",
+                "url": root,
+                "name": "Huncrow",
+                "alternateName": ["Huncrow Code Editor", "Huncrow Editor", "Hunger Crow"],
+                "description": t["meta"]["description"],
+                "inLanguage": [l.code for l in LANGS],
+                "publisher": {"@id": f"{AUTHOR}#person"},
+            },
             {"@type": "Person", "@id": f"{AUTHOR}#person", "name": "Licoy", "url": AUTHOR},
             app,
-            {"@type": "WebPage", "@id": f"{url}#webpage", "url": url, "name": title, "description": desc,
-             "inLanguage": lang.code, "isPartOf": {"@id": f"{root}#website"}, "about": {"@id": f"{root}#software"},
-             "dateModified": self.lastmod.isoformat(),
-             "primaryImageOfPage": {"@type": "ImageObject",
-                                    "url": self.og[lang.code], "width": OG_W, "height": OG_H}},
+            webpage,
         ]
         if page.key == "home":
             graph.append({
@@ -685,8 +764,10 @@ class Site:
             crumbs = [(t["nav"]["home"], home), (t["download"]["title"], self.abs(self.path("download", lang)))]
             if page.platform:
                 crumbs.append((t["download"]["platforms"][page.platform]["name"], url))
+            webpage["breadcrumb"] = {"@id": f"{url}#breadcrumb"}
             graph.append({
                 "@type": "BreadcrumbList",
+                "@id": f"{url}#breadcrumb",
                 "itemListElement": [
                     {"@type": "ListItem", "position": i + 1, "name": n, "item": u}
                     for i, (n, u) in enumerate(crumbs)

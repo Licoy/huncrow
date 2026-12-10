@@ -30,9 +30,6 @@
       "macOS · Windows · Linux"
     ]
   },
-  "boot": {
-    "label": "Waking native workbench…"
-  },
   "nav": {
     "main": "Main",
     "home": "Home",
@@ -61,7 +58,7 @@
   },
   "hero": {
     "title": [
-      "Huncrow.",
+      "Huncrow Code Editor",
       "Open code in milliseconds."
     ],
     "origin": "“Huncrow — derived from hunger crow, eager to open your files in a blink.”",

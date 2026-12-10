@@ -1,5 +1,5 @@
 // Huncrow website: zero-dependency interactive scripts.
-// Boot veil, auto/light/dark appearance, multilingual banner, amber dot-lattice
+// Auto/light/dark appearance, multilingual banner, amber dot-lattice
 // hero canvas, 3D demo tilt, interactive Huncrow workbench demo, flowing Vae
 // 《乌鸦》 lyrics stage with ember particles, replayable speed/memory race,
 // theme gallery live painting, feature filters, and Command Palette (⌘K).
@@ -26,24 +26,6 @@
   function escHtml(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
-
-  // ---------------------------------------------------------------- boot veil
-
-  (function bootVeil() {
-    if (!doc.classList.contains("booting")) return;
-    var done = false;
-    function finish() {
-      if (done) return;
-      done = true;
-      try { sessionStorage.setItem("huncrow-booted", "1"); } catch (e) {}
-      doc.classList.add("boot-done");
-      setTimeout(function () { doc.classList.remove("booting", "boot-done"); }, 420);
-    }
-    var veil = $("[data-boot]");
-    if (veil) veil.addEventListener("click", finish);
-    setTimeout(finish, 380);
-    setTimeout(finish, 1100);
-  })();
 
   // ---------------------------------------------------------------- toasts
 
@@ -124,7 +106,7 @@
   (function langBanner() {
     var pref = doc.getAttribute("data-pref-lang");
     if (!pref || pref === data.lang || !data.banner || !data.banner[pref]) return;
-    if (store("huncrow-lang-dismissed") === pref) return;
+    if (store("huncrow-lang") === data.lang || store("huncrow-lang-dismissed") === pref) return;
     var alt = document.querySelector('link[rel="alternate"][hreflang="' + pref + '"]');
     var bar = $(".langbanner");
     if (!alt || !bar) return;
@@ -479,6 +461,23 @@
     if (!stage) return;
     var rows = $$("[data-lyric-idx]", stage);
     var toggleBtn = $("[data-lyrics-toggle]", stage);
+    var marquee = $("[data-lyrics-marquee]", stage);
+    if (marquee && rows.length) {
+      var sel = data.lang === "en" ? ".lyric-sub" : ".lyric-main";
+      var phrases = rows.map(function (el) {
+        var node = el.querySelector(sel) || el.querySelector(".lyric-main");
+        return node ? node.textContent.trim() : "";
+      }).filter(Boolean);
+      if (phrases.length) {
+        function buildTrack(sep, reverse) {
+          var grp = '<div class="marquee-group">' + phrases.map(function (p) {
+            return "<span>" + escHtml(p) + "</span><i>" + sep + "</i>";
+          }).join("") + "</div>";
+          return '<div class="marquee-track' + (reverse ? " reverse" : "") + '">' + grp + grp + "</div>";
+        }
+        marquee.innerHTML = buildTrack("·", false) + buildTrack("✦", true);
+      }
+    }
     var idx = 0, paused = false, timer = 0;
 
     function activate(next) {

@@ -30,9 +30,6 @@
       "macOS · Windows · Linux"
     ]
   },
-  "boot": {
-    "label": "正在唤醒原生工作台…"
-  },
   "nav": {
     "main": "主导航",
     "home": "首页",
@@ -61,8 +58,8 @@
   },
   "hero": {
     "title": [
-      "一只饥饿的乌鸦，",
-      "想快点打开你的文件"
+      "Huncrow 原生代码编辑器",
+      "毫秒启动，快点打开你的文件"
     ],
     "origin": "“Huncrow 源自 hunger crow，意为一只饥饿的乌鸦。”",
     "lead": "Huncrow 是一款为 macOS、Windows 与 Linux 打造的纯原生代码编辑器。告别 Electron 与浏览器内核——毫秒级启动、内存占用低至 80 MB，却完整内置 LSP 智能补全、Git 提交图谱、分屏编辑、Markdown 预览与原生终端，轻而不弱。",

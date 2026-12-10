@@ -3,7 +3,7 @@
 {% set shown = [page.platform] if page.platform else platforms %}
 <section class="page-head">
   <div class="wrap">
-    <nav class="crumbs reveal" aria-label="{{ t.a11y.breadcrumb }}">
+    <nav class="crumbs" aria-label="{{ t.a11y.breadcrumb }}">
       <ol>
         <li><a href="{{ url('home') }}">{{ t.nav.home }}</a></li>
         {% if page.platform %}
@@ -14,9 +14,9 @@
         {% endif %}
       </ol>
     </nav>
-    <h1 class="reveal">{{ title }}</h1>
-    <p class="lead reveal">{{ t.download.lead }} {{ (t.download.version_date if release.date else t.download.version) | fill(**v) }}</p>
-    <div class="seg seg-lg platform-tabs reveal">
+    <h1>{{ title }}</h1>
+    <p class="lead">{{ t.download.lead }} {{ (t.download.version_date if release.date else t.download.version) | fill(**v) }}</p>
+    <div class="seg seg-lg platform-tabs">
       <a href="{{ url('download') }}"{% if not page.platform %} aria-current="page"{% endif %}>{{ t.download.title }}</a>
       {% for p in platforms %}
       <a href="{{ url('download-' ~ p) }}"{% if page.platform == p %} aria-current="page"{% endif %}>{{ icon(platform_icons[p]) }}{{ t.download.platforms[p].name }}</a>
@@ -29,7 +29,7 @@
   <div class="wrap dl-blocks">
     {% for p in shown %}
     {% set info = t.download.platforms[p] %}
-    <article class="card dl-block reveal" id="{{ p }}" data-platform="{{ p }}" aria-labelledby="{{ p }}-title">
+    <article class="card dl-block{% if not loop.first %} reveal{% endif %}" id="{{ p }}" data-platform="{{ p }}" aria-labelledby="{{ p }}-title">
       <header class="dl-block-head">
         <span class="dl-icon">{{ icon(platform_icons[p]) }}</span>
         <div>
