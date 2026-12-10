@@ -70,14 +70,14 @@ func matchesImage(ext string, data []byte) bool {
 	}
 }
 
-func normalizeEOL(text string) (string, EOL) {
+func normalizeEOL(text string) (string, EOL, LineBreaks) {
 	crlfCount := strings.Count(text, "\r\n")
 	lfCount := strings.Count(text, "\n") - crlfCount
 	eol := LF
 	if crlfCount > lfCount {
 		eol = CRLF
 	}
-	return strings.ReplaceAll(text, "\r\n", "\n"), eol
+	return strings.ReplaceAll(text, "\r\n", "\n"), eol, lineBreaks(crlfCount, lfCount)
 }
 
 func detectIndent(text string) Indent {

@@ -27,11 +27,21 @@ func gitDiffBytes(mode diffMode, versions gitx.FileVersions) (old, new []byte) {
 
 func decodeGitDiff(mode diffMode, file string, versions gitx.FileVersions, fallback document.Encoding, linked bool) diffSides {
 	old, new := gitDiffBytes(mode, versions)
-	left, ok := blobText(file, old, fallback)
+	left, leftFormat, ok := blobSide(file, old, fallback)
 	s := diffSides{old: left, editor: mode == diffWorking && linked, notText: !ok}
+	oldExists, newExists := versions.InIndex || versions.InHead, versions.InWorktree
+	if mode == diffStaged {
+		oldExists, newExists = versions.InHead, versions.InIndex
+	}
+	if oldExists {
+		s.oldFormat = leftFormat
+	}
 	if !s.editor {
-		right, ok := blobText(file, new, fallback)
+		right, rightFormat, ok := blobSide(file, new, fallback)
 		s.new, s.notText = right, s.notText || !ok
+		if newExists {
+			s.newFormat = rightFormat
+		}
 	}
 	return s
 }

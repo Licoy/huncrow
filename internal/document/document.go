@@ -73,6 +73,7 @@ type Doc struct {
 	Animated bool   // The image has multiple frames or declares animation.
 	Encoding Encoding
 	EOL      EOL
+	Breaks   LineBreaks // The line separators on disk; saves use EOL.
 	Indent   Indent
 	ReadOnly bool
 	Lossy    bool // Text contains substitutions for undecodable bytes.
@@ -188,7 +189,7 @@ func decodeDocumentWithStyle(name string, data []byte, o LoadOptions, style fsut
 			return nil, err
 		}
 		doc.Encoding, doc.Lossy = encoding, lossy
-		doc.Text, doc.EOL = normalizeEOL(decoded)
+		doc.Text, doc.EOL, doc.Breaks = normalizeEOL(decoded)
 		doc.Indent = detectIndent(doc.Text)
 	}
 	if doc.Kind == Image {

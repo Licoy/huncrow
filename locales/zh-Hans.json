@@ -2873,5 +2873,12 @@
   "csvPreviewEmpty": "没有数据行",
   "csvPreviewRowNumber": "#",
   "csvPreviewRowsLimited": "仅显示前 {count} 行。",
-  "csvPreviewColumnsLimited": "仅显示前 {count} 列。"
+  "csvPreviewColumnsLimited": "仅显示前 {count} 列。",
+  "diffFormatOnlyEOL": "内容仅在行分隔符中有差异（{old} → {new}）",
+  "diffFormatOnlyEncoding": "内容仅在编码中有差异（{old} → {new}）",
+  "diffFormatOnlyBoth": "内容仅在编码和行分隔符中有差异（{old} → {new}）",
+  "diffFormatPair": "{encoding}, {eol}",
+  "diffBreaksMixed": "混合",
+  "diffFormatRestore": "改回 {format}",
+  "diffFormatHide": "隐藏"
 }

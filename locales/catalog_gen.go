@@ -42773,3 +42773,121 @@ func CsvPreviewColumnsLimited(count int) string {
 func (msgs Messages) CsvPreviewColumnsLimited(count int) string {
 	return Catalog.Format(msgs.locale, "csvPreviewColumnsLimited", map[string]any{"count": count})
 }
+
+// DiffFormatOnlyEOL says "Contents differ only in line separators ({old} → {new})"
+// in the language the app shows.
+//
+// Banner over a diff whose two sides have the same text and differ only in
+// their line separators.
+func DiffFormatOnlyEOL(old string, new string) string {
+	return In(i18n.Locale()).DiffFormatOnlyEOL(old, new)
+}
+
+// DiffFormatOnlyEOL says "Contents differ only in line separators ({old} → {new})"
+// in the language of msgs.
+//
+// Banner over a diff whose two sides have the same text and differ only in
+// their line separators.
+func (msgs Messages) DiffFormatOnlyEOL(old string, new string) string {
+	return Catalog.Format(msgs.locale, "diffFormatOnlyEOL", map[string]any{"old": old, "new": new})
+}
+
+// DiffFormatOnlyEncoding says "Contents differ only in encoding ({old} → {new})"
+// in the language the app shows.
+//
+// Banner over a diff whose two sides have the same text and differ only in
+// their encoding or byte-order mark.
+func DiffFormatOnlyEncoding(old string, new string) string {
+	return In(i18n.Locale()).DiffFormatOnlyEncoding(old, new)
+}
+
+// DiffFormatOnlyEncoding says "Contents differ only in encoding ({old} → {new})"
+// in the language of msgs.
+//
+// Banner over a diff whose two sides have the same text and differ only in
+// their encoding or byte-order mark.
+func (msgs Messages) DiffFormatOnlyEncoding(old string, new string) string {
+	return Catalog.Format(msgs.locale, "diffFormatOnlyEncoding", map[string]any{"old": old, "new": new})
+}
+
+// DiffFormatOnlyBoth says "Contents differ only in encoding and line separators ({old} → {new})"
+// in the language the app shows.
+//
+// Banner over a diff whose two sides have the same text and differ in both
+// their encoding and their line separators.
+func DiffFormatOnlyBoth(old string, new string) string {
+	return In(i18n.Locale()).DiffFormatOnlyBoth(old, new)
+}
+
+// DiffFormatOnlyBoth says "Contents differ only in encoding and line separators ({old} → {new})"
+// in the language of msgs.
+//
+// Banner over a diff whose two sides have the same text and differ in both
+// their encoding and their line separators.
+func (msgs Messages) DiffFormatOnlyBoth(old string, new string) string {
+	return Catalog.Format(msgs.locale, "diffFormatOnlyBoth", map[string]any{"old": old, "new": new})
+}
+
+// DiffFormatPair says "{encoding}, {eol}"
+// in the language the app shows.
+//
+// How a side of a diff is stored, in the banner telling the sides differ in
+// both encoding and line separators.
+func DiffFormatPair(encoding string, eol string) string {
+	return In(i18n.Locale()).DiffFormatPair(encoding, eol)
+}
+
+// DiffFormatPair says "{encoding}, {eol}"
+// in the language of msgs.
+//
+// How a side of a diff is stored, in the banner telling the sides differ in
+// both encoding and line separators.
+func (msgs Messages) DiffFormatPair(encoding string, eol string) string {
+	return Catalog.Format(msgs.locale, "diffFormatPair", map[string]any{"encoding": encoding, "eol": eol})
+}
+
+// DiffBreaksMixed says "Mixed"
+// in the language the app shows.
+//
+// Line separators of a file that uses both LF and CRLF, in the banner over
+// a diff.
+func DiffBreaksMixed() string { return In(i18n.Locale()).DiffBreaksMixed() }
+
+// DiffBreaksMixed says "Mixed"
+// in the language of msgs.
+//
+// Line separators of a file that uses both LF and CRLF, in the banner over
+// a diff.
+func (msgs Messages) DiffBreaksMixed() string {
+	return Catalog.Format(msgs.locale, "diffBreaksMixed", nil)
+}
+
+// DiffFormatRestore says "Revert to {format}"
+// in the language the app shows.
+//
+// Button in the diff format banner that saves the open file in the format
+// of the original side.
+func DiffFormatRestore(format string) string { return In(i18n.Locale()).DiffFormatRestore(format) }
+
+// DiffFormatRestore says "Revert to {format}"
+// in the language of msgs.
+//
+// Button in the diff format banner that saves the open file in the format
+// of the original side.
+func (msgs Messages) DiffFormatRestore(format string) string {
+	return Catalog.Format(msgs.locale, "diffFormatRestore", map[string]any{"format": format})
+}
+
+// DiffFormatHide says "Hide"
+// in the language the app shows.
+//
+// Tooltip and accessible name of the button hiding the diff format banner.
+func DiffFormatHide() string { return In(i18n.Locale()).DiffFormatHide() }
+
+// DiffFormatHide says "Hide"
+// in the language of msgs.
+//
+// Tooltip and accessible name of the button hiding the diff format banner.
+func (msgs Messages) DiffFormatHide() string {
+	return Catalog.Format(msgs.locale, "diffFormatHide", nil)
+}

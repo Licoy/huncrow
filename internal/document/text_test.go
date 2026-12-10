@@ -71,22 +71,25 @@ func TestIsLogName(t *testing.T) {
 
 func TestNormalizeEOL(t *testing.T) {
 	tests := []struct {
-		name string
-		raw  string
-		text string
-		eol  EOL
+		name   string
+		raw    string
+		text   string
+		eol    EOL
+		breaks LineBreaks
 	}{
-		{"no-line-endings", "alpha\rbeta", "alpha\rbeta", LF},
-		{"lf-majority", "a\nb\r\nc\n", "a\nb\nc\n", LF},
-		{"crlf-majority", "a\r\nb\r\nc\n", "a\nb\nc\n", CRLF},
-		{"tie", "a\nb\r\n", "a\nb\n", LF},
-		{"stray-cr", "a\r\r\nb\rc\r\n", "a\r\nb\rc\n", CRLF},
+		{"no-line-endings", "alpha\rbeta", "alpha\rbeta", LF, BreaksNone},
+		{"lf-only", "a\nb\n", "a\nb\n", LF, BreaksLF},
+		{"crlf-only", "a\r\nb", "a\nb", CRLF, BreaksCRLF},
+		{"lf-majority", "a\nb\r\nc\n", "a\nb\nc\n", LF, BreaksMixed},
+		{"crlf-majority", "a\r\nb\r\nc\n", "a\nb\nc\n", CRLF, BreaksMixed},
+		{"tie", "a\nb\r\n", "a\nb\n", LF, BreaksMixed},
+		{"stray-cr", "a\r\r\nb\rc\r\n", "a\r\nb\rc\n", CRLF, BreaksCRLF},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			text, eol := normalizeEOL(tt.raw)
-			if text != tt.text || eol != tt.eol {
-				t.Errorf("normalizeEOL = (%q, %q), want (%q, %q)", text, eol, tt.text, tt.eol)
+			text, eol, breaks := normalizeEOL(tt.raw)
+			if text != tt.text || eol != tt.eol || breaks != tt.breaks {
+				t.Errorf("normalizeEOL = (%q, %q, %d), want (%q, %q, %d)", text, eol, breaks, tt.text, tt.eol, tt.breaks)
 			}
 		})
 	}

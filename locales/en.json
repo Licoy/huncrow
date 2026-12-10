@@ -8688,5 +8688,19 @@
   "csvPreviewRowsLimited": "Showing the first {count} rows.",
   "@csvPreviewRowsLimited": {"description": "Banner over the CSV table preview when the file has more rows than the preview reads; the count includes the header row.", "placeholders": {"count": {"type": "int", "example": "100000"}}},
   "csvPreviewColumnsLimited": "Showing the first {count} columns.",
-  "@csvPreviewColumnsLimited": {"description": "Banner over the CSV table preview when rows have more columns than the preview reads.", "placeholders": {"count": {"type": "int", "example": "256"}}}
+  "@csvPreviewColumnsLimited": {"description": "Banner over the CSV table preview when rows have more columns than the preview reads.", "placeholders": {"count": {"type": "int", "example": "256"}}},
+  "diffFormatOnlyEOL": "Contents differ only in line separators ({old} → {new})",
+  "@diffFormatOnlyEOL": {"description": "Banner over a diff whose two sides have the same text and differ only in their line separators.", "placeholders": {"old": {"type": "String", "example": "LF"}, "new": {"type": "String", "example": "CRLF"}}},
+  "diffFormatOnlyEncoding": "Contents differ only in encoding ({old} → {new})",
+  "@diffFormatOnlyEncoding": {"description": "Banner over a diff whose two sides have the same text and differ only in their encoding or byte-order mark.", "placeholders": {"old": {"type": "String", "example": "UTF-8"}, "new": {"type": "String", "example": "UTF-8 with BOM"}}},
+  "diffFormatOnlyBoth": "Contents differ only in encoding and line separators ({old} → {new})",
+  "@diffFormatOnlyBoth": {"description": "Banner over a diff whose two sides have the same text and differ in both their encoding and their line separators.", "placeholders": {"old": {"type": "String", "example": "UTF-8, LF"}, "new": {"type": "String", "example": "UTF-8 with BOM, CRLF"}}},
+  "diffFormatPair": "{encoding}, {eol}",
+  "@diffFormatPair": {"description": "How a side of a diff is stored, in the banner telling the sides differ in both encoding and line separators.", "placeholders": {"encoding": {"type": "String", "example": "UTF-8"}, "eol": {"type": "String", "example": "LF"}}},
+  "diffBreaksMixed": "Mixed",
+  "@diffBreaksMixed": {"description": "Line separators of a file that uses both LF and CRLF, in the banner over a diff."},
+  "diffFormatRestore": "Revert to {format}",
+  "@diffFormatRestore": {"description": "Button in the diff format banner that saves the open file in the format of the original side.", "placeholders": {"format": {"type": "String", "example": "LF"}}},
+  "diffFormatHide": "Hide",
+  "@diffFormatHide": {"description": "Tooltip and accessible name of the button hiding the diff format banner."}
 }

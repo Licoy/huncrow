@@ -26,6 +26,10 @@ type historyDiff struct {
 	binary     bool
 	line       int
 	overview   minimapTrack
+	// format is how the sides are stored differently while their texts are
+	// the same; formatHidden tells that the banner telling it was hidden.
+	format       document.FormatChange
+	formatHidden bool
 }
 
 func fileHistoryFilters(previous session.GitLog, rel string, dir bool) session.GitLog {
@@ -149,7 +153,7 @@ func (w *Workbench) loadHistoryDiffFor(rs *repoState, hash, path, headText strin
 	}
 	fallback := w.fallbackEncoding()
 	go func() {
-		old, next, binary, err := readHistoryDiff(ctx, repo, hash, path, fallback)
+		old, next, format, binary, err := readHistoryDiff(ctx, repo, hash, path, fallback)
 		line := -1
 		if err == nil && !binary && start >= 0 {
 			at, last, ok := mapSelectionToBase(next, headText, start, end)
@@ -161,7 +165,7 @@ func (w *Workbench) loadHistoryDiffFor(rs *repoState, hash, path, headText strin
 			if !valid(d) {
 				return
 			}
-			d.err, d.binary, d.line = err, binary, line
+			d.err, d.binary, d.line, d.format = err, binary, line, format
 			if err == nil && !binary {
 				d.st = &editor.DiffState{Old: editor.NewBuffer(old), New: editor.NewBuffer(next)}
 				lang := languageFor(path)
@@ -182,22 +186,27 @@ func historyHunkLine(old, next string, start, end int) int {
 	return start
 }
 
-func readHistoryDiff(ctx context.Context, repo *gitx.Repo, hash, path string, fallback document.Encoding) (old, next string, binary bool, err error) {
+// readHistoryDiff reads the texts of path before and in commit hash, with
+// how they are stored differently when the texts are the same.
+func readHistoryDiff(ctx context.Context, repo *gitx.Repo, hash, path string, fallback document.Encoding) (old, next string, format document.FormatChange, binary bool, err error) {
 	detail, err := repo.CommitDetails(ctx, hash)
 	if err != nil {
-		return "", "", false, err
+		return "", "", format, false, err
 	}
 	file, parent, err := historyFileParent(ctx, repo, detail, path)
 	if err != nil {
-		return "", "", false, err
+		return "", "", format, false, err
 	}
 	left, right := revisionDiffPaths(file.Path, file.OrigPath, file.Status)
-	old, leftText, err := showHistoryText(ctx, repo, parent, left, fallback)
+	var s diffSides
+	var leftText, rightText bool
+	s.old, s.oldFormat, leftText, err = showHistorySide(ctx, repo, parent, left, fallback)
 	if err != nil {
-		return "", "", false, err
+		return "", "", format, false, err
 	}
-	next, rightText, err := showHistoryText(ctx, repo, hash, right, fallback)
-	return old, next, !leftText || !rightText, err
+	s.new, s.newFormat, rightText, err = showHistorySide(ctx, repo, hash, right, fallback)
+	s.notText, s.err = !leftText || !rightText, err
+	return s.old, s.new, s.formatChange(), s.notText, err
 }
 
 func historyFileParent(ctx context.Context, repo *gitx.Repo, d gitx.CommitDetail, path string) (gitx.CommitFile, string, error) {
@@ -222,15 +231,22 @@ func historyFileParent(ctx context.Context, repo *gitx.Repo, d gitx.CommitDetail
 }
 
 func showHistoryText(ctx context.Context, repo *gitx.Repo, hash, rel string, fallback document.Encoding) (string, bool, error) {
+	text, _, ok, err := showHistorySide(ctx, repo, hash, rel, fallback)
+	return text, ok, err
+}
+
+// showHistorySide is showHistoryText with how the blob stores the text: not
+// known for none.
+func showHistorySide(ctx context.Context, repo *gitx.Repo, hash, rel string, fallback document.Encoding) (string, sideFormat, bool, error) {
 	if rel == "" || hash == "" {
-		return "", true, nil
+		return "", sideFormat{}, true, nil
 	}
 	blob, err := repo.Show(ctx, hash, rel)
 	if err != nil {
-		return "", false, err
+		return "", sideFormat{}, false, err
 	}
-	text, ok := blobText(rel, blob, fallback)
-	return text, ok, nil
+	text, format, ok := blobSide(rel, blob, fallback)
+	return text, format, ok, nil
 }
 
 func (w *Workbench) historyDiffView(c *ui.Context, p *theme.Palette, d *historyDiff) {
@@ -243,6 +259,17 @@ func (w *Workbench) historyDiffView(c *ui.Context, p *theme.Palette, d *historyD
 		ui.Text(c, locales.GitLoading()).TextColor(p.Text2).Padding(theme.Space8)
 	default:
 		d.st.Font, d.st.Wrap, d.st.Theme = w.codeFont(), w.wrap, w.editorTheme(p)
+		if d.format.Changed() && !d.formatHidden && !d.st.Comparing() && len(d.st.Hunks()) == 0 {
+			// The detail pane is narrow: the message wraps, unlike a banner's.
+			ui.Row(c.Key("history-diff-format")).Shrink(0).AlignItems(ui.Center).Gap(theme.Space8).
+				Padding(theme.Space4, theme.Space8, theme.Space4, theme.Space14).Background(p.Chrome).
+				BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Role(ui.RoleAlert).Children(func() {
+				ui.Icon(c, icons.Info).FontSize(theme.IconSize).TextColor(p.Text3)
+				ui.Text(c, diffFormatMessage(d.format)).FontSize(theme.FontUI).TextColor(p.Text).MinWidth(0).Grow(1).Shrink(1)
+				IconButton{Icon: icons.Close, Label: locales.DiffFormatHide()}.Build(c.Key("history-diff-format-hide")).
+					OnClick(func() { d.formatHidden = true })
+			})
+		}
 		ui.Row(c.Key("history-diff-row")).Grow(1).MinHeight(0).MinWidth(0).AlignItems(ui.Stretch).Children(func() {
 			editor.DiffView(c.Key("history-diff-view"), d.st).Grow(1).MinHeight(0).MinWidth(0)
 			w.diffOverviewStrip(c, p, d.st, &d.overview, "history-diff-overview")

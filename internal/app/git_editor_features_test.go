@@ -229,7 +229,7 @@ func TestGitEditorHistoryAndComparisonRepository(t *testing.T) {
 	if err != nil || first != 1 || last != 2 || len(commits) != 2 || commits[0].Hash != head || commits[0].Path != "old.txt" {
 		t.Fatalf("line history = %v range [%d,%d), %v", commits, first, last, err)
 	}
-	old, new, binary, err := readHistoryDiff(t.Context(), repo, head, "old.txt", document.UTF8)
+	old, new, _, binary, err := readHistoryDiff(t.Context(), repo, head, "old.txt", document.UTF8)
 	if err != nil || binary || !strings.Contains(old, "beta\n") || !strings.Contains(new, "beta revised\n") {
 		t.Fatalf("history diff = %q -> %q, binary: %t, %v", old, new, binary, err)
 	}

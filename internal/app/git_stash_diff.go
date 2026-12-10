@@ -92,13 +92,14 @@ func readStashDiff(ctx context.Context, repo *gitx.Repo, hash, path, original, f
 			return diffSides{err: err}
 		}
 	}
-	var old, next string
+	var s diffSides
 	validOld, validNext := true, true
 	if before != nil {
-		old, validOld = blobText(file, before, fallback)
+		s.old, s.oldFormat, validOld = blobSide(file, before, fallback)
 	}
 	if after != nil {
-		next, validNext = blobText(file, after, fallback)
+		s.new, s.newFormat, validNext = blobSide(file, after, fallback)
 	}
-	return diffSides{old: old, new: next, notText: !validOld || !validNext}
+	s.notText = !validOld || !validNext
+	return s
 }

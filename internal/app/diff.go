@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io/fs"
@@ -67,7 +68,14 @@ type diffDoc struct {
 	// notText tells that a side is not text, which the viewer cannot
 	// show.
 	notText bool
-	gen     uint64
+	// format is how the sides are stored differently while their texts are
+	// the same, and oldFormat how Old is, for a New linked to the editor;
+	// formatHidden tells that the banner telling it was hidden.
+	format       document.FormatChange
+	oldFormat    document.TextFormat
+	oldKnown     bool
+	formatHidden bool
+	gen          uint64
 	// goLine is the line of the new side whose change to go to once the
 	// diff is made, -1 for none.
 	goLine int
@@ -173,11 +181,33 @@ func diffTabName(d *diffDoc) string {
 // UTF-8): its lines ended by line feeds, as the editor holds it; false for
 // bytes that are not text, or too large to compare.
 func blobText(name string, b []byte, fallback document.Encoding) (string, bool) {
+	text, _, ok := blobSide(name, b, fallback)
+	return text, ok
+}
+
+// blobSide is blobText with how the bytes store the text.
+func blobSide(name string, b []byte, fallback document.Encoding) (string, sideFormat, bool) {
 	doc, err := document.Decode(name, b, document.LoadOptions{Fallback: fallback})
 	if err != nil || doc.Kind != document.Text {
-		return "", false
+		return "", sideFormat{}, false
 	}
-	return doc.Text, true
+	return doc.Text, docSide(doc, b), true
+}
+
+// sideFormat is how a side of a diff is stored, as read.
+type sideFormat struct {
+	format document.TextFormat
+	// known tells that format is: the side exists as exactly decoded text.
+	known bool
+	// raw is the bytes of the side, when read as bytes (hasRaw).
+	raw    []byte
+	hasRaw bool
+}
+
+// docSide is how doc, decoded from raw (nil for not known), is stored.
+func docSide(doc *document.Doc, raw []byte) sideFormat {
+	format, known := doc.Format()
+	return sideFormat{format: format, known: known, raw: raw, hasRaw: raw != nil}
 }
 
 // openDiff shows the diff of file by mode in a tab, going to the change at
@@ -320,10 +350,22 @@ func (w *Workbench) openDiffDoc(path string, d *diffDoc) {
 // diffSides is the texts a diff compares, as read in the background: a
 // nil New takes the editor's buffer.
 type diffSides struct {
-	old, new string
-	editor   bool
-	notText  bool
-	err      error
+	old, new             string
+	oldFormat, newFormat sideFormat
+	editor               bool
+	notText              bool
+	err                  error
+}
+
+// formatChange is how the sides are stored differently while their texts
+// are the same; none when New is the editor's, whose format the editor
+// holds.
+func (s diffSides) formatChange() document.FormatChange {
+	if s.editor || s.notText || s.err != nil || s.old != s.new || !s.oldFormat.known || !s.newFormat.known {
+		return document.FormatChange{}
+	}
+	differ := s.oldFormat.hasRaw && s.newFormat.hasRaw && !bytes.Equal(s.oldFormat.raw, s.newFormat.raw)
+	return document.CompareFormats(s.oldFormat.format, s.newFormat.format, differ)
 }
 
 func revisionDiffPaths(path, original string, status byte) (left, right string) {
@@ -396,33 +438,33 @@ func (w *Workbench) loadDiffWith(t *docTab, blocking bool) {
 	origRel := fileStatusSnapshot.OrigPath
 	go func() {
 		var s diffSides
-		blobAt := func(rev, repoRel string) string {
+		blobAt := func(rev, repoRel string) (string, sideFormat) {
 			if repo == nil || repoRel == "" || s.err != nil || s.notText {
-				return ""
+				return "", sideFormat{}
 			}
 			b, err := repo.Show(ctx, rev, repoRel)
 			if err != nil {
 				if !missingDiffBlob(err, mode) {
 					s.err = err
 				}
-				return ""
+				return "", sideFormat{}
 			}
-			text, ok := blobText(file, b, fallback)
+			text, format, ok := blobSide(file, b, fallback)
 			s.notText = s.notText || !ok
-			return text
+			return text, format
 		}
-		disk := func() string {
+		disk := func() (string, sideFormat) {
 			doc, err := diskFile.Load(document.LoadOptions{Fallback: fallback})
 			switch {
 			case errors.Is(err, fs.ErrNotExist):
-				return ""
+				return "", sideFormat{}
 			case err != nil:
 				s.err = err
-				return ""
+				return "", sideFormat{}
 			case doc.Kind != document.Text:
 				s.notText = true
 			}
-			return doc.Text
+			return doc.Text, docSide(doc, nil)
 		}
 		switch mode {
 		case diffStash:
@@ -438,11 +480,11 @@ func (w *Workbench) loadDiffWith(t *docTab, blocking bool) {
 			}
 			left, right := revisionDiffPaths(commitRel, commitOrig, fileStatus)
 			if parentHash != "" {
-				s.old = blobAt(parentHash, left)
+				s.old, s.oldFormat = blobAt(parentHash, left)
 			}
 			if mode == diffCompareFile && commitHash == "" && right != "" {
 				if inWorkspace {
-					s.new = disk()
+					s.new, s.newFormat = disk()
 					break
 				}
 				versions, err := repo.FileVersions(ctx, right)
@@ -452,11 +494,11 @@ func (w *Workbench) loadDiffWith(t *docTab, blocking bool) {
 				}
 				if versions.InWorktree {
 					var ok bool
-					s.new, ok = blobText(file, versions.Worktree, fallback)
+					s.new, s.newFormat, ok = blobSide(file, versions.Worktree, fallback)
 					s.notText = s.notText || !ok
 				}
 			} else {
-				s.new = blobAt(commitHash, right)
+				s.new, s.newFormat = blobAt(commitHash, right)
 			}
 		case diffRevisionWorking:
 			if repo == nil || repoGen != originRepoGen {
@@ -474,24 +516,25 @@ func (w *Workbench) loadDiffWith(t *docTab, blocking bool) {
 			}
 			if err == nil {
 				var ok bool
-				s.old, ok = blobText(file, b, fallback)
+				s.old, s.oldFormat, ok = blobSide(file, b, fallback)
 				s.notText = !ok
 			}
 			s.editor = buf != nil
 			if !s.editor && !s.notText {
-				s.new = disk()
+				s.new, s.newFormat = disk()
 			}
 		case diffDisk:
-			s.old, s.editor = disk(), true
+			s.old, s.oldFormat = disk()
+			s.editor = true
 		default:
 			if repo == nil || !inRepo {
 				s.err = fs.ErrNotExist
 				break
 			}
 			if mode == diffWorking && fileStatusSnapshot.Conflict {
-				s.old = blobAt("HEAD", rel)
+				s.old, s.oldFormat = blobAt("HEAD", rel)
 				if buf == nil {
-					s.new = disk()
+					s.new, s.newFormat = disk()
 				} else {
 					s.editor = true
 				}
@@ -504,7 +547,7 @@ func (w *Workbench) loadDiffWith(t *docTab, blocking bool) {
 			}
 			s = decodeGitDiff(mode, file, versions, fallback, buf != nil)
 			if mode == diffStaged && origRel != "" {
-				s.old = blobAt("HEAD", origRel)
+				s.old, s.oldFormat = blobAt("HEAD", origRel)
 			}
 		}
 		w.update(func() {
@@ -547,6 +590,7 @@ func (w *Workbench) loadDiffWith(t *docTab, blocking bool) {
 func (w *Workbench) diffLoaded(t *docTab, s diffSides, buf *editor.Buffer) {
 	d := t.diff
 	d.err, d.notText, d.loading, d.blocking, d.switching = "", s.notText, false, false, false
+	d.format, d.oldFormat, d.oldKnown = s.formatChange(), s.oldFormat.format, s.oldFormat.known
 	if s.err != nil {
 		d.err = locales.DiffFailed(gitMessage(s.err))
 		return
@@ -686,6 +730,7 @@ func (w *Workbench) diffArea(c *ui.Context, p *theme.Palette, t *docTab) {
 		ui.Box(c).Grow(1).MinHeight(0)
 		return
 	}
+	w.diffFormatBanner(c, p, t)
 	w.diffEditor(c, p, t)
 }
 
