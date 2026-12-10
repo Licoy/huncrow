@@ -356,7 +356,20 @@ func (m *Manager) targetText(path string) (string, error) {
 	return m.targetTextContext(context.Background(), path)
 }
 
+// targetTextContext returns the text of path, a file a server edits. Local
+// files outside the workspace are refused.
 func (m *Manager) targetTextContext(ctx context.Context, path string) (string, error) {
+	return m.readTargetText(ctx, path, false)
+}
+
+// locationText returns the text of path, a location a server reported. As
+// the file is only read, it may lie outside the workspace, such as the
+// sources of a dependency or of the standard library.
+func (m *Manager) locationText(ctx context.Context, path string) (string, error) {
+	return m.readTargetText(ctx, path, true)
+}
+
+func (m *Manager) readTargetText(ctx context.Context, path string, outside bool) (string, error) {
 	path = m.documentPath(path)
 	m.mu.Lock()
 	doc := m.docs[path]
@@ -376,7 +389,7 @@ func (m *Manager) targetTextContext(ctx context.Context, path string) (string, e
 			}
 			return doc.Text, nil
 		}
-		if !rt.IsRemote() || !errors.Is(err, workspace.ErrOutsideWorkspace) {
+		if !(rt.IsRemote() || outside) || !errors.Is(err, workspace.ErrOutsideWorkspace) {
 			return "", err
 		}
 	}
