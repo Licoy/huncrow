@@ -41,8 +41,8 @@ func TestLeftPanelStartupMapping(t *testing.T) {
 
 func TestLeftPanelStartupSettingWiring(t *testing.T) {
 	const key = "workbench.leftPanelStartup"
-	if got := categoryOf(key); got != catAppearance {
-		t.Fatalf("categoryOf(%q) = %v, want %v", key, got, catAppearance)
+	if got := categoryOf(key); got != catGeneral {
+		t.Fatalf("categoryOf(%q) = %v, want %v", key, got, catGeneral)
 	}
 	if settingName(key) != locales.SettingWorkbenchLeftPanelStartup() {
 		t.Fatalf("settingName(%q) = %q, want %q", key, settingName(key), locales.SettingWorkbenchLeftPanelStartup())
@@ -94,7 +94,7 @@ func TestLeftPanelStartupSettingsPageControl(t *testing.T) {
 			w := New(Options{UserData: dir})
 			defer w.shutdown()
 			w.mode = tc.mode
-			w.page.cat = catAppearance
+			w.page.cat = catGeneral
 			w.page.filter = "workbench.leftPanelStartup"
 
 			tt := ui.NewTester(func(c *ui.Context) {

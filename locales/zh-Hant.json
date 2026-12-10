@@ -315,6 +315,7 @@
   "settingsFilter": "搜尋設定",
   "settingsNoMatch": "沒有符合的設定",
   "settingsAddGlob": "新增比對模式…",
+  "settingsCatGeneral": "一般",
   "settingsCatAppearance": "外觀",
   "settingsCatEditor": "編輯器",
   "settingsCatFiles": "檔案",
