@@ -25,6 +25,10 @@ type listOptions struct {
 	workspaceOnly  bool
 	workspace      *workspace.Workspace
 	env            []string
+	// svn is the Subversion client that reads svn:ignore rules; "" reads none.
+	svn string
+	// svnIgnore holds the rules readSvnIgnore read; nil applies none.
+	svnIgnore *svnIgnore
 	// skip, when set, is told each directory a listing leaves out because
 	// it cannot be read.
 	skip func(rel string)
@@ -200,11 +204,19 @@ func validListedPath(rel string) bool {
 		return false
 	}
 	for component := range strings.SplitSeq(rel, "/") {
-		if strings.EqualFold(component, ".git") {
+		if vcsMetadata(component) {
 			return false
 		}
 	}
 	return true
+}
+
+// vcsMetadata reports whether name names the metadata folder of Git,
+// Subversion or Mercurial, which listings never enter. Subversion keeps a
+// pristine copy of every file there, so listing it doubles the files and
+// the matches.
+func vcsMetadata(name string) bool {
+	return strings.EqualFold(name, ".git") || strings.EqualFold(name, ".svn") || strings.EqualFold(name, ".hg")
 }
 
 type fileListing struct {
@@ -213,6 +225,7 @@ type fileListing struct {
 	links   *linkedDirs
 	exclude globs
 	ignore  *ignoreMatcher
+	svn     *svnIgnore
 	visit   func(string) error
 	skip    func(string)
 }
@@ -230,7 +243,7 @@ func openFileListing(ctx context.Context, root string, o listOptions, gitOnly bo
 	if err != nil {
 		return fileListing{}, err
 	}
-	listing := fileListing{ctx: ctx, files: files, links: newLinkedDirs(files), exclude: o.exclude, visit: visit, skip: o.skip}
+	listing := fileListing{ctx: ctx, files: files, links: newLinkedDirs(files), exclude: o.exclude, svn: o.svnIgnore, visit: visit, skip: o.skip}
 	if o.useIgnoreFiles {
 		if o.workspaceOnly || o.trust != nil {
 			var ignoreFiles *os.Root
@@ -342,7 +355,7 @@ func (l fileListing) walkChildren(parent string, dir *os.File) error {
 			if err := l.ctx.Err(); err != nil {
 				return err
 			}
-			if strings.EqualFold(entry.Name(), ".git") {
+			if vcsMetadata(entry.Name()) {
 				continue
 			}
 			if err := l.visitEntry(path.Join(parent, entry.Name()), entry); err != nil {
@@ -399,6 +412,9 @@ func (l fileListing) walkLink(rel string) error {
 }
 
 func (l fileListing) visitFile(rel string) error {
+	if l.svn.ignored(rel) {
+		return nil
+	}
 	if l.ignore != nil {
 		if skip, err := l.ignore.ignored(rel, false); skip || err != nil {
 			return err
@@ -408,7 +424,7 @@ func (l fileListing) visitFile(rel string) error {
 }
 
 func (l fileListing) skipped(rel string, isDir bool) (bool, error) {
-	if l.exclude.matchesPath(rel, isDir) {
+	if l.exclude.matchesPath(rel, isDir) || l.svn.ignored(rel) {
 		return true, nil
 	}
 	if l.ignore != nil {

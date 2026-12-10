@@ -69,7 +69,7 @@ func (w *Workspace) remoteWatchIgnored(abs string, isDir bool) bool {
 	return slash == ".." || strings.HasPrefix(slash, "../") ||
 		strings.HasPrefix(slash, ".git/objects/") || strings.Contains("/"+slash, "/node_modules/") ||
 		(isDir && (slash == ".git/objects" || path.Base(slash) == "node_modules")) ||
-		excludedByGlobs(w.globs, slash, isDir)
+		vcsMetadataWatchIgnored(slash, isDir) || excludedByGlobs(w.globs, slash, isDir)
 }
 
 func (w *Workspace) remoteNormalizeWatchPath(raw string, isDir bool) (abs string, ignored, ok bool) {

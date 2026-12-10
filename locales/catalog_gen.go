@@ -5600,13 +5600,13 @@ func (msgs Messages) SettingFilesExclude() string {
 	return Catalog.Format(msgs.locale, "settingFilesExclude", nil)
 }
 
-// SettingFilesExcludeHint says "Globs of the files and folders the file tree hides."
+// SettingFilesExcludeHint says "Globs of the files and folders the file tree hides, and search and Go to File skip."
 // in the language the app shows.
 //
 // The description of a setting on the settings page.
 func SettingFilesExcludeHint() string { return In(i18n.Locale()).SettingFilesExcludeHint() }
 
-// SettingFilesExcludeHint says "Globs of the files and folders the file tree hides."
+// SettingFilesExcludeHint says "Globs of the files and folders the file tree hides, and search and Go to File skip."
 // in the language of msgs.
 //
 // The description of a setting on the settings page.

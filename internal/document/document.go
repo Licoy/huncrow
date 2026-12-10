@@ -87,6 +87,10 @@ type LoadOptions struct {
 	Fallback     Encoding        // Used if there is no BOM and the bytes are invalid UTF-8.
 	MaxSize      int64           // Zero uses the 256 MiB default. Recognized disk media bypass this limit.
 	ReadOnlyOver int64           // Zero uses the 20 MiB default.
+	// TextOnly lets File.Load in a local workspace stop at the leading bytes
+	// of a file that is not text, which then loads as Binary with no content
+	// and no Sum. Other loads read the file whole and ignore it.
+	TextOnly bool
 }
 
 var (

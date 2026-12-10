@@ -259,6 +259,7 @@ func (w *Workbench) startIndex() {
 	}
 	if opts.Remote == nil {
 		opts.Git, opts.GitBin, opts.Env, opts.GitTrust = w.searchGit()
+		opts.Svn = svnClient(opts.GitTrust)
 	}
 	ctx, stop := context.WithCancel(context.Background())
 	fi := &fileIndex{stop: stop, wake: make(chan struct{}, 1), gen: w.indexGen}

@@ -105,6 +105,16 @@ func (w *Workbench) searchGit() (string, *gitx.Git, []string, *gitx.WorkspaceIde
 	return w.gitEnv.path, bin, w.gitEnv.env, &id
 }
 
+// svnClient is the Subversion client search and the file index read
+// svn:ignore rules with, looked up on the login shell's PATH. Like Git it
+// runs only once the workspace is trusted, which trust being set reports.
+func svnClient(trust *gitx.WorkspaceIdentity) string {
+	if trust == nil {
+		return ""
+	}
+	return "svn"
+}
+
 func (w *Workbench) statusTrust(c *ui.Context, p *theme.Palette) {
 	if w.ws == nil {
 		return

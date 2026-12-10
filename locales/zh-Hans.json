@@ -386,7 +386,7 @@
   "settingFilesAutoSaveDelay": "自动保存延迟",
   "settingFilesAutoSaveDelayHint": "选择“延迟后”时，最后一次编辑后等待的毫秒数。",
   "settingFilesExclude": "排除的文件",
-  "settingFilesExcludeHint": "文件树中隐藏的文件和文件夹的匹配模式。",
+  "settingFilesExcludeHint": "文件树中隐藏、搜索和转到文件时也跳过的文件和文件夹的匹配模式。",
   "settingSearchExclude": "搜索排除",
   "settingSearchExcludeHint": "搜索和转到文件时跳过的文件的匹配模式。",
   "settingSearchUseIgnoreFiles": "使用忽略文件",

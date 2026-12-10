@@ -33,6 +33,10 @@ func TestWorkspaceWatchIgnored(t *testing.T) {
 		{name: "watch excluded dir", path: filepath.Join(root, "dist", "app.js"), want: true},
 		{name: "node_modules", path: filepath.Join(root, "node_modules", "pkg", "index.js"), want: true},
 		{name: "files exclude glob", path: filepath.Join(root, "debug.log"), want: true},
+		{name: "svn metadata", path: filepath.Join(root, ".svn", "wc.db"), want: true},
+		{name: "nested svn metadata", path: filepath.Join(root, "lib", ".svn", "pristine", "ab", "x.svn-base"), want: true},
+		{name: "hg metadata", path: filepath.Join(root, ".hg", "store", "data"), want: true},
+		{name: "svn-like name", path: filepath.Join(root, ".svnignore"), want: false},
 		{name: "outside workspace", path: outside, want: true},
 	}
 

@@ -16,7 +16,7 @@ func sameSearchQuery(a, b search.Query) bool {
 	return a.Workspace == b.Workspace && a.PathStyle == b.PathStyle && (a.Remote != nil) == (b.Remote != nil) && a.Pattern == b.Pattern &&
 		a.Regex == b.Regex && a.CaseSensitive == b.CaseSensitive && a.WholeWord == b.WholeWord &&
 		a.UseIgnoreFiles == b.UseIgnoreFiles && a.WorkspaceOnly == b.WorkspaceOnly &&
-		a.Git == b.Git && sameTrust && slices.Equal(a.Env, b.Env) &&
+		a.Git == b.Git && a.Svn == b.Svn && sameTrust && slices.Equal(a.Env, b.Env) &&
 		slices.Equal(a.Include, b.Include) && slices.Equal(a.Exclude, b.Exclude) &&
 		a.MaxResults == b.MaxResults && a.MaxFileSize == b.MaxFileSize
 }

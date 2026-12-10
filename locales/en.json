@@ -1842,7 +1842,7 @@
   "@settingFilesExclude": {
     "description": "The name of a setting on the settings page."
   },
-  "settingFilesExcludeHint": "Globs of the files and folders the file tree hides.",
+  "settingFilesExcludeHint": "Globs of the files and folders the file tree hides, and search and Go to File skip.",
   "@settingFilesExcludeHint": {
     "description": "The description of a setting on the settings page."
   },

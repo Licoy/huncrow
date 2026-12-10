@@ -40,6 +40,10 @@ type Query struct {
 	GitTrust                        *gitx.WorkspaceIdentity
 	WorkspaceOnly                   bool // Read ignore rules only inside the workspace.
 	Env                             []string
+	// Svn, when set, is the Subversion client that reads the svn:ignore and
+	// svn:global-ignores rules of the working copy a local root is in, so
+	// the search leaves out what they ignore.
+	Svn string
 	// Overlay maps absolute paths to LF-normalized editor text. Run uses it only
 	// for files admitted by traversal and filters. Overlay contents are always
 	// treated as text and MaxFileSize limits their byte length. FileResult.Stamp
@@ -155,7 +159,7 @@ func searchConfig(q Query) (searchOptions, error) {
 	style := resolvePathStyle(q.PathStyle, q.Workspace)
 	return searchOptions{
 		matcher: m, include: include, filter: len(q.Include) > 0,
-		list: listOptions{exclude: exclude, useIgnoreFiles: q.UseIgnoreFiles, git: q.Git, gitBin: q.GitBin, trust: q.GitTrust, workspaceOnly: q.WorkspaceOnly, env: q.Env},
+		list: listOptions{exclude: exclude, useIgnoreFiles: q.UseIgnoreFiles, git: q.Git, gitBin: q.GitBin, trust: q.GitTrust, workspaceOnly: q.WorkspaceOnly, env: q.Env, svn: q.Svn},
 		load: load, limit: limit, overlay: newOverlayIndex(q.Overlay, style),
 	}, nil
 }
@@ -167,7 +171,7 @@ func loadOptions(maxSize int64) (document.LoadOptions, error) {
 	if maxSize == 0 {
 		maxSize = defaultMaxFileSize
 	}
-	return document.LoadOptions{MaxSize: maxSize}, nil
+	return document.LoadOptions{MaxSize: maxSize, TextOnly: true}, nil
 }
 
 type fileScan struct {
@@ -184,6 +188,7 @@ func runSearch(ctx context.Context, root string, o searchOptions, emit func(File
 	var skippedDirs int
 	list := o.list
 	list.skip = func(string) { skippedDirs++ }
+	list.readSvnIgnore(work, root)
 	var group sync.WaitGroup
 	group.Go(func() {
 		defer close(paths)

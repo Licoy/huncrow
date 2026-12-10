@@ -112,12 +112,13 @@ func (w *Workbench) searchQuery() search.Query {
 		CaseSensitive:  s.caseSens,
 		WholeWord:      s.word,
 		Include:        globs(s.include),
-		Exclude:        slices.Concat(w.set.SearchExclude, globs(s.exclude)),
+		Exclude:        slices.Concat(w.set.FilesExclude, w.set.SearchExclude, globs(s.exclude)),
 		UseIgnoreFiles: w.set.SearchUseIgnore,
 		WorkspaceOnly:  true,
 	}
 	if q.Remote == nil {
 		q.Git, q.GitBin, q.Env, q.GitTrust = w.searchGit()
+		q.Svn = svnClient(q.GitTrust)
 	}
 	return q
 }
