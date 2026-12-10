@@ -46,6 +46,11 @@ func (w *Workbench) editorContextMenuEntries(t *docTab) []menuEntry {
 			Label:    locales.ActionEditorDefinition(),
 			Shortcut: w.shortcut("editor.definition").Text,
 			Do:       runCmd(editor.GoToDefinition),
+		}, menuEntry{
+			Icon:     icons.Search,
+			Label:    locales.ActionEditorReferences(),
+			Shortcut: w.shortcut("editor.references").Text,
+			Do:       func() { w.findUsages(t, st.Cursor()) },
 		})
 		if !ro {
 			entries = append(entries,

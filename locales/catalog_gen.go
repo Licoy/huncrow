@@ -3524,6 +3524,20 @@ func (msgs Messages) ActionEditorDefinition() string {
 	return Catalog.Format(msgs.locale, "actionEditorDefinition", nil)
 }
 
+// ActionEditorReferences says "Find Usages"
+// in the language the app shows.
+//
+// The command listing the places that use the symbol under the caret.
+func ActionEditorReferences() string { return In(i18n.Locale()).ActionEditorReferences() }
+
+// ActionEditorReferences says "Find Usages"
+// in the language of msgs.
+//
+// The command listing the places that use the symbol under the caret.
+func (msgs Messages) ActionEditorReferences() string {
+	return Catalog.Format(msgs.locale, "actionEditorReferences", nil)
+}
+
 // ActionGitCommit says "Git: Commit"
 // in the language the app shows.
 //
@@ -10886,6 +10900,96 @@ func LspNoDefinitionBusy(server string, title string) string {
 // language server is still busy with progress.
 func (msgs Messages) LspNoDefinitionBusy(server string, title string) string {
 	return Catalog.Format(msgs.locale, "lspNoDefinitionBusy", map[string]any{"server": server, "title": title})
+}
+
+// LspNoUsages says "No usages found"
+// in the language the app shows.
+//
+// Popover shown when finding usages returns no locations.
+func LspNoUsages() string { return In(i18n.Locale()).LspNoUsages() }
+
+// LspNoUsages says "No usages found"
+// in the language of msgs.
+//
+// Popover shown when finding usages returns no locations.
+func (msgs Messages) LspNoUsages() string {
+	return Catalog.Format(msgs.locale, "lspNoUsages", nil)
+}
+
+// LspNoUsagesBusy says "No usages found: {server} is still {title}"
+// in the language the app shows.
+//
+// Popover shown when finding usages returns no locations while the language
+// server is still busy with progress.
+func LspNoUsagesBusy(server string, title string) string {
+	return In(i18n.Locale()).LspNoUsagesBusy(server, title)
+}
+
+// LspNoUsagesBusy says "No usages found: {server} is still {title}"
+// in the language of msgs.
+//
+// Popover shown when finding usages returns no locations while the language
+// server is still busy with progress.
+func (msgs Messages) LspNoUsagesBusy(server string, title string) string {
+	return Catalog.Format(msgs.locale, "lspNoUsagesBusy", map[string]any{"server": server, "title": title})
+}
+
+// LspUsagesPending says "Finding usages…"
+// in the language the app shows.
+//
+// Popover and status bar message shown while waiting for a find usages
+// response.
+func LspUsagesPending() string { return In(i18n.Locale()).LspUsagesPending() }
+
+// LspUsagesPending says "Finding usages…"
+// in the language of msgs.
+//
+// Popover and status bar message shown while waiting for a find usages
+// response.
+func (msgs Messages) LspUsagesPending() string {
+	return Catalog.Format(msgs.locale, "lspUsagesPending", nil)
+}
+
+// LspUsagesTimeout says "Finding usages timed out"
+// in the language the app shows.
+//
+// Popover shown when a find usages request times out.
+func LspUsagesTimeout() string { return In(i18n.Locale()).LspUsagesTimeout() }
+
+// LspUsagesTimeout says "Finding usages timed out"
+// in the language of msgs.
+//
+// Popover shown when a find usages request times out.
+func (msgs Messages) LspUsagesTimeout() string {
+	return Catalog.Format(msgs.locale, "lspUsagesTimeout", nil)
+}
+
+// LspUsagesFailed says "Failed to find usages: {err}"
+// in the language the app shows.
+//
+// Popover shown when a find usages request returns an error.
+func LspUsagesFailed(err string) string { return In(i18n.Locale()).LspUsagesFailed(err) }
+
+// LspUsagesFailed says "Failed to find usages: {err}"
+// in the language of msgs.
+//
+// Popover shown when a find usages request returns an error.
+func (msgs Messages) LspUsagesFailed(err string) string {
+	return Catalog.Format(msgs.locale, "lspUsagesFailed", map[string]any{"err": err})
+}
+
+// LspUsagesTitle says "Usages ({count})"
+// in the language the app shows.
+//
+// Header of the popover listing the usages of a symbol.
+func LspUsagesTitle(count int) string { return In(i18n.Locale()).LspUsagesTitle(count) }
+
+// LspUsagesTitle says "Usages ({count})"
+// in the language of msgs.
+//
+// Header of the popover listing the usages of a symbol.
+func (msgs Messages) LspUsagesTitle(count int) string {
+	return Catalog.Format(msgs.locale, "lspUsagesTitle", map[string]any{"count": count})
 }
 
 // LspDefinitionPending says "Finding definition…"

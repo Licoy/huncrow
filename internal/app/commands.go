@@ -99,6 +99,7 @@ func (w *Workbench) commands() map[string]func() {
 		"nav.forward":             w.goForward,
 		"editor.suggest":          func() { w.runEditor(editor.ShowCompletions) },
 		"editor.definition":       func() { w.runEditor(editor.GoToDefinition) },
+		"editor.references":       w.findUsagesInActiveTab,
 		actionQuickFix:            func() { w.requestQuickFix(w.activeTab(), nil) },
 		actionOrganizeImports:     func() { w.runOrganizeImports(w.activeTab()) },
 		actionFormatDocument:      func() { w.runFormatAction(w.activeTab(), actionFormatDocument) },

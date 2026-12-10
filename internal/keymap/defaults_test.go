@@ -46,6 +46,7 @@ func TestDefaults(t *testing.T) {
 		{"nav.forward", []string{"ctrl+shift+-"}, []string{"alt+right"}, "", false},
 		{"editor.suggest", []string{"ctrl+space"}, []string{"ctrl+space"}, "", false},
 		{"editor.definition", []string{"f12"}, []string{"f12"}, "", false},
+		{"editor.references", []string{"shift+f12"}, []string{"shift+f12"}, "", false},
 		{"git.commit", []string{"mod+enter"}, []string{"ctrl+enter"}, "gitCommitFocus", false},
 		{"settings.open", []string{"mod+,"}, []string{"ctrl+,"}, "", true},
 		{"tree.rename", []string{"enter"}, []string{"f2"}, "treeFocus", false},

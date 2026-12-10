@@ -71,6 +71,7 @@ var actionDefaults = [...]struct {
 	{"nav.forward", platformKeys{{"ctrl+shift+-"}, {"alt+right"}}, platformKeys{{"mod+]"}, {"ctrl+alt+right"}}, "", false},
 	{"editor.suggest", platformKeys{{"ctrl+space"}, {"ctrl+space"}}, platformKeys{{"ctrl+space"}, {"ctrl+space"}}, "", false},
 	{"editor.definition", platformKeys{{"f12"}, {"f12"}}, platformKeys{{"mod+b"}, {"ctrl+b"}}, "", false},
+	{"editor.references", platformKeys{{"shift+f12"}, {"shift+f12"}}, platformKeys{{"alt+f7"}, {"alt+f7"}}, "", false},
 	{"git.commit", platformKeys{{"mod+enter"}, {"ctrl+enter"}}, platformKeys{{"ctrl+enter"}, {"ctrl+enter"}}, "gitCommitFocus", false},
 	{"settings.open", platformKeys{{"mod+,"}, {"ctrl+,"}}, platformKeys{{"mod+,"}, {"ctrl+alt+s"}}, "", true},
 	{"tree.rename", platformKeys{{"enter"}, {"f2"}}, platformKeys{{"shift+f6"}, {"shift+f6"}}, "treeFocus", false},

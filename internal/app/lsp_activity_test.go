@@ -112,7 +112,7 @@ func TestDefStateMachine(t *testing.T) {
 
 	t.Run("fast result before 300ms never shows pending", func(t *testing.T) {
 		var s defState
-		gen := s.begin(base, nil, 10, 10, 1)
+		gen := s.begin(base, nil, 10, 10, 1, false)
 		if s.tick(base.Add(299 * time.Millisecond)) {
 			t.Fatal("should not transition before 300ms")
 		}
@@ -129,7 +129,7 @@ func TestDefStateMachine(t *testing.T) {
 
 	t.Run("pending after 300ms then empty and auto expire", func(t *testing.T) {
 		var s defState
-		gen := s.begin(base, nil, 10, 10, 1)
+		gen := s.begin(base, nil, 10, 10, 1, false)
 		if !s.tick(base.Add(definitionPendingDelay)) {
 			t.Fatal("expected transition to pending at 300ms")
 		}
@@ -170,7 +170,7 @@ func TestDefStateMachine(t *testing.T) {
 
 	t.Run("empty while server has progress includes progress title", func(t *testing.T) {
 		var s defState
-		gen := s.begin(base, nil, 10, 10, 1)
+		gen := s.begin(base, nil, 10, 10, 1, false)
 		prog := []lsp.Progress{
 			{Title: "Initialize Workspace", Percentage: -1},
 			{Title: "Importing Maven projects", Percentage: 40},
@@ -186,7 +186,7 @@ func TestDefStateMachine(t *testing.T) {
 
 	t.Run("timeout and error terminal states", func(t *testing.T) {
 		var s defState
-		gen := s.begin(base, nil, 10, 10, 1)
+		gen := s.begin(base, nil, 10, 10, 1, false)
 		if !s.finishTimeout(gen, base.Add(definitionTimeout)) {
 			t.Fatal("finishTimeout should succeed")
 		}
@@ -198,7 +198,7 @@ func TestDefStateMachine(t *testing.T) {
 			t.Fatalf("dismissResult should clear timeout, got %+v", s)
 		}
 
-		gen2 := s.begin(base, nil, 10, 10, 1)
+		gen2 := s.begin(base, nil, 10, 10, 1, false)
 		rawErr := "rpc error:\nmethod not supported"
 		if !s.finishError(gen2, base.Add(time.Second), rawErr) {
 			t.Fatal("finishError should succeed")
@@ -211,7 +211,7 @@ func TestDefStateMachine(t *testing.T) {
 
 	t.Run("cancel and stale generation are discarded", func(t *testing.T) {
 		var s defState
-		gen1 := s.begin(base, nil, 10, 10, 1)
+		gen1 := s.begin(base, nil, 10, 10, 1, false)
 		s.cancel()
 		if s.phase != defIdle {
 			t.Fatalf("expected idle after cancel, got %v", s.phase)
@@ -226,7 +226,7 @@ func TestDefStateMachine(t *testing.T) {
 			t.Fatal("stale gen1 error should be ignored")
 		}
 
-		gen2 := s.begin(base, nil, 20, 20, 2)
+		gen2 := s.begin(base, nil, 20, 20, 2, false)
 		if s.finishFound(gen1) {
 			t.Fatal("stale gen1 should not clear active gen2")
 		}

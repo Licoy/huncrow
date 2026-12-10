@@ -1083,6 +1083,10 @@
   "@actionEditorDefinition": {
     "description": "The command going to the definition of the symbol under the caret."
   },
+  "actionEditorReferences": "Find Usages",
+  "@actionEditorReferences": {
+    "description": "The command listing the places that use the symbol under the caret."
+  },
   "actionGitCommit": "Git: Commit",
   "@actionGitCommit": {
     "description": "The command committing the staged changes."
@@ -3484,6 +3488,52 @@
       "title": {
         "type": "String",
         "example": "Importing Maven projects"
+      }
+    }
+  },
+  "lspNoUsages": "No usages found",
+  "@lspNoUsages": {
+    "description": "Popover shown when finding usages returns no locations."
+  },
+  "lspNoUsagesBusy": "No usages found: {server} is still {title}",
+  "@lspNoUsagesBusy": {
+    "description": "Popover shown when finding usages returns no locations while the language server is still busy with progress.",
+    "placeholders": {
+      "server": {
+        "type": "String",
+        "example": "gopls"
+      },
+      "title": {
+        "type": "String",
+        "example": "Loading packages"
+      }
+    }
+  },
+  "lspUsagesPending": "Finding usages…",
+  "@lspUsagesPending": {
+    "description": "Popover and status bar message shown while waiting for a find usages response."
+  },
+  "lspUsagesTimeout": "Finding usages timed out",
+  "@lspUsagesTimeout": {
+    "description": "Popover shown when a find usages request times out."
+  },
+  "lspUsagesFailed": "Failed to find usages: {err}",
+  "@lspUsagesFailed": {
+    "description": "Popover shown when a find usages request returns an error.",
+    "placeholders": {
+      "err": {
+        "type": "String",
+        "example": "server unavailable"
+      }
+    }
+  },
+  "lspUsagesTitle": "Usages ({count})",
+  "@lspUsagesTitle": {
+    "description": "Header of the popover listing the usages of a symbol.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
       }
     }
   },
