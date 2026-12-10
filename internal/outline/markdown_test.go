@@ -102,12 +102,13 @@ func TestMarkdownFrontMatter(t *testing.T) {
 		lines     []int
 	}{
 		{"yaml dashes", "---\r\n# Visible\r\n---\r\n# Visible", []int{4}},
-		{"yaml dots", "---\n# Visible\n--- \n...\n# Visible", []int{5}},
+		{"yaml dots", "---\n# Visible\n-- -\n...\n# Visible", []int{5}},
 		{"yaml setext", "---\ntitle: x\n---", nil},
 		{"toml", "+++\n# Visible\n---\n+++\n# Visible", []int{5}},
 		{"unclosed yaml", "---\n# Visible\n", []int{2}},
 		{"unclosed toml", "+++\n# Visible\n", []int{2}},
-		{"inexact opener", "--- \n# Visible\n---\n# Visible", []int{2, 4}},
+		{"trailing blanks", "--- \n# Visible\n---\t\n# Visible", []int{4}},
+		{"indented opener", " ---\n# Visible\n---\n# Visible", []int{2, 4}},
 		{"later delimiter", "Prelude\n\n---\n# Visible\n---\n# Visible", []int{4, 6}},
 	}
 	for _, tt := range tests {

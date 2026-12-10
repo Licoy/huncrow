@@ -8,9 +8,11 @@ import (
 
 // Markdown returns src's headings as a tree in document order.
 func Markdown(src string) []Symbol {
-	offset, skipped := frontMatterEnd(src)
-	out := markdownOutline{src: src, offset: offset, line: 1, skipped: skipped}
-	out.addBlocks(markdown.Parse(src[offset:]).Blocks)
+	out := markdownOutline{src: src, line: 1}
+	if fm, ok := markdown.ParseFrontMatter(src); ok {
+		out.offset, out.skipped = fm.End, fm.EndLine
+	}
+	out.addBlocks(markdown.Parse(src[out.offset:]).Blocks)
 	return out.roots
 }
 
@@ -90,23 +92,6 @@ func writeHeadingText(text *strings.Builder, inlines []markdown.Inline) {
 			writeHeadingText(text, inline.Children)
 		}
 	}
-}
-
-func frontMatterEnd(src string) (offset, skipped int) {
-	end, next := sourceLine(src, 0)
-	opener := src[:end]
-	if opener != "---" && opener != "+++" {
-		return 0, 0
-	}
-	for line := 2; next < len(src); line++ {
-		start := next
-		end, next = sourceLine(src, start)
-		closer := src[start:end]
-		if closer == opener || (opener == "---" && closer == "...") {
-			return next, line
-		}
-	}
-	return 0, 0
 }
 
 // sourceLine finds the end of the line's content and skips its terminator.

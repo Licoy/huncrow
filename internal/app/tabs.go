@@ -16,7 +16,6 @@ import (
 	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/lsp"
-	mdpkg "github.com/Licoy/huncrow/internal/markdown"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
@@ -156,7 +155,7 @@ type docTab struct {
 	mdSplitValid       bool
 	mdSplitVer         uint64
 	mdSplitLen         int
-	mdSplitRes         mdpkg.SplitMarkdownResult
+	mdSplitRes         markdownPreviewDoc
 	mdSegOpts          map[string]*mygomd.Options
 	mdSegImageVer      uint64
 	mdDetailsOpen      map[string]*bool

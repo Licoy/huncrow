@@ -133,7 +133,17 @@ func (l mdImageLayout) applyTo(el ui.Element) {
 	}
 }
 
-func (w *Workbench) markdownSplitResult(t *docTab, src string) mdpkg.SplitMarkdownResult {
+// markdownPreviewDoc is what the preview shows of a Markdown source: its front
+// matter, and the rest, with the front matter lines blanked so every line keeps
+// its number, split into segments.
+type markdownPreviewDoc struct {
+	front    mdpkg.FrontMatter
+	hasFront bool
+	body     string
+	split    mdpkg.SplitMarkdownResult
+}
+
+func (w *Workbench) markdownPreviewDoc(t *docTab, src string) markdownPreviewDoc {
 	var bufVer uint64
 	if t != nil && t.st != nil && t.st.Buffer != nil {
 		bufVer = t.st.Buffer.Version()
@@ -141,28 +151,37 @@ func (w *Workbench) markdownSplitResult(t *docTab, src string) mdpkg.SplitMarkdo
 	if t != nil && t.mdSplitValid && t.mdSplitVer == bufVer && t.mdSplitLen == len(src) {
 		return t.mdSplitRes
 	}
-	res := mdpkg.SplitMarkdownContainers(src)
+	doc := markdownPreviewDoc{body: src}
+	if doc.front, doc.hasFront = mdpkg.ParseFrontMatter(src); doc.hasFront {
+		doc.body = doc.front.Blank(src)
+	}
+	doc.split = mdpkg.SplitMarkdownContainers(doc.body)
 	if t != nil {
 		t.mdSplitValid = true
 		t.mdSplitVer = bufVer
 		t.mdSplitLen = len(src)
-		t.mdSplitRes = res
+		t.mdSplitRes = doc
 	}
-	return res
+	return doc
 }
 
-// renderMarkdownDocument renders the Markdown preview for t, using a single
-// mygomd.View on the fast path and a container segment tree when multiline HTML
-// containers (<details>, <div align="center">, <figure>, etc.) are present.
+// renderMarkdownDocument renders the Markdown preview for t: its front matter
+// as a table, then the body, using a single mygomd.View on the fast path and a
+// container segment tree when multiline HTML containers (<details>,
+// <div align="center">, <figure>, etc.) are present.
 func (w *Workbench) renderMarkdownDocument(c *ui.Context, p *theme.Palette, t *docTab, src string, opts *mygomd.Options) {
-	split := w.markdownSplitResult(t, src)
+	doc := w.markdownPreviewDoc(t, src)
+	if doc.hasFront {
+		w.markdownFrontMatterView(c.Key("md-front-"+strconv.Itoa(t.id)), w.markdownTheme(p), doc.front)
+	}
+	split := doc.split
 	if !split.HasContainers {
-		mygomd.View(c.Key("md-view-"+strconv.Itoa(t.id)), src, opts)
+		mygomd.View(c.Key("md-view-"+strconv.Itoa(t.id)), doc.body, opts)
 		return
 	}
 
 	th := w.markdownTheme(p)
-	anchorLine := w.markdownAnchorTargetLine(t, src)
+	anchorLine := w.markdownAnchorTargetLine(t, doc.body)
 
 	ui.Column(c.Key("md-seg-root-" + strconv.Itoa(t.id))).
 		AlignItems(ui.Stretch).

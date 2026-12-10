@@ -480,6 +480,7 @@ const (
 	MarkdownTablePadX          float32 = 0.65
 	MarkdownTablePadY          float32 = 0.45
 	MarkdownTableMaxCol        float32 = 24
+	MarkdownFrontMatterKeyMax  float32 = 14 // ems
 	MarkdownImageRadius        float32 = RadiusM
 	MarkdownImagePlaceholderW  float32 = 140
 	MarkdownImagePlaceholderH  float32 = 38
