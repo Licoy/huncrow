@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
@@ -392,8 +393,11 @@ func TestFileTreeCopyPasteLocalAndConflicts(t *testing.T) {
 	if !w.copyTreePaths([]string{srcDir, innerPath, bPath}) {
 		t.Fatal("copyTreePaths(multi) failed")
 	}
-	if !slices.Equal(w.tree.clipboard.paths, []string{srcDir, bPath}) {
-		t.Fatalf("normalized clipboard = %v, want [%s %s]", w.tree.clipboard.paths, srcDir, bPath)
+	if got := clipboardFilesOf(t, tt); !slices.Equal(got, []string{srcDir, bPath}) {
+		t.Fatalf("normalized clipboard = %v, want [%s %s]", got, srcDir, bPath)
+	}
+	if got, want := tt.Clipboard(), srcDir+"\n"+bPath; got != want {
+		t.Fatalf("clipboard text = %q, want %q", got, want)
 	}
 	w.pasteTreeInto(destDir)
 	drainFileTreeUpdates(t, updates, tt, func() bool {
@@ -422,10 +426,73 @@ func TestFileTreeCopyPasteLocalAndConflicts(t *testing.T) {
 		t.Fatalf("into-self toast = %q, want %q", w.toasts[len(w.toasts)-1].Title, wantToast)
 	}
 
-	// 5. Switching workspace (forgetAll) clears the file clipboard.
+	// 5. Files stay on the system clipboard across workspaces, as other
+	//    windows and apps paste them.
 	w.tree.forgetAll()
+	if !w.canPasteTree() {
+		t.Fatal("forgetAll dropped the files on the system clipboard")
+	}
+}
+
+// clipboardFilesOf returns the local files on the tester's clipboard.
+func clipboardFilesOf(t *testing.T, tt *ui.Tester) []string {
+	t.Helper()
+	files, err := tt.ClipboardData().Files()
+	if err != nil {
+		t.Fatalf("clipboard files: %v", err)
+	}
+	return files
+}
+
+func TestFileTreePasteFilesFromOtherApps(t *testing.T) {
+	w := newTestWorkbench(t, "")
+	root := attachTestWorkspace(t, w, map[string]string{
+		"dest/note.txt": "inside",
+	})
+	destDir := filepath.Join(root, "dest")
+	outside := t.TempDir()
+	notePath := filepath.Join(outside, "note.txt")
+	if err := os.WriteFile(notePath, []byte("outside"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(outside, "folder"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(outside, "folder", "child.txt"), []byte("child"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	tt, updates := newFileTreeTester(t, w)
+
+	// Text alone, such as a copied path, is nothing to paste.
+	tt.SetClipboard(notePath)
 	if w.canPasteTree() {
-		t.Fatal("forgetAll did not clear file tree clipboard")
+		t.Fatal("canPasteTree = true with only text on the clipboard")
+	}
+
+	// Files a file manager copied paste into the workspace.
+	files, err := transfer.FileData(notePath, filepath.Join(outside, "folder"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tt.SetClipboardData(files)
+	if !w.canPasteTree() {
+		t.Fatal("canPasteTree = false with files on the clipboard")
+	}
+	w.pasteTreeInto(destDir)
+	drainFileTreeUpdates(t, updates, tt, func() bool {
+		_, err := os.Stat(filepath.Join(destDir, "folder", "child.txt"))
+		return err == nil && len(w.tree.changing) == 0
+	}, "paste files from another app")
+	for path, want := range map[string]string{
+		filepath.Join(destDir, "note.txt"):            "inside",
+		filepath.Join(destDir, "note copy.txt"):       "outside",
+		filepath.Join(destDir, "folder", "child.txt"): "child",
+		notePath: "outside",
+	} {
+		if got, err := os.ReadFile(path); err != nil || string(got) != want {
+			t.Fatalf("%s = %q, %v, want %q", path, got, err, want)
+		}
 	}
 }
 
@@ -633,6 +700,32 @@ func TestFileTreeCopyPasteAndRootPathsRemoteWorkspace(t *testing.T) {
 	if got, want := w.toasts[len(w.toasts)-1].Title, locales.CopyFailed(locales.ErrorIntoSelf()); got != want {
 		t.Fatalf("remote copy failure toast = %q, want %q", got, want)
 	}
+	if got := tt.Clipboard(); got != remoteFile {
+		t.Fatalf("remote copy clipboard text = %q, want %q", got, remoteFile)
+	}
+
+	// Local files copied in another app upload instead of copying remotely.
+	local := filepath.Join(t.TempDir(), "local.txt")
+	if err := os.WriteFile(local, []byte("local"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	files, err := transfer.FileData(local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tt.SetClipboardData(files)
+	w.toasts = nil
+	w.pasteTreeInto(remoteDir)
+	drainFileTreeUpdates(t, updates, tt, func() bool { return len(w.toasts) > 0 }, "remote upload toast")
+	if got := w.toasts[len(w.toasts)-1].Title; !strings.Contains(got, "local.txt") {
+		t.Fatalf("remote upload toast = %q, want the uploaded file named", got)
+	}
+	backend.mu.Lock()
+	calls := backend.copyCalls
+	backend.mu.Unlock()
+	if calls != 2 {
+		t.Fatalf("remote backend Copy calls = %d, want 2 (upload must not copy remotely)", calls)
+	}
 }
 
 func TestFileTreeCopyPasteShortcutScopeAndKeyRecorder(t *testing.T) {
@@ -651,8 +744,8 @@ func TestFileTreeCopyPasteShortcutScopeAndKeyRecorder(t *testing.T) {
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyC)
 	tt.Frame()
-	if !w.canPasteTree() || !slices.Equal(w.tree.clipboard.paths, []string{aPath}) {
-		t.Fatalf("Mod+C in focused tree clipboard = %+v, want [%s]", w.tree.clipboard, aPath)
+	if got := clipboardFilesOf(t, tt); !w.canPasteTree() || !slices.Equal(got, []string{aPath}) {
+		t.Fatalf("Mod+C in focused tree clipboard = %v, want [%s]", got, aPath)
 	}
 
 	// 2. Click root row (clears child selection and keeps tree focused), press Mod+V -> pastes into root.
@@ -669,7 +762,7 @@ func TestFileTreeCopyPasteShortcutScopeAndKeyRecorder(t *testing.T) {
 	}, "Mod+V paste into workspace root")
 
 	// 3. Inline rename input disables tree shortcuts so Mod+C/Mod+V remain text editing keys.
-	w.tree.clipboard = treeClipboard{}
+	tt.SetClipboard("")
 	w.startRename(aPath)
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyC)

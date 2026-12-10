@@ -2,12 +2,14 @@ package app
 
 import (
 	"context"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
@@ -53,7 +55,9 @@ type treeEdit struct {
 // treeDrag is the entries dragged in the tree, by their paths.
 type treeDrag []string
 
-// treeClipboard holds file tree entries copied within a single workspace.
+// treeClipboard holds file tree entries copied within a single remote
+// workspace, whose paths the system clipboard cannot carry. Local entries
+// go on the system clipboard instead.
 type treeClipboard struct {
 	wsID  string
 	paths []string
@@ -1688,9 +1692,68 @@ func (w *Workbench) canCopyTree() bool {
 	return false
 }
 
+// canPasteTree reports whether the tree has something to paste: files on
+// the system clipboard, as a file manager or the tree copies them, or
+// entries copied within the open remote workspace.
 func (w *Workbench) canPasteTree() bool {
-	return w.ws != nil && len(w.tree.clipboard.paths) > 0 && w.tree.clipboard.wsID == w.ws.ID()
+	if w.ws == nil {
+		return false
+	}
+	if w.ws.IsRemote() && w.hasRemoteTreeClipboard() {
+		return true
+	}
+	_, ok := transfer.PreferredFormat(w.services.ClipboardFormats(), transfer.FileList, transfer.URIList)
+	return ok
 }
+
+func (w *Workbench) hasRemoteTreeClipboard() bool {
+	return len(w.tree.clipboard.paths) > 0 && w.tree.clipboard.wsID == w.ws.ID()
+}
+
+// clipboardFiles returns the local paths of the files on the system
+// clipboard; other URLs are left out.
+func (w *Workbench) clipboardFiles() []string {
+	data := w.services.ReadClipboardData(transfer.FileList, transfer.URIList)
+	files, err := data.Files()
+	if err != nil {
+		return nil
+	}
+	return files
+}
+
+// treeClipboardData offers local entries to other apps as files, with their
+// paths, one per line, as text. Nautilus pastes only its own format.
+func treeClipboardData(paths []string) (transfer.Data, error) {
+	files, err := transfer.FileData(paths...)
+	if err != nil {
+		return transfer.Data{}, err
+	}
+	uris := make([]string, len(paths))
+	for i, item := range files.Items() {
+		uri, err := item.Read(transfer.URIList)
+		if err != nil {
+			return transfer.Data{}, err
+		}
+		uris[i] = string(uri)
+	}
+	items := make([]transfer.Item, len(paths))
+	for i, uri := range uris {
+		reps := []transfer.Representation{
+			transfer.Bytes(transfer.FileList, []byte(uri)),
+			transfer.Bytes(transfer.URIList, []byte(uri)),
+			transfer.Bytes(transfer.Text, []byte(paths[i])),
+		}
+		if i == 0 && runtime.GOOS == "linux" {
+			reps = append(reps, transfer.Bytes(gnomeCopiedFiles, []byte("copy\n"+strings.Join(uris, "\n"))))
+		}
+		items[i] = transfer.NewItem(reps...)
+	}
+	return transfer.New(items...), nil
+}
+
+// gnomeCopiedFiles is the format GNOME Files and other GTK file managers copy
+// and paste files in.
+const gnomeCopiedFiles transfer.Format = "x-special/gnome-copied-files"
 
 // resolvePasteDir resolves the destination directory for pasting onto target:
 // a directory (including the workspace root) receives the pasted entries
@@ -1741,10 +1804,21 @@ func (w *Workbench) copyTreePaths(paths []string) bool {
 	if len(normalized) == 0 {
 		return false
 	}
-	w.tree.clipboard = treeClipboard{
-		wsID:  w.ws.ID(),
-		paths: normalized,
+	if w.ws.IsRemote() {
+		w.tree.clipboard = treeClipboard{
+			wsID:  w.ws.ID(),
+			paths: normalized,
+		}
+		w.services.WriteClipboard(strings.Join(normalized, "\n"))
+		return true
 	}
+	data, err := treeClipboardData(normalized)
+	if err != nil {
+		w.toast(locales.CopyFailed(opError(err)))
+		return false
+	}
+	w.tree.clipboard = treeClipboard{}
+	w.services.WriteClipboardData(data)
 	return true
 }
 
@@ -1760,11 +1834,21 @@ func (w *Workbench) pasteTree() {
 }
 
 func (w *Workbench) pasteTreeInto(dir string) {
-	if !w.canPasteTree() || dir == "" || w.tree.info[dir].Outside {
+	if w.ws == nil || dir == "" || w.tree.info[dir].Outside {
+		return
+	}
+	remote := w.ws.IsRemote()
+	srcs := w.clipboardFiles()
+	switch {
+	case remote && len(srcs) > 0:
+		w.uploadDroppedLocalPaths(srcs, dir)
+		return
+	case remote && w.hasRemoteTreeClipboard():
+		srcs = slices.Clone(w.tree.clipboard.paths)
+	case len(srcs) == 0:
 		return
 	}
 	style := w.pathStyle()
-	srcs := slices.Clone(w.tree.clipboard.paths)
 	changing := make([]string, 0, len(srcs)*2)
 	for _, src := range srcs {
 		changing = append(changing, src)
@@ -1779,7 +1863,13 @@ func (w *Workbench) pasteTreeInto(dir string) {
 	}
 	ws, gen, ctx := w.ws, w.wsGen, w.workspaceOpContext()
 	go func() {
-		copied, err := ws.CopyContext(ctx, srcs, dir)
+		var copied []string
+		var err error
+		if remote {
+			copied, err = ws.CopyContext(ctx, srcs, dir)
+		} else {
+			copied, err = ws.ImportContext(ctx, srcs, dir)
+		}
 		w.update(func() {
 			defer finish()
 			if gen != w.wsGen || w.shutDown {
