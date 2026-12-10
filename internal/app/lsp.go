@@ -309,6 +309,12 @@ func lspEligible(t *docTab) bool {
 		t.info != infoNoHighlight
 }
 
+// lspAccess reports whether a document of access opens to its language
+// server: a workspace file, or a library file that navigation reached.
+func lspAccess(access documentAccess) bool {
+	return access == workspaceDocument || access == libraryDocument
+}
+
 // startLSP creates a fresh lsp.Manager for the open workspace once the login
 // shell environment is ready and lsp.enabled is true, then opens any already
 // loaded text tabs.
@@ -588,7 +594,7 @@ func (w *Workbench) lspOpenTab(t *docTab) {
 		t.wordsReady, t.wordsVer = true, ver
 		w.lsp.wordIdx.update(t.path, text)
 	}
-	if w.lsp.mgr == nil || !w.lsp.settingsLoaded || t.lspOpen || t.access != workspaceDocument {
+	if w.lsp.mgr == nil || !w.lsp.settingsLoaded || t.lspOpen || !lspAccess(t.access) {
 		return
 	}
 	lang := w.lspLanguageForPath(t.path)

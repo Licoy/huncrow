@@ -452,14 +452,14 @@ func (w *Workbench) savedAs(t *docTab, path string, result saveResult) {
 				} else {
 					tab.access = externalDocument
 				}
-			} else if tab.access == workspaceDocument {
+			} else if tab.access == workspaceDocument || tab.access == libraryDocument {
 				tab.access = externalDocument
 			}
 		}
 		tab.pathGen++
 		tab.st.Label = tab.name()
 		tab.st.ReadOnly = tab.info == infoLongLine || tab.info == infoLarge
-		if tab.info == infoReadOnly {
+		if tab.info == infoReadOnly || tab.info == infoLibrary {
 			tab.info = infoNone
 		}
 	}

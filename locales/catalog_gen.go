@@ -2114,6 +2114,22 @@ func (msgs Messages) BannerReadOnly() string {
 	return Catalog.Format(msgs.locale, "bannerReadOnly", nil)
 }
 
+// BannerLibrary says "This file is outside the project, such as a dependency or the standard library. It opened read-only."
+// in the language the app shows.
+//
+// The banner over a file outside the project that go to definition opened,
+// read-only.
+func BannerLibrary() string { return In(i18n.Locale()).BannerLibrary() }
+
+// BannerLibrary says "This file is outside the project, such as a dependency or the standard library. It opened read-only."
+// in the language of msgs.
+//
+// The banner over a file outside the project that go to definition opened,
+// read-only.
+func (msgs Messages) BannerLibrary() string {
+	return Catalog.Format(msgs.locale, "bannerLibrary", nil)
+}
+
 // NoticeBinaryTitle says "Binary file"
 // in the language the app shows.
 //

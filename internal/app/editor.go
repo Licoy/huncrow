@@ -327,6 +327,8 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, p
 		t.info, lang = infoLarge, nil
 	case doc.Stamp.Size >= noHighlightSize:
 		t.info, lang = infoNoHighlight, nil
+	case t.access == libraryDocument:
+		t.info = infoLibrary
 	case doc.ReadOnly:
 		t.info = infoReadOnly
 	default:
@@ -381,7 +383,7 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, p
 	if sharedPeer != nil {
 		t.st.ReadOnly = sharedPeer.st.ReadOnly
 	} else {
-		t.st.ReadOnly = doc.ReadOnly || long
+		t.st.ReadOnly = doc.ReadOnly || long || t.access == libraryDocument
 	}
 	if !keep {
 		w.cancelTabStructure(t)
@@ -1165,6 +1167,8 @@ func infoBanner(c *ui.Context, p *theme.Palette, info tabInfo) {
 		msg = locales.BannerNoHighlight()
 	case infoReadOnly:
 		msg = locales.BannerReadOnly()
+	case infoLibrary:
+		msg = locales.BannerLibrary()
 	}
 	banner(c, p, icons.Info, p.Text3, msg, nil)
 }
@@ -1307,6 +1311,15 @@ func (w *Workbench) crumbsFor(c *ui.Context, p *theme.Palette, t *docTab, gs str
 				parts = append([]string{rootLabel}, strings.Split(rel, "/")...)
 			}
 		}
+	}
+	if len(parts) == 0 && t.access == libraryDocument && t.path != "" {
+		// The folder of a library file names its package and version,
+		// as in ~/go/pkg/mod/golang.org/x/text@v0.43.0/cases.
+		dir := style.Dir(t.path)
+		if !t.isRemoteTab() {
+			dir = tildePath(dir, w.opts.HomeDir)
+		}
+		parts = []string{dir, t.name()}
 	}
 	if len(parts) == 0 {
 		parts = []string{t.name()}

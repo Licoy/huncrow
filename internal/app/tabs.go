@@ -58,6 +58,8 @@ const (
 	infoNoHighlight
 	// infoReadOnly: a file the user cannot write.
 	infoReadOnly
+	// infoLibrary: a file outside the workspace, read-only.
+	infoLibrary
 )
 
 type documentAccess uint8
@@ -66,6 +68,10 @@ const (
 	workspaceDocument documentAccess = iota
 	externalDocument
 	standaloneDocument
+	// libraryDocument is a file outside the workspace that language
+	// navigation reached, such as a dependency's or the standard library's
+	// source. It opens read-only and stays open to its language server.
+	libraryDocument
 )
 
 func storedDocumentAccess(external bool) documentAccess {
@@ -483,10 +489,12 @@ func (w *Workbench) openRemoteExternalFile(path string, preview bool) *docTab {
 	if posix.Within(w.ws.Root(), path) && !posix.Equal(w.ws.Root(), path) {
 		return w.openFile(path, preview)
 	}
-	return w.openRemoteDocument(path, preview, w.activeGroup)
+	return w.openRemoteDocument(path, preview, w.activeGroup, externalDocument)
 }
 
-func (w *Workbench) openRemoteDocument(path string, preview bool, gi int) *docTab {
+// openRemoteDocument opens path on the active remote host with access, either
+// externalDocument or libraryDocument.
+func (w *Workbench) openRemoteDocument(path string, preview bool, gi int, access documentAccess) *docTab {
 	if path == "" || w.ws == nil || !w.ws.IsRemote() {
 		return nil
 	}
@@ -498,8 +506,10 @@ func (w *Workbench) openRemoteDocument(path string, preview bool, gi int) *docTa
 	}
 	w.bottomMax = false
 	w.noteRecent(path)
-	w.noteRecentFile(path, true)
-	if t := w.scopedTab(path, gi, externalDocument); t != nil && t.externalRemote {
+	if access != libraryDocument {
+		w.noteRecentFile(path, true)
+	}
+	if t := w.scopedTab(path, gi, access); t != nil && t.externalRemote {
 		if !preview {
 			t.preview = false
 		}
@@ -507,14 +517,14 @@ func (w *Workbench) openRemoteDocument(path string, preview bool, gi int) *docTa
 		return t
 	}
 	w.nav.Visit(w.place())
-	peer := w.scopedTab(path, 1-gi, externalDocument)
+	peer := w.scopedTab(path, 1-gi, access)
 	sharePeer := peer != nil && peer.externalRemote && canSharePeer(peer)
 	t := &docTab{
 		id:             w.nextID,
 		group:          gi,
 		path:           path,
 		scope:          w.ws,
-		access:         externalDocument,
+		access:         access,
 		externalRemote: true,
 		preview:        preview,
 		mdMode:         w.initialMarkdownMode(path),
@@ -634,6 +644,9 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, access docum
 	if path == "" {
 		return nil
 	}
+	if access == libraryDocument && w.ws != nil && w.ws.IsRemote() {
+		return w.openRemoteDocument(path, preview, gi, access)
+	}
 	scope := w.ws
 	if access != workspaceDocument {
 		scope = nil
@@ -648,7 +661,9 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, access docum
 	}
 	w.bottomMax = false
 	w.noteRecent(path)
-	w.noteRecentFile(path, scope != nil && scope.IsRemote())
+	if access != libraryDocument {
+		w.noteRecentFile(path, scope != nil && scope.IsRemote())
+	}
 	if t := w.scopedTab(path, gi, access); t != nil {
 		if !preview {
 			t.preview = false
@@ -773,6 +788,9 @@ func (w *Workbench) goPlace(e navEntry) {
 			gi = 0
 		}
 		t = &docTab{id: w.nextID, group: gi, path: e.Path, scope: scope, access: e.access, goTo: &pos}
+		if e.access == libraryDocument && w.ws != nil && w.ws.IsRemote() {
+			t.scope, t.externalRemote = w.ws, true
+		}
 		w.nextID++
 		w.tabs = append(w.tabs, t)
 		w.activeGroup = gi

@@ -809,8 +809,16 @@ func buildDefTargets(locs []lsp.Location, openTexts map[string]string, opts docu
 		if s, ok := cache[clean]; ok {
 			return s
 		}
-		extRemote := ws != nil && ws.IsRemote() && !(style.Within(ws.Root(), clean) && !style.Equal(ws.Root(), clean))
-		doc, err := (document.File{Path: p, Workspace: ws, ExternalRemote: extRemote}).Load(opts)
+		file := document.File{Path: p, Workspace: ws}
+		if ws != nil && !ws.Contains(clean) {
+			// A location outside the workspace is read from the host it
+			// is on, outside the workspace scope.
+			file.Workspace, file.ExternalRemote = nil, false
+			if ws.IsRemote() {
+				file.Workspace, file.ExternalRemote = ws, true
+			}
+		}
+		doc, err := file.Load(opts)
 		if err != nil || doc == nil || doc.Kind != document.Text {
 			cache[clean] = ""
 			return ""
@@ -858,9 +866,12 @@ func (w *Workbench) jumpToLocation(loc lsp.Location) {
 	w.lsp.defPicker.open = false
 	w.nav.Visit(w.place())
 	var t *docTab
-	if w.ws != nil && w.ws.IsRemote() {
+	switch {
+	case w.ws != nil && !w.ws.Contains(loc.Path):
+		t = w.openLocationOutside(loc.Path)
+	case w.ws != nil && w.ws.IsRemote():
 		t = w.openRemoteExternalFile(loc.Path, false)
-	} else {
+	default:
 		t = w.openFile(loc.Path, false)
 	}
 	if t == nil {
@@ -873,6 +884,17 @@ func (w *Workbench) jumpToLocation(loc lsp.Location) {
 		return
 	}
 	t.goRange = &r
+}
+
+// openLocationOutside opens path, a location outside the workspace, as a
+// read-only library file, unless the active group shows it as a file the
+// user opened.
+func (w *Workbench) openLocationOutside(path string) *docTab {
+	if t := w.scopedTab(path, w.activeGroup, externalDocument); t != nil {
+		w.activate(t.id, true)
+		return t
+	}
+	return w.openDocument(path, false, w.activeGroup, libraryDocument)
 }
 
 // applyByteRange scrolls st to r.Start and selects [r.Start, r.End] when non-empty.

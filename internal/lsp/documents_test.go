@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Licoy/huncrow/internal/workspace"
 )
 
 func TestIncrementalEditsPreserveDocumentText(t *testing.T) {
@@ -91,5 +93,36 @@ func TestManagerDefinitionUsesOpenTargetText(t *testing.T) {
 	}
 	if _, err := m.targetText(filepath.Join(root, "missing.target")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("missing target error = %v, want os.ErrNotExist", err)
+	}
+}
+
+func TestManagerDefinitionReadsTargetOutsideWorkspace(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "main.go")
+	target := filepath.Join(t.TempDir(), "mod@v1.0.0", "lib.go")
+	if err := os.MkdirAll(filepath.Dir(target), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, []byte("界"), 0400); err != nil {
+		t.Fatal(err)
+	}
+	ws, err := workspace.Open(root, workspace.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ws.Close() })
+	m, _ := fakeManager(t, root, fakeConfig{DefinitionURI: fileURI(target)})
+	m.SetWorkspaceFiles(ws)
+	m.Open(source, "go", 1, "source")
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
+	got, err := m.Definition(ctx, source, 0)
+	want := []Location{{Path: target, Range: Range{End: len("界")}}}
+	if err != nil || !slices.Equal(got, want) {
+		t.Fatalf("definition = %+v, %v, want %+v", got, err, want)
+	}
+	if _, err := m.targetTextContext(ctx, target); !errors.Is(err, workspace.ErrOutsideWorkspace) {
+		t.Errorf("edit target outside workspace error = %v, want ErrOutsideWorkspace", err)
 	}
 }

@@ -113,7 +113,8 @@ func (w *Workbench) sessionState() session.State {
 		}
 		stTab := session.Tab{
 			Path:         t.path,
-			External:     t.access == externalDocument,
+			External:     t.access == externalDocument || t.access == libraryDocument,
+			Library:      t.access == libraryDocument,
 			Pinned:       !t.preview,
 			Group:        g,
 			MarkdownMode: markdownModeName(t.path, t.mdMode),
@@ -466,9 +467,12 @@ func (w *Workbench) restoreSession(st session.State) {
 			goScroll:  stTab.Scroll,
 			hasScroll: stTab.Scroll > 0,
 		}
+		if stTab.External && stTab.Library {
+			t.access = libraryDocument
+		}
 		if t.access == workspaceDocument {
 			t.scope = w.ws
-		} else if t.access == externalDocument && w.ws != nil && w.ws.IsRemote() {
+		} else if w.ws != nil && w.ws.IsRemote() {
 			t.scope = w.ws
 			t.externalRemote = true
 		}

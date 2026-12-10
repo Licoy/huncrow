@@ -183,7 +183,7 @@ func (w *Workbench) tabLSPStructure(t *docTab) structureSnapshot {
 	}
 	st.source = structureSourceLSP
 
-	if !lspEligible(t) || !w.set.LSPEnabled || w.lsp.mgr == nil || t.access != workspaceDocument {
+	if !lspEligible(t) || !w.set.LSPEnabled || w.lsp.mgr == nil || !lspAccess(t.access) {
 		w.resetTabStructureStatus(t, structureSourceLSP, structureNoLSP)
 		return st.snapshot()
 	}

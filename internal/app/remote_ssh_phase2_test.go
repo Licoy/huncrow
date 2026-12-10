@@ -406,8 +406,8 @@ func TestRemoteSSHPhase2LSPExternalGoToDefAndInstallHint(t *testing.T) {
 	}, "goToDefinition opened external remote file")
 
 	extTab := w.activeTab()
-	if !extTab.externalRemote || extTab.access != externalDocument || extTab.scope != w.ws {
-		t.Fatalf("external remote definition tab = (externalRemote=%v access=%v scope=%v), want ExternalRemote=true externalDocument scope=w.ws",
+	if !extTab.externalRemote || extTab.access != libraryDocument || extTab.scope != w.ws {
+		t.Fatalf("external remote definition tab = (externalRemote=%v access=%v scope=%v), want ExternalRemote=true libraryDocument scope=w.ws",
 			extTab.externalRemote, extTab.access, extTab.scope == w.ws)
 	}
 	if !extTab.st.ReadOnly {

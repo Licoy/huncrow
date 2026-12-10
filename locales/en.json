@@ -599,6 +599,10 @@
   "@bannerReadOnly": {
     "description": "The banner over a file the user cannot write."
   },
+  "bannerLibrary": "This file is outside the project, such as a dependency or the standard library. It opened read-only.",
+  "@bannerLibrary": {
+    "description": "The banner over a file outside the project that go to definition opened, read-only."
+  },
   "noticeBinaryTitle": "Binary file",
   "@noticeBinaryTitle": {
     "description": "The page in place of the editor for a binary file."

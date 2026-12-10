@@ -200,7 +200,7 @@ func (m *Manager) Definition(ctx context.Context, path string, offset int) ([]Lo
 		if target == source {
 			return text, nil
 		}
-		return m.targetTextContext(ctx, target)
+		return m.locationText(ctx, target)
 	})
 }
 

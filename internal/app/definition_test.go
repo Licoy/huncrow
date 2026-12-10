@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -9,6 +10,8 @@ import (
 
 	"github.com/Licoy/huncrow/internal/completion"
 	"github.com/Licoy/huncrow/internal/lsp"
+	"github.com/Licoy/huncrow/internal/session"
+	"github.com/Licoy/huncrow/internal/workspace"
 )
 
 func TestSameFileDefinition(t *testing.T) {
@@ -118,5 +121,80 @@ func openWithMissingDefinitionServer(t *testing.T, w *Workbench, tab *docTab, ro
 	case <-missing:
 	case <-time.After(5 * time.Second):
 		t.Fatal("timed out waiting for missing server")
+	}
+}
+
+func TestJumpToLocationOutsideWorkspaceOpensLibraryFile(t *testing.T) {
+	ws, err := workspace.Open(t.TempDir(), workspace.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ws.Close() })
+	source := filepath.Join(ws.Root(), "main.go")
+	library := filepath.Join(t.TempDir(), "mod@v1.0.0", "lib.go")
+	for path, text := range map[string]string{source: "package main\n", library: "package lib\n\nfunc F() {}\n"} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w := New(Options{SkipOnboarding: true})
+	t.Cleanup(w.shutdown)
+	w.ws, w.wsCtx = ws, t.Context()
+	updates := make(chan func(), 64)
+	w.updateFn = func(f func()) { updates <- f }
+
+	src := w.openFile(source, false)
+	pumpUpdatesUntil(t, updates, func() bool { return src.kind == kindText })
+	from := w.place()
+	start := strings.Index("package lib\n\nfunc F() {}\n", "F")
+	w.jumpToLocation(lsp.Location{Path: library, Range: lsp.Range{Start: start, End: start + 1}})
+	lib := w.activeTab()
+	if lib == nil || lib.path != library || lib.access != libraryDocument || lib.scope != nil {
+		t.Fatalf("active tab = %+v, want library document %s", lib, library)
+	}
+	pumpUpdatesUntil(t, updates, func() bool { return lib.kind == kindText })
+	if !lib.st.ReadOnly || lib.info != infoLibrary {
+		t.Fatalf("library tab read-only = %v, info = %v, want read-only infoLibrary", lib.st.ReadOnly, lib.info)
+	}
+	if sel := lib.st.Selection(); sel.Anchor != start || sel.Head != start+1 {
+		t.Fatalf("selection = %d..%d, want %d..%d", sel.Anchor, sel.Head, start, start+1)
+	}
+
+	specs := []lsp.ServerSpec{{
+		Name: "gopls", Command: []string{filepath.Join(ws.Root(), "missing-gopls")},
+		Languages: []string{"go"}, FileTypes: map[string]string{".go": "go"},
+	}}
+	mgr := lsp.NewManager(ws.Root(), nil, specs)
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = mgr.Shutdown(ctx)
+	})
+	w.lsp.mgr, w.lsp.specs, w.lsp.settingsLoaded = mgr, specs, true
+	w.lspOpenTab(lib)
+	if !lib.lspOpen || lib.lspLang != "go" {
+		t.Fatalf("library tab lspOpen = %v, lang = %q, want open to go", lib.lspOpen, lib.lspLang)
+	}
+
+	var saved session.Tab
+	for _, tab := range w.sessionState().Tabs {
+		if tab.Path == library {
+			saved = tab
+		}
+	}
+	if !saved.External || !saved.Library {
+		t.Fatalf("saved library tab = %+v, want External and Library", saved)
+	}
+
+	w.goBack()
+	if got := w.place(); got != from {
+		t.Fatalf("back = %+v, want %+v", got, from)
+	}
+	w.jumpToLocation(lsp.Location{Path: library})
+	if n := len(w.tabs); n != 2 || w.activeTab() != lib {
+		t.Fatalf("jumping to an open library file left %d tabs, active %p, want 2 with %p", n, w.activeTab(), lib)
 	}
 }
