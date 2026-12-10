@@ -145,6 +145,7 @@
   "bannerLarge": "檔案較大，已以唯讀方式開啟並關閉語法醒目提示。",
   "bannerNoHighlight": "檔案較大，已關閉語法醒目提示。",
   "bannerReadOnly": "檔案為唯讀，如需編輯，請檢查檔案權限。",
+  "bannerLibrary": "此檔案不在專案中（如相依套件或標準函式庫原始碼），已以唯讀方式開啟。",
   "noticeBinaryTitle": "二進位檔案",
   "noticeBinaryHint": "二進位檔案，無法顯示。",
   "noticeTooLargeTitle": "檔案過大",

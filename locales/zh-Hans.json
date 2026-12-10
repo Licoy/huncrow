@@ -145,6 +145,7 @@
   "bannerLarge": "文件较大，已以只读方式打开并关闭语法高亮。",
   "bannerNoHighlight": "文件较大，已关闭语法高亮。",
   "bannerReadOnly": "文件为只读，如需编辑，请检查文件权限。",
+  "bannerLibrary": "此文件不在项目中（如依赖或标准库源码），已以只读方式打开。",
   "noticeBinaryTitle": "二进制文件",
   "noticeBinaryHint": "二进制文件，无法显示。",
   "noticeTooLargeTitle": "文件过大",

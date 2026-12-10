@@ -157,6 +157,12 @@ func (w *Workbench) onDiagnostics(path string, version int, diags []lsp.Diagnost
 		// invalidate cached version so the next frame refreshes them immediately.
 		t.diagBgVer = ^uint64(0)
 
+		if t.access == libraryDocument {
+			// A library file's diagnostics show in its editor, not
+			// among the project's problems.
+			w.clearFileProblems(t.path)
+			return
+		}
 		w.setFileProblems(t.path, buildProblemEntries(t.path, t.st.Buffer, ordered, moved))
 		return
 	}

@@ -284,7 +284,7 @@ func (w *Workbench) openRemoteDocumentToSide(path string) {
 		dst = 1
 		w.splitOpen = true
 	}
-	if tab := w.openRemoteDocument(path, false, dst); tab != nil {
+	if tab := w.openRemoteDocument(path, false, dst, externalDocument); tab != nil {
 		w.tabGroup[dst].tabRevealID = tab.id
 	}
 }
