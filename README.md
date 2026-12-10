@@ -6,6 +6,12 @@
 
 <h1 align="center">Huncrow</h1>
 
+<p align="center">
+  <a href="https://huncrow.com">Huncrow Official Website</a> ·
+  <a href="https://huncrow.com/download/">Download</a> ·
+  <a href="https://github.com/Licoy/huncrow/releases">Releases</a>
+</p>
+
 > Huncrow comes from *hunger crow*: a hungry crow, eager to open your files in a blink.
 
 <p align="center">
@@ -86,7 +92,7 @@ Huncrow is a fast, lightweight native code editor built in Go with [mygo](https:
 
 ## Installation
 
-Download the latest release for your platform from [GitHub Releases](https://github.com/Licoy/huncrow/releases):
+Download the latest release for your platform from the [Huncrow download page](https://huncrow.com/download/) or [GitHub Releases](https://github.com/Licoy/huncrow/releases):
 
 - **macOS (13+):** signed and notarized `.dmg` for Apple Silicon (`arm64`) and Intel (`amd64`)
 - **Windows:** user-level installer (`.exe`, no admin rights required), portable `.zip` for `x64` and `Arm64`, or [Scoop](https://scoop.sh):

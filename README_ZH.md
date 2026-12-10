@@ -6,6 +6,12 @@
 
 <h1 align="center">Huncrow</h1>
 
+<p align="center">
+  <a href="https://huncrow.com/zh-hans/">Huncrow 官网</a> ·
+  <a href="https://huncrow.com/zh-hans/download/">下载安装包</a> ·
+  <a href="https://github.com/Licoy/huncrow/releases">发行版本</a>
+</p>
+
 > Huncrow 源自 *hunger crow*，意为一只饥饿的乌鸦，总想快点打开你的文件。
 
 <p align="center">
@@ -86,7 +92,7 @@ Huncrow 是一款基于 Go 与 [mygo](https://github.com/egoist/mygo) 打造的�
 
 ## 安装
 
-从 [GitHub Releases](https://github.com/Licoy/huncrow/releases) 下载对应平台的最新版本：
+从 [Huncrow 官网下载页](https://huncrow.com/zh-hans/download/) 或 [GitHub Releases](https://github.com/Licoy/huncrow/releases) 下载对应平台的最新版本：
 
 - **macOS（13 及以上）：** 提供已签名并公证的 Apple Silicon（`arm64`）与 Intel（`amd64`）`.dmg` 镜像
 - **Windows：** 提供 `x64` 与 `Arm64` 用户级安装包（`.exe`，无需管理员权限）、绿色便携版 `.zip`，或通过 [Scoop](https://scoop.sh) 安装与更新：
