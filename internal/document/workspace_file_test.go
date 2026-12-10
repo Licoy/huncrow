@@ -1,6 +1,7 @@
 package document
 
 import (
+	"bytes"
 	"errors"
 	"io/fs"
 	"os"
@@ -164,5 +165,54 @@ func testRecreate(t *testing.T, scoped bool) {
 	assertContents(t, path, "second")
 	if runtime.GOOS != "windows" && mustFileMode(t, path).Perm() != newFileMode {
 		t.Fatalf("recreated file mode = %o, want %o", mustFileMode(t, path).Perm(), newFileMode)
+	}
+}
+
+func TestWorkspaceLoadTextOnly(t *testing.T) {
+	root := t.TempDir()
+	ws, err := workspace.Open(root, workspace.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ws.Close() })
+	write := func(name string, data []byte) string {
+		t.Helper()
+		path := filepath.Join(ws.Root(), name)
+		if err := os.WriteFile(path, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	// A NUL past the probed bytes leaves a file text, as a full read does.
+	late := append(bytes.Repeat([]byte("a"), workspace.ContentProbeSize), 0)
+	for _, tc := range []struct {
+		name     string
+		data     []byte
+		want     Kind
+		wantText string
+	}{
+		{"text.txt", []byte("hello\n"), Text, "hello\n"},
+		{"empty.txt", nil, Text, ""},
+		{"blob.bin", []byte("head\x00tail"), Binary, ""},
+		{"app.log", []byte("start\x00\x00end"), Text, "start\x00\x00end"},
+		{"late.dat", late, Text, string(late)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := write(tc.name, tc.data)
+			doc, err := File{Path: path, Workspace: ws}.Load(LoadOptions{TextOnly: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if doc.Kind != tc.want || doc.Text != tc.wantText {
+				t.Fatalf("Load = kind %v with %d bytes of text, want kind %v with %d", doc.Kind, len(doc.Text), tc.want, len(tc.wantText))
+			}
+			probed := tc.want == Binary
+			if probed && (doc.Stamp.Sum != [32]byte{} || doc.Stamp.Size != int64(len(tc.data))) {
+				t.Fatalf("probed binary stamp = %+v, want size %d and no sum", doc.Stamp, len(tc.data))
+			}
+			if !probed && doc.Stamp.Sum == [32]byte{} {
+				t.Fatal("a file read whole has no sum")
+			}
+		})
 	}
 }

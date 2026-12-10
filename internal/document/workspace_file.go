@@ -38,12 +38,17 @@ func (f File) Load(o LoadOptions) (*Doc, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	res, err := f.Workspace.ReadFile(ctx, f.Path, workspace.ReadFileOptions{
+	opts := workspace.ReadFileOptions{
 		MaxSize:       o.MaxSize,
 		ReadOnlyOver:  o.ReadOnlyOver,
 		CheckReadOnly: true,
 		ProbeMedia:    true,
-	})
+	}
+	if o.TextOnly {
+		style := f.Workspace.Style()
+		opts.ContentProbe = func(head []byte) bool { return detectKindWithStyle(f.Path, head, style) != Text }
+	}
+	res, err := f.Workspace.ReadFile(ctx, f.Path, opts)
 	if err != nil {
 		return nil, mapDocumentError(err)
 	}
@@ -87,6 +92,9 @@ func (f File) decodeReadResult(res workspace.FileReadResult, o LoadOptions, forc
 	}
 	if res.TooLarge {
 		return &Doc{Path: f.Path, Kind: TooLarge, ReadOnly: true, Stamp: stamp}, nil
+	}
+	if res.Rejected {
+		return &Doc{Path: f.Path, Kind: Binary, ReadOnly: true, Stamp: stamp}, nil
 	}
 
 	style := f.Workspace.Style()

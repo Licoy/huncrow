@@ -111,6 +111,24 @@ func (b *localBackend) ReadFile(ctx context.Context, path string, opts ReadFileO
 		}, nil
 	}
 
+	if opts.ContentProbe != nil {
+		head := make([]byte, min(info.Size(), ContentProbeSize))
+		n, rerr := file.ReadAt(head, 0)
+		if rerr != nil && !errors.Is(rerr, io.EOF) {
+			return FileReadResult{}, rerr
+		}
+		if opts.ContentProbe(head[:n]) {
+			return FileReadResult{
+				Size:     info.Size(),
+				ModTime:  info.ModTime(),
+				Target:   target,
+				ReadOnly: true,
+				Rejected: true,
+				Mode:     info.Mode(),
+			}, nil
+		}
+	}
+
 	readLimit := opts.MaxSize
 	if readLimit < math.MaxInt64 {
 		readLimit++

@@ -234,7 +234,7 @@ func Defaults() Settings {
 		FilesEOL:                 "auto",
 		FilesAutoSave:            "off",
 		FilesAutoSaveDelay:       1000,
-		FilesExclude:             []string{".git", ".DS_Store", "Thumbs.db"},
+		FilesExclude:             []string{".git", ".svn", ".hg", ".DS_Store", "Thumbs.db"},
 		SearchExclude:            []string{"**/node_modules", "**/dist", "**/build"},
 		SearchUseIgnore:          true,
 		GitAutoFetchPeriod:       180,

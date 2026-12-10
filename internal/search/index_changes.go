@@ -273,7 +273,7 @@ func validListedPathForStyle(rel string, style fsutil.PathStyle) bool {
 		return false
 	}
 	for component := range strings.SplitSeq(rel, "/") {
-		if strings.EqualFold(component, ".git") {
+		if vcsMetadata(component) {
 			return false
 		}
 	}

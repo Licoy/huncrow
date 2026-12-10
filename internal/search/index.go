@@ -30,6 +30,11 @@ type IndexOptions struct {
 	WorkspaceOnly  bool // Read ignore rules only inside the workspace.
 	Env            []string
 	MaxFiles       int // Zero uses 200,000 files.
+	// Svn, when set, is the Subversion client that reads the svn:ignore and
+	// svn:global-ignores rules of the working copy a local root is in, so
+	// the index leaves out what they ignore. The rules are read again on
+	// each Refresh.
+	Svn string
 }
 
 type FileMatch struct {
@@ -112,7 +117,7 @@ func NewIndex(root string, o IndexOptions) *Index {
 		remoteOpts: optsCopy,
 		max:        maxFiles,
 		initErr:    errors.Join(rootErr, globErr, limitErr),
-		list:       listOptions{exclude: exclude, useIgnoreFiles: o.UseIgnoreFiles, git: o.Git, gitBin: o.GitBin, trust: o.GitTrust, workspaceOnly: o.WorkspaceOnly, workspace: o.Workspace, env: slices.Clone(o.Env)},
+		list:       listOptions{exclude: exclude, useIgnoreFiles: o.UseIgnoreFiles, git: o.Git, gitBin: o.GitBin, trust: o.GitTrust, workspaceOnly: o.WorkspaceOnly, workspace: o.Workspace, env: slices.Clone(o.Env), svn: o.Svn},
 		files:      make(map[string]int),
 		dirty:      true,
 	}
@@ -161,6 +166,7 @@ func (ix *Index) Refresh(ctx context.Context) error {
 	opts.workspace = ws
 	var skipped skippedDirs
 	opts.skip = skipped.add
+	opts.readSvnIgnore(ctx, root)
 	files := make(map[string]int)
 	err = listFiles(ctx, root, opts, func(rel string) error {
 		return addIndexedFile(files, rel, ix.max)
@@ -177,6 +183,7 @@ func (ix *Index) Refresh(ctx context.Context) error {
 	}
 	ix.resolved = root
 	ix.files, ix.dirty, ix.truncated, ix.skipped = files, false, truncated, skipped
+	ix.list.svnIgnore = opts.svnIgnore // Workspace changes apply the same rules.
 	return nil
 }
 

@@ -25,7 +25,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 		`format.formatters={}`, `format.default={}`,
 		`files.encoding="utf-8"`, `files.eol="auto"`, `files.trimTrailingWhitespace=false`,
 		`files.insertFinalNewline=false`, `files.autoSave="off"`, `files.autoSaveDelay=1000`,
-		`files.exclude=[".git",".DS_Store","Thumbs.db"]`, `search.exclude=["**/node_modules","**/dist","**/build"]`,
+		`files.exclude=[".git",".svn",".hg",".DS_Store","Thumbs.db"]`, `search.exclude=["**/node_modules","**/dist","**/build"]`,
 		`search.useIgnoreFiles=true`, `git.path=""`, `git.autofetch=false`, `git.autofetchPeriod=180`,
 		`git.repositoryScanMaxDepth=1`, `git.detectSubmodules=true`, `git.ignoredRepositories=[]`,
 		`git.updateMethod="merge"`, `git.syncBranchOperations=true`, `git.submoduleUpdate="prompt"`,

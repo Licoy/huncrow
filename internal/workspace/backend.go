@@ -55,7 +55,16 @@ type ReadFileOptions struct {
 	// HashOnly streams the file on the backend to compute Size, ModTime, Sum,
 	// and Target without returning Data bytes or applying MaxSize.
 	HashOnly bool
+	// ContentProbe, when set, is given the first ContentProbeSize bytes of a
+	// file within MaxSize, or all of a shorter one, before the rest is read.
+	// When it returns true ReadFile reads no more and sets Rejected, so a
+	// search can pass over binary files without reading them whole. Only the
+	// local backend calls it; others read the file as usual.
+	ContentProbe func(head []byte) bool
 }
+
+// ContentProbeSize is how many leading bytes ReadFileOptions.ContentProbe sees.
+const ContentProbeSize = 8 << 10
 
 // FileReadResult holds the bytes and metadata returned by ReadFile.
 type FileReadResult struct {
@@ -67,6 +76,7 @@ type FileReadResult struct {
 	ReadOnly bool          // True when read-only by permission, ReadOnlyOver, TooLarge, Media, or external access.
 	TooLarge bool          // True when file exceeded MaxSize without matching ProbeMedia.
 	Media    FileMediaKind // Recognized audio/video media when ProbeMedia matched.
+	Rejected bool          // True when ContentProbe rejected the file; Data is nil and Sum is zero.
 	Mode     fs.FileMode   // File mode bits when available from the backend.
 }
 

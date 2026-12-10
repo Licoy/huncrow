@@ -98,6 +98,23 @@ const maxCleanWatchDirs = 65536
 
 var nodeModulesWatchGlob = excludeGlob{anyDepthName: "node_modules", dirOnly: true}
 
+// vcsMetadataWatchGlobs are the metadata folders of Subversion and
+// Mercurial. Nothing reads them, and a Subversion update rewrites the
+// pristine copy of every file it touches, so their events are dropped even
+// when files.exclude no longer lists them.
+var vcsMetadataWatchGlobs = [...]excludeGlob{{anyDepthName: ".svn", dirOnly: true}, {anyDepthName: ".hg", dirOnly: true}}
+
+// vcsMetadataWatchIgnored reports whether rel, a slash-separated path
+// relative to the workspace, is in a folder of vcsMetadataWatchGlobs.
+func vcsMetadataWatchIgnored(rel string, isDir bool) bool {
+	for _, g := range vcsMetadataWatchGlobs {
+		if g.matchesLiteralPrefix(rel, isDir) {
+			return true
+		}
+	}
+	return false
+}
+
 // watchIgnoreFilter evaluates WatchOptions.Ignore for a single watched
 // directory, caching verified non-symlink directories so normal entries need
 // only one Lstat instead of repeated full-path EvalSymlinks traversals.
@@ -357,6 +374,6 @@ func (w *localBackend) watchIgnored(abs string, isDir bool) bool {
 func (w *localBackend) watchIgnoredRel(rel string, isDir bool) bool {
 	return rel == ".." || strings.HasPrefix(rel, "../") ||
 		strings.HasPrefix(rel, ".git/objects/") || (isDir && rel == ".git/objects") ||
-		nodeModulesWatchGlob.matchesLiteralPrefix(rel, isDir) ||
+		nodeModulesWatchGlob.matchesLiteralPrefix(rel, isDir) || vcsMetadataWatchIgnored(rel, isDir) ||
 		w.excluded(rel, isDir) || excludedByGlobs(w.watchGlobs, rel, isDir)
 }
