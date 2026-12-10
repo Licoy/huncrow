@@ -510,6 +510,64 @@ func (msgs Messages) TitleSwitchBranch() string {
 	return Catalog.Format(msgs.locale, "titleSwitchBranch", nil)
 }
 
+// TitleWindowMinimize says "Minimize"
+// in the language the app shows.
+//
+// Window control button in the Windows title bar that minimizes the window.
+func TitleWindowMinimize() string { return In(i18n.Locale()).TitleWindowMinimize() }
+
+// TitleWindowMinimize says "Minimize"
+// in the language of msgs.
+//
+// Window control button in the Windows title bar that minimizes the window.
+func (msgs Messages) TitleWindowMinimize() string {
+	return Catalog.Format(msgs.locale, "titleWindowMinimize", nil)
+}
+
+// TitleWindowMaximize says "Maximize"
+// in the language the app shows.
+//
+// Window control button in the Windows title bar that maximizes the window.
+func TitleWindowMaximize() string { return In(i18n.Locale()).TitleWindowMaximize() }
+
+// TitleWindowMaximize says "Maximize"
+// in the language of msgs.
+//
+// Window control button in the Windows title bar that maximizes the window.
+func (msgs Messages) TitleWindowMaximize() string {
+	return Catalog.Format(msgs.locale, "titleWindowMaximize", nil)
+}
+
+// TitleWindowRestore says "Restore Down"
+// in the language the app shows.
+//
+// Window control button in the Windows title bar that restores a maximized
+// window to its previous size.
+func TitleWindowRestore() string { return In(i18n.Locale()).TitleWindowRestore() }
+
+// TitleWindowRestore says "Restore Down"
+// in the language of msgs.
+//
+// Window control button in the Windows title bar that restores a maximized
+// window to its previous size.
+func (msgs Messages) TitleWindowRestore() string {
+	return Catalog.Format(msgs.locale, "titleWindowRestore", nil)
+}
+
+// TitleWindowClose says "Close"
+// in the language the app shows.
+//
+// Window control button in the Windows title bar that closes the window.
+func TitleWindowClose() string { return In(i18n.Locale()).TitleWindowClose() }
+
+// TitleWindowClose says "Close"
+// in the language of msgs.
+//
+// Window control button in the Windows title bar that closes the window.
+func (msgs Messages) TitleWindowClose() string {
+	return Catalog.Format(msgs.locale, "titleWindowClose", nil)
+}
+
 // TitleUncommitted says "Uncommitted changes"
 // in the language the app shows.
 //

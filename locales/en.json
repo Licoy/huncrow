@@ -84,6 +84,22 @@
   "@titleSwitchBranch": {
     "description": "The branch switcher in the title bar."
   },
+  "titleWindowMinimize": "Minimize",
+  "@titleWindowMinimize": {
+    "description": "Window control button in the Windows title bar that minimizes the window."
+  },
+  "titleWindowMaximize": "Maximize",
+  "@titleWindowMaximize": {
+    "description": "Window control button in the Windows title bar that maximizes the window."
+  },
+  "titleWindowRestore": "Restore Down",
+  "@titleWindowRestore": {
+    "description": "Window control button in the Windows title bar that restores a maximized window to its previous size."
+  },
+  "titleWindowClose": "Close",
+  "@titleWindowClose": {
+    "description": "Window control button in the Windows title bar that closes the window."
+  },
   "titleUncommitted": "Uncommitted changes",
   "@titleUncommitted": {
     "description": "Describes the * after the branch name in the title bar."

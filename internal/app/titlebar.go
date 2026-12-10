@@ -82,14 +82,62 @@ func (w *Workbench) titleBar(c *ui.Context, p *theme.Palette) {
 			entry.OnClick(func() { w.openOmni("") })
 			w.omniPanel(c, p, entry)
 		})
-		ui.Row(c).Width(theme.TitleBarEndWidth).MinWidth(theme.IconButtonSmall*2 + theme.Space2).Shrink(1).
-			Justify(ui.End).AlignItems(ui.Center).Gap(theme.Space2).Children(func() {
+		ownControls := w.drawsWindowControls()
+		endButtons := float32(2)
+		if ownControls {
+			endButtons += 3
+		}
+		ui.Row(c).Width(theme.TitleBarEndWidth).MinWidth(theme.IconButtonSmall*endButtons + theme.Space2*(endButtons-1)).
+			Shrink(1).Justify(ui.End).AlignItems(ui.Center).Gap(theme.Space2).Children(func() {
 			w.updateButton().Build(c.Key("title-update")).OnClick(func() { w.run(actionCheckUpdates) })
 			IconButton{
 				Icon:  icons.GitHub,
 				Label: menuActionGitHub(),
 			}.Build(c.Key("title-github")).OnClick(w.openGitHub)
+			if ownControls {
+				w.titleBarWindowControls(c)
+			}
 		})
+	})
+}
+
+// drawsWindowControls reports whether the title bar draws the window
+// controls itself: on Windows, where windowOptions hides the system's so
+// that they match the icon buttons beside them.
+func (w *Workbench) drawsWindowControls() bool { return w.goos == "windows" }
+
+// titleBarWindowControls draws minimize, maximize or restore, and close as
+// icon buttons, spaced and colored as the title bar's other buttons. The
+// maximize button keeps Windows 11's snap layouts, and close asks the window
+// to close as the system's button does, so unsaved tabs still prompt.
+func (w *Workbench) titleBarWindowControls(c *ui.Context) {
+	IconButton{
+		Icon:  icons.WindowMinimize,
+		Label: locales.TitleWindowMinimize(),
+	}.Build(c.Key("title-minimize")).OnClick(func() {
+		if w.win != nil {
+			w.win.Minimize()
+		}
+	})
+	maxIcon, maxLabel := icons.WindowMaximize, locales.TitleWindowMaximize()
+	if w.win != nil && w.win.IsMaximized() {
+		maxIcon, maxLabel = icons.WindowRestore, locales.TitleWindowRestore()
+	}
+	IconButton{
+		Icon:  maxIcon,
+		Label: maxLabel,
+	}.Build(c.Key("title-maximize")).MaximizeButton().OnClick(func() {
+		if w.win != nil {
+			w.win.ToggleMaximize()
+		}
+	})
+	IconButton{
+		Icon:  icons.WindowClose,
+		Label: locales.TitleWindowClose(),
+	}.Build(c.Key("title-close")).OnClick(func() {
+		if w.win != nil {
+			w.win.Close()
+		}
 	})
 }
 

@@ -59,6 +59,14 @@ var (
 	Menu    = load("menu")
 )
 
+// The window controls the title bar draws on Windows.
+var (
+	WindowMinimize = load("minus")
+	WindowMaximize = load("square")
+	WindowRestore  = load("copy")
+	WindowClose    = load("x")
+)
+
 // Chevrons and arrows.
 var (
 	ChevronDown  = load("chevron-down")
