@@ -91,6 +91,7 @@ func RunMulti(ctx context.Context, roots []SearchRoot, q Query, emit func(FileRe
 		total.Files += emittedFiles
 		total.Matches += emittedMatches
 		total.Searched += sum.Searched
+		total.Skipped += sum.Skipped
 		if sum.Truncated {
 			total.Truncated = true
 		}
@@ -254,6 +255,20 @@ func (m *MultiIndex) Truncated() bool {
 		}
 	}
 	return false
+}
+
+// Skipped reports how many directories the last refreshes left out because
+// they could not be read, and the first of them, qualified by its root's
+// name.
+func (m *MultiIndex) Skipped() (count int, first string) {
+	for _, sub := range m.subs {
+		n, rel := sub.index.Skipped()
+		if count == 0 && n > 0 {
+			first = sub.name + "/" + rel
+		}
+		count += n
+	}
+	return count, first
 }
 
 // Len returns the total count of indexed files across all roots.

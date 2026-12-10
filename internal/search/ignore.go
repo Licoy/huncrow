@@ -157,9 +157,11 @@ func (rules *ignoreRules) ignores(rel string, isDir bool) bool {
 	return false
 }
 
+// readIgnoreFile reads the rules at name, none when the file is missing
+// or cannot be read.
 func readIgnoreFile(files *os.Root, name string) ([]byte, error) {
 	info, err := files.Lstat(name)
-	if missingEntry(err) {
+	if missingEntry(err) || errors.Is(err, fs.ErrPermission) {
 		return nil, nil
 	}
 	if err != nil {
@@ -169,7 +171,7 @@ func readIgnoreFile(files *os.Root, name string) ([]byte, error) {
 		return nil, nil
 	}
 	raw, err := files.ReadFile(name)
-	if missingEntry(err) {
+	if missingEntry(err) || errors.Is(err, fs.ErrPermission) {
 		return nil, nil
 	}
 	return raw, err

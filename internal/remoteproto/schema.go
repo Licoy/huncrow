@@ -394,6 +394,7 @@ type SearchSummaryResult struct {
 	Files      int   `json:"files"`
 	Matches    int   `json:"matches"`
 	Searched   int   `json:"searched"`
+	Skipped    int   `json:"skipped,omitempty"`
 	Truncated  bool  `json:"truncated,omitempty"`
 	DurationMs int64 `json:"durationMs"`
 }

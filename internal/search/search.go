@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -63,6 +64,7 @@ type FileResult struct {
 
 type Summary struct {
 	Files, Matches, Searched int // Searched counts files scanned as text.
+	Skipped                  int // Skipped counts directories and files left out because they could not be read.
 	Truncated                bool
 	Duration                 time.Duration
 }
@@ -169,8 +171,9 @@ func loadOptions(maxSize int64) (document.LoadOptions, error) {
 }
 
 type fileScan struct {
-	result FileResult
-	err    error
+	result  FileResult
+	err     error
+	skipped bool // The file could not be read.
 }
 
 func runSearch(ctx context.Context, root string, o searchOptions, emit func(FileResult)) (Summary, error) {
@@ -178,10 +181,13 @@ func runSearch(ctx context.Context, root string, o searchOptions, emit func(File
 	defer stop()
 	paths, results := make(chan string), make(chan fileScan)
 	listErr := make(chan error, 1)
+	var skippedDirs int
+	list := o.list
+	list.skip = func(string) { skippedDirs++ }
 	var group sync.WaitGroup
 	group.Go(func() {
 		defer close(paths)
-		listErr <- listFiles(work, root, o.list, func(rel string) error {
+		listErr <- listFiles(work, root, list, func(rel string) error {
 			if o.filter && !o.include.matchesPath(rel, false) {
 				return nil
 			}
@@ -206,6 +212,7 @@ func runSearch(ctx context.Context, root string, o searchOptions, emit func(File
 	for range results {
 		// Join all workers before returning, including after the match limit.
 	}
+	summary.Skipped += skippedDirs
 	if ctx.Err() != nil {
 		return summary, ctx.Err()
 	}
@@ -227,6 +234,10 @@ func collectResults(ctx context.Context, results <-chan fileScan, limit int, emi
 			}
 			if err := ctx.Err(); err != nil {
 				return summary, err
+			}
+			if scan.skipped {
+				summary.Skipped++
+				continue
 			}
 			summary.Searched++
 			if len(scan.result.Matches) == 0 {
@@ -253,11 +264,14 @@ func searchWorker(ctx context.Context, o searchOptions, paths <-chan string, res
 			return
 		}
 		result, err := searchFile(ctx, path, o)
-		if err == nil && result.Path == "" {
+		skipped := errors.Is(err, fs.ErrPermission)
+		if skipped {
+			err = nil
+		} else if err == nil && result.Path == "" {
 			continue
 		}
 		select {
-		case results <- fileScan{result: result, err: err}:
+		case results <- fileScan{result: result, err: err, skipped: skipped}:
 		case <-ctx.Done():
 			return
 		}

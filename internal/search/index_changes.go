@@ -3,6 +3,7 @@ package search
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"maps"
 	"path"
 	"strings"
@@ -303,7 +304,7 @@ func (u *indexUpdate) add(rel string, isDir bool) error {
 		return err
 	}
 	info, err := u.listing.lstat(rel)
-	if missingEntry(err) {
+	if missingEntry(err) || errors.Is(err, fs.ErrPermission) {
 		return nil
 	}
 	if err != nil || !info.Mode().IsRegular() {

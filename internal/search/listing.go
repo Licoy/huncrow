@@ -25,6 +25,9 @@ type listOptions struct {
 	workspaceOnly  bool
 	workspace      *workspace.Workspace
 	env            []string
+	// skip, when set, is told each directory a listing leaves out because
+	// it cannot be read.
+	skip func(rel string)
 }
 
 func listFiles(ctx context.Context, root string, o listOptions, visit func(rel string) error) error {
@@ -90,8 +93,9 @@ func visitGitPaths(ctx context.Context, root, output string, o listOptions, visi
 		return err
 	}
 	defer listing.close(&err)
-	// Git lists a link to a directory as one entry. A walk with every ignore
-	// rule lists what is behind it.
+	// Git lists a link to a directory, a submodule and a repository nested
+	// in the workspace as one entry, the last with a trailing slash. A walk
+	// with every ignore rule lists what is in them.
 	var linked *fileListing
 	defer func() {
 		if linked != nil {
@@ -103,6 +107,7 @@ func visitGitPaths(ctx context.Context, root, output string, o listOptions, visi
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		rel = strings.TrimSuffix(rel, "/")
 		if !validListedPath(rel) || o.exclude.matchesPath(rel, false) {
 			continue
 		}
@@ -112,7 +117,7 @@ func visitGitPaths(ctx context.Context, root, output string, o listOptions, visi
 			return err
 		}
 		mode, ok := entries[name]
-		if ok && mode&fs.ModeSymlink != 0 {
+		if ok && (mode&fs.ModeSymlink != 0 || mode.IsDir()) {
 			if linked == nil {
 				walk, err := openFileListing(ctx, root, o, false, visit)
 				if err != nil {
@@ -120,7 +125,13 @@ func visitGitPaths(ctx context.Context, root, output string, o listOptions, visi
 				}
 				linked = &walk
 			}
-			if err := linked.walkLink(rel); err != nil {
+			delete(entries, name) // Unmerged index stages may repeat a path.
+			if mode.IsDir() {
+				err = linked.walkDir(rel)
+			} else {
+				err = linked.walkLink(rel)
+			}
+			if err != nil {
 				return err
 			}
 			continue
@@ -160,7 +171,7 @@ func (d gitDirectories) entries(rel string) (map[string]fs.FileMode, error) {
 		return nil, err
 	}
 	file, err := d.listing.files.Open(filepath.FromSlash(rel))
-	if missingEntry(err) {
+	if missingEntry(err) || d.listing.unreadable(rel, err) {
 		d.cached[rel] = nil
 		return nil, nil
 	}
@@ -168,7 +179,12 @@ func (d gitDirectories) entries(rel string) (map[string]fs.FileMode, error) {
 		return nil, err
 	}
 	entries, readErr := file.ReadDir(-1)
-	if err := errors.Join(readErr, file.Close()); err != nil {
+	closeErr := file.Close()
+	if d.listing.unreadable(rel, readErr) {
+		d.cached[rel] = nil
+		return nil, closeErr
+	}
+	if err := errors.Join(readErr, closeErr); err != nil {
 		return nil, err
 	}
 	modes := make(map[string]fs.FileMode, len(entries))
@@ -198,6 +214,7 @@ type fileListing struct {
 	exclude globs
 	ignore  *ignoreMatcher
 	visit   func(string) error
+	skip    func(string)
 }
 
 func listingRoot(root string, ws *workspace.Workspace) (*os.Root, error) {
@@ -213,7 +230,7 @@ func openFileListing(ctx context.Context, root string, o listOptions, gitOnly bo
 	if err != nil {
 		return fileListing{}, err
 	}
-	listing := fileListing{ctx: ctx, files: files, links: newLinkedDirs(files), exclude: o.exclude, visit: visit}
+	listing := fileListing{ctx: ctx, files: files, links: newLinkedDirs(files), exclude: o.exclude, visit: visit, skip: o.skip}
 	if o.useIgnoreFiles {
 		if o.workspaceOnly || o.trust != nil {
 			var ignoreFiles *os.Root
@@ -268,7 +285,7 @@ func (l fileListing) existingDir(rel string) (bool, error) {
 	for component := range strings.SplitSeq(rel, "/") {
 		name = path.Join(name, component)
 		info, err := l.lstat(name)
-		if missingEntry(err) {
+		if missingEntry(err) || errors.Is(err, fs.ErrPermission) {
 			return false, nil
 		}
 		if err != nil {
@@ -303,7 +320,7 @@ func (l fileListing) walkDir(rel string) error {
 	}
 	root, name := l.links.root(l.files, rel)
 	dir, err := root.Open(name)
-	if rel != "." && missingEntry(err) {
+	if rel != "." && (missingEntry(err) || l.unreadable(rel, err)) {
 		return nil
 	}
 	if err != nil {
@@ -335,10 +352,25 @@ func (l fileListing) walkChildren(parent string, dir *os.File) error {
 		if err == io.EOF {
 			return l.ctx.Err()
 		}
+		if parent != "." && l.unreadable(parent, err) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
 	}
+}
+
+// unreadable reports whether err keeps the directory at rel from being
+// read, which the listing leaves out rather than failing, and tells skip.
+func (l fileListing) unreadable(rel string, err error) bool {
+	if !errors.Is(err, fs.ErrPermission) {
+		return false
+	}
+	if l.skip != nil {
+		l.skip(rel)
+	}
+	return true
 }
 
 func (l fileListing) visitEntry(rel string, entry fs.DirEntry) error {

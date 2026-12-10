@@ -58,6 +58,21 @@ type Index struct {
 	recent    map[string]int // Newest path has the largest rank.
 	dirty     bool
 	truncated bool
+	skipped   skippedDirs
+}
+
+// skippedDirs counts the directories a listing left out because they
+// could not be read, and keeps the first.
+type skippedDirs struct {
+	count int
+	first string
+}
+
+func (s *skippedDirs) add(rel string) {
+	if s.count == 0 {
+		s.first = rel
+	}
+	s.count++
 }
 
 func NewIndex(root string, o IndexOptions) *Index {
@@ -134,7 +149,7 @@ func (ix *Index) Refresh(ctx context.Context) error {
 			return err
 		}
 		ix.resolved = ix.root
-		ix.files, ix.dirty, ix.truncated = files, false, truncated
+		ix.files, ix.dirty, ix.truncated, ix.skipped = files, false, truncated, skippedDirs{}
 		return nil
 	}
 	ws, err := searchWorkspace(ix.root, ix.list.workspace)
@@ -144,6 +159,8 @@ func (ix *Index) Refresh(ctx context.Context) error {
 	root := ws.Root()
 	opts := ix.list
 	opts.workspace = ws
+	var skipped skippedDirs
+	opts.skip = skipped.add
 	files := make(map[string]int)
 	err = listFiles(ctx, root, opts, func(rel string) error {
 		return addIndexedFile(files, rel, ix.max)
@@ -159,7 +176,7 @@ func (ix *Index) Refresh(ctx context.Context) error {
 		return err
 	}
 	ix.resolved = root
-	ix.files, ix.dirty, ix.truncated = files, false, truncated
+	ix.files, ix.dirty, ix.truncated, ix.skipped = files, false, truncated, skipped
 	return nil
 }
 
@@ -183,6 +200,14 @@ func (ix *Index) Truncated() bool {
 	ix.mu.RLock()
 	defer ix.mu.RUnlock()
 	return ix.truncated
+}
+
+// Skipped reports how many directories the last refresh left out because
+// they could not be read, and the first of them, relative to the root.
+func (ix *Index) Skipped() (count int, first string) {
+	ix.mu.RLock()
+	defer ix.mu.RUnlock()
+	return ix.skipped.count, ix.skipped.first
 }
 
 func (ix *Index) Len() int {

@@ -63,6 +63,7 @@ func (cs *clientSession) handleSearchRun(ctx context.Context, raw json.RawMessag
 		Files:      summary.Files,
 		Matches:    summary.Matches,
 		Searched:   summary.Searched,
+		Skipped:    summary.Skipped,
 		Truncated:  summary.Truncated,
 		DurationMs: summary.Duration.Milliseconds(),
 	}, nil

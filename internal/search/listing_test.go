@@ -249,3 +249,81 @@ func checkListing(t *testing.T, root string, o listOptions, want ...string) {
 		t.Fatalf("listed %q, want %q", got, want)
 	}
 }
+
+func TestListingGitNestedRepositories(t *testing.T) {
+	root, git, env := listingGitRepo(t)
+	env = append(env, "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com",
+		"GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
+	writeListingFile(t, root, "top.txt", "top")
+
+	// A repository nested in the workspace and not tracked by it.
+	nested := filepath.Join(root, "services", "api")
+	writeListingFile(t, nested, ".gitignore", "/build/\n")
+	writeListingFile(t, nested, "src/Handler.java", "class Handler {}")
+	writeListingFile(t, nested, "build/Handler.class", "binary")
+	runListingGit(t, git, env, nested, "init")
+
+	// A submodule.
+	module := t.TempDir()
+	runListingGit(t, git, env, module, "init")
+	writeListingFile(t, module, "lib.txt", "lib")
+	runListingGit(t, git, env, module, "add", "lib.txt")
+	runListingGit(t, git, env, module, "commit", "-m", "lib")
+	runListingGit(t, git, env, root, "-c", "protocol.file.allow=always", "submodule", "add", module, "libs/module")
+
+	checkListing(t, root, listOptions{git: git, env: env, useIgnoreFiles: true},
+		".gitmodules", "top.txt", "services/api/.gitignore", "services/api/src/Handler.java", "libs/module/lib.txt")
+}
+
+func TestListingSkipsUnreadableDirectories(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("permission bits do not keep this user from reading")
+	}
+	root, git, env := listingGitRepo(t)
+	writeListingFile(t, root, "top.txt", "top")
+	writeListingFile(t, root, "locked/tracked.txt", "tracked")
+	writeListingFile(t, root, "locked/inner/file.txt", "file")
+	runListingGit(t, git, env, root, "add", "locked/tracked.txt")
+	locked := filepath.Join(root, "locked")
+	if err := os.Chmod(locked, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(locked, 0o755) })
+
+	for _, o := range []listOptions{{useIgnoreFiles: true}, {git: git, env: env, useIgnoreFiles: true}} {
+		var skipped []string
+		o.skip = func(rel string) { skipped = append(skipped, rel) }
+		checkListing(t, root, o, "top.txt")
+		if !slices.Equal(skipped, []string{"locked"}) {
+			t.Fatalf("git %q: skipped %q, want [locked]", o.git, skipped)
+		}
+	}
+
+	ix := NewIndex(root, IndexOptions{UseIgnoreFiles: true})
+	refreshIndex(t, ix)
+	checkIndex(t, ix, "top.txt")
+	if count, first := ix.Skipped(); count != 1 || first != "locked" {
+		t.Fatalf("index skipped %d, first %q", count, first)
+	}
+}
+
+func TestRunSkipsUnreadableEntries(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("permission bits do not keep this user from reading")
+	}
+	root := searchTempDir(t)
+	writeSearchFixture(t, root, "a.txt", "needle")
+	writeSearchFixture(t, root, "locked/b.txt", "needle")
+	writeSearchFixture(t, root, "z.txt", "needle")
+	private := writeSearchFixture(t, root, "private.txt", "needle")
+	for _, name := range []string{filepath.Join(root, "locked"), private} {
+		if err := os.Chmod(name, 0); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(name, 0o755) })
+	}
+	results, summary := collectSearch(t, root, Query{Pattern: "needle"})
+	if len(results) != 2 || summary.Files != 2 || summary.Skipped != 2 {
+		t.Fatalf("found %d files, summary %+v", len(results), summary)
+	}
+}

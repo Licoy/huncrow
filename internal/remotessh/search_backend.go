@@ -76,6 +76,7 @@ func (b *SearchBackend) Run(ctx context.Context, _ string, q search.Query, emit 
 		Files:     res.Files,
 		Matches:   res.Matches,
 		Searched:  res.Searched,
+		Skipped:   res.Skipped,
 		Truncated: res.Truncated,
 		Duration:  time.Duration(res.DurationMs) * time.Millisecond,
 	}, nil
