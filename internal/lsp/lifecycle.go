@@ -30,6 +30,7 @@ type serverSession struct {
 	documentSymbols      bool
 	documentFormatting   bool
 	rangeFormatting      bool
+	references           bool
 	diagnosticProvider   bool
 	diagnosticIdentifier string
 	diagnosticInterFile  bool

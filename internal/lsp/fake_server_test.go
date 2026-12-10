@@ -31,6 +31,7 @@ type fakeConfig struct {
 	EnvironmentKeys               []string           `json:",omitempty"`
 	Capabilities                  json.RawMessage    `json:",omitempty"`
 	DocumentSymbols               json.RawMessage    `json:",omitempty"`
+	References                    json.RawMessage    `json:",omitempty"`
 	DocumentSymbolsGate           string             `json:",omitempty"`
 	Formatting                    json.RawMessage    `json:",omitempty"`
 	FormattingGate                string             `json:",omitempty"`
@@ -298,6 +299,7 @@ func (s *fakeServer) handle(method string, id, raw json.RawMessage) error {
 	const completion = "textDocument/completion"
 	const hover = "textDocument/hover"
 	const definition = "textDocument/definition"
+	const references = "textDocument/references"
 	const documentSymbols = "textDocument/documentSymbol"
 	const formatting = "textDocument/formatting"
 	const rangeFormatting = "textDocument/rangeFormatting"
@@ -305,7 +307,7 @@ func (s *fakeServer) handle(method string, id, raw json.RawMessage) error {
 	const codeActionResolve = "codeAction/resolve"
 	const executeCommand = "workspace/executeCommand"
 	const pullDiagnostic = "textDocument/diagnostic"
-	if slices.Contains([]string{completion, hover, definition, documentSymbols, formatting, rangeFormatting, codeAction, codeActionResolve, executeCommand}, method) {
+	if slices.Contains([]string{completion, hover, definition, references, documentSymbols, formatting, rangeFormatting, codeAction, codeActionResolve, executeCommand}, method) {
 		s.queries++
 		if s.queries == s.crashAt {
 			if s.config.ProxyDiagnostics {
@@ -339,6 +341,8 @@ func (s *fakeServer) handle(method string, id, raw json.RawMessage) error {
 			uri = params.TextDocument.URI
 		}
 		return s.respond(id, []map[string]any{{"uri": uri, "range": protocolRange{End: Position{Character: 1}}}})
+	case references:
+		return s.respond(id, s.config.References)
 	case documentSymbols:
 		if err := waitFakeGate(s.config.DocumentSymbolsGate); err != nil {
 			return err

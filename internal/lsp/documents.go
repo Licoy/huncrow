@@ -270,6 +270,8 @@ type documentRequestOptions struct {
 	position   *int
 	formatting *FormattingOptions
 	selection  *Range
+	// references adds the reference context that excludes the declaration.
+	references bool
 }
 
 func (opts documentRequestOptions) params(uri, text string, enc PosEncoding) (map[string]any, error) {
@@ -279,6 +281,9 @@ func (opts documentRequestOptions) params(uri, text string, enc PosEncoding) (ma
 	}
 	if opts.formatting != nil {
 		params["options"] = *opts.formatting
+	}
+	if opts.references {
+		params["context"] = map[string]bool{"includeDeclaration": false}
 	}
 	if opts.selection != nil {
 		wire, err := formattingRange(text, *opts.selection, enc)
@@ -298,6 +303,8 @@ func (s *serverSession) supportsDocumentRequest(method string) bool {
 		return s.documentFormatting
 	case rangeFormattingMethod:
 		return s.rangeFormatting
+	case referencesMethod:
+		return s.references
 	default:
 		return true
 	}

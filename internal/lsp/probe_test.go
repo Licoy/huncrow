@@ -44,7 +44,7 @@ func TestProbeHandshake(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"codeAction", "completion", "definition", "diagnostics", "documentSymbol", "formatting", "hover"}
+	want := []string{"codeAction", "completion", "definition", "diagnostics", "documentSymbol", "formatting", "hover", "references"}
 	if got.Executable != spec.Command[0] || got.ServerName != "test" || got.Version != "1.2.3" ||
 		got.Elapsed <= 0 || !slices.Equal(got.Features, want) {
 		t.Fatalf("Probe result = %+v, want features %v", got, want)
@@ -175,8 +175,8 @@ func TestProbeFeaturesOmitUnadvertised(t *testing.T) {
 		"semanticTokensProvider": json.RawMessage("{}"),
 		"inlayHintProvider":      json.RawMessage("true"),
 	})
-	if !slices.Equal(features, []string{"hover"}) {
-		t.Errorf("features = %v, want [hover]", features)
+	if !slices.Equal(features, []string{"hover", "references"}) {
+		t.Errorf("features = %v, want [hover references]", features)
 	}
 }
 

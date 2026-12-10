@@ -204,6 +204,58 @@ func (m *Manager) Definition(ctx context.Context, path string, offset int) ([]Lo
 	})
 }
 
+const referencesMethod = "textDocument/references"
+
+// References requests the usages of the symbol at a byte offset in an open
+// document, excluding its declaration. It returns ErrUnsupported when the
+// server does not advertise referencesProvider. Locations in files that
+// cannot be read as text are skipped rather than failing the whole result.
+func (m *Manager) References(ctx context.Context, path string, offset int) ([]Location, error) {
+	source := m.documentPath(path)
+	raw, text, enc, err := m.documentRequest(ctx, source, referencesMethod, documentRequestOptions{position: &offset, references: true})
+	if err != nil {
+		return nil, err
+	}
+	type loaded struct {
+		text string
+		err  error
+	}
+	// One response often holds many locations per file; read each file once.
+	texts := map[string]loaded{source: {text: text}}
+	return decodeReferences(ctx, raw, enc, m.uriPath, func(target string) (string, error) {
+		if got, ok := texts[target]; ok {
+			return got.text, got.err
+		}
+		got, err := m.targetTextContext(ctx, target)
+		if ctx.Err() == nil {
+			texts[target] = loaded{got, err}
+		}
+		return got, err
+	})
+}
+
+func decodeReferences(ctx context.Context, raw json.RawMessage, enc PosEncoding, parseURI func(string) (string, error), textForPath func(string) (string, error)) ([]Location, error) {
+	var items []protocolLocation
+	if err := json.Unmarshal(raw, &items); err != nil {
+		return nil, err
+	}
+	locations := make([]Location, 0, len(items))
+	for _, item := range items {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		location, err := item.location(enc, parseURI, textForPath)
+		if err != nil {
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return nil, ctxErr
+			}
+			continue
+		}
+		locations = append(locations, location)
+	}
+	return locations, nil
+}
+
 type protocolLocation struct {
 	URI                  string         `json:"uri"`
 	Range                *protocolRange `json:"range"`

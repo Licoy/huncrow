@@ -251,6 +251,7 @@ func probeFeatures(capabilities map[string]json.RawMessage) []string {
 		"completion":     "completionProvider",
 		"hover":          "hoverProvider",
 		"definition":     "definitionProvider",
+		"references":     "referencesProvider",
 		"formatting":     "documentFormattingProvider",
 		"codeAction":     "codeActionProvider",
 		"documentSymbol": "documentSymbolProvider",

@@ -25,6 +25,7 @@ type initializeResult struct {
 		DocumentRangeFormattingProvider json.RawMessage `json:"documentRangeFormattingProvider"`
 		DiagnosticProvider              json.RawMessage `json:"diagnosticProvider"`
 		CodeActionProvider              json.RawMessage `json:"codeActionProvider"`
+		ReferencesProvider              json.RawMessage `json:"referencesProvider"`
 	} `json:"capabilities"`
 	ServerInfo serverInfo `json:"serverInfo"`
 }
@@ -141,6 +142,7 @@ func initializeParamsForRuntimeWithFolders(rt Runtime, root string, folders []Wo
 				}},
 				"hover":           map[string]any{"contentFormat": []string{"markdown", "plaintext"}},
 				"definition":      map[string]any{"linkSupport": true},
+				"references":      map[string]any{"dynamicRegistration": false},
 				"formatting":      map[string]any{"dynamicRegistration": false},
 				"rangeFormatting": map[string]any{"dynamicRegistration": false},
 				"documentSymbol": map[string]any{
@@ -246,6 +248,7 @@ func (m *Manager) activate(ctx context.Context, s *server, session *serverSessio
 	session.documentSymbols = providerEnabled(result.Capabilities.DocumentSymbolProvider)
 	session.documentFormatting = providerEnabled(result.Capabilities.DocumentFormattingProvider)
 	session.rangeFormatting = providerEnabled(result.Capabilities.DocumentRangeFormattingProvider)
+	session.references = providerEnabled(result.Capabilities.ReferencesProvider)
 	session.diagnosticProvider, session.diagnosticIdentifier, session.diagnosticInterFile, err = decodeDiagnosticProvider(result.Capabilities.DiagnosticProvider)
 	if err != nil {
 		return err
