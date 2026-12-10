@@ -298,6 +298,28 @@ func (w *Workspace) CopyContext(ctx context.Context, srcs []string, dstDir strin
 	return w.remoteTransfer(ctx, srcs, dstDir, true)
 }
 
+// ImportContext copies entries from anywhere on the local file system, such
+// as files copied in the system file manager, into dstDir, adding copy
+// suffixes on name conflicts. Sources are absolute local paths and may lie
+// inside the workspace too. Successful paths retain input order. Remote
+// workspaces return errors.ErrUnsupported.
+func (w *Workspace) ImportContext(ctx context.Context, srcs []string, dstDir string) ([]string, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if w.remote {
+		return nil, fmt.Errorf("import to %q: %w", dstDir, errors.ErrUnsupported)
+	}
+	backend, err := w.localBackendFor(dstDir)
+	if err != nil {
+		return nil, fmt.Errorf("import to %q: %w", dstDir, err)
+	}
+	return backend.Import(ctx, srcs, dstDir)
+}
+
 func (w *Workspace) remoteTransfer(ctx context.Context, srcs []string, dstDir string, copyFiles bool) ([]string, error) {
 	if ctx == nil {
 		ctx = context.Background()

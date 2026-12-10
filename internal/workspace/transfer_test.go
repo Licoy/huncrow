@@ -268,3 +268,66 @@ func TestWorkspaceCopyContext(t *testing.T) {
 	}
 	workspaceFileContents(t, got[0], "hello")
 }
+
+func TestWorkspaceImportContext(t *testing.T) {
+	w := fileWorkspace(t, workspace.Options{})
+	workspaceRequire(t, w.CreateDir("dst"))
+	writeWorkspaceFile(t, filepath.Join(w.Root(), "dst"), "note.txt", "inside")
+	writeWorkspaceFile(t, w.Root(), "local.txt", "local")
+
+	outside := t.TempDir()
+	writeWorkspaceFile(t, outside, "note.txt", "outside")
+	workspaceRequire(t, os.MkdirAll(filepath.Join(outside, "folder", "nested"), 0o755))
+	writeWorkspaceFile(t, filepath.Join(outside, "folder", "nested"), "child", "child")
+
+	srcs := []string{
+		filepath.Join(outside, "note.txt"),
+		filepath.Join(outside, "missing"),
+		filepath.Join(outside, "folder"),
+		"relative.txt",
+		filepath.Join(w.Root(), "local.txt"),
+	}
+	got, err := w.ImportContext(t.Context(), srcs, "dst")
+	workspaceExpect(t, err, fs.ErrNotExist)
+	workspaceExpect(t, err, fs.ErrInvalid)
+	checkErrorPaths(t, err, srcs[1], "relative.txt")
+	want := []string{
+		filepath.Join(w.Root(), "dst", "note copy.txt"),
+		filepath.Join(w.Root(), "dst", "folder"),
+		filepath.Join(w.Root(), "dst", "local.txt"),
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("ImportContext paths = %v, want %v", got, want)
+	}
+	workspaceFileContents(t, filepath.Join(w.Root(), "dst", "note.txt"), "inside")
+	workspaceFileContents(t, want[0], "outside")
+	workspaceFileContents(t, filepath.Join(want[1], "nested", "child"), "child")
+	workspaceFileContents(t, want[2], "local")
+	workspaceFileContents(t, filepath.Join(outside, "note.txt"), "outside")
+}
+
+func TestWorkspaceImportIntoSelfAndCanceled(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "project")
+	workspaceRequire(t, os.MkdirAll(filepath.Join(root, "sub"), 0o755))
+	w, err := workspace.Open(root, workspace.Options{})
+	workspaceRequire(t, err)
+
+	got, err := w.ImportContext(t.Context(), []string{w.Root()}, "sub")
+	workspaceExpect(t, err, workspace.ErrIntoSelf)
+	if len(got) != 0 {
+		t.Fatalf("ImportContext(into self) = %v", got)
+	}
+
+	writeWorkspaceFile(t, parent, "note.txt", "hello")
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if got, err := w.ImportContext(canceled, []string{filepath.Join(parent, "note.txt")}, "sub"); !errors.Is(err, context.Canceled) || len(got) != 0 {
+		t.Fatalf("ImportContext(canceled) = (%v, %v), want ([], context.Canceled)", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(w.Root(), "sub", "note.txt")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("canceled ImportContext created destination file: %v", err)
+	}
+	_, err = w.ImportContext(t.Context(), []string{filepath.Join(parent, "note.txt")}, "../outside")
+	workspaceExpect(t, err, workspace.ErrOutsideWorkspace)
+}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -422,5 +423,36 @@ func TestOpenMultiAllMissingFails(t *testing.T) {
 	}
 	if strings.TrimSpace(err.Error()) == "" {
 		t.Fatal("expected descriptive error")
+	}
+}
+
+func TestMultiImportContext(t *testing.T) {
+	base := t.TempDir()
+	dirA := filepath.Join(base, "alpha")
+	dirB := filepath.Join(base, "beta")
+	outside := filepath.Join(base, "outside")
+	for _, d := range []string{dirA, dirB, outside} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(outside, "note.txt"), []byte("hello"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ws, _, err := OpenMulti(MultiOptions{Folders: []FolderSpec{{Path: dirA}, {Path: dirB}}}, Options{})
+	if err != nil {
+		t.Fatalf("OpenMulti: %v", err)
+	}
+	defer ws.Close()
+	rootB := ws.Folders()[1].Root
+	got, err := ws.ImportContext(t.Context(), []string{filepath.Join(outside, "note.txt")}, rootB)
+	if err != nil {
+		t.Fatalf("ImportContext: %v", err)
+	}
+	if want := []string{filepath.Join(rootB, "note.txt")}; !slices.Equal(got, want) {
+		t.Fatalf("ImportContext paths = %v, want %v", got, want)
+	}
+	if data, err := os.ReadFile(got[0]); err != nil || string(data) != "hello" {
+		t.Fatalf("imported file = %q, %v", data, err)
 	}
 }

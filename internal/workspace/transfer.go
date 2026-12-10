@@ -196,6 +196,74 @@ func (w *localBackend) Copy(ctx context.Context, srcs []string, dstDir string) (
 	return w.transfer(ctx, srcs, dstDir, true)
 }
 
+// Import copies local entries, by absolute path and possibly outside the
+// workspace, into dstDir, adding copy suffixes on name conflicts.
+func (w *localBackend) Import(ctx context.Context, srcs []string, dstDir string) ([]string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	dst, err := w.fileRoot(dstDir)
+	if err != nil {
+		return nil, fmt.Errorf("import to %q: %w", dstDir, err)
+	}
+	defer dst.close()
+	if err := requireDirectory(dst.root, dst.name); err != nil {
+		return nil, fmt.Errorf("import to %q: %w", dstDir, err)
+	}
+
+	paths := make([]string, 0, len(srcs))
+	var errs []error
+	for _, src := range srcs {
+		if err := ctx.Err(); err != nil {
+			errs = append(errs, err)
+			break
+		}
+		result, err := importOne(ctx, dst, src)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("import %q: %w", src, err))
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				break
+			}
+			continue
+		}
+		paths = append(paths, filepath.Join(w.root, result))
+	}
+	return paths, errors.Join(errs...)
+}
+
+// importOne copies the local entry at src into dst and returns its canonical
+// path relative to the workspace root. A link at src is copied as a link.
+func importOne(ctx context.Context, dst place, src string) (string, error) {
+	if !filepath.IsAbs(src) {
+		return "", fmt.Errorf("source path must be absolute: %w", fs.ErrInvalid)
+	}
+	src = filepath.Clean(src)
+	parent, name := filepath.Dir(src), filepath.Base(src)
+	if parent == src {
+		return "", fmt.Errorf("cannot import a volume root: %w", fs.ErrInvalid)
+	}
+	files, err := os.OpenRoot(parent)
+	if err != nil {
+		return "", err
+	}
+	defer files.Close()
+	info, err := files.Lstat(name)
+	if err != nil {
+		return "", err
+	}
+	if err := checkIntoSelfPath(info, dst.path()); err != nil {
+		return "", err
+	}
+	target, err := copyWithNameBetween(ctx, files, dst.root, name, dst.name, info)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dst.target, filepath.Base(target)), nil
+}
+
 func (w *localBackend) transfer(ctx context.Context, srcs []string, dstDir string, copyFiles bool) ([]string, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
