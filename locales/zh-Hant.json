@@ -2880,5 +2880,7 @@
   "diffFormatPair": "{encoding}, {eol}",
   "diffBreaksMixed": "混合",
   "diffFormatRestore": "改回 {format}",
-  "diffFormatHide": "隱藏"
+  "diffFormatHide": "隱藏",
+  "macServiceOpen": "用 Huncrow 開啟",
+  "macServiceOpenNewWindow": "在新的 Huncrow 視窗中開啟"
 }

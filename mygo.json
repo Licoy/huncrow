@@ -318,6 +318,10 @@
           "UTTypeConformsTo": ["public.source-code"],
           "UTTypeTagSpecification": { "public.filename-extension": ["zig"], "public.mime-type": ["text/x-zig"] }
         }
+      ],
+      "NSServices": [
+        { "NSMenuItem": { "default": "Open in Huncrow" }, "NSMessage": "openInHuncrow", "NSPortName": "Huncrow", "NSRequiredContext": {}, "NSSendFileTypes": ["public.item"] },
+        { "NSMenuItem": { "default": "Open in New Huncrow Window" }, "NSMessage": "openInHuncrowNewWindow", "NSPortName": "Huncrow", "NSRequiredContext": {}, "NSSendFileTypes": ["public.item"] }
       ]
     }
   },

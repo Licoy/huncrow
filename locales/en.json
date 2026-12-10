@@ -8702,5 +8702,9 @@
   "diffFormatRestore": "Revert to {format}",
   "@diffFormatRestore": {"description": "Button in the diff format banner that saves the open file in the format of the original side.", "placeholders": {"format": {"type": "String", "example": "LF"}}},
   "diffFormatHide": "Hide",
-  "@diffFormatHide": {"description": "Tooltip and accessible name of the button hiding the diff format banner."}
+  "@diffFormatHide": {"description": "Tooltip and accessible name of the button hiding the diff format banner."},
+  "macServiceOpen": "Open in Huncrow",
+  "@macServiceOpen": {"description": "macOS Services menu item (Finder right-click > Services) that opens the selected files or folders in Huncrow. Must match NSServices in mygo.json and resources/darwin/*.lproj/ServicesMenu.strings."},
+  "macServiceOpenNewWindow": "Open in New Huncrow Window",
+  "@macServiceOpenNewWindow": {"description": "macOS Services menu item that opens the selected files or folders in a new Huncrow window. Must match NSServices in mygo.json and resources/darwin/*.lproj/ServicesMenu.strings."}
 }

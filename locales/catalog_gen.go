@@ -42891,3 +42891,39 @@ func DiffFormatHide() string { return In(i18n.Locale()).DiffFormatHide() }
 func (msgs Messages) DiffFormatHide() string {
 	return Catalog.Format(msgs.locale, "diffFormatHide", nil)
 }
+
+// MacServiceOpen says "Open in Huncrow"
+// in the language the app shows.
+//
+// macOS Services menu item (Finder right-click > Services) that opens the
+// selected files or folders in Huncrow. Must match NSServices in mygo.json
+// and resources/darwin/*.lproj/ServicesMenu.strings.
+func MacServiceOpen() string { return In(i18n.Locale()).MacServiceOpen() }
+
+// MacServiceOpen says "Open in Huncrow"
+// in the language of msgs.
+//
+// macOS Services menu item (Finder right-click > Services) that opens the
+// selected files or folders in Huncrow. Must match NSServices in mygo.json
+// and resources/darwin/*.lproj/ServicesMenu.strings.
+func (msgs Messages) MacServiceOpen() string {
+	return Catalog.Format(msgs.locale, "macServiceOpen", nil)
+}
+
+// MacServiceOpenNewWindow says "Open in New Huncrow Window"
+// in the language the app shows.
+//
+// macOS Services menu item that opens the selected files or folders in a
+// new Huncrow window. Must match NSServices in mygo.json and
+// resources/darwin/*.lproj/ServicesMenu.strings.
+func MacServiceOpenNewWindow() string { return In(i18n.Locale()).MacServiceOpenNewWindow() }
+
+// MacServiceOpenNewWindow says "Open in New Huncrow Window"
+// in the language of msgs.
+//
+// macOS Services menu item that opens the selected files or folders in a
+// new Huncrow window. Must match NSServices in mygo.json and
+// resources/darwin/*.lproj/ServicesMenu.strings.
+func (msgs Messages) MacServiceOpenNewWindow() string {
+	return Catalog.Format(msgs.locale, "macServiceOpenNewWindow", nil)
+}

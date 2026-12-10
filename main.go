@@ -28,6 +28,7 @@ import (
 	"github.com/Licoy/huncrow/internal/idemcp"
 	"github.com/Licoy/huncrow/internal/langpack"
 	"github.com/Licoy/huncrow/internal/llm"
+	"github.com/Licoy/huncrow/internal/macservices"
 	"github.com/Licoy/huncrow/internal/netproxy"
 	"github.com/Licoy/huncrow/internal/remotessh"
 	"github.com/Licoy/huncrow/internal/settings"
@@ -142,6 +143,7 @@ func registerOpenRequests(a *app.App, req cli.Request, wd string) error {
 	})
 	mygo.App.WhenReady(func() {
 		ready = true
+		registerServices(a, wd)
 		a.Start(req)
 		if initialFiles != nil {
 			// MyGo queues launchArgs after this hook. Arm before that task and
@@ -153,6 +155,24 @@ func registerOpenRequests(a *app.App, req cli.Request, wd string) error {
 		}
 	})
 	return nil
+}
+
+// registerServices serves the items of the macOS Services menu declared in
+// mygo.json, which open the files and folders selected in Finder.
+func registerServices(a *app.App, wd string) {
+	err := macservices.Register(func(sr macservices.Request) {
+		r, err := cli.Parse(append([]string{"--"}, sr.Paths...), wd)
+		if err != nil {
+			log.Printf("huncrow: service: %v", err)
+			return
+		}
+		r.NewWindow = sr.NewWindow
+		// Reply to the app that called the service before opening windows.
+		go mygo.RunOnMain(func() { a.Open(r) })
+	})
+	if err != nil {
+		log.Printf("huncrow: services: %v", err)
+	}
 }
 
 func cliExit(err error) int {
