@@ -529,6 +529,9 @@ func (w *Workbench) searchSummary(c *ui.Context, p *theme.Palette) {
 		if s.summary.Truncated && !s.running {
 			ui.Text(c, locales.SearchTruncated(s.matchCount())).FontSize(theme.FontCaption).TextColor(p.Warning)
 		}
+		if s.summary.Skipped > 0 && !s.running {
+			ui.Text(c, locales.SearchSkipped(s.summary.Skipped)).FontSize(theme.FontCaption).TextColor(p.Warning)
+		}
 	})
 }
 

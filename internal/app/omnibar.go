@@ -287,10 +287,10 @@ func (w *Workbench) findFiles(pattern string) {
 		for _, m := range matches {
 			items = append(items, w.fileItemForMatch(m))
 		}
-		if len(items) == 0 {
+		if len(items) == 0 && fi.err == nil {
 			items = append(items, omniItem{title: locales.OmniNoFiles(), icon: icons.Info, disabled: true})
 		}
-		w.setOmniItems(items)
+		w.setOmniItems(append(items, fileIndexNotices(fi)...))
 	}
 	if w.win == nil {
 		apply(fi.find(pattern, omniFileLimit))
@@ -300,6 +300,22 @@ func (w *Workbench) findFiles(pattern string) {
 		matches := fi.find(pattern, omniFileLimit)
 		w.update(func() { apply(matches) })
 	}()
+}
+
+// fileIndexNotices are the omnibar's rows telling why fi may not hold
+// every file of the folder.
+func fileIndexNotices(fi *fileIndex) []omniItem {
+	var rows []omniItem
+	if fi.err != nil {
+		rows = append(rows, omniItem{title: locales.OmniIndexFailed(fi.err.Error()), icon: icons.Warning, disabled: true})
+	}
+	if fi.truncated() {
+		rows = append(rows, omniItem{title: locales.OmniIndexTruncated(fi.len()), icon: icons.Warning, disabled: true})
+	}
+	if count, _ := fi.skipped(); count > 0 {
+		rows = append(rows, omniItem{title: locales.OmniIndexSkipped(count), icon: icons.Info, disabled: true})
+	}
+	return rows
 }
 
 // fileItemForMatch builds an omnibar file row from a search.FileMatch,

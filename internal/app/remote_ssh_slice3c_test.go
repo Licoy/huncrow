@@ -60,7 +60,7 @@ func TestRemoteSSHSearchReplaceAndIndex(t *testing.T) {
 
 	// 1. Remote file index populates via IndexSnapshot without local os.OpenRoot.
 	waitRemoteUntil(t, drain, 5*time.Second, func() bool {
-		return w.index != nil && w.index.ready && !w.index.failed
+		return w.index != nil && w.index.ready && w.index.err == nil
 	}, "remote file index ready")
 	hits := w.index.ix.Find("beta", 10)
 	if len(hits) == 0 || hits[0].Path != "pkg/beta.go" {

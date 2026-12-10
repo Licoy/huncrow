@@ -3820,6 +3820,50 @@ func (msgs Messages) OmniNoFiles() string {
 	return Catalog.Format(msgs.locale, "omniNoFiles", nil)
 }
 
+// OmniIndexFailed says "The file index could not be built: {error}"
+// in the language the app shows.
+//
+// The omnibar's row when the folder's files could not be indexed.
+func OmniIndexFailed(error string) string { return In(i18n.Locale()).OmniIndexFailed(error) }
+
+// OmniIndexFailed says "The file index could not be built: {error}"
+// in the language of msgs.
+//
+// The omnibar's row when the folder's files could not be indexed.
+func (msgs Messages) OmniIndexFailed(error string) string {
+	return Catalog.Format(msgs.locale, "omniIndexFailed", map[string]any{"error": error})
+}
+
+// OmniIndexTruncated says "Only the first {count} files are indexed. Exclude folders in Settings to find the rest."
+// in the language the app shows.
+//
+// The omnibar's row when the folder has more files than the index holds.
+func OmniIndexTruncated(count int) string { return In(i18n.Locale()).OmniIndexTruncated(count) }
+
+// OmniIndexTruncated says "Only the first {count} files are indexed. Exclude folders in Settings to find the rest."
+// in the language of msgs.
+//
+// The omnibar's row when the folder has more files than the index holds.
+func (msgs Messages) OmniIndexTruncated(count int) string {
+	return Catalog.Format(msgs.locale, "omniIndexTruncated", map[string]any{"count": count})
+}
+
+// OmniIndexSkipped says "{count, plural, one {# folder cannot be read and is} other {# folders cannot be read and are}} not indexed"
+// in the language the app shows.
+//
+// The omnibar's row when folders that cannot be read were left out of the
+// file index.
+func OmniIndexSkipped(count int) string { return In(i18n.Locale()).OmniIndexSkipped(count) }
+
+// OmniIndexSkipped says "{count, plural, one {# folder cannot be read and is} other {# folders cannot be read and are}} not indexed"
+// in the language of msgs.
+//
+// The omnibar's row when folders that cannot be read were left out of the
+// file index.
+func (msgs Messages) OmniIndexSkipped(count int) string {
+	return Catalog.Format(msgs.locale, "omniIndexSkipped", map[string]any{"count": count})
+}
+
 // OmniNoCommands says "No matching commands"
 // in the language the app shows.
 //
@@ -4354,6 +4398,22 @@ func SearchTruncated(count int) string { return In(i18n.Locale()).SearchTruncate
 // The notice when the search stopped at its limit of results.
 func (msgs Messages) SearchTruncated(count int) string {
 	return Catalog.Format(msgs.locale, "searchTruncated", map[string]any{"count": count})
+}
+
+// SearchSkipped says "Left out {count, plural, one {# folder or file} other {# folders or files}} that cannot be read."
+// in the language the app shows.
+//
+// The search view's notice when folders or files that cannot be read were
+// left out of the search.
+func SearchSkipped(count int) string { return In(i18n.Locale()).SearchSkipped(count) }
+
+// SearchSkipped says "Left out {count, plural, one {# folder or file} other {# folders or files}} that cannot be read."
+// in the language of msgs.
+//
+// The search view's notice when folders or files that cannot be read were
+// left out of the search.
+func (msgs Messages) SearchSkipped(count int) string {
+	return Catalog.Format(msgs.locale, "searchSkipped", map[string]any{"count": count})
 }
 
 // SearchResults says "Search results"
@@ -8414,6 +8474,58 @@ func OutputWorkspaceOpened(dir string) string { return In(i18n.Locale()).OutputW
 // Logged in the Huncrow output channel when a workspace folder opens.
 func (msgs Messages) OutputWorkspaceOpened(dir string) string {
 	return Catalog.Format(msgs.locale, "outputWorkspaceOpened", map[string]any{"dir": dir})
+}
+
+// OutputIndexBuilt says "Indexed {count, plural, one {# file} other {# files}} in {duration}"
+// in the language the app shows.
+//
+// Logged in the Huncrow output channel when the folder's file index is
+// built again.
+func OutputIndexBuilt(count int, duration string) string {
+	return In(i18n.Locale()).OutputIndexBuilt(count, duration)
+}
+
+// OutputIndexBuilt says "Indexed {count, plural, one {# file} other {# files}} in {duration}"
+// in the language of msgs.
+//
+// Logged in the Huncrow output channel when the folder's file index is
+// built again.
+func (msgs Messages) OutputIndexBuilt(count int, duration string) string {
+	return Catalog.Format(msgs.locale, "outputIndexBuilt", map[string]any{"count": count, "duration": duration})
+}
+
+// OutputIndexFailed says "Couldn't build the file index: {error}"
+// in the language the app shows.
+//
+// Logged in the Huncrow output channel when the folder's file index cannot
+// be built.
+func OutputIndexFailed(error string) string { return In(i18n.Locale()).OutputIndexFailed(error) }
+
+// OutputIndexFailed says "Couldn't build the file index: {error}"
+// in the language of msgs.
+//
+// Logged in the Huncrow output channel when the folder's file index cannot
+// be built.
+func (msgs Messages) OutputIndexFailed(error string) string {
+	return Catalog.Format(msgs.locale, "outputIndexFailed", map[string]any{"error": error})
+}
+
+// OutputIndexSkipped says "Left {count, plural, one {# folder} other {# folders}} that cannot be read out of the file index, such as {path}"
+// in the language the app shows.
+//
+// Logged in the Huncrow output channel when folders that cannot be read
+// were left out of the file index.
+func OutputIndexSkipped(count int, path string) string {
+	return In(i18n.Locale()).OutputIndexSkipped(count, path)
+}
+
+// OutputIndexSkipped says "Left {count, plural, one {# folder} other {# folders}} that cannot be read out of the file index, such as {path}"
+// in the language of msgs.
+//
+// Logged in the Huncrow output channel when folders that cannot be read
+// were left out of the file index.
+func (msgs Messages) OutputIndexSkipped(count int, path string) string {
+	return Catalog.Format(msgs.locale, "outputIndexSkipped", map[string]any{"count": count, "path": path})
 }
 
 // OutputSessionRestoreFailed says "Couldn't restore workspace session: {error}"

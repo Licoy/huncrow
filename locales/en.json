@@ -1167,6 +1167,36 @@
   "@omniNoFiles": {
     "description": "The omnibar's row when no file matches."
   },
+  "omniIndexFailed": "The file index could not be built: {error}",
+  "@omniIndexFailed": {
+    "description": "The omnibar's row when the folder's files could not be indexed.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "permission denied"
+      }
+    }
+  },
+  "omniIndexTruncated": "Only the first {count} files are indexed. Exclude folders in Settings to find the rest.",
+  "@omniIndexTruncated": {
+    "description": "The omnibar's row when the folder has more files than the index holds.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "200000"
+      }
+    }
+  },
+  "omniIndexSkipped": "{count, plural, one {# folder cannot be read and is} other {# folders cannot be read and are}} not indexed",
+  "@omniIndexSkipped": {
+    "description": "The omnibar's row when folders that cannot be read were left out of the file index.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
   "omniNoCommands": "No matching commands",
   "@omniNoCommands": {
     "description": "The omnibar's row when no command matches."
@@ -1406,6 +1436,16 @@
       "count": {
         "type": "int",
         "example": "2000"
+      }
+    }
+  },
+  "searchSkipped": "Left out {count, plural, one {# folder or file} other {# folders or files}} that cannot be read.",
+  "@searchSkipped": {
+    "description": "The search view's notice when folders or files that cannot be read were left out of the search.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
       }
     }
   },
@@ -2837,6 +2877,44 @@
       "dir": {
         "type": "String",
         "example": "/Users/ada/project"
+      }
+    }
+  },
+  "outputIndexBuilt": "Indexed {count, plural, one {# file} other {# files}} in {duration}",
+  "@outputIndexBuilt": {
+    "description": "Logged in the Huncrow output channel when the folder's file index is built again.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12034"
+      },
+      "duration": {
+        "type": "String",
+        "example": "1.2s"
+      }
+    }
+  },
+  "outputIndexFailed": "Couldn't build the file index: {error}",
+  "@outputIndexFailed": {
+    "description": "Logged in the Huncrow output channel when the folder's file index cannot be built.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "permission denied"
+      }
+    }
+  },
+  "outputIndexSkipped": "Left {count, plural, one {# folder} other {# folders}} that cannot be read out of the file index, such as {path}",
+  "@outputIndexSkipped": {
+    "description": "Logged in the Huncrow output channel when folders that cannot be read were left out of the file index.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      },
+      "path": {
+        "type": "String",
+        "example": "data/mysql"
       }
     }
   },
