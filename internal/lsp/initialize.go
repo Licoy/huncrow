@@ -129,6 +129,11 @@ func initializeParamsForRuntimeWithFolders(rt Runtime, root string, folders []Wo
 				"diagnostic": map[string]any{
 					"dynamicRegistration":    false,
 					"relatedDocumentSupport": true,
+					// Pull-model servers such as tsgo read tags from this capability,
+					// not from publishDiagnostics.
+					"tagSupport": map[string]any{
+						"valueSet": []DiagnosticTag{DiagnosticTagUnnecessary},
+					},
 				},
 				"completion": map[string]any{"completionItem": map[string]any{
 					"snippetSupport": true, "insertReplaceSupport": true,

@@ -96,7 +96,8 @@ func TestPullDiagnosticsOnActivateOpenAndUnchanged(t *testing.T) {
 						"severity": 2,
 						"code": 6133,
 						"source": "ts",
-						"message": "Unused var."
+						"message": "Unused var.",
+						"tags": [1]
 					}]
 				}`),
 			},
@@ -115,7 +116,7 @@ func TestPullDiagnosticsOnActivateOpenAndUnchanged(t *testing.T) {
 	// Open doc B after server is ready -> pulled immediately after didOpen.
 	m.Open(pathB, "go", 1, "bar")
 	ev = receiveDiag(t, diags)
-	wantB := []Diagnostic{{Range: Range{0, 3}, Severity: 2, Message: "Unused var.", Source: "ts", Code: "6133"}}
+	wantB := []Diagnostic{{Range: Range{0, 3}, Severity: 2, Message: "Unused var.", Source: "ts", Code: "6133", Tags: []DiagnosticTag{DiagnosticTagUnnecessary}}}
 	if ev.path != pathB || ev.version != 1 || !reflect.DeepEqual(ev.items, wantB) {
 		t.Fatalf("open pull diag = %+v, want path=%q ver=1 items=%+v", ev, pathB, wantB)
 	}
