@@ -721,7 +721,7 @@ func (w *Workbench) toggleProjects() {
 // recentProjects renders the recent projects and recent files list on the
 // Welcome page with a compact segmented switcher.
 func (w *Workbench) recentProjects(c *ui.Context, p *theme.Palette) {
-	ui.Column(c).Width(theme.WelcomeWidth).Gap(theme.Space6).Margin(theme.Space20, 0, 0, 0).AlignItems(ui.Stretch).
+	ui.Column(c).FillWidth().MaxWidth(theme.WelcomeWidth).Gap(theme.Space6).Margin(theme.Space20, 0, 0, 0).AlignItems(ui.Stretch).
 		Children(func() {
 			ui.Row(c).Gap(theme.Space8).Children(func() {
 				ui.Icon(c, icons.Recent).FontSize(theme.IconSmall).TextColor(p.Text3)

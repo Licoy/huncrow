@@ -43217,3 +43217,83 @@ func MacServiceOpenNewWindow() string { return In(i18n.Locale()).MacServiceOpenN
 func (msgs Messages) MacServiceOpenNewWindow() string {
 	return Catalog.Format(msgs.locale, "macServiceOpenNewWindow", nil)
 }
+
+// WelcomeShortWorkspace says "Workspace"
+// in the language the app shows.
+//
+// Short welcome page action label (shown with an icon) that opens a
+// workspace file; the tooltip gives the full name.
+func WelcomeShortWorkspace() string { return In(i18n.Locale()).WelcomeShortWorkspace() }
+
+// WelcomeShortWorkspace says "Workspace"
+// in the language of msgs.
+//
+// Short welcome page action label (shown with an icon) that opens a
+// workspace file; the tooltip gives the full name.
+func (msgs Messages) WelcomeShortWorkspace() string {
+	return Catalog.Format(msgs.locale, "welcomeShortWorkspace", nil)
+}
+
+// WelcomeShortOpenFile says "Open File"
+// in the language the app shows.
+//
+// Short welcome page action label (shown with an icon) that opens a single
+// file.
+func WelcomeShortOpenFile() string { return In(i18n.Locale()).WelcomeShortOpenFile() }
+
+// WelcomeShortOpenFile says "Open File"
+// in the language of msgs.
+//
+// Short welcome page action label (shown with an icon) that opens a single
+// file.
+func (msgs Messages) WelcomeShortOpenFile() string {
+	return Catalog.Format(msgs.locale, "welcomeShortOpenFile", nil)
+}
+
+// WelcomeShortClone says "Clone"
+// in the language the app shows.
+//
+// Short welcome page action label (shown with an icon) that clones a Git
+// repository.
+func WelcomeShortClone() string { return In(i18n.Locale()).WelcomeShortClone() }
+
+// WelcomeShortClone says "Clone"
+// in the language of msgs.
+//
+// Short welcome page action label (shown with an icon) that clones a Git
+// repository.
+func (msgs Messages) WelcomeShortClone() string {
+	return Catalog.Format(msgs.locale, "welcomeShortClone", nil)
+}
+
+// WelcomeShortSSH says "SSH"
+// in the language the app shows.
+//
+// Short welcome page action label (shown with an icon) that connects to a
+// remote host over SSH.
+func WelcomeShortSSH() string { return In(i18n.Locale()).WelcomeShortSSH() }
+
+// WelcomeShortSSH says "SSH"
+// in the language of msgs.
+//
+// Short welcome page action label (shown with an icon) that connects to a
+// remote host over SSH.
+func (msgs Messages) WelcomeShortSSH() string {
+	return Catalog.Format(msgs.locale, "welcomeShortSSH", nil)
+}
+
+// WelcomeShortWSL says "WSL"
+// in the language the app shows.
+//
+// Short welcome page action label (shown with an icon, Windows only) that
+// opens a folder inside WSL.
+func WelcomeShortWSL() string { return In(i18n.Locale()).WelcomeShortWSL() }
+
+// WelcomeShortWSL says "WSL"
+// in the language of msgs.
+//
+// Short welcome page action label (shown with an icon, Windows only) that
+// opens a folder inside WSL.
+func (msgs Messages) WelcomeShortWSL() string {
+	return Catalog.Format(msgs.locale, "welcomeShortWSL", nil)
+}

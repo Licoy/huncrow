@@ -8854,5 +8854,15 @@
   "macServiceOpen": "Open in Huncrow",
   "@macServiceOpen": {"description": "macOS Services menu item (Finder right-click > Services) that opens the selected files or folders in Huncrow. Must match NSServices in mygo.json and resources/darwin/*.lproj/ServicesMenu.strings."},
   "macServiceOpenNewWindow": "Open in New Huncrow Window",
-  "@macServiceOpenNewWindow": {"description": "macOS Services menu item that opens the selected files or folders in a new Huncrow window. Must match NSServices in mygo.json and resources/darwin/*.lproj/ServicesMenu.strings."}
+  "@macServiceOpenNewWindow": {"description": "macOS Services menu item that opens the selected files or folders in a new Huncrow window. Must match NSServices in mygo.json and resources/darwin/*.lproj/ServicesMenu.strings."},
+  "welcomeShortWorkspace": "Workspace",
+  "@welcomeShortWorkspace": {"description": "Short welcome page action label (shown with an icon) that opens a workspace file; the tooltip gives the full name."},
+  "welcomeShortOpenFile": "Open File",
+  "@welcomeShortOpenFile": {"description": "Short welcome page action label (shown with an icon) that opens a single file."},
+  "welcomeShortClone": "Clone",
+  "@welcomeShortClone": {"description": "Short welcome page action label (shown with an icon) that clones a Git repository."},
+  "welcomeShortSSH": "SSH",
+  "@welcomeShortSSH": {"description": "Short welcome page action label (shown with an icon) that connects to a remote host over SSH."},
+  "welcomeShortWSL": "WSL",
+  "@welcomeShortWSL": {"description": "Short welcome page action label (shown with an icon, Windows only) that opens a folder inside WSL."}
 }
