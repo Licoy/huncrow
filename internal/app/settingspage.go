@@ -114,6 +114,38 @@ func categoryName(cat settingsCategory) string {
 	return locales.SettingsCatAppearance()
 }
 
+// categoryIcon is the icon beside a category's name in the settings
+// navigation.
+func categoryIcon(cat settingsCategory) *ui.SVG {
+	switch cat {
+	case catEditor:
+		return icons.Code
+	case catFiles:
+		return icons.Files
+	case catSearch:
+		return icons.Search
+	case catGit:
+		return icons.Git
+	case catTerminal:
+		return icons.Terminal
+	case catProxy:
+		return icons.PortForward
+	case catRemote:
+		return icons.Server
+	case catLSP:
+		return icons.KindType
+	case catAI:
+		return icons.AI
+	case catKeys:
+		return icons.Keyboard
+	case catUpdate:
+		return icons.Update
+	case catAbout:
+		return icons.Info
+	}
+	return icons.Palette
+}
+
 // settingTexts are the names and descriptions of the settings, by key.
 var settingTexts = map[string][2]func() string{
 	"workbench.keymap":              {locales.SettingWorkbenchKeymap, locales.SettingWorkbenchKeymapHint},
@@ -438,12 +470,10 @@ func (w *Workbench) settingsView(c *ui.Context, p *theme.Palette) {
 		ui.Column(c).Width(theme.SettingsNavWidth).Shrink(0).Padding(theme.Space16, theme.Space8).Gap(theme.Space2).
 			AlignItems(ui.Stretch).BorderWidth(0, theme.Hairline, 0, 0).BorderColor(p.Line).Role(ui.RoleNavigation).
 			Label(locales.SettingsTitle()).Children(func() {
-			ui.Text(c, locales.SettingsTitle()).FontSize(theme.FontTitle).FontWeight(theme.WeightSemibold).
-				TextColor(p.Text).Padding(0, theme.Space8, theme.Space10, theme.Space8)
 			for cat := range catCount {
 				on := pg.filter == "" && pg.cat == cat
-				b := ui.ButtonBase(c.Key(cat)).Height(theme.SettingsNavItemH).Padding(0, theme.Space8).
-					Radius(theme.RadiusS).Justify(ui.Start).Label(categoryName(cat)).Selected(on).
+				b := ui.ButtonBase(c.Key(cat)).Row().Height(theme.SettingsNavItemH).Padding(0, theme.Space8).
+					Gap(theme.Space8).Radius(theme.RadiusS).Justify(ui.Start).Label(categoryName(cat)).Selected(on).
 					Background(ui.Transparent).Cursor(ui.CursorPointer)
 				color := p.Text2
 				if b.Hovered() || b.Pressed() {
@@ -455,6 +485,7 @@ func (w *Workbench) settingsView(c *ui.Context, p *theme.Palette) {
 					color = p.AccentText
 				}
 				b.Children(func() {
+					ui.Icon(c, categoryIcon(cat)).FontSize(theme.IconSize).TextColor(color).Shrink(0)
 					t := ui.Text(c, categoryName(cat)).FontSize(theme.FontUI).TextColor(color).SingleLine()
 					if on {
 						t.FontWeight(theme.WeightSemibold)
@@ -474,27 +505,30 @@ func (w *Workbench) settingsView(c *ui.Context, p *theme.Palette) {
 			}
 		})
 		ui.Column(c).Grow(1).MinWidth(0).AlignItems(ui.Stretch).Children(func() {
-			ui.Row(c).Padding(theme.Space16, theme.Space24, theme.Space8, theme.Space24).Gap(theme.Space12).Children(func() {
-				ui.Row(c).Grow(1).MaxWidth(theme.SettingsContentMax).Height(theme.SettingsSearchH).
-					Padding(0, theme.Space10).Gap(theme.Space6).Radius(theme.RadiusM).Background(p.Elev).
-					Border(theme.Hairline, p.Line).Children(func() {
-					ui.Icon(c, icons.Search).FontSize(theme.SearchInputIcon).TextColor(p.Text3)
-					ui.TextInputBase(c.Key("settings-filter"), &pg.filter).Grow(1).MinWidth(0).FontSize(theme.FontUI).
-						TextColor(p.Text).Placeholder(locales.SettingsFilter()).PlaceholderColor(p.Text3).
-						Label(locales.SettingsFilter())
-				})
-				ui.Spacer(c)
-				setButtonDisabled(textButton(c.Key("settings-open-json"), p, locales.ActionOpenSettingsJSON(), buttonNormal),
-					w.opts.UserData == "").OnClick(w.openSettings)
-			})
 			ui.Scroll(c.Key("settings-scroll")).Grow(1).MinHeight(0).
 				Padding(0, theme.ScrollbarGutter, 0, 0).Children(func() {
-				ui.Column(c).MaxWidth(theme.SettingsContentMax).Padding(0, theme.Space24, theme.Space24, theme.Space24).
+				ui.Column(c).MaxWidth(theme.SettingsContentMax).Padding(theme.Space16, theme.Space24, theme.Space24, theme.Space24).
 					AlignItems(ui.Stretch).Children(func() { w.settingsContent(c, p) })
 			})
 		})
 	})
 	w.commitSettings()
+}
+
+// settingsBarTools are what the path bar shows at its end over the settings
+// page in place of the editor's tools: the filter of the settings and a way
+// to open settings.json.
+func (w *Workbench) settingsBarTools(c *ui.Context, p *theme.Palette) {
+	ui.Row(c).Width(theme.SettingsBarSearchW).MinWidth(0).Shrink(1).Height(theme.SettingsBarSearchH).
+		Padding(0, theme.Space8).Gap(theme.Space6).Radius(theme.RadiusS).Background(p.Elev).
+		Border(theme.Hairline, p.Line).Children(func() {
+		ui.Icon(c, icons.Search).FontSize(theme.SearchInputIcon).TextColor(p.Text3)
+		ui.TextInputBase(c.Key("settings-filter"), &w.page.filter).Grow(1).MinWidth(0).FontSize(theme.FontSmall).
+			TextColor(p.Text).Placeholder(locales.SettingsFilter()).PlaceholderColor(p.Text3).
+			Label(locales.SettingsFilter())
+	})
+	IconButton{Icon: icons.CodeFile, Label: locales.ActionOpenSettingsJSON(), Disabled: w.opts.UserData == ""}.
+		Build(c.Key("settings-open-json")).OnClick(w.openSettings)
 }
 
 // settingsContent is the settings of the category chosen, or those of

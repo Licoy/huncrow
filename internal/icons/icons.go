@@ -50,6 +50,12 @@ var (
 	Settings = load("settings")
 )
 
+// Settings categories (the others reuse icons above and below).
+var (
+	Palette  = load("palette")
+	Keyboard = load("keyboard")
+)
+
 // Title bar.
 var (
 	Project = load("folder")

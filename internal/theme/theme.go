@@ -596,12 +596,15 @@ const (
 
 	// The settings page: the width of its categories, the widest its
 	// content grows, and the width of an item's control.
-	SettingsNavWidth         float32 = 184
-	SettingsContentMax       float32 = 720
-	SettingControl           float32 = 240
-	SettingLabelMin          float32 = 180
-	SettingControlMin        float32 = 160
-	SettingsSearchH          float32 = 30
+	SettingsNavWidth   float32 = 184
+	SettingsContentMax float32 = 720
+	SettingControl     float32 = 240
+	SettingLabelMin    float32 = 180
+	SettingControlMin  float32 = 160
+	SettingsSearchH    float32 = 30
+	// The settings search in the path bar, which is PathBarHeight tall.
+	SettingsBarSearchH       float32 = 22
+	SettingsBarSearchW       float32 = 240
 	SettingsNavItemH         float32 = 28
 	WorkbenchZoomInputWidth  float32 = 148
 	DefaultAppRowHeight      float32 = 26

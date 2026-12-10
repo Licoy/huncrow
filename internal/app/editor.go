@@ -1203,6 +1203,11 @@ func (w *Workbench) pathBarFor(c *ui.Context, p *theme.Palette, gi int) {
 		ui.Row(c).Grow(1).MinWidth(0).Gap(theme.Space3).Clip().Children(func() {
 			w.crumbsFor(c, p, t, gs)
 		})
+		if t != nil && t.kind == kindSettings {
+			w.closeMarkdownWidthPopover(gi)
+			w.settingsBarTools(c, p)
+			return
+		}
 		text := t != nil && t.kind == kindText
 		if isPreviewTab(t) {
 			tab := t
