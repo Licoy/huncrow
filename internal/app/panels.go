@@ -169,45 +169,31 @@ func separator(c *ui.Context, p *theme.Palette) {
 }
 
 // welcome fills the editor while no file is open: the app and, until a
-// folder is open, a way to open one and the projects opened lately; then
-// the shortcuts worth knowing first.
+// folder is open, a way to open one, a row of other ways in and the projects
+// opened lately; then the shortcuts worth knowing first. It scrolls when the
+// window is too short for all of it.
 func (w *Workbench) welcome(c *ui.Context, p *theme.Palette) {
-	ui.Column(c).Grow(1).MinHeight(0).Center().Gap(theme.Space8).Padding(theme.Space24).Clip().Children(func() {
-		ui.Image(c, icons.Logo).Size(theme.WelcomeLogoSize, theme.WelcomeLogoSize).Shrink(0)
-		ui.Text(c, locales.AppName()).FontSize(theme.FontHero).FontWeight(theme.WeightSemibold).TextColor(p.Text)
-		ui.Text(c, locales.WelcomeTagline()).FontSize(theme.FontBody).TextColor(p.Text2).TextAlign(ui.Center)
-		if w.ws == nil {
-			b := textButton(c.Key("welcome-open-folder"), p, locales.ActionOpenFolder(), buttonPrimary).
-				Margin(theme.Space12, 0, 0, 0).OnClick(w.chooseFolder)
-			if s := w.shortcut("folder.open"); !s.IsZero() {
-				b.Tooltip(locales.TooltipWithShortcut(locales.ActionOpenFolder(), s.Text))
-				if s.Single {
-					b.KeyShortcuts(s.Mods, s.Key)
+	ui.Scroll(c.Key("welcome-scroll")).Grow(1).MinHeight(0).Padding(theme.Space24).
+		AlignItems(ui.Stretch).Justify(ui.Center).Children(func() {
+		// Shrink(0) keeps the content its full height, so the page scrolls
+		// rather than squeezing the recent list into the viewport.
+		ui.Column(c).Shrink(0).Gap(theme.Space8).AlignItems(ui.Center).Children(func() {
+			ui.Image(c, icons.Logo).Size(theme.WelcomeLogoSize, theme.WelcomeLogoSize).Shrink(0)
+			ui.Text(c, locales.AppName()).FontSize(theme.FontHero).FontWeight(theme.WeightSemibold).TextColor(p.Text)
+			ui.Text(c, locales.WelcomeTagline()).FontSize(theme.FontBody).TextColor(p.Text2).TextAlign(ui.Center)
+			if w.ws == nil {
+				b := textButton(c.Key("welcome-open-folder"), p, locales.ActionOpenFolder(), buttonPrimary).
+					Margin(theme.Space12, 0, 0, 0).OnClick(w.chooseFolder)
+				if s := w.shortcut("folder.open"); !s.IsZero() {
+					b.Tooltip(locales.TooltipWithShortcut(locales.ActionOpenFolder(), s.Text))
+					if s.Single {
+						b.KeyShortcuts(s.Mods, s.Key)
+					}
 				}
+				w.welcomeActions(c, p)
 			}
-			branchMenuButton(c.Key("welcome-open-workspace"), p, menuEntry{Label: locales.ActionWorkspaceOpenFile(), Icon: icons.Files}).
-				OnClick(w.chooseWorkspaceFile)
-			branchMenuButton(c.Key("welcome-open-file"), p, menuEntry{Label: locales.OpenDocumentTitle(), Icon: icons.OpenFile}).
-				OnClick(w.chooseDocument)
-			newBtn := branchMenuButton(c.Key("welcome-new-file"), p, menuEntry{Label: locales.ActionFileNew(), Icon: icons.NewFile}).
-				OnClick(func() { w.run("file.new") })
-			if s := w.shortcut("file.new"); !s.IsZero() {
-				newBtn.Tooltip(locales.TooltipWithShortcut(locales.ActionFileNew(), s.Text))
-				if s.Single {
-					newBtn.KeyShortcuts(s.Mods, s.Key)
-				}
-			}
-			branchMenuButton(c.Key("welcome-clone"), p, menuEntry{Label: locales.GitClone(), Icon: icons.Pull}).
-				OnClick(func() { w.run("git.clone") })
-			branchMenuButton(c.Key("welcome-connect-ssh"), p, menuEntry{Label: locales.WelcomeConnectSSH(), Icon: icons.RemoteSSH}).
-				OnClick(func() { w.run(actionRemoteSSHConnect) })
-			if w.isWindows() {
-				branchMenuButton(c.Key("welcome-open-wsl"), p, menuEntry{Label: actionName(actionWSLOpenFolder), Icon: icons.Terminal}).
-					OnClick(func() { w.run(actionWSLOpenFolder) })
-			}
-		}
-		ui.Column(c).Width(theme.WelcomeWidth).Gap(theme.Space8).Margin(theme.Space16, 0, 0, 0).AlignItems(ui.Stretch).
-			Children(func() {
+			ui.Column(c).FillWidth().MaxWidth(theme.WelcomeWidth).Gap(theme.Space8).Margin(theme.Space16, 0, 0, 0).
+				AlignItems(ui.Stretch).Children(func() {
 				for _, s := range []struct {
 					label, action string
 				}{
@@ -218,17 +204,77 @@ func (w *Workbench) welcome(c *ui.Context, p *theme.Palette) {
 					{locales.ActionToggleTerminal(), "terminal.toggle"},
 				} {
 					ui.Row(c).Gap(theme.Space24).Children(func() {
-						ui.Text(c, s.label).FontSize(theme.FontUI).TextColor(p.Text2).Grow(1).SingleLine()
+						ui.Text(c, s.label).FontSize(theme.FontUI).TextColor(p.Text2).Grow(1).MinWidth(0).SingleLine()
 						if k := w.shortcut(s.action); !k.IsZero() {
 							kbd(c, p, k.Text)
 						}
 					})
 				}
 			})
-		if w.ws == nil {
-			w.recentProjects(c, p)
-		}
+			if w.ws == nil {
+				w.recentProjects(c, p)
+			}
+		})
 	})
+}
+
+// welcomeActions is the row of secondary ways in under Open Folder: each an
+// icon with a short label, the full name (and shortcut) in its tooltip. The
+// row wraps when the window is narrow.
+func (w *Workbench) welcomeActions(c *ui.Context, p *theme.Palette) {
+	type item struct {
+		key, short, full, action string
+		icon                     *ui.SVG
+		do                       func()
+		bindKeys                 bool // the button owns the shortcut, as Open Folder does
+	}
+	items := []item{
+		{key: "welcome-open-workspace", short: locales.WelcomeShortWorkspace(), full: locales.ActionWorkspaceOpenFile(),
+			icon: icons.Files, do: w.chooseWorkspaceFile},
+		{key: "welcome-open-file", short: locales.WelcomeShortOpenFile(), full: locales.OpenDocumentTitle(),
+			icon: icons.OpenFile, do: w.chooseDocument},
+		{key: "welcome-new-file", short: locales.ActionFileNew(), full: locales.ActionFileNew(),
+			action: "file.new", icon: icons.NewFile, bindKeys: true},
+		{key: "welcome-clone", short: locales.WelcomeShortClone(), full: locales.GitClone(),
+			action: "git.clone", icon: icons.Pull},
+		{key: "welcome-connect-ssh", short: locales.WelcomeShortSSH(), full: locales.WelcomeConnectSSH(),
+			action: actionRemoteSSHConnect, icon: icons.RemoteSSH},
+	}
+	if w.isWindows() {
+		items = append(items, item{key: "welcome-open-wsl", short: locales.WelcomeShortWSL(),
+			full: actionName(actionWSLOpenFolder), action: actionWSLOpenFolder, icon: icons.Terminal})
+	}
+	ui.Row(c).FillWidth().Wrap().Justify(ui.Center).GapX(theme.Space4).GapY(theme.Space4).Margin(theme.Space8, 0, 0, 0).
+		Children(func() {
+			for _, it := range items {
+				btn := ui.ButtonBase(c.Key(it.key)).Row().Height(theme.MenuRowHeight).Padding(0, theme.Space8).
+					Gap(theme.Space6).Radius(theme.RadiusS).Label(it.full).Cursor(ui.CursorPointer)
+				if btn.Hovered() || btn.Pressed() {
+					btn.Background(p.Hover)
+				}
+				tip := it.full
+				if it.action != "" {
+					if s := w.shortcut(it.action); !s.IsZero() {
+						tip = locales.TooltipWithShortcut(it.full, s.Text)
+						if it.bindKeys && s.Single {
+							btn.KeyShortcuts(s.Mods, s.Key)
+						}
+					}
+				}
+				btn.Tooltip(tip).Children(func() {
+					ui.Icon(c, it.icon).FontSize(theme.IconSmall).TextColor(p.Text2)
+					ui.Text(c, it.short).FontSize(theme.FontUI).TextColor(p.Text).SingleLine()
+				})
+				do, action := it.do, it.action
+				btn.OnClick(func() {
+					if do != nil {
+						do()
+						return
+					}
+					w.run(action)
+				})
+			}
+		})
 }
 
 // bottomPanel is the bottom panel, height high (or filling the editor area
