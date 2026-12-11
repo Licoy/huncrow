@@ -1,8 +1,11 @@
 package app
 
 import (
+	"math"
+	"strings"
 	"time"
 
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Licoy/huncrow/internal/icons"
@@ -31,12 +34,22 @@ type outputLine struct {
 	err  bool
 }
 
-// outputState holds the Output section's channels and list state.
+// outputState holds the Output section's channels and scroll state.
 type outputState struct {
 	channel outputChannel
 	entries [outputChannelCount][]outputLine
-	list    ui.ListState
-	tail    bool
+	scroll  ui.ScrollState
+	// tail asks the next build to scroll to the newest entry.
+	tail bool
+	// timeIDs are the element IDs of the timestamp paragraphs built last,
+	// so a copied selection can keep each timestamp on its entry's line.
+	timeIDs map[uint64]bool
+}
+
+// atEnd reports whether the view shows its last entry, so new entries keep
+// it following the end without pulling away a reader who scrolled up.
+func (o *outputState) atEnd() bool {
+	return o.scroll.Y >= o.scroll.MaxY-theme.OutputRowHeight
 }
 
 func (o *outputState) lines(ch outputChannel) []outputLine {
@@ -55,7 +68,7 @@ func (o *outputState) append(ch outputChannel, at time.Time, isErr bool, text st
 		lines = append([]outputLine(nil), lines[len(lines)-outputLogLimit:]...)
 	}
 	o.entries[ch] = lines
-	if ch == o.channel {
+	if ch == o.channel && o.atEnd() {
 		o.tail = true
 	}
 }
@@ -67,7 +80,7 @@ func (o *outputState) clear(ch outputChannel) {
 	o.entries[ch] = nil
 	if ch == o.channel {
 		o.tail = false
-		o.list.ScrollTo(0, ui.Start)
+		o.scroll.Y = 0
 	}
 }
 
@@ -146,7 +159,8 @@ func (w *Workbench) outputControls(c *ui.Context, p *theme.Palette) {
 	clearBtn.OnClick(w.clearOutput)
 }
 
-// outputView renders the entries of the active output channel.
+// outputView renders the entries of the active output channel. The entries
+// share one text selection, so a drag across lines copies them together.
 func (w *Workbench) outputView(c *ui.Context, p *theme.Palette) {
 	o := &w.output
 	lines := o.lines(o.channel)
@@ -156,23 +170,54 @@ func (w *Workbench) outputView(c *ui.Context, p *theme.Palette) {
 	}
 	if o.tail {
 		o.tail = false
-		o.list.ScrollTo(len(lines)-1, ui.End)
+		o.scroll.Y = math.MaxFloat32
 	}
-	o.list.Label = func(i int) string { return lines[i].text }
-	ui.List(c.Key("output-list"), &o.list, len(lines)).Grow(1).MinHeight(0).
-		Padding(theme.Space4, theme.ScrollbarGutter, theme.Space4, theme.Space12).
-		Label(locales.PanelOutput()).Rows(func(row ui.ListRow) {
-		l := lines[row.Index]
-		rc := row.Context
-		color := p.Text
-		if l.err {
-			color = p.Deleted
-		}
-		ui.Row(rc).Height(theme.OutputRowHeight).Gap(theme.Space8).
-			Font(theme.CodeFont).FontSize(theme.FontSmall).Children(func() {
-			ui.Text(rc, l.at.Format("15:04:05")).Width(theme.OutputTimeWidth).Shrink(0).
-				TextColor(p.Text3).SingleLine()
-			ui.Text(rc, l.text).Grow(1).MinWidth(0).TextColor(color).SingleLine()
+	timeIDs := make(map[uint64]bool, len(lines))
+	o.timeIDs = timeIDs
+	ui.Scroll(c.Key("output-scroll")).TrackScroll(&o.scroll).Grow(1).MinHeight(0).
+		Label(locales.PanelOutput()).Children(func() {
+		ui.Column(c).WidthPercent(100).Shrink(0).AlignItems(ui.Stretch).
+			Padding(theme.Space4, theme.ScrollbarGutter, theme.Space4, theme.Space12).
+			Font(theme.CodeFont).FontSize(theme.FontSmall).Selectable().
+			CopyData(func(parts []ui.SelectedText) transfer.Data {
+				return transfer.TextData(outputCopyText(parts, timeIDs))
+			}).Children(func() {
+			for _, l := range lines {
+				color := p.Text
+				if l.err {
+					color = p.Deleted
+				}
+				ui.Row(c).AlignItems(ui.Start).Gap(theme.Space8).Children(func() {
+					t := ui.Text(c, l.at.Format("15:04:05")).Width(theme.OutputTimeWidth).Shrink(0).
+						LineHeight(theme.OutputLineHeight).TextColor(p.Text3).SingleLine()
+					timeIDs[t.ID()] = true
+					ui.Text(c, l.text).Grow(1).MinWidth(0).LineHeight(theme.OutputLineHeight).TextColor(color)
+				})
+			}
 		})
 	})
+}
+
+// outputCopyText joins the selected parts of the output entries as lines:
+// a timestamp stays on its entry's line, separated by a space.
+func outputCopyText(parts []ui.SelectedText, timeIDs map[uint64]bool) string {
+	var b strings.Builder
+	prevTime := false
+	for i, part := range parts {
+		r := []rune(part.Text)
+		start, end := max(part.Start, 0), min(part.End, len(r))
+		if start > end {
+			start = end
+		}
+		if i > 0 {
+			if prevTime {
+				b.WriteByte(' ')
+			} else {
+				b.WriteByte('\n')
+			}
+		}
+		b.WriteString(string(r[start:end]))
+		prevTime = timeIDs[part.ID]
+	}
+	return b.String()
 }

@@ -41,6 +41,7 @@ const (
 	TermRenameWidth     float32 = 120
 	OutputTimeWidth     float32 = 64
 	OutputRowHeight     float32 = 20
+	OutputLineHeight            = OutputRowHeight / FontSmall
 	OutputChannelWidth  float32 = 104
 	RecentRowHeight     float32 = 28
 	RecentListMax       int     = 8
