@@ -12,6 +12,7 @@ import (
 	"math"
 	"os"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
 )
@@ -91,6 +92,11 @@ type LoadOptions struct {
 	// of a file that is not text, which then loads as Binary with no content
 	// and no Sum. Other loads read the file whole and ignore it.
 	TextOnly bool
+	scan     *textScan
+}
+
+type textScan struct {
+	mayMatchUTF8 func([]byte) bool
 }
 
 var (
@@ -188,13 +194,27 @@ func decodeDocumentWithStyle(name string, data []byte, o LoadOptions, style fsut
 	doc := &Doc{Kind: detectKindWithStyle(name, data, style)}
 	ext := strings.ToLower(style.Ext(name))
 	if doc.Kind == Text {
+		if o.scan != nil && o.Encoding == "" {
+			// A BOM or invalid UTF-8 can change the bytes interpreted as text.
+			if bom, _ := detectBOM(data); bom == "" && utf8.Valid(data) {
+				doc.Encoding = UTF8
+				if o.scan.mayMatchUTF8 == nil || o.scan.mayMatchUTF8(data) {
+					doc.Text = strings.ReplaceAll(string(data), "\r\n", "\n")
+				}
+				return doc, nil
+			}
+		}
 		decoded, encoding, lossy, err := decodeText(data, o.Encoding, o.Fallback)
 		if err != nil {
 			return nil, err
 		}
 		doc.Encoding, doc.Lossy = encoding, lossy
-		doc.Text, doc.EOL, doc.Breaks = normalizeEOL(decoded)
-		doc.Indent = detectIndent(doc.Text)
+		if o.scan != nil {
+			doc.Text = strings.ReplaceAll(decoded, "\r\n", "\n")
+		} else {
+			doc.Text, doc.EOL, doc.Breaks = normalizeEOL(decoded)
+			doc.Indent = detectIndent(doc.Text)
+		}
 	}
 	if doc.Kind == Image {
 		doc.Data = data

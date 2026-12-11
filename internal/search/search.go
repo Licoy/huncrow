@@ -75,6 +75,7 @@ type Summary struct {
 
 type searchOptions struct {
 	matcher   lineMatcher
+	mayMatch  func([]byte) bool
 	include   globs
 	filter    bool
 	list      listOptions
@@ -158,7 +159,7 @@ func searchConfig(q Query) (searchOptions, error) {
 	}
 	style := resolvePathStyle(q.PathStyle, q.Workspace)
 	return searchOptions{
-		matcher: m, include: include, filter: len(q.Include) > 0,
+		matcher: m, mayMatch: utf8Candidate(m.original), include: include, filter: len(q.Include) > 0,
 		list: listOptions{exclude: exclude, useIgnoreFiles: q.UseIgnoreFiles, git: q.Git, gitBin: q.GitBin, trust: q.GitTrust, workspaceOnly: q.WorkspaceOnly, env: q.Env, svn: q.Svn},
 		load: load, limit: limit, overlay: newOverlayIndex(q.Overlay, style),
 	}, nil
@@ -284,12 +285,20 @@ func searchWorker(ctx context.Context, o searchOptions, paths <-chan string, res
 }
 
 func searchFile(ctx context.Context, path string, o searchOptions) (FileResult, error) {
-	text, result, err := o.fileText(path)
+	text, result, err := o.fileText(ctx, path)
 	if err != nil {
 		return FileResult{}, fmt.Errorf("search: read %q: %w", path, err)
 	}
 	if result.Path == "" {
 		return FileResult{}, nil
+	}
+	o.matchText(ctx, text, &result)
+	return result, ctx.Err()
+}
+
+func (o searchOptions) matchText(ctx context.Context, text string, result *FileResult) {
+	if text == "" && o.mayMatch != nil {
+		return // A required literal cannot match empty or filtered text.
 	}
 	for hit := range o.matcher.matches(ctx, text, false) {
 		col, end := hit.indices[0], hit.indices[1]
@@ -299,10 +308,9 @@ func searchFile(ctx context.Context, path string, o searchOptions) (FileResult, 
 			break
 		}
 	}
-	return result, ctx.Err()
 }
 
-func (o searchOptions) fileText(path string) (string, FileResult, error) {
+func (o searchOptions) fileText(ctx context.Context, path string) (string, FileResult, error) {
 	file := document.File{Path: path, Workspace: o.workspace}
 	if text, ok := o.overlay.text(path); ok {
 		if int64(len(text)) > o.load.MaxSize {
@@ -320,7 +328,9 @@ func (o searchOptions) fileText(path string) (string, FileResult, error) {
 		}
 		return text, FileResult{Path: path, Stamp: stamp}, nil
 	}
-	doc, err := file.Load(o.load)
+	load := o.load
+	load.Context = ctx
+	doc, err := file.ScanText(load, o.mayMatch)
 	if missingEntry(err) || errors.Is(err, document.ErrNotText) || errors.Is(err, workspace.ErrOutsideWorkspace) {
 		return "", FileResult{}, nil // The entry can disappear or change during enumeration.
 	}

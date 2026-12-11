@@ -22,6 +22,20 @@ type File struct {
 	ExternalRemote bool
 }
 
+// ScanText reads a file for matching in a local workspace. It keeps the disk
+// stamp and decoded LF text and omits editor metadata such as indentation and
+// write access. If mayMatchUTF8 rejects a UTF-8 file without a BOM, the result
+// still has Kind Text but its Text is empty. The probe must treat bytes as
+// read-only and account for CRLF normalization.
+// Outside a local workspace it uses the standard text-only load.
+func (f File) ScanText(o LoadOptions, mayMatchUTF8 func([]byte) bool) (*Doc, error) {
+	o.TextOnly = true
+	if f.Workspace != nil && !f.Workspace.IsRemote() && !f.ExternalRemote {
+		o.scan = &textScan{mayMatchUTF8: mayMatchUTF8}
+	}
+	return f.Load(o)
+}
+
 // Load identifies and decodes the file within its original access scope.
 func (f File) Load(o LoadOptions) (*Doc, error) {
 	if f.ExternalRemote {
@@ -41,7 +55,7 @@ func (f File) Load(o LoadOptions) (*Doc, error) {
 	opts := workspace.ReadFileOptions{
 		MaxSize:       o.MaxSize,
 		ReadOnlyOver:  o.ReadOnlyOver,
-		CheckReadOnly: true,
+		CheckReadOnly: o.scan == nil,
 		ProbeMedia:    true,
 	}
 	if o.TextOnly {

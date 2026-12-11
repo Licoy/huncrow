@@ -196,7 +196,7 @@ func TestListingStops(t *testing.T) {
 	}
 }
 
-func listingGitRepo(t *testing.T) (root, git string, env []string) {
+func listingGitRepo(t testing.TB) (root, git string, env []string) {
 	t.Helper()
 	git, err := exec.LookPath("git")
 	if err != nil {
@@ -213,7 +213,7 @@ func listingGitRepo(t *testing.T) (root, git string, env []string) {
 	return root, git, env
 }
 
-func runListingGit(t *testing.T, git string, env []string, dir string, args ...string) {
+func runListingGit(t testing.TB, git string, env []string, dir string, args ...string) {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), git, args...)
 	cmd.Dir, cmd.Env = dir, env

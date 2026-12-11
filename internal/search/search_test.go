@@ -49,6 +49,94 @@ func collectSearch(t *testing.T, root string, q Query) ([]FileResult, Summary) {
 	return results, summary
 }
 
+func TestRunPrefilterMatchesFullDecode(t *testing.T) {
+	root := searchTempDir(t)
+	for name, raw := range map[string]string{
+		"utf8.txt":    "cat cAT\r\nſK aſK\n",
+		"bom.txt":     "\xef\xbb\xbfCat\n",
+		"utf16le.txt": "\xff\xfeC\x00a\x00T\x00\n\x00",
+		"utf16be.txt": "\xfe\xff\x00C\x00a\x00T\x00\n",
+		"gbk.txt":     "\xc4\xe3\xba\xc3 Cat\n", // GBK for 你好, with an ASCII suffix.
+		"miss.txt":    "unrelated text",
+		"empty.txt":   "",
+	} {
+		writeSearchFixture(t, root, name, raw)
+	}
+	ws, err := searchWorkspace(root, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := ws.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	for _, q := range []Query{
+		{Pattern: "cat"},
+		{Pattern: "cat", CaseSensitive: true},
+		{Pattern: "ask", WholeWord: true},
+		{Pattern: "sk"},
+		{Pattern: "� Cat", CaseSensitive: true},
+		{Pattern: `^cat|^�+ cat`, Regex: true},
+		{Pattern: `cat(?: +cat)?$`, Regex: true},
+		{Pattern: `^$`, Regex: true},
+	} {
+		t.Run(fmt.Sprintf("%+v", q.Pattern), func(t *testing.T) {
+			q.Workspace = ws
+			o, err := searchConfig(q)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Compare with the original full document load and line matcher.
+			o.mayMatch = nil
+			want := make(map[string]FileResult)
+			entries, err := os.ReadDir(ws.Root())
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, entry := range entries {
+				path := filepath.Join(ws.Root(), entry.Name())
+				doc, err := (document.File{Path: path, Workspace: ws}).Load(o.load)
+				if err != nil {
+					t.Fatal(err)
+				}
+				result := FileResult{Path: path, Stamp: doc.Stamp}
+				o.matchText(t.Context(), doc.Text, &result)
+				if len(result.Matches) > 0 {
+					want[path] = result
+				}
+			}
+			found, sum := collectSearch(t, root, q)
+			got := make(map[string]FileResult)
+			for _, result := range found {
+				got[result.Path] = result
+			}
+			if sum.Searched != len(entries) || !reflect.DeepEqual(got, want) {
+				t.Fatalf("searched %d of %d files, results = %+v, want %+v", sum.Searched, len(entries), got, want)
+			}
+		})
+	}
+}
+
+func TestRunListsCreatedAndRemovedGitFiles(t *testing.T) {
+	root, git, env := listingGitRepo(t)
+	q := Query{Pattern: "needle", Git: git, Env: env, UseIgnoreFiles: true}
+	check := func(want int) {
+		t.Helper()
+		if found, sum := collectSearch(t, root, q); len(found) != want || sum.Searched != want {
+			t.Fatalf("results = %+v, summary = %+v, want %d files", found, sum, want)
+		}
+	}
+	check(0)
+	path := writeSearchFixture(t, root, "new.txt", "needle")
+	check(1)
+	runListingGit(t, git, env, root, "add", "new.txt")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	check(0)
+}
+
 func TestRunMatchingModes(t *testing.T) {
 	root := searchTempDir(t)
 	path := writeSearchFixture(t, root, "terms.txt", "cat Cat scatter CAT cat.cat 猫cat cat猫 ²cat cat² _cat cat_\n")

@@ -168,6 +168,32 @@ func testRecreate(t *testing.T, scoped bool) {
 	}
 }
 
+func TestWorkspaceScanTextPreservesFallbackEncoding(t *testing.T) {
+	ws, err := workspace.Open(t.TempDir(), workspace.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := ws.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	path := filepath.Join(ws.Root(), "legacy.txt")
+	if err := os.WriteFile(path, []byte("\xc4\xe3\xba\xc3\r\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	doc, err := (File{Path: path, Workspace: ws}).ScanText(LoadOptions{Fallback: GBK}, func([]byte) bool {
+		t.Error("UTF-8 probe called for legacy text")
+		return false
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Kind != Text || doc.Encoding != GBK || doc.Lossy || doc.Text != "你好\n" {
+		t.Fatalf("scan = %+v", doc)
+	}
+}
+
 func TestWorkspaceLoadTextOnly(t *testing.T) {
 	root := t.TempDir()
 	ws, err := workspace.Open(root, workspace.Options{})

@@ -22,7 +22,7 @@ import (
 )
 
 // searchDelay is how long the search waits for the typing to pause.
-const searchDelay = 250 * time.Millisecond
+const searchDelay = 150 * time.Millisecond
 
 // searchFlush is how often the results found come to the view while the
 // search goes on.
@@ -214,17 +214,20 @@ func (w *Workbench) runSearch() {
 	go func() {
 		var mu sync.Mutex
 		var batch []search.FileResult
+		publish := func(found []search.FileResult) {
+			w.update(func() {
+				if gen == w.search.gen {
+					w.addResults(found)
+				}
+			})
+		}
 		flush := func() {
 			mu.Lock()
 			found := batch
 			batch = nil
 			mu.Unlock()
 			if len(found) > 0 {
-				w.update(func() {
-					if gen == w.search.gen {
-						w.addResults(found)
-					}
-				})
+				publish(found)
 			}
 		}
 		done, tickerDone := make(chan struct{}), make(chan struct{})
@@ -241,10 +244,16 @@ func (w *Workbench) runSearch() {
 				}
 			}
 		}()
+		first := true
 		emit := func(r search.FileResult) {
 			mu.Lock()
+			defer mu.Unlock()
+			if first {
+				first = false
+				publish([]search.FileResult{r})
+				return
+			}
 			batch = append(batch, r)
-			mu.Unlock()
 		}
 		var sum search.Summary
 		var err error
