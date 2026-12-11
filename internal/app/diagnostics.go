@@ -293,6 +293,82 @@ func firstDiagLine(msg string) string {
 	return ""
 }
 
+// problemSeverityName is the untranslated severity word of a copied problem
+// line, as compilers and linters print it, so the text reads the same to
+// tools and search engines whatever the UI language.
+func problemSeverityName(s editor.Severity) string {
+	switch s {
+	case editor.SeverityWarning:
+		return "warning"
+	case editor.SeverityInfo:
+		return "info"
+	case editor.SeverityHint:
+		return "hint"
+	default:
+		return "error"
+	}
+}
+
+// formatProblemLine formats one diagnostic as a single clipboard line:
+//
+//	rel:line:col: severity: message (source [code])
+//
+// Line and column are 1-based as the Problems panel shows them; a multi-line
+// message is joined into one line, and the source part is left out when the
+// diagnostic has none.
+func formatProblemLine(rel string, e problemEntry) string {
+	var lines []string
+	for line := range strings.SplitSeq(e.message, "\n") {
+		if s := strings.TrimSpace(line); s != "" {
+			lines = append(lines, s)
+		}
+	}
+	out := fmt.Sprintf("%s:%d:%d: %s: %s", rel, e.line+1, max(1, e.col1),
+		problemSeverityName(e.severity), strings.Join(lines, " "))
+	if src := formatDiagSource(e.source, e.code); src != "" {
+		out += " (" + src + ")"
+	}
+	return out
+}
+
+// formatProblemLines formats every diagnostic of one file, one per line, in
+// the order given.
+func formatProblemLines(rel string, entries []problemEntry) string {
+	lines := make([]string, len(entries))
+	for i, e := range entries {
+		lines[i] = formatProblemLine(rel, e)
+	}
+	return strings.Join(lines, "\n")
+}
+
+// copyProblemText writes text to the system clipboard and confirms it.
+func (w *Workbench) copyProblemText(text string) {
+	if text == "" {
+		return
+	}
+	w.services.WriteClipboard(text)
+	w.toast(locales.ProblemsCopied())
+}
+
+// problemItemMenu is the context menu of one diagnostic row.
+func (w *Workbench) problemItemMenu(e problemEntry) []menuEntry {
+	return []menuEntry{
+		{Icon: icons.Copy, Label: locales.ProblemsCopyMessage(), Do: func() { w.copyProblemText(e.message) }},
+		{Icon: icons.Copy, Label: locales.ProblemsCopyProblem(), Do: func() {
+			w.copyProblemText(formatProblemLine(w.relPath(e.path), e))
+		}},
+	}
+}
+
+// problemFileMenu is the context menu of one file group row.
+func (w *Workbench) problemFileMenu(r problemRow) []menuEntry {
+	return []menuEntry{
+		{Icon: icons.Copy, Label: locales.ProblemsCopyAll(), Do: func() {
+			w.copyProblemText(formatProblemLines(r.rel, w.problems.byFile[r.path]))
+		}},
+	}
+}
+
 // inlineDiagSummary is the highest-severity diagnostic chosen for one line.
 type inlineDiagSummary struct {
 	line     int
@@ -556,6 +632,7 @@ func (w *Workbench) problemFileRow(row ui.ListRow, p *theme.Palette, r problemRo
 				TextColor(p.Text2)
 		})
 	})
+	w.contextMenu(b, func() []menuEntry { return w.problemFileMenu(r) })
 	if b.Clicked() {
 		w.toggleProblemFile(r.path)
 	}
@@ -595,6 +672,7 @@ func (w *Workbench) problemItemRow(row ui.ListRow, p *theme.Palette, e problemEn
 		ui.Text(c, loc).Font(theme.CodeFont).FontSize(theme.FontSmall).TextColor(color).
 			MinWidth(theme.ProblemLocWidth).TextAlign(ui.End).SingleLine().Shrink(0)
 	})
+	w.contextMenu(b, func() []menuEntry { return w.problemItemMenu(e) })
 	if b.Clicked() {
 		w.openProblem(e)
 	}

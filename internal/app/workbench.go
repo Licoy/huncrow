@@ -624,7 +624,7 @@ func (w *Workbench) View(c *ui.Context) {
 		Bind(&w.rootHandle).Focusable().FocusRing(false).ObserveInput(func(ev ui.InputEvent) { w.observeWindowInput(c, ev) })
 	wasModalOrOverlay := w.hadModalOrOverlay
 	w.hadModalOrOverlay = w.hasModalOrOverlay()
-	if !w.hadModalOrOverlay && !wasModalOrOverlay && !w.rootFocusWithin(c) {
+	if !w.hadModalOrOverlay && !wasModalOrOverlay && !w.rootFocusWithin(c) && !w.hoverFocusWithin(c) {
 		root.Focus(ui.FocusOptions{PreventScroll: true})
 	}
 	if wasModalOrOverlay && !w.hadModalOrOverlay {

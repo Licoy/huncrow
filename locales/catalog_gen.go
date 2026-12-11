@@ -43361,3 +43361,67 @@ func WelcomeShortWSL() string { return In(i18n.Locale()).WelcomeShortWSL() }
 func (msgs Messages) WelcomeShortWSL() string {
 	return Catalog.Format(msgs.locale, "welcomeShortWSL", nil)
 }
+
+// ProblemsCopyMessage says "Copy Message"
+// in the language the app shows.
+//
+// Problems panel and hover card action that copies only the diagnostic
+// message text to the clipboard.
+func ProblemsCopyMessage() string { return In(i18n.Locale()).ProblemsCopyMessage() }
+
+// ProblemsCopyMessage says "Copy Message"
+// in the language of msgs.
+//
+// Problems panel and hover card action that copies only the diagnostic
+// message text to the clipboard.
+func (msgs Messages) ProblemsCopyMessage() string {
+	return Catalog.Format(msgs.locale, "problemsCopyMessage", nil)
+}
+
+// ProblemsCopyProblem says "Copy Problem"
+// in the language the app shows.
+//
+// Problems panel context menu action that copies one diagnostic as a single
+// line with path, line, column, severity, source and message.
+func ProblemsCopyProblem() string { return In(i18n.Locale()).ProblemsCopyProblem() }
+
+// ProblemsCopyProblem says "Copy Problem"
+// in the language of msgs.
+//
+// Problems panel context menu action that copies one diagnostic as a single
+// line with path, line, column, severity, source and message.
+func (msgs Messages) ProblemsCopyProblem() string {
+	return Catalog.Format(msgs.locale, "problemsCopyProblem", nil)
+}
+
+// ProblemsCopyAll says "Copy All Problems"
+// in the language the app shows.
+//
+// Problems panel file row context menu action that copies every diagnostic
+// of that file, one per line.
+func ProblemsCopyAll() string { return In(i18n.Locale()).ProblemsCopyAll() }
+
+// ProblemsCopyAll says "Copy All Problems"
+// in the language of msgs.
+//
+// Problems panel file row context menu action that copies every diagnostic
+// of that file, one per line.
+func (msgs Messages) ProblemsCopyAll() string {
+	return Catalog.Format(msgs.locale, "problemsCopyAll", nil)
+}
+
+// ProblemsCopied says "Copied to clipboard"
+// in the language the app shows.
+//
+// Toast shown after a diagnostic message or problem was copied to the
+// clipboard.
+func ProblemsCopied() string { return In(i18n.Locale()).ProblemsCopied() }
+
+// ProblemsCopied says "Copied to clipboard"
+// in the language of msgs.
+//
+// Toast shown after a diagnostic message or problem was copied to the
+// clipboard.
+func (msgs Messages) ProblemsCopied() string {
+	return Catalog.Format(msgs.locale, "problemsCopied", nil)
+}

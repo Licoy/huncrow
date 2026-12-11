@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"time"
 
@@ -24,6 +25,22 @@ type hoverTabState struct {
 	// def is set while the editor's hover card shows go-to-definition
 	// feedback rather than a hover.
 	def bool
+	// panel is bound to the hover card so the window's focus guard can tell
+	// that selectable text inside the card (an overlay outside rootHandle)
+	// holds the keyboard.
+	panel ui.Handle
+}
+
+// hoverFocusWithin reports whether the keyboard is inside an editor's hover
+// card. The card is built in an overlay, outside rootHandle, so the root focus
+// guard must not take the focus back while its text is being selected.
+func (w *Workbench) hoverFocusWithin(c *ui.Context) bool {
+	for gi := range w.editorHandles {
+		if t := w.activeTabIn(gi); t != nil && t.hover.panel.FocusWithin(c) {
+			return true
+		}
+	}
+	return false
 }
 
 // requestHover handles editor.State.OnHover for t.
@@ -101,6 +118,7 @@ func (w *Workbench) renderHover(t *docTab, c *ui.Context, panel ui.Element, h *e
 		padBottom = theme.Space6
 	}
 
+	panel.Bind(&t.hover.panel)
 	theme.ShadowPopover.On(panel, p).Background(p.Elev).Border(theme.Hairline, p.Line).
 		Radius(theme.RadiusL).Padding(theme.Space8, 0, padBottom, theme.Space10).MaxWidth(theme.HoverMaxWidth).
 		Margin(0, 0, theme.Space4, 0)
@@ -111,7 +129,7 @@ func (w *Workbench) renderHover(t *docTab, c *ui.Context, panel ui.Element, h *e
 			ui.Column(c).AlignItems(ui.Stretch).Gap(theme.Space8).Children(func() {
 				if len(diags) > 0 {
 					ui.Column(c).AlignItems(ui.Stretch).Gap(theme.Space6).Children(func() {
-						for _, d := range diags {
+						for i, d := range diags {
 							ui.Row(c).Gap(theme.Space6).AlignItems(ui.Stretch).Children(func() {
 								ui.Box(c).Width(theme.HoverDiagBarWidth).Radius(theme.RadiusXS).
 									Background(diagSeverityColor(d.Severity, p)).Shrink(0)
@@ -121,6 +139,10 @@ func (w *Workbench) renderHover(t *docTab, c *ui.Context, panel ui.Element, h *e
 										ui.Text(c, d.Source).FontSize(theme.FontCaption).TextColor(p.Text3)
 									}
 								})
+								msg := d.Message
+								IconButton{Icon: icons.Copy, Label: locales.ProblemsCopyMessage(), Size: Compact}.
+									Build(c.Key("hover-copy-" + strconv.Itoa(i))).AlignSelf(ui.Start).
+									OnClick(func() { w.copyProblemText(msg) })
 							})
 						}
 					})

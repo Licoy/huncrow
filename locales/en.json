@@ -8880,5 +8880,13 @@
   "welcomeShortSSH": "SSH",
   "@welcomeShortSSH": {"description": "Short welcome page action label (shown with an icon) that connects to a remote host over SSH."},
   "welcomeShortWSL": "WSL",
-  "@welcomeShortWSL": {"description": "Short welcome page action label (shown with an icon, Windows only) that opens a folder inside WSL."}
+  "@welcomeShortWSL": {"description": "Short welcome page action label (shown with an icon, Windows only) that opens a folder inside WSL."},
+  "problemsCopyMessage": "Copy Message",
+  "@problemsCopyMessage": {"description": "Problems panel and hover card action that copies only the diagnostic message text to the clipboard."},
+  "problemsCopyProblem": "Copy Problem",
+  "@problemsCopyProblem": {"description": "Problems panel context menu action that copies one diagnostic as a single line with path, line, column, severity, source and message."},
+  "problemsCopyAll": "Copy All Problems",
+  "@problemsCopyAll": {"description": "Problems panel file row context menu action that copies every diagnostic of that file, one per line."},
+  "problemsCopied": "Copied to clipboard",
+  "@problemsCopied": {"description": "Toast shown after a diagnostic message or problem was copied to the clipboard."}
 }

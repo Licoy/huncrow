@@ -2910,5 +2910,9 @@
   "welcomeShortOpenFile": "打开文件",
   "welcomeShortClone": "克隆",
   "welcomeShortSSH": "SSH",
-  "welcomeShortWSL": "WSL"
+  "welcomeShortWSL": "WSL",
+  "problemsCopyMessage": "复制消息",
+  "problemsCopyProblem": "复制问题",
+  "problemsCopyAll": "复制全部问题",
+  "problemsCopied": "已复制到剪贴板"
 }
