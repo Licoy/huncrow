@@ -18,7 +18,7 @@ const titleBarInlineMenuMinWidth = theme.OmniWidth + theme.TitleBarEndWidth + th
 
 // titleBar is the window's title bar, under the window controls: the menu bar
 // on Windows/Linux, the project and branch switchers, the omnibar entry in the
-// middle, and the update and GitHub buttons at the trailing end.
+// middle, and the update, GitHub and feedback buttons at the trailing end.
 func (w *Workbench) titleBar(c *ui.Context, p *theme.Palette) {
 	w.syncNativeAppMenu()
 	bar := c.TitleBar()
@@ -83,7 +83,7 @@ func (w *Workbench) titleBar(c *ui.Context, p *theme.Palette) {
 			w.omniPanel(c, p, entry)
 		})
 		ownControls := w.drawsWindowControls()
-		endButtons := float32(2)
+		endButtons := float32(3)
 		if ownControls {
 			endButtons += 3
 		}
@@ -94,10 +94,32 @@ func (w *Workbench) titleBar(c *ui.Context, p *theme.Palette) {
 				Icon:  icons.GitHub,
 				Label: menuActionGitHub(),
 			}.Build(c.Key("title-github")).OnClick(w.openGitHub)
+			w.titleBarFeedback(c, p)
 			if ownControls {
 				w.titleBarWindowControls(c)
 			}
 		})
+	})
+}
+
+// titleBarFeedbackMenuID is the popup menu of the title bar's feedback button.
+const titleBarFeedbackMenuID = "title-feedback-menu"
+
+// titleBarFeedback is the feedback button beside GitHub: its menu opens the
+// GitHub issues or the users' QQ group.
+func (w *Workbench) titleBarFeedback(c *ui.Context, p *theme.Palette) {
+	open := !w.menu.ctx && w.menu.id == titleBarFeedbackMenuID
+	btn := IconButton{Icon: icons.Feedback, Label: locales.TitleFeedback(), On: open}.Build(c.Key("title-feedback"))
+	w.popupMenu(c, p, btn, popupMenuOptions{
+		ID:        titleBarFeedbackMenuID,
+		At:        ui.AnchorBottomEnd,
+		Self:      ui.AnchorTopEnd,
+		MarginTop: theme.Space4,
+	}, func() []menuEntry {
+		return []menuEntry{
+			{Icon: icons.GitHub, Label: locales.TitleFeedbackGitHub(), Do: func() { w.services.OpenURL(huncrowIssuesURL) }},
+			{Icon: icons.QQGroup, Label: locales.TitleFeedbackQQGroup(), Do: func() { w.services.OpenURL(huncrowQQGroupURL) }},
+		}
 	})
 }
 

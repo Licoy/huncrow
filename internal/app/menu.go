@@ -23,6 +23,7 @@ const (
 	huncrowRepoURL          = "https://github.com/Licoy/huncrow"
 	huncrowIssuesURL        = huncrowRepoURL + "/issues"
 	huncrowLicenseURL       = huncrowRepoURL + "/blob/main/LICENSE"
+	huncrowQQGroupURL       = "https://qm.qq.com/q/LtoEiTocg0"
 	titleBarMenuIDPrefix    = "titlebar-menu-"
 	titleBarHamburgerMenuID = "titlebar-menu-all"
 	// dockRecentDocsMax matches MyGo's maxRecentDocuments (recent_docs.go) and

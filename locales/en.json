@@ -100,6 +100,18 @@
   "@titleWindowClose": {
     "description": "Window control button in the Windows title bar that closes the window."
   },
+  "titleFeedback": "Feedback / Community",
+  "@titleFeedback": {
+    "description": "Tooltip and accessible label for the title bar's feedback icon button, which opens a menu of feedback channels."
+  },
+  "titleFeedbackGitHub": "GitHub Feedback",
+  "@titleFeedbackGitHub": {
+    "description": "Menu item under the title bar's feedback button that opens the GitHub issues page."
+  },
+  "titleFeedbackQQGroup": "QQ Group",
+  "@titleFeedbackQQGroup": {
+    "description": "Menu item under the title bar's feedback button that opens the users' QQ group invite link."
+  },
   "titleUncommitted": "Uncommitted changes",
   "@titleUncommitted": {
     "description": "Describes the * after the branch name in the title bar."

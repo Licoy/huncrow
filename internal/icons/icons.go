@@ -58,11 +58,13 @@ var (
 
 // Title bar.
 var (
-	Project = load("folder")
-	Branch  = load("git-branch")
-	Update  = load("cloud-download")
-	GitHub  = load("github")
-	Menu    = load("menu")
+	Project  = load("folder")
+	Branch   = load("git-branch")
+	Update   = load("cloud-download")
+	GitHub   = load("github")
+	Feedback = load("messages-square")
+	QQGroup  = load("users")
+	Menu     = load("menu")
 )
 
 // The window controls the title bar draws on Windows.

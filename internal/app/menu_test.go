@@ -551,6 +551,35 @@ func TestTitleBarRightButtonsOrderAndActions(t *testing.T) {
 			if got := tt.OpenedURLs(); !slices.Contains(got, huncrowRepoURL) {
 				t.Fatalf("OpenedURLs() = %v; want %q", got, huncrowRepoURL)
 			}
+
+			// Feedback sits right of GitHub, and its menu opens the issues
+			// or the QQ group.
+			rFeedback, ok := tt.Find(locales.TitleFeedback())
+			if !ok {
+				t.Fatal("missing feedback button")
+			}
+			if rGitHub.X+rGitHub.W > rFeedback.X {
+				t.Errorf("GitHub button must appear to the left of feedback: githubRight=%.1f feedbackX=%.1f",
+					rGitHub.X+rGitHub.W, rFeedback.X)
+			}
+			if rightLimit := float32(tc.width) - tc.bar.Right; rFeedback.X+rFeedback.W > rightLimit+0.5 {
+				t.Errorf("feedback button overlaps window controls: right=%.1f limit=%.1f",
+					rFeedback.X+rFeedback.W, rightLimit)
+			}
+			for _, item := range []struct{ label, url string }{
+				{locales.TitleFeedbackGitHub(), huncrowIssuesURL},
+				{locales.TitleFeedbackQQGroup(), huncrowQQGroupURL},
+			} {
+				if err := tt.Click(locales.TitleFeedback()); err != nil {
+					t.Fatalf("Click(Feedback): %v", err)
+				}
+				if err := tt.Click(item.label); err != nil {
+					t.Fatalf("Click(%s): %v", item.label, err)
+				}
+				if got := tt.OpenedURLs(); !slices.Contains(got, item.url) {
+					t.Fatalf("OpenedURLs() = %v; want %q", got, item.url)
+				}
+			}
 		})
 	}
 }

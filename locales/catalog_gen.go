@@ -568,6 +568,54 @@ func (msgs Messages) TitleWindowClose() string {
 	return Catalog.Format(msgs.locale, "titleWindowClose", nil)
 }
 
+// TitleFeedback says "Feedback / Community"
+// in the language the app shows.
+//
+// Tooltip and accessible label for the title bar's feedback icon button,
+// which opens a menu of feedback channels.
+func TitleFeedback() string { return In(i18n.Locale()).TitleFeedback() }
+
+// TitleFeedback says "Feedback / Community"
+// in the language of msgs.
+//
+// Tooltip and accessible label for the title bar's feedback icon button,
+// which opens a menu of feedback channels.
+func (msgs Messages) TitleFeedback() string {
+	return Catalog.Format(msgs.locale, "titleFeedback", nil)
+}
+
+// TitleFeedbackGitHub says "GitHub Feedback"
+// in the language the app shows.
+//
+// Menu item under the title bar's feedback button that opens the GitHub
+// issues page.
+func TitleFeedbackGitHub() string { return In(i18n.Locale()).TitleFeedbackGitHub() }
+
+// TitleFeedbackGitHub says "GitHub Feedback"
+// in the language of msgs.
+//
+// Menu item under the title bar's feedback button that opens the GitHub
+// issues page.
+func (msgs Messages) TitleFeedbackGitHub() string {
+	return Catalog.Format(msgs.locale, "titleFeedbackGitHub", nil)
+}
+
+// TitleFeedbackQQGroup says "QQ Group"
+// in the language the app shows.
+//
+// Menu item under the title bar's feedback button that opens the users' QQ
+// group invite link.
+func TitleFeedbackQQGroup() string { return In(i18n.Locale()).TitleFeedbackQQGroup() }
+
+// TitleFeedbackQQGroup says "QQ Group"
+// in the language of msgs.
+//
+// Menu item under the title bar's feedback button that opens the users' QQ
+// group invite link.
+func (msgs Messages) TitleFeedbackQQGroup() string {
+	return Catalog.Format(msgs.locale, "titleFeedbackQQGroup", nil)
+}
+
 // TitleUncommitted says "Uncommitted changes"
 // in the language the app shows.
 //
