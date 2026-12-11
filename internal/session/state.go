@@ -30,12 +30,15 @@ type Tab struct {
 	External bool `json:"external,omitempty"`
 	// Library marks an External tab as a read-only file outside the
 	// workspace that language navigation reached.
-	Library      bool    `json:"library,omitempty"`
-	Path         string  `json:"path"`   // Absolute file path.
-	Pinned       bool    `json:"pinned"` // False for a preview tab.
-	Group        int     `json:"group"`  // Editor group 0 or 1.
-	Line         int     `json:"line"`   // Zero-based cursor line.
-	Col          int     `json:"col"`    // Zero-based cursor column.
+	Library bool   `json:"library,omitempty"`
+	Path    string `json:"path"`   // Absolute file path.
+	Pinned  bool   `json:"pinned"` // False for a preview tab.
+	// Sticky marks a tab the user pinned to the front of its group, which
+	// bulk closes skip; it implies Pinned.
+	Sticky       bool    `json:"sticky,omitempty"`
+	Group        int     `json:"group"` // Editor group 0 or 1.
+	Line         int     `json:"line"`  // Zero-based cursor line.
+	Col          int     `json:"col"`   // Zero-based cursor column.
 	Scroll       float32 `json:"scroll"`
 	MarkdownMode string  `json:"markdownMode,omitempty"` // "", "edit", "split", or "preview".
 }

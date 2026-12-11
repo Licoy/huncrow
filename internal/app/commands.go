@@ -47,6 +47,7 @@ func (w *Workbench) commands() map[string]func() {
 		"file.saveAll":             w.saveAll,
 		actionFileReload:           w.reloadActiveFile,
 		"tab.close":                w.closeActive,
+		actionTabPin:               w.toggleActiveTabSticky,
 		"file.new":                 func() { w.newUntitledTab() },
 		actionWindowNew:            w.newWindow,
 		"folder.open":              w.chooseFolder,

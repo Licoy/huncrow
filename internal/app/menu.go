@@ -48,6 +48,8 @@ type nativeMenuSnapshot struct {
 	isRemote      bool
 	hasWSFile     bool
 	hasTabs       bool
+	canCloseTab   bool
+	canCloseAll   bool
 	leftOpen      bool
 	structureOpen bool
 	aiOpen        bool
@@ -78,6 +80,8 @@ func (w *Workbench) nativeMenuState() nativeMenuSnapshot {
 		isRemote:      w.isRemote(),
 		hasWSFile:     w.ws != nil && w.ws.WorkspaceFile() != "",
 		hasTabs:       len(w.tabs) > 0,
+		canCloseTab:   w.canCloseActiveTab(),
+		canCloseAll:   w.hasUnpinnedTabs(),
 		leftOpen:      w.leftOpen,
 		structureOpen: w.structureOpen,
 		aiOpen:        w.aiOpen,
@@ -335,7 +339,6 @@ func (w *Workbench) syncRecentDocumentPaths(desired []string, force bool) {
 }
 
 func (w *Workbench) nativeFileMenuItems() []*mygo.MenuItem {
-	noTabs := len(w.tabs) == 0
 	noUserData := w.opts.UserData == ""
 	return []*mygo.MenuItem{
 		{
@@ -440,13 +443,13 @@ func (w *Workbench) nativeFileMenuItems() []*mygo.MenuItem {
 		{
 			Label:       locales.ActionTabClose(),
 			Accelerator: w.nativeMenuAccel("tab.close"),
-			Disabled:    noTabs,
+			Disabled:    !w.canCloseActiveTab(),
 			Click:       w.menuClick(w.closeActive),
 		},
 		{
 			Label:    locales.ActionCloseAllTabs(),
-			Disabled: noTabs,
-			Click:    w.menuClick(func() { w.closeTabs(w.tabIDs()) }),
+			Disabled: !w.hasUnpinnedTabs(),
+			Click:    w.menuClick(func() { w.closeTabs(tabCloseAllIDs(w.tabs)) }),
 		},
 		{
 			Label:    w.closeWorkspaceLabel(),
@@ -883,7 +886,6 @@ func (w *Workbench) appRecentMenuEntries() []menuEntry {
 }
 
 func (w *Workbench) appFileMenuEntries(allowRecentSubmenu bool) []menuEntry {
-	noTabs := len(w.tabs) == 0
 	noUserData := w.opts.UserData == ""
 	recentEntry := menuEntry{
 		Label: locales.MenuOpenRecent(),
@@ -990,13 +992,13 @@ func (w *Workbench) appFileMenuEntries(allowRecentSubmenu bool) []menuEntry {
 		{
 			Label:    locales.ActionTabClose(),
 			Shortcut: w.shortcut("tab.close").Text,
-			Disabled: noTabs,
+			Disabled: !w.canCloseActiveTab(),
 			Do:       w.closeActive,
 		},
 		{
 			Label:    locales.ActionCloseAllTabs(),
-			Disabled: noTabs,
-			Do:       func() { w.closeTabs(w.tabIDs()) },
+			Disabled: !w.hasUnpinnedTabs(),
+			Do:       func() { w.closeTabs(tabCloseAllIDs(w.tabs)) },
 		},
 		{
 			Label:    w.closeWorkspaceLabel(),

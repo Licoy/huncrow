@@ -447,6 +447,8 @@ func (w *Workbench) omniCommands() []omniCommand {
 			disabled = !w.canEditDiffSource(w.activeTab())
 		case actionFileReload:
 			disabled = !w.canReloadTab(w.activeTab())
+		case actionTabPin:
+			disabled = w.activeTabIn(w.activeGroup) == nil
 		case actionTreeRefresh:
 			disabled = w.ws == nil
 		case actionTreeCopy:

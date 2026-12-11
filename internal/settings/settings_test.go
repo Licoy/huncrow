@@ -12,7 +12,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 	keys := Keys()
 	want := []string{
 		`workbench.locale=""`, `workbench.theme="system"`, `workbench.colorTheme="huncrow"`,
-		`workbench.colorCustomizations={}`, `workbench.tabsWrap=false`, `workbench.railIconSize="small"`,
+		`workbench.colorCustomizations={}`, `workbench.tabsWrap=false`, `workbench.enablePreview=true`, `workbench.railIconSize="small"`,
 		`workbench.leftPanelStartup="remember"`,
 		`workbench.zoom=100`, `workbench.fontFamily=""`, `workbench.keymap="vscode"`,
 		`editor.fontSize=13`, `editor.fontFamily=""`, `editor.tabSize=4`, `editor.insertSpaces=true`,
@@ -218,6 +218,20 @@ func TestLoadWorkbenchTabsWrap(t *testing.T) {
 				t.Fatalf("Load warnings = %v, want workbench.tabsWrap on line %d", warnings, test.warningLine)
 			}
 		})
+	}
+}
+
+func TestLoadWorkbenchEnablePreview(t *testing.T) {
+	if !Defaults().WorkbenchEnablePreview {
+		t.Fatal("Defaults().WorkbenchEnablePreview = false, want true")
+	}
+	got, warnings, err := Load(writeSettings(t, "{\n  \"workbench.enablePreview\": false\n}\n"))
+	if err != nil || len(warnings) != 0 || got.WorkbenchEnablePreview {
+		t.Fatalf("Load WorkbenchEnablePreview = %v, warnings %v, error %v; want false", got.WorkbenchEnablePreview, warnings, err)
+	}
+	got, warnings, err = Load(writeSettings(t, "{\n  \"workbench.enablePreview\": \"no\"\n}\n"))
+	if err != nil || !got.WorkbenchEnablePreview || len(warnings) != 1 || warnings[0].Key != "workbench.enablePreview" {
+		t.Fatalf("Load invalid WorkbenchEnablePreview = %v, warnings %v, error %v; want default true with one warning", got.WorkbenchEnablePreview, warnings, err)
 	}
 }
 

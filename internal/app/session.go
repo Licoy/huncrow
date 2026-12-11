@@ -116,6 +116,7 @@ func (w *Workbench) sessionState() session.State {
 			External:     t.access == externalDocument || t.access == libraryDocument,
 			Library:      t.access == libraryDocument,
 			Pinned:       !t.preview,
+			Sticky:       t.sticky,
 			Group:        g,
 			MarkdownMode: markdownModeName(t.path, t.mdMode),
 		}
@@ -461,7 +462,8 @@ func (w *Workbench) restoreSession(st session.State) {
 			group:     g,
 			path:      stTab.Path,
 			access:    storedDocumentAccess(stTab.External),
-			preview:   !stTab.Pinned,
+			preview:   !stTab.Pinned && !stTab.Sticky && w.previewEnabled(),
+			sticky:    stTab.Sticky,
 			mdMode:    parseMarkdownModeForPath(stTab.Path, stTab.MarkdownMode),
 			goTo:      &pos,
 			goScroll:  stTab.Scroll,
@@ -484,6 +486,7 @@ func (w *Workbench) restoreSession(st session.State) {
 		w.load(t, false)
 	}
 	w.splitOpen = st.Split
+	w.normalizeTabOrder()
 	w.reconcileGroups()
 
 	w.maybeAutoStartTerminal()

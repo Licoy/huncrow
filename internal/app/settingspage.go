@@ -165,6 +165,7 @@ var settingTexts = map[string][2]func() string{
 	"workbench.colorTheme":          {themeStrSettingColorTheme, themeStrSettingColorThemeHint},
 	"workbench.colorCustomizations": {themeStrSettingCustomizations, themeStrSettingCustomizationsHint},
 	"workbench.tabsWrap":            {locales.SettingWorkbenchTabsWrap, locales.SettingWorkbenchTabsWrapHint},
+	"workbench.enablePreview":       {locales.SettingWorkbenchEnablePreview, locales.SettingWorkbenchEnablePreviewHint},
 	"workbench.railIconSize":        {locales.SettingWorkbenchRailIconSize, locales.SettingWorkbenchRailIconSizeHint},
 	"workbench.leftPanelStartup":    {locales.SettingWorkbenchLeftPanelStartup, locales.SettingWorkbenchLeftPanelStartupHint},
 	"workbench.zoom":                {locales.SettingWorkbenchZoom, locales.SettingWorkbenchZoomHint},
@@ -434,7 +435,7 @@ func (w *Workbench) openSettingsPage() {
 	if i := slices.Index(w.tabIDs(), w.active); i >= 0 {
 		at = i + 1
 	}
-	w.tabs = slices.Insert(w.tabs, at, t)
+	w.tabs = slices.Insert(w.tabs, w.afterStickyTabs(at, t.group), t)
 	w.active = t.id
 	w.syncVimActivity()
 }
@@ -1371,6 +1372,8 @@ func boolSetting(s *settings.Settings, key string) *bool {
 	switch key {
 	case "workbench.tabsWrap":
 		return &s.WorkbenchTabsWrap
+	case "workbench.enablePreview":
+		return &s.WorkbenchEnablePreview
 	case "editor.insertSpaces":
 		return &s.EditorInsertSpaces
 	case "editor.detectIndentation":

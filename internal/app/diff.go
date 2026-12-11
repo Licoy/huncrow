@@ -321,7 +321,7 @@ func (w *Workbench) openDiffDoc(path string, d *diffDoc) {
 	var t *docTab
 	for _, p := range w.tabs {
 		p.pinEditedDiff()
-		if p.group == w.activeGroup && p.preview && !p.needsClosePrompt() && w.savingTab(p) == nil && !w.tree.changingPath(p.path) {
+		if p.group == w.activeGroup && p.preview && !p.sticky && !p.needsClosePrompt() && w.savingTab(p) == nil && !w.tree.changingPath(p.path) {
 			if p.path == d.file && p.st != nil && (d.mode == diffWorking || d.mode == diffDisk || d.mode == diffRevisionWorking) {
 				p.preview = false
 				continue
@@ -334,13 +334,13 @@ func (w *Workbench) openDiffDoc(path string, d *diffDoc) {
 		}
 	}
 	if t == nil {
-		t = &docTab{id: w.nextID, group: w.activeGroup, path: path, preview: true}
+		t = &docTab{id: w.nextID, group: w.activeGroup, path: path, preview: w.previewEnabled()}
 		w.nextID++
 		at := len(w.tabs)
 		if i := slices.Index(w.tabIDs(), w.active); i >= 0 {
 			at = i + 1
 		}
-		w.tabs = slices.Insert(w.tabs, at, t)
+		w.tabs = slices.Insert(w.tabs, w.afterStickyTabs(at, t.group), t)
 	}
 	t.kind, t.diff = kindDiff, d
 	w.activate(t.id, false)

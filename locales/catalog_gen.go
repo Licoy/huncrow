@@ -11329,13 +11329,17 @@ func (msgs Messages) ActionCloseSavedTabs() string {
 // ActionKeepOpen says "Keep Open"
 // in the language the app shows.
 //
-// Pins a preview tab so subsequent single clicks do not replace it.
+// Context menu item available only on preview (italic) tabs: turns the
+// preview tab into a regular tab so the next file opened does not replace
+// it. Unlike Pin Tab, the tab still closes normally.
 func ActionKeepOpen() string { return In(i18n.Locale()).ActionKeepOpen() }
 
 // ActionKeepOpen says "Keep Open"
 // in the language of msgs.
 //
-// Pins a preview tab so subsequent single clicks do not replace it.
+// Context menu item available only on preview (italic) tabs: turns the
+// preview tab into a regular tab so the next file opened does not replace
+// it. Unlike Pin Tab, the tab still closes normally.
 func (msgs Messages) ActionKeepOpen() string {
 	return Catalog.Format(msgs.locale, "actionKeepOpen", nil)
 }
@@ -11830,6 +11834,114 @@ func SettingWorkbenchTabsWrapHint() string { return In(i18n.Locale()).SettingWor
 // Description of the workbench.tabsWrap setting.
 func (msgs Messages) SettingWorkbenchTabsWrapHint() string {
 	return Catalog.Format(msgs.locale, "settingWorkbenchTabsWrapHint", nil)
+}
+
+// SettingWorkbenchEnablePreview says "Open Files as Preview"
+// in the language the app shows.
+//
+// Name of the workbench.enablePreview setting.
+func SettingWorkbenchEnablePreview() string { return In(i18n.Locale()).SettingWorkbenchEnablePreview() }
+
+// SettingWorkbenchEnablePreview says "Open Files as Preview"
+// in the language of msgs.
+//
+// Name of the workbench.enablePreview setting.
+func (msgs Messages) SettingWorkbenchEnablePreview() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchEnablePreview", nil)
+}
+
+// SettingWorkbenchEnablePreviewHint says "Single-clicking a file opens an italic preview tab that the next file you open replaces. Turn off to always open regu…"
+// in the language the app shows.
+//
+// Description of the workbench.enablePreview setting.
+func SettingWorkbenchEnablePreviewHint() string {
+	return In(i18n.Locale()).SettingWorkbenchEnablePreviewHint()
+}
+
+// SettingWorkbenchEnablePreviewHint says "Single-clicking a file opens an italic preview tab that the next file you open replaces. Turn off to always open regu…"
+// in the language of msgs.
+//
+// Description of the workbench.enablePreview setting.
+func (msgs Messages) SettingWorkbenchEnablePreviewHint() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchEnablePreviewHint", nil)
+}
+
+// ActionPinTab says "Pin Tab"
+// in the language the app shows.
+//
+// Context menu item that pins a tab: it stays at the left of its editor
+// group, shows a pin instead of the close button, and the Close Tab
+// shortcut, middle click and bulk closes skip it.
+func ActionPinTab() string { return In(i18n.Locale()).ActionPinTab() }
+
+// ActionPinTab says "Pin Tab"
+// in the language of msgs.
+//
+// Context menu item that pins a tab: it stays at the left of its editor
+// group, shows a pin instead of the close button, and the Close Tab
+// shortcut, middle click and bulk closes skip it.
+func (msgs Messages) ActionPinTab() string {
+	return Catalog.Format(msgs.locale, "actionPinTab", nil)
+}
+
+// ActionUnpinTab says "Unpin Tab"
+// in the language the app shows.
+//
+// Context menu item, and tooltip and accessible name of the pin button of a
+// pinned tab, that unpins it.
+func ActionUnpinTab() string { return In(i18n.Locale()).ActionUnpinTab() }
+
+// ActionUnpinTab says "Unpin Tab"
+// in the language of msgs.
+//
+// Context menu item, and tooltip and accessible name of the pin button of a
+// pinned tab, that unpins it.
+func (msgs Messages) ActionUnpinTab() string {
+	return Catalog.Format(msgs.locale, "actionUnpinTab", nil)
+}
+
+// ActionTabPin says "Pin/Unpin Tab"
+// in the language the app shows.
+//
+// The command toggling whether the active tab is pinned.
+func ActionTabPin() string { return In(i18n.Locale()).ActionTabPin() }
+
+// ActionTabPin says "Pin/Unpin Tab"
+// in the language of msgs.
+//
+// The command toggling whether the active tab is pinned.
+func (msgs Messages) ActionTabPin() string {
+	return Catalog.Format(msgs.locale, "actionTabPin", nil)
+}
+
+// TabPinned says "Pinned"
+// in the language the app shows.
+//
+// Tells assistive technology a tab is pinned.
+func TabPinned() string { return In(i18n.Locale()).TabPinned() }
+
+// TabPinned says "Pinned"
+// in the language of msgs.
+//
+// Tells assistive technology a tab is pinned.
+func (msgs Messages) TabPinned() string {
+	return Catalog.Format(msgs.locale, "tabPinned", nil)
+}
+
+// ActionKeepOpenHint says "Only for preview tabs: keeps this tab so the next file you open does not replace it."
+// in the language the app shows.
+//
+// Tooltip of the Keep Open tab context menu item, explaining it applies to
+// preview (italic) tabs only.
+func ActionKeepOpenHint() string { return In(i18n.Locale()).ActionKeepOpenHint() }
+
+// ActionKeepOpenHint says "Only for preview tabs: keeps this tab so the next file you open does not replace it."
+// in the language of msgs.
+//
+// Tooltip of the Keep Open tab context menu item, explaining it applies to
+// preview (italic) tabs only.
+func (msgs Messages) ActionKeepOpenHint() string {
+	return Catalog.Format(msgs.locale, "actionKeepOpenHint", nil)
 }
 
 // ActionOpenTabs says "Open Tabs"

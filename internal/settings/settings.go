@@ -113,6 +113,7 @@ type Settings struct {
 	ColorTheme               string
 	ColorCustomizations      map[string]string
 	WorkbenchTabsWrap        bool
+	WorkbenchEnablePreview   bool
 	WorkbenchRailIconSize    string
 	WorkbenchZoom            int
 	WorkbenchFontFamily      string
@@ -206,6 +207,7 @@ func Defaults() Settings {
 		Theme:                    ThemeSystem,
 		ColorTheme:               "huncrow",
 		ColorCustomizations:      map[string]string{},
+		WorkbenchEnablePreview:   true,
 		WorkbenchRailIconSize:    RailIconSizeSmall,
 		WorkbenchZoom:            DefaultWorkbenchZoom,
 		WorkbenchKeymap:          "vscode",

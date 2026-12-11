@@ -105,6 +105,7 @@ var (
 	Copy        = load("copy")
 	CodeFile    = load("file-code")
 	Pin         = load("pin")
+	PinOff      = load("pin-off")
 	Focus       = load("crosshair")
 	Sun         = load("sun")
 	Moon        = load("moon")

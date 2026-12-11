@@ -100,7 +100,12 @@ type docTab struct {
 	externalRemote bool
 	// preview is the tab a single click opens, which the next one
 	// replaces, until it is edited or double-clicked.
-	preview          bool
+	preview bool
+	// sticky is a tab the user pinned: it leads its group, shows a pin in
+	// place of the close button, and Close Tab, the middle click and bulk
+	// closes skip it. It implies !preview. (session.Tab.Pinned means
+	// !preview; session.Tab.Sticky stores this.)
+	sticky           bool
 	kind             tabKind
 	merge            *gitMergeTab
 	snippetsPage     *snippetsPageState
@@ -509,6 +514,7 @@ func (w *Workbench) openRemoteDocument(path string, preview bool, gi int, access
 	if access != libraryDocument {
 		w.noteRecentFile(path, true)
 	}
+	preview = preview && w.previewEnabled()
 	if t := w.scopedTab(path, gi, access); t != nil && t.externalRemote {
 		if !preview {
 			t.preview = false
@@ -659,6 +665,7 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, access docum
 	if gi == 1 && !w.splitOpen {
 		w.splitOpen = true
 	}
+	preview = preview && w.previewEnabled()
 	w.bottomMax = false
 	w.noteRecent(path)
 	if access != libraryDocument {
@@ -677,7 +684,7 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, access docum
 	if preview {
 		for _, t := range w.tabs {
 			t.pinEditedDiff()
-			if t.group == gi && t.preview && !t.needsClosePrompt() && w.savingTab(t) == nil && !w.tree.changingPath(t.path) {
+			if t.group == gi && t.preview && !t.sticky && !t.needsClosePrompt() && w.savingTab(t) == nil && !w.tree.changingPath(t.path) {
 				t.resetVim()
 				releaseMedia(t)
 				w.cancelTabStructure(t)
@@ -813,9 +820,11 @@ func (w *Workbench) goPlace(e navEntry) {
 // changes.
 func (w *Workbench) closeTabs(ids []int) { w.askClose(ids, nil) }
 
+// closeActive closes the active group's active tab unless it is pinned,
+// which only an explicit Close of its menu closes.
 func (w *Workbench) closeActive() {
-	if id := w.activeTabIDIn(w.activeGroup); id != 0 {
-		w.closeTabs([]int{id})
+	if t := w.activeTabIn(w.activeGroup); t != nil && !t.sticky {
+		w.closeTabs([]int{t.id})
 	}
 }
 
@@ -1106,6 +1115,11 @@ func (w *Workbench) tabsMenuEntriesFor(gi int) []menuEntry {
 	activeID := w.activeTabIDIn(gi)
 	otherIDs := tabCloseOtherIDs(gt, activeID)
 	savedIDs := tabCloseSavedIDs(gt)
+	allIDs := tabCloseAllIDs(gt)
+	activeCloseKeys := w.shortcut("tab.close").Text
+	if t := w.activeTabIn(gi); t != nil && t.sticky {
+		activeCloseKeys = ""
+	}
 	entries := []menuEntry{
 		{
 			Icon:     icons.SplitEditor,
@@ -1123,7 +1137,7 @@ func (w *Workbench) tabsMenuEntriesFor(gi int) []menuEntry {
 		{
 			Icon:     icons.Close,
 			Label:    locales.ActionCloseTab(),
-			Shortcut: w.shortcut("tab.close").Text,
+			Shortcut: activeCloseKeys,
 			Disabled: activeID == 0,
 			Do: func() {
 				if id := w.activeTabIDIn(gi); id != 0 {
@@ -1146,8 +1160,8 @@ func (w *Workbench) tabsMenuEntriesFor(gi int) []menuEntry {
 		{
 			Icon:     icons.Clear,
 			Label:    locales.ActionCloseAllTabs(),
-			Disabled: len(gt) == 0,
-			Do:       func() { w.closeTabs(w.groupTabIDs(gi)) },
+			Disabled: len(allIDs) == 0,
+			Do:       func() { w.closeTabs(allIDs) },
 		},
 	}
 	if t := w.activeTabIn(gi); t != nil && (t.file() != "" || t.kind == kindRevision) {
@@ -1166,27 +1180,30 @@ func (w *Workbench) tabsMenuEntriesFor(gi int) []menuEntry {
 	return entries
 }
 
-// tabCloseOtherIDs returns the IDs of all tabs other than targetID.
+// tabCloseOtherIDs returns the IDs of all unpinned tabs other than targetID.
 func tabCloseOtherIDs(tabs []*docTab, targetID int) []int {
 	if targetID == 0 || len(tabs) < 2 {
 		return nil
 	}
 	var ids []int
 	for _, t := range tabs {
-		if t.id != targetID {
+		if t.id != targetID && !t.sticky {
 			ids = append(ids, t.id)
 		}
 	}
 	return ids
 }
 
-// tabCloseRightIDs returns the IDs of all tabs to the right of targetID.
+// tabCloseRightIDs returns the IDs of all unpinned tabs to the right of
+// targetID.
 func tabCloseRightIDs(tabs []*docTab, targetID int) []int {
 	found := false
 	var ids []int
 	for _, t := range tabs {
 		if found {
-			ids = append(ids, t.id)
+			if !t.sticky {
+				ids = append(ids, t.id)
+			}
 			continue
 		}
 		if t.id == targetID {
@@ -1196,11 +1213,12 @@ func tabCloseRightIDs(tabs []*docTab, targetID int) []int {
 	return ids
 }
 
-// tabCloseSavedIDs returns tabs whose contents do not need close confirmation.
+// tabCloseSavedIDs returns unpinned tabs whose contents do not need close
+// confirmation.
 func tabCloseSavedIDs(tabs []*docTab) []int {
 	var ids []int
 	for _, t := range tabs {
-		if !t.needsClosePrompt() {
+		if !t.sticky && !t.needsClosePrompt() {
 			ids = append(ids, t.id)
 		}
 	}
@@ -1218,6 +1236,7 @@ func (w *Workbench) tabContextMenuEntries(id int) []menuEntry {
 	otherIDs := tabCloseOtherIDs(gt, id)
 	rightIDs := tabCloseRightIDs(gt, id)
 	savedIDs := tabCloseSavedIDs(gt)
+	allIDs := tabCloseAllIDs(gt)
 	var entries []menuEntry
 	if isPythonTab(t) {
 		entries = append(entries,
@@ -1274,11 +1293,17 @@ func (w *Workbench) tabContextMenuEntries(id int) []menuEntry {
 			menuEntry{Sep: true},
 		)
 	}
+	// Close closes a pinned tab too, which tab.close leaves open: show its
+	// keys only where they would close this tab.
+	closeKeys := w.shortcut("tab.close").Text
+	if t.sticky {
+		closeKeys = ""
+	}
 	entries = append(entries,
 		menuEntry{
 			Icon:     icons.Close,
 			Label:    locales.ActionCloseTab(),
-			Shortcut: w.shortcut("tab.close").Text,
+			Shortcut: closeKeys,
 			Do:       func() { w.closeTabs([]int{id}) },
 		},
 		menuEntry{
@@ -1302,8 +1327,8 @@ func (w *Workbench) tabContextMenuEntries(id int) []menuEntry {
 		menuEntry{
 			Icon:     icons.Clear,
 			Label:    locales.ActionCloseAllTabs(),
-			Disabled: len(gt) == 0,
-			Do:       func() { w.closeTabs(w.groupTabIDs(gi)) },
+			Disabled: len(allIDs) == 0,
+			Do:       func() { w.closeTabs(allIDs) },
 		},
 	)
 	if w.splitOpen {
@@ -1333,8 +1358,9 @@ func (w *Workbench) tabContextMenuEntries(id int) []menuEntry {
 			Do:       func() { w.moveTabToOtherGroup(id) },
 		},
 		menuEntry{
-			Icon:     icons.Pin,
+			Icon:     icons.Check,
 			Label:    locales.ActionKeepOpen(),
+			Tooltip:  locales.ActionKeepOpenHint(),
 			Disabled: !t.preview,
 			Do: func() {
 				if tab := w.tab(id); tab != nil {
@@ -1342,6 +1368,7 @@ func (w *Workbench) tabContextMenuEntries(id int) []menuEntry {
 				}
 			},
 		},
+		w.tabStickyMenuEntry(t),
 	)
 	if w.canReloadTab(t) {
 		entries = append(entries, menuEntry{
@@ -1542,13 +1569,27 @@ func (w *Workbench) tabContents(c *ui.Context, p *theme.Palette, t *docTab, grou
 		b.Description(locales.BannerDeletedOnDisk())
 	case t.dirty():
 		b.Description(locales.TabUnsaved())
+	case t.sticky:
+		b.Description(locales.TabPinned())
 	}
 	hovered := group.Hovered() || b.Hovered()
-	// The close button always shows; an unsaved tab shows its dot instead
-	// until it is hovered or focused.
+	// The close button, or a pinned tab's pin, always shows; an unsaved tab
+	// shows its dot instead until it is hovered or focused.
 	showClose := hovered || group.FocusWithin() || !t.dirty()
 	if hovered {
 		b.Background(p.Hover)
+	}
+	// Tabs reorder by dragging within their group; pinned tabs stay ahead
+	// of the others (reorderTab).
+	tabID := t.id
+	// The drop target is the whole tab, group, so that a drop on its pin or
+	// close button, which overlay b, still lands on it.
+	b.Drag(tabDrag{id: tabID})
+	if d, ok := ui.DragOver[tabDrag](group); ok && d.id != tabID && w.tab(d.id) != nil && w.tab(d.id).group == t.group {
+		b.BorderColor(p.Accent)
+	}
+	if d, ok := ui.Drop[tabDrag](group); ok {
+		w.moveTabOnto(d.id, tabID)
 	}
 	style := w.tabVisualStyle(p, t, on)
 	iconColor := p.Text2
@@ -1591,15 +1632,27 @@ func (w *Workbench) tabContents(c *ui.Context, p *theme.Palette, t *docTab, grou
 			})
 		}
 	})
-	if showClose {
+	switch {
+	case showClose && t.sticky:
+		// The pin lights in the accent; under the pointer it turns into
+		// the unpin it does.
+		pin := IconButton{Icon: icons.Pin, Label: locales.ActionUnpinTab(), Keys: w.shortcut(actionTabPin), Size: Compact, On: !hovered}
+		if hovered {
+			pin.Icon = icons.PinOff
+		}
+		pin.Build(c.Key("pin-" + strconv.Itoa(t.id))).Absolute().Right(theme.Space5).
+			Top(theme.TabCloseOffset).OnClick(func() { w.setTabSticky(w.tab(tabID), false) })
+	case showClose:
 		IconButton{Icon: icons.Close, Label: locales.ActionCloseTab(), Keys: w.shortcut("tab.close"), Size: Compact}.
 			Build(c.Key("close-" + strconv.Itoa(t.id))).Absolute().Right(theme.Space5).
-			Top(theme.TabCloseOffset).OnClick(func() { w.closeTabs([]int{t.id}) })
+			Top(theme.TabCloseOffset).OnClick(func() { w.closeTabs([]int{tabID}) })
 	}
-	tabID := t.id
 	w.contextMenu(b, func() []menuEntry { return w.tabContextMenuEntries(tabID) })
 	if btn, ok := b.PressedButton(); ok && btn == 2 {
-		w.closeTabs([]int{t.id})
+		// The middle click leaves pinned tabs open.
+		if !t.sticky {
+			w.closeTabs([]int{t.id})
+		}
 		return
 	}
 	if b.DoubleClicked() {

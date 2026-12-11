@@ -54,6 +54,7 @@ var fields = [...]settingField{
 	field(colorThemeKey, func(s *Settings) *string { return &s.ColorTheme }, validateColorTheme),
 	field(colorCustomizationsKey, func(s *Settings) *map[string]string { return &s.ColorCustomizations }, nil),
 	field("workbench.tabsWrap", func(s *Settings) *bool { return &s.WorkbenchTabsWrap }, nil),
+	field("workbench.enablePreview", func(s *Settings) *bool { return &s.WorkbenchEnablePreview }, nil),
 	enumField("workbench.railIconSize", func(s *Settings) *string { return &s.WorkbenchRailIconSize }, RailIconSizeSmall, RailIconSizeMedium, RailIconSizeLarge),
 	enumField("workbench.leftPanelStartup", func(s *Settings) *string { return &s.WorkbenchLeftPanelStartup }, LeftPanelStartupRemember, LeftPanelStartupOpen, LeftPanelStartupClosed),
 	field("workbench.zoom", func(s *Settings) *int { return &s.WorkbenchZoom }, intRange(MinWorkbenchZoom, MaxWorkbenchZoom)),

@@ -11,6 +11,7 @@ import (
 
 	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/gitx"
+	"github.com/Licoy/huncrow/internal/settings"
 )
 
 func TestGitDiffSides(t *testing.T) {
@@ -161,7 +162,7 @@ func TestGitLinkedSelectedRollbackAlignment(t *testing.T) {
 }
 
 func TestGitDiffPreviewReplacesUntilPinned(t *testing.T) {
-	w := &Workbench{nextID: 1, git: newTestGitState()}
+	w := &Workbench{nextID: 1, git: newTestGitState(), set: settings.Defaults()}
 	w.openDiff(diffWorking, "one.txt", -1)
 	preview := w.activeTab()
 	w.openDiff(diffStaged, "two.txt", -1)

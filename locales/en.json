@@ -3697,7 +3697,7 @@
   },
   "actionKeepOpen": "Keep Open",
   "@actionKeepOpen": {
-    "description": "Pins a preview tab so subsequent single clicks do not replace it."
+    "description": "Context menu item available only on preview (italic) tabs: turns the preview tab into a regular tab so the next file opened does not replace it. Unlike Pin Tab, the tab still closes normally."
   },
   "settingFontDefault": "Default (JetBrains Mono)",
   "@settingFontDefault": {
@@ -3850,6 +3850,34 @@
   "settingWorkbenchTabsWrapHint": "Wrap open editor tabs onto multiple rows instead of scrolling horizontally.",
   "@settingWorkbenchTabsWrapHint": {
     "description": "Description of the workbench.tabsWrap setting."
+  },
+  "settingWorkbenchEnablePreview": "Open Files as Preview",
+  "@settingWorkbenchEnablePreview": {
+    "description": "Name of the workbench.enablePreview setting."
+  },
+  "settingWorkbenchEnablePreviewHint": "Single-clicking a file opens an italic preview tab that the next file you open replaces. Turn off to always open regular tabs.",
+  "@settingWorkbenchEnablePreviewHint": {
+    "description": "Description of the workbench.enablePreview setting."
+  },
+  "actionPinTab": "Pin Tab",
+  "@actionPinTab": {
+    "description": "Context menu item that pins a tab: it stays at the left of its editor group, shows a pin instead of the close button, and the Close Tab shortcut, middle click and bulk closes skip it."
+  },
+  "actionUnpinTab": "Unpin Tab",
+  "@actionUnpinTab": {
+    "description": "Context menu item, and tooltip and accessible name of the pin button of a pinned tab, that unpins it."
+  },
+  "actionTabPin": "Pin/Unpin Tab",
+  "@actionTabPin": {
+    "description": "The command toggling whether the active tab is pinned."
+  },
+  "tabPinned": "Pinned",
+  "@tabPinned": {
+    "description": "Tells assistive technology a tab is pinned."
+  },
+  "actionKeepOpenHint": "Only for preview tabs: keeps this tab so the next file you open does not replace it.",
+  "@actionKeepOpenHint": {
+    "description": "Tooltip of the Keep Open tab context menu item, explaining it applies to preview (italic) tabs only."
   },
   "actionOpenTabs": "Open Tabs",
   "@actionOpenTabs": {

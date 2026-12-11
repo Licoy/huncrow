@@ -457,17 +457,30 @@ func (w *Workbench) syncPeerAfterLoad(t *docTab) {
 	}
 }
 
-// insertIndexForGroup returns the insertion index in w.tabs right after group
-// gi's active tab, or len(w.tabs) if group gi has no active tab.
+// insertIndexForGroup returns the insertion index in w.tabs of a new
+// unpinned tab of group gi: right after the group's active tab, or
+// len(w.tabs) if group gi has no active tab, but never among its pinned tabs.
 func (w *Workbench) insertIndexForGroup(gi int) int {
+	at := len(w.tabs)
 	if activeID := w.activeTabIDIn(gi); activeID != 0 {
 		for i, t := range w.tabs {
 			if t.id == activeID {
-				return i + 1
+				at = i + 1
+				break
 			}
 		}
 	}
-	return len(w.tabs)
+	return w.afterStickyTabs(at, gi)
+}
+
+// afterStickyTabs moves insertion index at past the pinned tabs of group gi.
+func (w *Workbench) afterStickyTabs(at, gi int) int {
+	for i, t := range w.tabs {
+		if t.group == gi && t.sticky && i >= at {
+			at = i + 1
+		}
+	}
+	return at
 }
 
 // splitActiveEditor splits the active tab of the active group into the other group.
@@ -496,6 +509,10 @@ func (w *Workbench) splitTab(id int) {
 	w.splitOpen = true
 
 	if existing := w.peerTabInGroup(src, dst); existing != nil {
+		// A pinned source pins the tab it opens beside, ending its preview.
+		if src.sticky {
+			w.setTabSticky(existing, true)
+		}
 		w.activeGroup = dst
 		w.groupActive[dst] = existing.id
 		w.active = existing.id
@@ -510,6 +527,9 @@ func (w *Workbench) splitTab(id int) {
 	w.nextID++
 	at := w.insertIndexForGroup(dst)
 	w.tabs = slices.Insert(w.tabs, at, nt)
+	if src.sticky {
+		w.setTabSticky(nt, true)
+	}
 	w.populatePeerTab(nt, src)
 
 	w.activeGroup = dst
@@ -583,6 +603,10 @@ func (w *Workbench) moveTabToOtherGroup(id int) {
 		if !t.preview {
 			existing.preview = false
 		}
+		if t.sticky {
+			existing.sticky, existing.preview = true, false
+			w.normalizeTabOrder()
+		}
 		w.activeGroup = dstGroup
 		w.groupActive[dstGroup] = existing.id
 		w.active = existing.id
@@ -598,6 +622,9 @@ func (w *Workbench) moveTabToOtherGroup(id int) {
 	srcIdx := slices.Index(srcTabs, t)
 	t.group = dstGroup
 	w.splitOpen = true
+	// A pinned tab joins the end of the group's pinned tabs; another its
+	// unpinned ones, after them.
+	w.normalizeTabOrder()
 
 	if w.groupActive[srcGroup] == t.id {
 		rem := w.groupTabs(srcGroup)

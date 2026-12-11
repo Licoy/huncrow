@@ -100,6 +100,56 @@ func TestStateTabMarkdownModeRoundTrip(t *testing.T) {
 	}
 }
 
+func TestStateTabStickyRoundTrip(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(t.TempDir(), "state")
+	docA := filepath.Join(root, "a.go")
+	docB := filepath.Join(root, "b.go")
+	writeSessionFixture(t, docA, "package a")
+	writeSessionFixture(t, docB, "package b")
+	want := State{
+		Version: 1,
+		Root:    root,
+		Tabs: []Tab{
+			{Path: docA, Pinned: true, Sticky: true, Group: 0},
+			{Path: docB, Pinned: true, Group: 0},
+		},
+		Active: [2]int{1, -1},
+	}
+	if err := Save(dir, want); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(dir, root)
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("Load() = %+v, %v; want %+v", got, err, want)
+	}
+	data, err := os.ReadFile(sessionFixturePath(t, dir, root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(data), `"sticky": true`); n != 1 {
+		t.Fatalf("expected sticky only on the sticky tab, found %d in %s", n, data)
+	}
+}
+
+func TestStateTabWithoutStickyLoads(t *testing.T) {
+	dir, root := t.TempDir(), t.TempDir()
+	path := filepath.Join(root, "old.go")
+	writeSessionFixture(t, path, "package old")
+	data, err := json.Marshal(map[string]any{
+		"version": 1,
+		"tabs":    []map[string]any{{"path": path, "pinned": true, "group": 0}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeSessionFixture(t, sessionFixturePath(t, dir, root), string(data))
+	got, err := Load(dir, root)
+	if err != nil || len(got.Tabs) != 1 || !got.Tabs[0].Pinned || got.Tabs[0].Sticky {
+		t.Fatalf("Load() = %+v, %v; want one pinned, non-sticky tab", got, err)
+	}
+}
+
 func TestStateFilePath(t *testing.T) {
 	t.Chdir(t.TempDir())
 	parent, err := os.Getwd()

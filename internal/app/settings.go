@@ -474,6 +474,9 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 		w.resetVimViews()
 		w.pending = nil
 	}
+	if !s.WorkbenchEnablePreview {
+		w.endPreviewTabs()
+	}
 	themeDirty := false
 	if m := modeOf(s.Theme); m != w.mode {
 		w.mode = m
