@@ -42,10 +42,15 @@ func runUpdateLoop(t *testing.T, ch <-chan func(), done func() bool) {
 	}
 }
 
+// processLoginEnv stands in for the login shell's environment: the test
+// process's own, which already finds git, so loading a repository does not
+// wait seconds for the user's shell profile to run.
+func processLoginEnv(context.Context) ([]string, error) { return os.Environ(), nil }
+
 func openTestFolderWithUpdates(t *testing.T, data, root string) (*Workbench, chan func()) {
 	t.Helper()
 	updates := make(chan func(), 128)
-	w := New(Options{UserData: data})
+	w := New(Options{UserData: data, LoginEnv: processLoginEnv})
 	w.updateFn = func(fn func()) { updates <- fn }
 	t.Cleanup(w.shutdown)
 	folder, err := loadFolder(root, "", w.stateDir(), "", workspace.Options{})
@@ -59,7 +64,7 @@ func openTestFolderWithUpdates(t *testing.T, data, root string) (*Workbench, cha
 func openTestMultiRootWithUpdates(t *testing.T, data string, specs []workspace.FolderSpec) (*Workbench, chan func()) {
 	t.Helper()
 	updates := make(chan func(), 128)
-	w := New(Options{UserData: data})
+	w := New(Options{UserData: data, LoginEnv: processLoginEnv})
 	w.updateFn = func(fn func()) { updates <- fn }
 	t.Cleanup(w.shutdown)
 	folder, err := loadMultiRootWorkspace(workspace.MultiOptions{
