@@ -130,8 +130,15 @@ gofmt -l .
 # regenerate locales/catalog_gen.go after editing locales/*.json
 go tool mygo generate
 
-# package into build/
-go tool mygo build -platform linux/amd64,linux/arm64,windows/amd64,windows/arm64,darwin/arm64,darwin/amd64
+# package Linux and macOS into build/
+go tool mygo build -platform linux/amd64,linux/arm64,darwin/arm64,darwin/amd64
+```
+
+For Windows, run these commands in a separate checkout with Git Bash. The copy step selects the unpadded taskbar icon for both architectures and replaces the shared icon in that checkout.
+
+```sh
+cp internal/icons/logo.png resources/icon.png
+go tool mygo build -platform windows/amd64,windows/arm64
 ```
 
 Contributor rules are in [AGENTS.md](AGENTS.md).

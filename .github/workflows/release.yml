@@ -179,6 +179,9 @@ jobs:
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
         run: bash .github/macos-release.sh prepare
+      - name: Use the unpadded Windows icon
+        if: runner.os == 'Windows'
+        run: cp internal/icons/logo.png resources/icon.png
       - name: Build installers and sign update archives
         env:
           GH_TOKEN: ${{ github.token }}

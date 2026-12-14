@@ -130,8 +130,15 @@ gofmt -l .
 # 修改 locales/*.json 后重新生成多语言目录
 go tool mygo generate
 
-# 打包到 build/
-go tool mygo build -platform linux/amd64,linux/arm64,windows/amd64,windows/arm64,darwin/arm64,darwin/amd64
+# 将 Linux 和 macOS 版本打包到 build/
+go tool mygo build -platform linux/amd64,linux/arm64,darwin/arm64,darwin/amd64
+```
+
+构建 Windows 版本时，在独立的仓库副本中用 Git Bash 执行以下命令，复制操作会覆盖该副本的通用图标，让两种架构都使用无留白的任务栏图标。
+
+```sh
+cp internal/icons/logo.png resources/icon.png
+go tool mygo build -platform windows/amd64,windows/arm64
 ```
 
 开发约定见 [AGENTS.md](AGENTS.md)。

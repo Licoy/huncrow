@@ -204,6 +204,9 @@ jobs:
             | .macos.infoPlist.CFBundleVersion = $n' mygo.json > mygo.json.beta
           mv mygo.json.beta mygo.json
           echo "Beta build $VERSION: updates disabled."
+      - name: Use the unpadded Windows icon
+        if: runner.os == 'Windows'
+        run: cp internal/icons/logo.png resources/icon.png
       - name: Build
         run: go tool mygo build -platform ${{ matrix.goos }}/amd64,${{ matrix.goos }}/arm64
       - name: Package Windows portable ZIPs
