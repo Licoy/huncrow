@@ -9992,6 +9992,38 @@ func (msgs Messages) LspProbeFeatures(features string) string {
 	return Catalog.Format(msgs.locale, "lspProbeFeatures", map[string]any{"features": features})
 }
 
+// LspProbeIsolated says "This test uses a temporary folder. It checks the handshake and advertised capabilities only. Project indexing and nav…"
+// in the language the app shows.
+//
+// Explains the scope of an isolated language server test that avoids a
+// workspace index lock.
+func LspProbeIsolated() string { return In(i18n.Locale()).LspProbeIsolated() }
+
+// LspProbeIsolated says "This test uses a temporary folder. It checks the handshake and advertised capabilities only. Project indexing and nav…"
+// in the language of msgs.
+//
+// Explains the scope of an isolated language server test that avoids a
+// workspace index lock.
+func (msgs Messages) LspProbeIsolated() string {
+	return Catalog.Format(msgs.locale, "lspProbeIsolated", nil)
+}
+
+// LspProbeKotlinBusy says "Kotlin is starting or running in this workspace. The test did not start a second server because it would share the in…"
+// in the language the app shows.
+//
+// Shown when an SSH or WSL Kotlin probe cannot safely use the active
+// server's workspace.
+func LspProbeKotlinBusy() string { return In(i18n.Locale()).LspProbeKotlinBusy() }
+
+// LspProbeKotlinBusy says "Kotlin is starting or running in this workspace. The test did not start a second server because it would share the in…"
+// in the language of msgs.
+//
+// Shown when an SSH or WSL Kotlin probe cannot safely use the active
+// server's workspace.
+func (msgs Messages) LspProbeKotlinBusy() string {
+	return Catalog.Format(msgs.locale, "lspProbeKotlinBusy", nil)
+}
+
 // LspFeatureSeparator says ", "
 // in the language the app shows.
 //

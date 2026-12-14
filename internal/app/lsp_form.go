@@ -193,6 +193,9 @@ func (f *lspServerForm) commandField(c *ui.Context, p *theme.Palette, w *Workben
 		}
 		if f.test.active() {
 			f.probeResultView(c.Key("lsp-form-test-result"), p, w)
+			if f.test.isolated {
+				ui.Text(c, locales.LspProbeIsolated()).FontSize(theme.FontSmall).TextColor(p.Text2)
+			}
 		}
 	})
 }
@@ -373,6 +376,7 @@ type lspProbeTest struct {
 	input      lspProbeInput
 	cancel     context.CancelFunc
 	running    bool
+	isolated   bool
 	result     *lsp.ProbeResult
 	errMessage string
 	hint       string
@@ -465,7 +469,16 @@ func (f *lspServerForm) runProbe(w *Workbench) {
 		}
 		options.Runtime = w.remote.session.LSPRuntime(w.remoteWorkspaceHandleID())
 	}
-	f.test = lspProbeTest{input: input, cancel: cancel, running: true}
+	isolated, message := w.kotlinProbeTarget(input.name, spec.Command[0], options.Root)
+	if message != "" {
+		cancel()
+		f.test = lspProbeTest{input: input, errMessage: message}
+		return
+	}
+	if isolated {
+		options.Root = ""
+	}
+	f.test = lspProbeTest{input: input, cancel: cancel, running: true, isolated: isolated}
 	go func() {
 		defer cancel()
 		var res lsp.ProbeResult

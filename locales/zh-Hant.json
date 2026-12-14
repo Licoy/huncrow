@@ -685,6 +685,8 @@
   "lspProbeSuccess": "連線成功：{server}，耗時 {seconds} 秒",
   "lspProbeSuccessNoName": "連線成功，耗時 {seconds} 秒",
   "lspProbeFeatures": "支援的功能：{features}",
+  "lspProbeIsolated": "測試在暫存目錄中進行，僅檢查交握和服務宣告的功能，未驗證專案索引和跳轉",
+  "lspProbeKotlinBusy": "此工作區的 Kotlin 服務正在啟動或執行，為避免爭用索引，未啟動第二個執行個體進行測試",
   "lspFeatureSeparator": "、",
   "lspFeatureCompletion": "補全",
   "lspFeatureHover": "懸停",
