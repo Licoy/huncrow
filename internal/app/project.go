@@ -530,7 +530,11 @@ func (w *Workbench) applyChanges(changes []workspace.Change) {
 	}
 	style := w.pathStyle()
 	for _, ch := range changes {
+		if ch.Op == workspace.Removed {
+			w.clearProblemsUnder(ch.Path)
+		}
 		if ch.Op == workspace.Renamed && ch.OldPath != "" && ch.Path != "" && !style.Equal(ch.OldPath, ch.Path) {
+			w.clearProblemsUnder(ch.OldPath)
 			w.followExternalRename(ch.OldPath, ch.Path)
 		}
 	}

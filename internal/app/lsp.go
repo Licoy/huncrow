@@ -550,6 +550,9 @@ func (w *Workbench) onLSPStatus(next []lsp.ServerStatus) {
 		if existed && prev.State == st.State && prev.Restarts == st.Restarts && prev.Version == st.Version && prev.Err == st.Err {
 			continue
 		}
+		if existed && prev.State == lsp.Ready && (st.State != lsp.Ready || prev.Restarts != st.Restarts) {
+			w.clearServerDiagnostics(st.Name)
+		}
 		switch st.State {
 		case lsp.Starting:
 			w.clearLSPWarning(st.Name)

@@ -803,7 +803,12 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 		if tab := w.tabFor(path); tab != nil && tab.dirty() {
 			dirty = true
 		}
-		style := resolveTreeRowStyle(p, e.IsDir, rowKind, w.git.treeIsIgnored(path), t.selection.Has(path), dirty)
+		selected := t.selection.Has(path)
+		style := resolveTreeRowStyle(p, e.IsDir, rowKind, w.git.treeIsIgnored(path), selected, dirty)
+		errors := w.fileErrorCount(path)
+		if !e.IsDir && errors > 0 && !selected {
+			style.textColor = p.Deleted
+		}
 		img := ui.Image(c, fileicons.Lookup(e.Name, e.IsDir, open)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
 		if style.dimIcon {
 			img.Opacity(theme.TreeIgnoredIconAlpha)
@@ -811,6 +816,15 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 		name := ui.Text(c, e.Name).SingleLine().MinWidth(0).Shrink(1).TextColor(style.textColor)
 		if style.bold {
 			name.FontWeight(theme.WeightSemibold)
+		}
+		if !e.IsDir && errors > 0 {
+			name.Description(locales.StatusErrors(errors))
+			if selected {
+				fileErrorIndicator(c, p, errors)
+			} else if dirty {
+				ui.Box(c).Size(theme.DotSize, theme.DotSize).Shrink(0).Radius(theme.RadiusFull).
+					Background(p.Accent).Label(locales.TabUnsaved())
+			}
 		}
 		switch {
 		case e.IsDir && kind != markNone:
@@ -1996,6 +2010,7 @@ func (w *Workbench) movePathsToTrash(paths []string) {
 				w.toast(locales.MovedToTrash())
 			}
 			for _, path := range paths {
+				w.clearProblemsUnder(path)
 				w.tree.forgetWithStyle(style, path)
 				w.listDir(style.Dir(path))
 				for _, t := range w.tabs {
@@ -2078,6 +2093,7 @@ func (w *Workbench) dropOn(paths treeDrag, dir string, copying bool) {
 // moved follows an entry moved from old to new: the tabs and the places of
 // the history in it, and the folders open in it.
 func (w *Workbench) moved(old, new string) {
+	w.clearProblemsUnder(old)
 	style := w.pathStyle()
 	type movedTab struct {
 		tab        *docTab

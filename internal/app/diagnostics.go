@@ -3,7 +3,6 @@ package app
 import (
 	"cmp"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,7 +12,6 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/Licoy/huncrow/internal/fileicons"
-	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/lsp"
 	"github.com/Licoy/huncrow/internal/theme"
@@ -37,6 +35,7 @@ type problemEntry struct {
 // problemsState holds all active workspace diagnostics grouped by file.
 type problemsState struct {
 	byFile    map[string][]problemEntry
+	index     map[string]problemFileSummary
 	collapsed map[string]bool
 	errors    int
 	warnings  int
@@ -61,6 +60,7 @@ func (w *Workbench) problemCount() int {
 
 func (w *Workbench) clearAllProblems() {
 	w.problems.byFile = nil
+	w.problems.index = nil
 	w.problems.collapsed = nil
 	w.problems.errors = 0
 	w.problems.warnings = 0
@@ -80,18 +80,14 @@ func (w *Workbench) clearFileProblems(path string) {
 	w.recountProblems()
 }
 
-func (w *Workbench) problemFileKey(path string) string {
-	for existing := range w.problems.byFile {
-		if fsutil.EqualPath(existing, path) {
-			return existing
-		}
-	}
-	return filepath.Clean(path)
-}
-
 func (w *Workbench) recountProblems() {
+	if w.problems.index == nil {
+		w.problems.index = make(map[string]problemFileSummary)
+	}
+	clear(w.problems.index)
 	errs, warns, total := 0, 0, 0
-	for _, entries := range w.problems.byFile {
+	for path, entries := range w.problems.byFile {
+		before := errs
 		for _, e := range entries {
 			total++
 			switch e.severity {
@@ -101,6 +97,7 @@ func (w *Workbench) recountProblems() {
 				warns++
 			}
 		}
+		w.problems.index[w.problemIndexKey(path)] = problemFileSummary{path: path, errors: errs - before}
 	}
 	w.problems.errors = errs
 	w.problems.warnings = warns
@@ -602,7 +599,7 @@ func (w *Workbench) problemFileRow(row ui.ListRow, p *theme.Palette, r problemRo
 	if collapsed {
 		chev = icons.ChevronRight
 	}
-	name := filepath.Base(r.path)
+	name := w.pathStyle().Base(r.path)
 	dir := ""
 	if idx := strings.LastIndexByte(r.rel, '/'); idx > 0 {
 		dir = r.rel[:idx]

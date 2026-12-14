@@ -1450,6 +1450,7 @@ func welcomeTab(c *ui.Context, p *theme.Palette) {
 // tabStyle holds the resolved visual presentation of a tab title and icon.
 type tabStyle struct {
 	textColor     ui.Color
+	errorCount    int
 	bold          bool
 	dimIcon       bool
 	strikethrough bool
@@ -1508,11 +1509,19 @@ func (w *Workbench) tabStatusPath(t *docTab) string {
 func (w *Workbench) tabVisualStyle(p *theme.Palette, t *docTab, active bool) tabStyle {
 	var kind markKind
 	var ignored bool
-	if filePath := w.tabStatusPath(t); filePath != "" {
+	filePath := w.tabStatusPath(t)
+	if filePath != "" {
 		kind = w.git.treeFileMark(filePath).kind
 		ignored = w.git.treeIsIgnored(filePath)
 	}
-	return resolveTabStyle(p, kind, ignored, active, t != nil && t.deleted)
+	style := resolveTabStyle(p, kind, ignored, active, t != nil && t.deleted)
+	if !style.strikethrough {
+		style.errorCount = w.fileErrorCount(filePath)
+		if style.errorCount > 0 {
+			style.textColor = p.Deleted
+		}
+	}
+	return style
 }
 
 // tabButton is the capsule tab of t: its file's icon and name colored by Git
@@ -1557,6 +1566,13 @@ func (w *Workbench) tabContents(c *ui.Context, p *theme.Palette, t *docTab, grou
 			tip = w.relPath(t.path)
 		}
 	}
+	style := w.tabVisualStyle(p, t, on)
+	if style.errorCount > 0 {
+		tip += " · " + locales.StatusErrors(style.errorCount)
+		if on {
+			style.textColor = p.AccentText
+		}
+	}
 	attachTooltip(c, p, b, tip, TooltipAuto)
 	b.Selected(on).Background(ui.Transparent)
 	if on {
@@ -1591,7 +1607,6 @@ func (w *Workbench) tabContents(c *ui.Context, p *theme.Palette, t *docTab, grou
 	if d, ok := ui.Drop[tabDrag](group); ok {
 		w.moveTabOnto(d.id, tabID)
 	}
-	style := w.tabVisualStyle(p, t, on)
 	iconColor := p.Text2
 	if on {
 		iconColor = p.AccentText
@@ -1624,6 +1639,9 @@ func (w *Workbench) tabContents(c *ui.Context, p *theme.Palette, t *docTab, grou
 		}
 		if style.strikethrough {
 			title.Strikethrough()
+		}
+		if on && style.errorCount > 0 {
+			fileErrorIndicator(c, p, style.errorCount)
 		}
 		slot := ui.Row(c).Size(theme.TabCloseSize, theme.TabCloseSize).Shrink(0).Center().PassThrough()
 		if !showClose {
