@@ -13,8 +13,11 @@ import (
 )
 
 func branchMenuButton(c *ui.Context, p *theme.Palette, item menuEntry) ui.Element {
-	e := ui.ButtonBase(c).Row().Height(theme.MenuRowHeight).Padding(0, theme.Space8).
+	e := ui.ButtonBase(c).Row().MinHeight(theme.MenuRowHeight).Padding(0, theme.Space8).
 		Gap(theme.Space8).Justify(ui.Start).Radius(theme.RadiusS).Label(item.Label)
+	if item.Tooltip != "" {
+		e.Label(item.Tooltip).Tooltip(item.Tooltip).Padding(theme.Space4, theme.Space8)
+	}
 	color := p.Text
 	setButtonDisabled(e, item.Disabled)
 	switch {
@@ -36,11 +39,13 @@ func branchMenuButton(c *ui.Context, p *theme.Palette, item menuEntry) ui.Elemen
 			if !item.Disabled && item.Tint.A > 0 {
 				iconColor = item.Tint
 			}
-			ui.Icon(c, item.Icon).FontSize(theme.IconSmall).TextColor(iconColor)
+			ui.Icon(c, item.Icon).FontSize(theme.IconSmall).TextColor(iconColor).Shrink(0)
 		}
-		label := ui.Text(c, item.Label).FontSize(theme.FontUI).TextColor(color).SingleLine().MinWidth(0)
-		if item.Note != "" {
-			label.Tooltip(item.Note)
+		label := ui.Text(c, item.Label).FontSize(theme.FontUI).TextColor(color).MinWidth(0).Shrink(1)
+		if item.Tooltip == "" {
+			label.SingleLine()
+		} else {
+			label.MaxLines(2)
 		}
 	})
 	return e
@@ -49,8 +54,9 @@ func branchMenuButton(c *ui.Context, p *theme.Palette, item menuEntry) ui.Elemen
 func branchMenuButtonRow(c *ui.Context, p *theme.Palette, item menuEntry, onClick func()) {
 	// A disabled button does not receive tooltip hover in MyGo, so attach
 	// its reason tooltip to a non-disabled wrapper row.
-	if item.Disabled && item.Note != "" {
-		ui.Row(c.Key("tip-wrap")).AlignItems(ui.Stretch).Tooltip(item.Note).Children(func() {
+	if item.Disabled && (item.Note != "" || item.Tooltip != "") {
+		tip := strings.TrimSpace(item.Tooltip + "\n" + item.Note)
+		ui.Row(c).AlignItems(ui.Stretch).Tooltip(tip).Children(func() {
 			btn := branchMenuButton(c.Key("btn"), p, item).Grow(1)
 			btn.Description(item.Note)
 			btn.OnClick(onClick)
@@ -99,7 +105,7 @@ func (w *Workbench) branchActions(c *ui.Context, p *theme.Palette) {
 			if cmd.integrates {
 				item.Note = note
 			}
-			branchMenuButton(c.Key(cmd.id), p, item).OnClick(func() {
+			branchMenuButtonRow(c.Key(cmd.id), p, item, func() {
 				w.branches.open = false
 				switch cmd.id {
 				case "git.newBranch":
@@ -151,7 +157,7 @@ func (w *Workbench) branchSubmenu(c *ui.Context, p *theme.Palette, panel ui.Elem
 		b.input.Focus(c)
 	}
 	ui.Row(c.Key("branch-submenu-title")).Focusable().AutoFocus().Children(func() {
-		branchMenuButton(c.Key("branch-back"), p, menuEntry{Label: it.name(), Icon: icons.ArrowLeft}).
+		branchMenuButton(c.Key("branch-back"), p, menuEntry{Label: it.name(), Tooltip: it.name(), Icon: icons.ArrowLeft}).
 			Grow(1).OnClick(back)
 	})
 	panel.OnShortcut(0, ui.KeyLeft, back).
@@ -174,36 +180,7 @@ func (w *Workbench) branchSubmenu(c *ui.Context, p *theme.Palette, panel ui.Elem
 
 func (w *Workbench) branchSubmenuEntries(it branchItem) []menuEntry {
 	if it.common {
-		blocked, blockedReason := branchSyncBlockedReason(w.git.syncBranchRepos())
-		name := it.name()
-		checkout := menuEntry{
-			Icon:     icons.Check,
-			Label:    locales.GitCheckout(),
-			Disabled: blocked || it.branch.Current,
-			Note:     blockedReason,
-			Do:       func() { w.checkoutBranchAll(name) },
-		}
-		mergeRef := w.mergeRefForCommonBranch(it)
-		merge := menuEntry{
-			Icon:     icons.Branch,
-			Label:    locales.GitBranchMergeCurrent(),
-			Disabled: blocked || it.branch.Current,
-			Note:     blockedReason,
-			Do:       func() { w.mergeBranchAll(mergeRef) },
-		}
-		panelRS := w.git.repoState
-		compareRev := w.compareRefForRepo(panelRS, name)
-		compare := menuEntry{
-			Icon:     icons.Diff,
-			Label:    locales.GitBranchCompare(),
-			Disabled: panelRS == nil || panelRS.repo == nil || panelRS.status.Head == "",
-			Do: func() {
-				if panelRS != nil && panelRS.repo != nil {
-					w.openGitComparisonFor(panelRS, "HEAD", compareRev, branchLabel(panelRS.status), name)
-				}
-			},
-		}
-		return []menuEntry{checkout, merge, compare}
+		return w.commonBranchEntries(it)
 	}
 	rs := w.branchRepo()
 	if rs == nil {
@@ -211,6 +188,7 @@ func (w *Workbench) branchSubmenuEntries(it branchItem) []menuEntry {
 	}
 	br, name, rev := it.branch, it.name(), it.ref()
 	blocked, busy := rs.integrationBlocked(), rs.writeBlocked()
+	head := branchActionHead(rs)
 	active := rs.status.Branch
 	if rs.status.Detached {
 		active = ""
@@ -223,15 +201,18 @@ func (w *Workbench) branchSubmenuEntries(it branchItem) []menuEntry {
 		return item
 	}
 	newBranch := menuEntry{Icon: icons.NewBranch, Label: locales.GitBranchFrom(), Disabled: busy, Do: func() { w.openBranchFormFor(rs, rev, "") }}
-	compare := menuEntry{Icon: icons.Diff, Label: locales.GitBranchCompare(), Disabled: rs.status.Head == "" || it.tag.Name != "" && it.tag.Commit == "",
-		Do: func() { w.openGitComparisonFor(rs, "HEAD", rev, branchLabel(rs.status), name) }}
-	merge := integration(icons.Branch, locales.GitBranchMergeCurrent(), it.tag.Name != "" && it.tag.Commit == "",
+	compare := menuEntry{Icon: icons.Diff, Disabled: rs.status.Head == "" || it.tag.Name != "" && it.tag.Commit == "",
+		Do: func() { w.openGitComparisonFor(rs, "HEAD", rev, head, name) }}
+	compare.Label, compare.Tooltip = branchActionLabel(locales.GitBranchCompareRefs, head, name)
+	merge := integration(icons.Branch, "", it.tag.Name != "" && it.tag.Commit == "",
 		func() { w.mergeGitRefFor(rs, rev, gitx.MergeOptions{}) })
+	merge.Label, merge.Tooltip = branchActionLabel(locales.GitBranchMergeCurrent, name, head)
 	checkout := integration(icons.Check, locales.GitCheckout(), it.tag.Name != "" && it.tag.Commit == "",
 		func() { w.chooseBranch(it) })
-	rebase := integration(icons.Branch, locales.GitBranchRebaseCurrent(), false, func() {
+	rebase := integration(icons.Branch, "", false, func() {
 		w.rebaseGitRefFor(rs, "", rev)
 	})
+	rebase.Label, rebase.Tooltip = branchActionLabel(locales.GitBranchRebaseCurrent, head, name)
 	if it.tag.Name != "" {
 		checkout.Label = locales.GitCheckoutCommit()
 		return []menuEntry{
@@ -254,9 +235,10 @@ func (w *Workbench) branchSubmenuEntries(it branchItem) []menuEntry {
 		newBranch.Label = locales.BranchNew()
 		return w.hostingBranchEntriesFor(rs, []menuEntry{newBranch, push, rename, upstream}, name)
 	}
+	checkoutRebase := integration(icons.Branch, "", active == "", func() { w.rebaseGitRefFor(rs, br.Name, "refs/heads/"+active) })
+	checkoutRebase.Label, checkoutRebase.Tooltip = branchActionLabel(locales.GitBranchRebaseCheckout, name, head)
 	return w.hostingBranchEntriesFor(rs, []menuEntry{
-		checkout, newBranch,
-		integration(icons.Branch, locales.GitBranchRebaseCheckout(), active == "", func() { w.rebaseGitRefFor(rs, br.Name, "refs/heads/"+active) }),
+		checkout, newBranch, checkoutRebase,
 		compare, rebase, merge, push, upstream, rename,
 		{Icon: icons.Delete, Label: locales.GitBranchDelete(), Danger: true, Disabled: busy, Do: func() { w.askDeleteBranchFor(rs, it) }},
 	}, name)

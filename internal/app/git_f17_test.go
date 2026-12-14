@@ -89,7 +89,7 @@ func TestGitBranchMenuOperationAvailability(t *testing.T) {
 		!menuEntryFor(tag, locales.GitTagDelete()).Danger {
 		t.Fatal("delete actions must be marked dangerous")
 	}
-	if menuEntryFor(local, locales.GitBranchRebaseCheckout()).Disabled {
+	if menuEntryFor(local, locales.GitBranchRebaseCheckout("topic", "main")).Disabled {
 		t.Fatal("rebase other branch should be enabled before an operation begins")
 	}
 	w.git.status.Operation.Kind = gitx.OpMerge
@@ -98,13 +98,13 @@ func TestGitBranchMenuOperationAvailability(t *testing.T) {
 		if item.tag.Name != "" {
 			checkout = locales.GitCheckoutCommit()
 		}
-		for _, label := range []string{checkout, locales.GitBranchMergeCurrent()} {
+		for _, label := range []string{checkout, locales.GitBranchMergeCurrent(item.name(), "main")} {
 			entry := menuEntryFor(item, label)
 			if !entry.Disabled || entry.Note == "" {
 				t.Fatalf("operation should block %q with an explanation", label)
 			}
 		}
-		if menuEntryFor(item, locales.GitBranchCompare()).Disabled {
+		if menuEntryFor(item, locales.GitBranchCompareRefs("main", item.name())).Disabled {
 			t.Fatal("comparison remains available during operations")
 		}
 	}

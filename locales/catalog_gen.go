@@ -17614,18 +17614,22 @@ func (msgs Messages) GitBranchCreated(name string) string {
 	return Catalog.Format(msgs.locale, "gitBranchCreated", map[string]any{"name": name})
 }
 
-// GitBranchRebaseCheckout says "Check Out and Rebase onto Current"
+// GitBranchRebaseCheckout says "Check Out {source} and Rebase onto {target}"
 // in the language the app shows.
 //
-// Check Out and Rebase onto Current
-func GitBranchRebaseCheckout() string { return In(i18n.Locale()).GitBranchRebaseCheckout() }
+// Check out the selected local branch and rebase it onto the previously
+// checked-out branch.
+func GitBranchRebaseCheckout(source string, target string) string {
+	return In(i18n.Locale()).GitBranchRebaseCheckout(source, target)
+}
 
-// GitBranchRebaseCheckout says "Check Out and Rebase onto Current"
+// GitBranchRebaseCheckout says "Check Out {source} and Rebase onto {target}"
 // in the language of msgs.
 //
-// Check Out and Rebase onto Current
-func (msgs Messages) GitBranchRebaseCheckout() string {
-	return Catalog.Format(msgs.locale, "gitBranchRebaseCheckout", nil)
+// Check out the selected local branch and rebase it onto the previously
+// checked-out branch.
+func (msgs Messages) GitBranchRebaseCheckout(source string, target string) string {
+	return Catalog.Format(msgs.locale, "gitBranchRebaseCheckout", map[string]any{"source": source, "target": target})
 }
 
 // GitBranchCompare says "Compare with Current"
@@ -17642,32 +17646,56 @@ func (msgs Messages) GitBranchCompare() string {
 	return Catalog.Format(msgs.locale, "gitBranchCompare", nil)
 }
 
-// GitBranchRebaseCurrent says "Rebase Current onto This"
+// GitBranchCompareRefs says "Compare {source} with {target}"
 // in the language the app shows.
 //
-// Rebase Current onto This
-func GitBranchRebaseCurrent() string { return In(i18n.Locale()).GitBranchRebaseCurrent() }
-
-// GitBranchRebaseCurrent says "Rebase Current onto This"
-// in the language of msgs.
-//
-// Rebase Current onto This
-func (msgs Messages) GitBranchRebaseCurrent() string {
-	return Catalog.Format(msgs.locale, "gitBranchRebaseCurrent", nil)
+// Compare the checked-out revision on the left with the selected branch or
+// tag on the right.
+func GitBranchCompareRefs(source string, target string) string {
+	return In(i18n.Locale()).GitBranchCompareRefs(source, target)
 }
 
-// GitBranchMergeCurrent says "Merge into Current"
-// in the language the app shows.
-//
-// Merge into Current
-func GitBranchMergeCurrent() string { return In(i18n.Locale()).GitBranchMergeCurrent() }
-
-// GitBranchMergeCurrent says "Merge into Current"
+// GitBranchCompareRefs says "Compare {source} with {target}"
 // in the language of msgs.
 //
-// Merge into Current
-func (msgs Messages) GitBranchMergeCurrent() string {
-	return Catalog.Format(msgs.locale, "gitBranchMergeCurrent", nil)
+// Compare the checked-out revision on the left with the selected branch or
+// tag on the right.
+func (msgs Messages) GitBranchCompareRefs(source string, target string) string {
+	return Catalog.Format(msgs.locale, "gitBranchCompareRefs", map[string]any{"source": source, "target": target})
+}
+
+// GitBranchRebaseCurrent says "Rebase {source} onto {target}"
+// in the language the app shows.
+//
+// Rebase the checked-out branch onto the selected branch.
+func GitBranchRebaseCurrent(source string, target string) string {
+	return In(i18n.Locale()).GitBranchRebaseCurrent(source, target)
+}
+
+// GitBranchRebaseCurrent says "Rebase {source} onto {target}"
+// in the language of msgs.
+//
+// Rebase the checked-out branch onto the selected branch.
+func (msgs Messages) GitBranchRebaseCurrent(source string, target string) string {
+	return Catalog.Format(msgs.locale, "gitBranchRebaseCurrent", map[string]any{"source": source, "target": target})
+}
+
+// GitBranchMergeCurrent says "Merge {source} into {target}"
+// in the language the app shows.
+//
+// Merge the selected branch or tag into the checked-out revision or
+// revisions.
+func GitBranchMergeCurrent(source string, target string) string {
+	return In(i18n.Locale()).GitBranchMergeCurrent(source, target)
+}
+
+// GitBranchMergeCurrent says "Merge {source} into {target}"
+// in the language of msgs.
+//
+// Merge the selected branch or tag into the checked-out revision or
+// revisions.
+func (msgs Messages) GitBranchMergeCurrent(source string, target string) string {
+	return Catalog.Format(msgs.locale, "gitBranchMergeCurrent", map[string]any{"source": source, "target": target})
 }
 
 // GitBranchUpstream says "Set Upstream…"

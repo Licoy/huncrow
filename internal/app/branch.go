@@ -860,6 +860,10 @@ func (w *Workbench) branchHeader(c *ui.Context, p *theme.Palette, it branchItem)
 		icon = icons.ChevronRight
 	}
 	e := branchMenuButton(c.Key(it.id), p, menuEntry{Label: it.header, Icon: icon})
+	e.Expanded(icon == icons.ChevronDown)
+	if strings.HasPrefix(it.group, "remote:") {
+		e.Padding(0, theme.Space8, 0, theme.Space8+theme.TreeIndent)
+	}
 	e.OnClick(func() {
 		b.collapsed[it.group] = !b.collapsed[it.group]
 		b.sel = -1
@@ -879,7 +883,11 @@ func (w *Workbench) branchRow(row ui.ListRow, p *theme.Palette, it branchItem) {
 		icon = icons.Remote
 	}
 	selected := row.Index == b.sel
-	e := ui.Row(c.Key("branch-row")).Height(theme.OmniRowHeight).Padding(0, theme.Space4).Gap(theme.Space2).
+	indent := theme.Space8 + theme.TreeIndent
+	if it.remote != "" {
+		indent += theme.TreeIndent
+	}
+	e := ui.Row(c.Key("branch-row")).Height(theme.OmniRowHeight).Padding(0, theme.Space4, 0, indent).Gap(theme.Space2).
 		Radius(theme.RadiusM).AlignItems(ui.Center).Selected(selected)
 	if row.Hovered() {
 		e.Background(p.Hover)
@@ -887,9 +895,11 @@ func (w *Workbench) branchRow(row ui.ListRow, p *theme.Palette, it branchItem) {
 	if selected {
 		e.Background(p.Select)
 	}
+	tip := name
 	if !when.IsZero() {
-		e.Tooltip(locales.GitBranchTip(subject, relTime(when, time.Now())))
+		tip += "\n" + locales.GitBranchTip(subject, relTime(when, time.Now()))
 	}
+	e.Tooltip(tip)
 	var blocked bool
 	var blockedReason string
 	if it.common {
@@ -904,7 +914,7 @@ func (w *Workbench) branchRow(row ui.ListRow, p *theme.Palette, it branchItem) {
 		}
 	}
 	if blocked && !it.branch.Current && blockedReason != "" {
-		e.Tooltip(blockedReason)
+		e.Tooltip(name + "\n" + blockedReason)
 	}
 	e.Children(func() {
 		disabled := !it.branch.Current && (blocked || it.tag.Name != "" && it.tag.Commit == "")

@@ -162,13 +162,14 @@ func TestGitBranchSyncPickerData(t *testing.T) {
 	}
 	w.branches.text = ""
 
-	// Common branch submenu only exposes Checkout, Merge into Current, Compare with Current.
+	// The shared branch menu shows the concrete merge and comparison operands.
+	rsA.status, rsB.status = gitx.Status{Branch: "main"}, gitx.Status{Branch: "main"}
 	subEntries := w.branchSubmenuEntries(branchItem{branch: gitx.Branch{Name: "develop"}, common: true})
 	var subLabels []string
 	for _, e := range subEntries {
 		subLabels = append(subLabels, e.Label)
 	}
-	wantSub := []string{locales.GitCheckout(), locales.GitBranchMergeCurrent(), locales.GitBranchCompare()}
+	wantSub := []string{locales.GitCheckout(), locales.GitBranchMergeCurrent("develop", "main"), locales.GitBranchCompareRefs("main", "develop")}
 	if !slices.Equal(subLabels, wantSub) {
 		t.Fatalf("common branch submenu = %v; want %v", subLabels, wantSub)
 	}
@@ -265,6 +266,20 @@ func TestGitBranchSyncDivergence(t *testing.T) {
 	}
 	if len(w.git.branchSync.entries) != 2 || w.git.branchSync.entries[0] != (repoBranchEntry{"app", "main"}) || w.git.branchSync.entries[1] != (repoBranchEntry{"lib", "feature-x"}) {
 		t.Fatalf("entries = %+v; want app:main, lib:feature-x", w.git.branchSync.entries)
+	}
+
+	w.branches.common.Remote = []string{"origin/topic"}
+	w.branches.commonRepos = []gitmulti.RepoBranches{{
+		Target: gitmulti.Target{Repo: rsA.repo}, Branches: []gitx.Branch{{Name: "fork/topic", Remote: true}},
+	}}
+	entries := w.branchSubmenuEntries(branchItem{common: true, branch: gitx.Branch{Name: "topic", Remote: true}})
+	wantMerge := locales.GitBranchMergeCurrent("origin/topic", joinGitNames([]string{"main", "feature-x"}))
+	if entries[1].Label != wantMerge || !strings.Contains(entries[1].Tooltip, locales.GitBranchDivergedItem("lib", "feature-x")) ||
+		strings.Contains(entries[1].Tooltip, "sub-branch") {
+		t.Fatalf("shared merge does not match participating repositories: %+v", entries[1])
+	}
+	if entries[2].Label != locales.GitBranchCompareRefs("main", "fork/topic") || !strings.Contains(entries[2].Tooltip, "app") {
+		t.Fatalf("comparison must use only the panel repository and its resolved remote: %+v", entries[2])
 	}
 
 	// Sync disabled clears divergence indicator.
