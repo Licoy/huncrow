@@ -18,6 +18,8 @@ const (
 	changeRowFile gitChangeRowKind = iota
 	changeRowDirectory
 	changeRowRepo
+	changeRowSection
+	changeRowEmpty
 )
 
 // gitChangeItem pairs a changed file status with its owning repository.
@@ -50,7 +52,7 @@ func (r gitChangeRow) directory() bool {
 	return r.kind == changeRowDirectory || (r.kind == changeRowFile && r.files != nil)
 }
 func (r gitChangeRow) repoHeader() bool { return r.kind == changeRowRepo }
-func (r gitChangeRow) isFile() bool     { return !r.directory() && !r.repoHeader() }
+func (r gitChangeRow) isFile() bool     { return r.kind == changeRowFile && !r.directory() }
 func (r gitChangeRow) rowKey() string {
 	if r.key != "" {
 		return r.key
@@ -68,15 +70,14 @@ func gitChangeKey(rs *repoState, rel string, multi bool) string {
 	return rs.key() + "\x00" + rel
 }
 
-// gitDirCollapseKey returns the collapse-state key for a directory row.
-func gitDirCollapseKey(rs *repoState, dir string, multi bool) string {
-	if !multi {
-		return dir
+// Both groups can contain the same directory. Its identity must include the
+// section, while a file keeps its key as it moves from untracked to tracked.
+func gitDirCollapseKey(section int, rs *repoState, dir string) string {
+	owner := ""
+	if rs != nil {
+		owner = rs.key()
 	}
-	if rs == nil {
-		return "dir\x00\x00" + dir
-	}
-	return "dir\x00" + rs.key() + "\x00" + dir
+	return "dir\x00" + strconv.Itoa(section) + "\x00" + owner + "\x00" + dir
 }
 
 // gitRepoGroupKey returns the collapse-state and list item key for a
@@ -239,7 +240,7 @@ func appendGitChangeRows(rows []gitChangeRow, rs *repoState, section int, node *
 			}
 		}
 		rel := path.Join(parent, name)
-		key := gitDirCollapseKey(rs, rel, multi)
+		key := gitDirCollapseKey(section, rs, rel)
 		rows = append(rows, gitChangeRow{
 			kind:    changeRowDirectory,
 			key:     key,
@@ -397,7 +398,7 @@ func appendMergedChangeRows(rows []gitChangeRow, section int, node *gitMergedCha
 			}
 		}
 		rel := path.Join(parent, name)
-		key := gitDirCollapseKey(nil, rel, true)
+		key := gitDirCollapseKey(section, nil, rel)
 		var owner *repoState
 		if len(dir.all) > 0 {
 			owner = dir.all[0].repo

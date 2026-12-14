@@ -3727,9 +3727,9 @@
   "@menuNoMatch": {
     "description": "Shown in a searchable popup menu when no items match the filter."
   },
-  "gitResizeSections": "Resize Tracked and Untracked Sections",
-  "@gitResizeSections": {
-    "description": "Accessible label for the horizontal splitter between Git Tracked and Untracked change lists."
+  "gitResizeCommitMessage": "Resize Commit Message",
+  "@gitResizeCommitMessage": {
+    "description": "Accessible label for the splitter above the Git commit message editor."
   },
   "gitSectionEmpty": "No files",
   "@gitSectionEmpty": {

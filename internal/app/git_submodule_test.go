@@ -498,7 +498,7 @@ func TestGitSubmoduleBannerAndRowUI(t *testing.T) {
 		p := &theme.Light
 		ui.Column(c).Fill().Children(func() {
 			w.gitSubmoduleHintBar(c, p)
-			w.gitFileList(c, p, w.git.changesRows[1], &w.git.trackedList, "Changes")
+			w.gitFileList(c, p, w.git.changesRows, &w.git.changesList, "Changes")
 		})
 	}, 320, 400)
 	tt.Frame()

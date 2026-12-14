@@ -58,7 +58,6 @@ type commitAIState struct {
 
 	lastBannerSig   string
 	lastGraphAvailH float32
-	lastSplitAvailH float32
 
 	// Test seams for logic tests.
 	generateFn func(ctx context.Context, req commitmsg.Request, target commitmsg.TargetSpec) (commitmsg.Draft, error)

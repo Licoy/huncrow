@@ -215,22 +215,21 @@ type gitState struct {
 	changesFlat        bool
 	changesKeyMulti    bool
 	changesCollapsed   map[string]bool
-	changesRows        [3][]gitChangeRow
+	changesRows        []gitChangeRow
+	conflictRows       []gitChangeRow
 	changesSelection   gitChangeSelection
 	changesFocused     bool
 	changesCounts      map[string]gitLineCount
 	changesCountSeq    uint64
 	changesCancel      context.CancelFunc
 	conflictList       ui.ListState
-	trackedList        ui.ListState
-	untrackedList      ui.ListState
+	changesList        ui.ListState
 	conflictCollapsed  bool
 	trackedCollapsed   bool
 	untrackedCollapsed bool
-	trackedRatio       float32
-	trackedPx          float32
-	splitArea          ui.Handle
-	splitInit          bool
+	commitHeight       float32
+	commitField        ui.Handle
+	commitScroll       ui.ScrollState
 
 	// Commit history graph state.
 	historyScope      gitx.LogScope

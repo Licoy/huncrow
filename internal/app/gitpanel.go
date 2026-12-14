@@ -315,215 +315,100 @@ func (w *Workbench) gitSummary(c *ui.Context, p *theme.Palette) {
 	})
 }
 
-// gitSplitSpec describes the pixel metrics for the Tracked / Untracked split
-// container given its available height and desired ratio.
-type gitSplitSpec struct {
-	trackedH     float32
-	minH         float32
-	maxH         float32
-	resetH       float32
-	showSplitter bool
-}
-
-// computeGitSplitLayout computes fixed viewport dimensions for the Tracked and
-// Untracked sections. When both sections are expanded, each keeps a stable
-// user-chosen share of availH with minSection protection and 50/50 reset.
-func computeGitSplitLayout(availH, ratio float32, trackedOpen, untrackedOpen bool, minSection float32) gitSplitSpec {
-	if !trackedOpen || !untrackedOpen {
-		return gitSplitSpec{}
-	}
-	if availH <= 0 {
-		availH = minSection * 2
-	}
-	if ratio <= 0 || ratio >= 1 {
-		ratio = 0.5
-	}
-	minH := min(minSection, availH/2)
-	maxH := max(minH, availH-minH)
-	resetH := availH / 2
-	trackedH := max(minH, min(availH*ratio, maxH))
-	return gitSplitSpec{
-		trackedH:     trackedH,
-		minH:         minH,
-		maxH:         maxH,
-		resetH:       resetH,
-		showSplitter: true,
-	}
-}
-
-// gitSections renders the changes and history area as independent
-// fixed-viewport sections: an optional collapsible Merge Conflicts pane above
-// resizable splits for Tracked, Untracked, and the commit history Graph.
+// The changes list and history share the space left by the optional conflict
+// pane and commit editor. Only the history boundary needs a splitter.
 func (w *Workbench) gitSections(c *ui.Context, p *theme.Palette) {
 	g := &w.git
-	ui.Column(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).
+	conflicts := g.sectionFileCount(0) > 0
+	minH := theme.GitSectionMin + theme.GitGroupHeight + theme.Hairline
+	if conflicts {
+		minH += theme.GitGroupHeight + theme.Hairline
+		if !g.conflictCollapsed {
+			minH += theme.GitRowHeight
+		}
+	}
+	ui.Column(c).Grow(1).MinHeight(minH).AlignItems(ui.Stretch).
 		BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).Children(func() {
-		if g.sectionFileCount(0) > 0 {
+		if conflicts {
 			w.gitConflictSection(c, p)
 			ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
 		}
-		trackedOpen := !g.trackedCollapsed
-		untrackedOpen := !g.untrackedCollapsed
-		changesOpen := trackedOpen || untrackedOpen
-		graphOpen := !g.graphCollapsed
-
-		availH := g.graphArea.Bounds(c).H
-		if g.graphRatio <= 0 || g.graphRatio >= 1 {
-			g.graphRatio = 0.45
-		}
-		minChanges := theme.GitSectionMin + theme.GitGroupHeight
-		if trackedOpen && untrackedOpen {
-			minChanges = theme.GitSectionMin * 2
-		}
-		gSpec := computeGitGraphSplitLayout(availH, g.graphRatio, changesOpen, graphOpen, minChanges, theme.GitGraphMin)
-		if gSpec.showSplitter {
-			g.graphPx = gSpec.graphH
-			if availH <= 0 && !g.graphSplitInit {
-				g.graphSplitInit = true
-				c.Services().Invalidate()
-			} else if availH > 0 && absFloat32(availH-g.commitEditor.ai.lastGraphAvailH) > 0.5 {
-				g.commitEditor.ai.lastGraphAvailH = availH
-				c.Services().Invalidate()
-			}
-		}
-
-		ui.Column(c.Key("git-sections-area")).Bind(&g.graphArea).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Clip().
-			Children(func() {
-				switch {
-				case changesOpen && graphOpen:
-					w.gitChangesArea(c, p, trackedOpen, untrackedOpen)
-					split := Splitter{
-						Value:   &g.graphPx,
-						Min:     gSpec.minGraph,
-						Max:     gSpec.maxGraph,
-						Reset:   gSpec.resetGraph,
-						Across:  true,
-						Reverse: true,
-						Label:   locales.GitGraphResize(),
-					}
-					split.Build(c.Key("split-git-graph"))
-					if availH > 0 {
-						g.graphRatio = max(0.15, min(0.85, g.graphPx/availH))
-					}
-					w.gitGraphPane(c, p, split.Size(), false)
-				case changesOpen:
-					w.gitChangesArea(c, p, trackedOpen, untrackedOpen)
-					ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
-					w.gitGraphHeader(c, p)
-				case graphOpen:
-					w.gitSectionHeader(c.Key("git-head-tracked"), p, locales.GitGroupTracked(), g.sectionFileCount(1), &g.trackedCollapsed, false)
-					ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
-					w.gitSectionHeader(c.Key("git-head-untracked"), p, locales.GitGroupUntracked(), g.sectionFileCount(2), &g.untrackedCollapsed, false)
-					ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
-					w.gitGraphPane(c, p, 0, true)
-				default:
-					w.gitSectionHeader(c.Key("git-head-tracked"), p, locales.GitGroupTracked(), g.sectionFileCount(1), &g.trackedCollapsed, false)
-					ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
-					w.gitSectionHeader(c.Key("git-head-untracked"), p, locales.GitGroupUntracked(), g.sectionFileCount(2), &g.untrackedCollapsed, false)
-					ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
-					w.gitGraphHeader(c, p)
-					ui.Spacer(c)
-				}
-			})
+		ui.Column(c.Key("git-sections-area")).Bind(&g.graphArea).Grow(1).MinHeight(theme.GitSectionMin + theme.GitGroupHeight).
+			AlignItems(ui.Stretch).Clip().Children(func() { w.gitChangesAndHistory(c, p) })
 	})
 }
 
-func (w *Workbench) gitChangesArea(c *ui.Context, p *theme.Palette, trackedOpen, untrackedOpen bool) {
+func (w *Workbench) gitChangesAndHistory(c *ui.Context, p *theme.Palette) {
 	g := &w.git
-	availH := g.splitArea.Bounds(c).H
-	if g.trackedRatio <= 0 || g.trackedRatio >= 1 {
-		g.trackedRatio = 0.5
+	changesOpen := !g.trackedCollapsed || !g.untrackedCollapsed
+	avail := g.graphArea.Bounds(c).H
+	if g.graphRatio <= 0 || g.graphRatio >= 1 {
+		g.graphRatio = 0.45
 	}
-	spec := computeGitSplitLayout(availH, g.trackedRatio, trackedOpen, untrackedOpen, theme.GitSectionMin)
-	if spec.showSplitter {
-		g.trackedPx = spec.trackedH
-		if availH <= 0 && !g.splitInit {
-			g.splitInit = true
-			c.Services().Invalidate()
-		} else if availH > 0 && absFloat32(availH-g.commitEditor.ai.lastSplitAvailH) > 0.5 {
-			g.commitEditor.ai.lastSplitAvailH = availH
-			c.Services().Invalidate()
+	spec := computeGitGraphSplitLayout(avail, g.graphRatio, changesOpen, !g.graphCollapsed, theme.GitSectionMin, theme.GitGraphMin)
+	list := ui.Column(c.Key("git-changes")).AlignItems(ui.Stretch).MinHeight(0)
+	if changesOpen {
+		list.Grow(1)
+	} else {
+		list.Height(2*theme.GitGroupHeight + theme.Space4).Shrink(0)
+	}
+	list.Children(func() {
+		count := g.sectionFileCount(1) + g.sectionFileCount(2)
+		w.gitFileList(c.Key("git-list-changes"), p, g.changesRows, &g.changesList, locales.GitChanges(count))
+	})
+	if !spec.showSplitter {
+		ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
+		if !g.graphCollapsed {
+			w.gitGraphPane(c, p, 0, true)
+		} else {
+			w.gitGraphHeader(c, p)
 		}
+		return
 	}
-
-	ui.Column(c.Key("git-split-area")).Bind(&g.splitArea).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Clip().
-		Children(func() {
-			switch {
-			case trackedOpen && untrackedOpen:
-				split := Splitter{
-					Value:  &g.trackedPx,
-					Min:    spec.minH,
-					Max:    spec.maxH,
-					Reset:  spec.resetH,
-					Across: true,
-					Label:  locales.GitResizeSections(),
-				}
-				w.gitChangePane(c.Key("git-pane-tracked"), p, locales.GitGroupTracked(), &g.trackedList, &g.trackedCollapsed, split.Size(), false)
-				split.Build(c.Key("split-git-sections"))
-				if availH > 0 {
-					g.trackedRatio = max(0.1, min(0.9, g.trackedPx/availH))
-				}
-				w.gitChangePane(c.Key("git-pane-untracked"), p, locales.GitGroupUntracked(), &g.untrackedList, &g.untrackedCollapsed, 0, true)
-			case trackedOpen:
-				w.gitChangePane(c.Key("git-pane-tracked"), p, locales.GitGroupTracked(), &g.trackedList, &g.trackedCollapsed, 0, true)
-				ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
-				w.gitSectionHeader(c.Key("git-head-untracked"), p, locales.GitGroupUntracked(), g.sectionFileCount(2), &g.untrackedCollapsed, false)
-			case untrackedOpen:
-				w.gitSectionHeader(c.Key("git-head-tracked"), p, locales.GitGroupTracked(), g.sectionFileCount(1), &g.trackedCollapsed, false)
-				ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
-				w.gitChangePane(c.Key("git-pane-untracked"), p, locales.GitGroupUntracked(), &g.untrackedList, &g.untrackedCollapsed, 0, true)
-			}
-		})
+	g.graphPx = spec.graphH
+	if avail <= 0 && !g.graphSplitInit || absFloat32(avail-g.commitEditor.ai.lastGraphAvailH) > 0.5 {
+		g.graphSplitInit = true
+		g.commitEditor.ai.lastGraphAvailH = avail
+		c.Services().Invalidate()
+	}
+	split := Splitter{
+		Value: &g.graphPx, Min: spec.minGraph, Max: spec.maxGraph, Reset: spec.resetGraph,
+		Across: true, Reverse: true, Label: locales.GitGraphResize(),
+	}
+	split.Build(c.Key("split-git-graph"))
+	if avail > 0 && g.graphPx != spec.graphH {
+		g.graphRatio = max(0.15, min(0.85, g.graphPx/avail))
+	}
+	w.gitGraphPane(c, p, split.Size(), false)
 }
 
 const gitConflictViewportRows = int(theme.GitConflictMax-theme.Space4) / int(theme.GitRowHeight)
 
 func (w *Workbench) gitConflictSection(c *ui.Context, p *theme.Palette) {
 	g := &w.git
-	rows := g.changesRows[0]
-	height := theme.GitGroupHeight
+	height, minimum := theme.GitGroupHeight, theme.GitGroupHeight
 	if !g.conflictCollapsed {
-		height += float32(min(len(rows), gitConflictViewportRows))*theme.GitRowHeight + theme.Space4
+		height += float32(min(len(g.conflictRows), gitConflictViewportRows))*theme.GitRowHeight + theme.Space4
+		minimum += theme.GitRowHeight
 	}
-	w.gitChangePane(c.Key("git-pane-conflicts"), p, locales.GitGroupConflicts(), &g.conflictList, &g.conflictCollapsed, height, false)
-}
-
-func (w *Workbench) gitChangePane(c *ui.Context, p *theme.Palette, title string, list *ui.ListState, collapsed *bool, fixedH float32, grow bool) {
-	g := &w.git
-	section := 1
-	switch list {
-	case &g.conflictList:
-		section = 0
-	case &g.untrackedList:
-		section = 2
-	}
-	count := g.sectionFileCount(section)
-	pane := ui.Column(c).AlignItems(ui.Stretch).MinHeight(0).Clip()
-	if grow {
-		pane.Grow(1)
-	} else {
-		pane.Height(fixedH).Shrink(0)
-	}
-	headerKey, listKey := "head", "list"
-	if section == 0 {
-		headerKey, listKey = "git-head-conflicts", "git-list-conflicts"
-	}
-	pane.Children(func() {
-		w.gitSectionHeader(c.Key(headerKey), p, title, count, collapsed, section == 0)
-		if *collapsed {
-			return
+	ui.Column(c.Key("git-pane-conflicts")).Height(height).MinHeight(minimum).AlignItems(ui.Stretch).Clip().Children(func() {
+		w.gitSectionHeader(c.Key("git-head-conflicts"), p, 0)
+		if !g.conflictCollapsed {
+			w.gitFileList(c.Key("git-list-conflicts"), p, g.conflictRows, &g.conflictList, locales.GitGroupConflicts())
 		}
-		if count == 0 {
-			ui.Column(c).Grow(1).MinHeight(0).Center().Padding(theme.Space8).Children(func() {
-				ui.Text(c, locales.GitSectionEmpty()).FontSize(theme.FontCaption).TextColor(p.Text3).SingleLine()
-			})
-			return
-		}
-		w.gitFileList(c.Key(listKey), p, g.changesRows[section], list, title)
 	})
 }
 
-func (w *Workbench) gitSectionHeader(c *ui.Context, p *theme.Palette, title string, count int, collapsed *bool, conflict bool) {
+func (w *Workbench) gitSectionHeader(c *ui.Context, p *theme.Palette, section int) {
+	g := &w.git
+	title, collapsed := locales.GitGroupTracked(), &g.trackedCollapsed
+	switch section {
+	case 0:
+		title, collapsed = locales.GitGroupConflicts(), &g.conflictCollapsed
+	case 2:
+		title, collapsed = locales.GitGroupUntracked(), &g.untrackedCollapsed
+	}
+	count := g.sectionFileCount(section)
 	b := ui.ButtonBase(c).Height(theme.GitGroupHeight).Shrink(0).
 		Padding(0, theme.Space10, 0, theme.Space8).Gap(theme.Space6).Justify(ui.Start).
 		Cursor(ui.CursorPointer).Role(ui.RoleHeading).Label(title).Description(locales.GitChanges(count)).Expanded(!*collapsed)
@@ -531,7 +416,7 @@ func (w *Workbench) gitSectionHeader(c *ui.Context, p *theme.Palette, title stri
 		b.Background(p.Hover)
 	}
 	titleColor, countColor, countBg := p.Text2, p.Text2, p.Hover
-	if conflict {
+	if section == 0 {
 		titleColor, countColor, countBg = p.Deleted, p.Deleted, p.ErrSoft
 	}
 	b.Children(func() {
@@ -549,18 +434,51 @@ func (w *Workbench) gitSectionHeader(c *ui.Context, p *theme.Palette, title stri
 				TextColor(countColor).SingleLine()
 		})
 	})
-	b.OnClick(func() { *collapsed = !*collapsed })
+	b.OnClick(func() {
+		*collapsed = !*collapsed
+		g.changeGroupToggled(*collapsed)
+	})
+}
+
+func (g *gitState) commitMessageSplitter(c *ui.Context) Splitter {
+	// Use the measured areas so progress banners, author information and
+	// conflicts reduce the available space without covering the controls.
+	reserve := theme.GitSectionMin + theme.GitGroupHeight
+	if !g.graphCollapsed {
+		reserve = theme.GitSectionMin + theme.GitGraphMin
+	}
+	measured := g.commitField.Bounds(c).H
+	if measured == 0 {
+		// The first build has no committed bounds, including after switching panels.
+		c.Services().Invalidate()
+	}
+	available := g.graphArea.Bounds(c).H + measured - g.commitScroll.MaxY
+	minimum := theme.CommitBoxMin
+	if operationContinuesWithMessage(g.status.Operation.Kind) {
+		minimum += theme.Space16
+	}
+	return Splitter{
+		Value: &g.commitHeight, AutoSize: measured, Min: minimum, Max: max(minimum, available-reserve), Reset: 0,
+		Across: true, Reverse: true, Label: locales.GitResizeCommitMessage(),
+	}
 }
 
 // commitBox is the commit message and the commit button with its options menu.
 func (w *Workbench) commitBox(c *ui.Context, p *theme.Palette) {
 	g := &w.git
-	ui.Column(c).Shrink(0).Padding(theme.Space10).Gap(theme.Space8).AlignItems(ui.Stretch).
-		BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).Children(func() {
+	split := g.commitMessageSplitter(c)
+	split.Build(c.Key("split-git-commit"))
+	ui.Scroll(c.Key("commit-area")).TrackScroll(&g.commitScroll).MinHeight(theme.CommitBoxMin).
+		Padding(theme.Space10).Gap(theme.Space8).AlignItems(ui.Stretch).Children(func() {
 		w.loadCommitEditor()
 		w.gitIdentityNotice(c, p)
-		box := ui.Column(c).MinHeight(theme.CommitBoxMin).MaxHeight(theme.CommitBoxMax).AlignItems(ui.Stretch).
+		box := ui.Column(c.Key("commit-field")).Bind(&g.commitField).MinHeight(split.Min).AlignItems(ui.Stretch).
 			Padding(theme.Space8, theme.Space2, theme.Space4, theme.Space10).Radius(theme.RadiusL).Background(p.Elev).Border(theme.Hairline, p.Line)
+		if g.commitHeight == 0 {
+			box.MaxHeight(min(theme.CommitBoxMax, split.Max))
+		} else {
+			box.Height(split.Size())
+		}
 		box.Children(func() {
 			keys := ""
 			if s := w.shortcut("git.commit"); !s.IsZero() {

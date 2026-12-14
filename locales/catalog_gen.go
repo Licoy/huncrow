@@ -11460,20 +11460,18 @@ func (msgs Messages) MenuNoMatch() string {
 	return Catalog.Format(msgs.locale, "menuNoMatch", nil)
 }
 
-// GitResizeSections says "Resize Tracked and Untracked Sections"
+// GitResizeCommitMessage says "Resize Commit Message"
 // in the language the app shows.
 //
-// Accessible label for the horizontal splitter between Git Tracked and
-// Untracked change lists.
-func GitResizeSections() string { return In(i18n.Locale()).GitResizeSections() }
+// Accessible label for the splitter above the Git commit message editor.
+func GitResizeCommitMessage() string { return In(i18n.Locale()).GitResizeCommitMessage() }
 
-// GitResizeSections says "Resize Tracked and Untracked Sections"
+// GitResizeCommitMessage says "Resize Commit Message"
 // in the language of msgs.
 //
-// Accessible label for the horizontal splitter between Git Tracked and
-// Untracked change lists.
-func (msgs Messages) GitResizeSections() string {
-	return Catalog.Format(msgs.locale, "gitResizeSections", nil)
+// Accessible label for the splitter above the Git commit message editor.
+func (msgs Messages) GitResizeCommitMessage() string {
+	return Catalog.Format(msgs.locale, "gitResizeCommitMessage", nil)
 }
 
 // GitSectionEmpty says "No files"

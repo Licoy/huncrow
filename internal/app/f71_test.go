@@ -158,35 +158,51 @@ func TestMenuFilterAndNavigation(t *testing.T) {
 	}
 }
 
-func TestComputeGitSplitLayout(t *testing.T) {
-	spec := computeGitSplitLayout(400, 0.5, true, true, 76)
-	if !spec.showSplitter || spec.trackedH != 200 || spec.resetH != 200 || spec.minH != 76 || spec.maxH != 324 {
-		t.Errorf("50/50 spec = %+v", spec)
+func TestGitChangeSectionRows(t *testing.T) {
+	w := &Workbench{git: newTestGitState()}
+	g := &w.git
+	g.status.Files = []gitx.FileStatus{
+		{Path: "src/old.go", Index: '.', Worktree: 'M'},
+		{Path: "src/new.go", Index: '?', Worktree: '?'},
+		{Path: "conflict.go", Index: 'U', Worktree: 'U', Conflict: true},
 	}
-
-	clampedLow := computeGitSplitLayout(400, 0.05, true, true, 76)
-	if clampedLow.trackedH != 76 {
-		t.Errorf("clampedLow.trackedH = %v; want 76", clampedLow.trackedH)
+	w.indexStatus()
+	if len(g.conflictRows) != 1 || g.conflictRows[0].path != "conflict.go" {
+		t.Fatalf("conflicts must remain separate: %+v", g.conflictRows)
 	}
-
-	clampedHigh := computeGitSplitLayout(400, 0.95, true, true, 76)
-	if clampedHigh.trackedH != 324 {
-		t.Errorf("clampedHigh.trackedH = %v; want 324", clampedHigh.trackedH)
+	for _, tc := range []struct {
+		tracked, untracked bool
+		want               []string
+	}{
+		{false, false, []string{"tracked", "src/old.go", "untracked", "src/new.go"}},
+		{true, false, []string{"tracked", "untracked", "src/new.go"}},
+		{false, true, []string{"tracked", "src/old.go", "untracked"}},
+		{true, true, []string{"tracked", "untracked"}},
+	} {
+		g.trackedCollapsed, g.untrackedCollapsed = tc.tracked, tc.untracked
+		g.rebuildChangeRows()
+		var got []string
+		for _, row := range g.changesRows {
+			switch {
+			case row.kind == changeRowSection && row.section == 1:
+				got = append(got, "tracked")
+			case row.kind == changeRowSection && row.section == 2:
+				got = append(got, "untracked")
+			case row.isFile():
+				got = append(got, row.path)
+			default:
+				t.Fatalf("unexpected change row: %+v", row)
+			}
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("collapsed=(%t,%t): rows=%v; want %v", tc.tracked, tc.untracked, got, tc.want)
+		}
 	}
-
-	tiny := computeGitSplitLayout(100, 0.5, true, true, 76)
-	if tiny.minH != 50 || tiny.maxH != 50 || tiny.trackedH != 50 {
-		t.Errorf("tiny viewport spec = %+v; want 50/50", tiny)
-	}
-
-	collapsed := computeGitSplitLayout(400, 0.5, true, false, 76)
-	if collapsed.showSplitter {
-		t.Errorf("collapsed section should not show splitter: %+v", collapsed)
-	}
-
-	zeroAvail := computeGitSplitLayout(0, 0, true, true, 76)
-	if !zeroAvail.showSplitter || zeroAvail.trackedH != 76 {
-		t.Errorf("zeroAvail fallback = %+v; want trackedH=76", zeroAvail)
+	g.trackedCollapsed, g.untrackedCollapsed = false, false
+	g.status.Files = nil
+	w.indexStatus()
+	if len(g.changesRows) != 4 || g.changesRows[1].kind != changeRowEmpty || g.changesRows[3].kind != changeRowEmpty || len(g.visibleChangePaths()) != 0 {
+		t.Fatalf("empty groups became selectable: %+v", g.changesRows)
 	}
 }
 

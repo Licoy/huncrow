@@ -784,7 +784,7 @@
   "settingFontMonospaced": "等寬字型",
   "settingFontOther": "其他系統字型",
   "menuNoMatch": "無符合項目",
-  "gitResizeSections": "調整已追蹤與未追蹤區域高度",
+  "gitResizeCommitMessage": "調整提交訊息輸入區高度",
   "gitSectionEmpty": "無檔案",
   "treeRootSelect": "工作區根目錄",
   "actionMarkdownPreview": "全螢幕預覽",

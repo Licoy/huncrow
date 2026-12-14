@@ -12,6 +12,9 @@ import (
 type Splitter struct {
 	Value           *float32
 	Min, Max, Reset float32
+	// AutoSize is the last measured size of a content-sized region when
+	// *Value is zero. Reset to zero to resume automatic sizing.
+	AutoSize float32
 	// Across lays the line across a column, between a region and the one
 	// below it, for a height; otherwise it runs down a row, for a width.
 	Across bool
@@ -43,10 +46,16 @@ func (s Splitter) Build(c *ui.Context) ui.Element {
 	over := ui.Local(e, splitterOvershoot{}, func() float32 { return 0 })
 	dx, dy, held := e.Dragged()
 	switch {
+	case e.DoubleClicked():
+		// MyGo reports the second press while Dragged is already held.
+		*s.Value, *over = s.Reset, 0
 	case held:
 		d := dx
 		if s.Across {
 			d = dy
+		}
+		if d == 0 {
+			break // A press alone must not replace an automatic or clamped size.
 		}
 		if s.Reverse {
 			d = -d
@@ -54,8 +63,6 @@ func (s Splitter) Build(c *ui.Context) ui.Element {
 		want := s.Size() + d + *over
 		*s.Value = s.clamp(want)
 		*over = want - *s.Value
-	case e.DoubleClicked():
-		*s.Value, *over = s.Reset, 0
 	default:
 		*over = 0
 	}
@@ -87,6 +94,11 @@ func (s Splitter) Build(c *ui.Context) ui.Element {
 // Size is the size the region shows at: *Value within Min and Max. Max
 // may follow the window, so *Value keeps what the user chose for when there
 // is room again.
-func (s Splitter) Size() float32 { return s.clamp(*s.Value) }
+func (s Splitter) Size() float32 {
+	if *s.Value == 0 {
+		return s.clamp(s.AutoSize)
+	}
+	return s.clamp(*s.Value)
+}
 
 func (s Splitter) clamp(v float32) float32 { return max(s.Min, min(v, s.Max)) }

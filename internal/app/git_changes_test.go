@@ -12,6 +12,7 @@ import (
 
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/locales"
 )
 
 func TestGitChangeTree(t *testing.T) {
@@ -35,7 +36,7 @@ func TestGitChangeTree(t *testing.T) {
 			t.Errorf("directory checkbox = %v, want %v", got, tc.state)
 		}
 	}
-	collapsed := map[string]bool{"a/b/c": true}
+	collapsed := map[string]bool{rows[0].rowKey(): true}
 	rows = gitChangeRows(files, true, collapsed)
 	if len(rows) != 2 || !rows[0].directory() || len(rows[0].files) != 2 {
 		t.Fatalf("collapsed rows = %+v", rows)
@@ -110,7 +111,7 @@ func TestGitChangeMenuCapabilities(t *testing.T) {
 
 func TestGitChangeListPreviewAndInput(t *testing.T) {
 	w := newTestWorkbench(t, "")
-	root := attachTestWorkspace(t, w, map[string]string{"a.txt": "a", "b.txt": "b", "c.txt": "c"})
+	root := attachTestWorkspace(t, w, map[string]string{"a.txt": "a", "b.txt": "b", "c.txt": "c", "new.txt": "new"})
 	bin, err := gitx.Detect(os.Environ(), "")
 	if err != nil {
 		t.Skip(err)
@@ -128,13 +129,14 @@ func TestGitChangeListPreviewAndInput(t *testing.T) {
 		{Path: "a.txt", Index: '.', Worktree: 'M'},
 		{Path: "b.txt", Index: '.', Worktree: 'M'},
 		{Path: "c.txt", Index: '.', Worktree: 'M'},
+		{Path: "new.txt", Index: '?', Worktree: '?'},
 	}
 	w.indexStatus()
 	w.showView(viewGit)
 	p := &theme.Light
 	tt := ui.NewTester(func(c *ui.Context) {
 		g.changesFocused = w.gitChangesFocused(c)
-		w.gitFileList(c, p, g.changesRows[1], &g.trackedList, "Test changes")
+		w.gitFileList(c, p, g.changesRows, &g.changesList, "Test changes")
 	}, 400, 300)
 	tt.Frame()
 
@@ -159,6 +161,13 @@ func TestGitChangeListPreviewAndInput(t *testing.T) {
 	if !g.changesSelection.paths["b.txt"] || !g.changesSelection.paths["c.txt"] || g.changesSelection.paths["a.txt"] {
 		t.Fatalf("shift up selected %v", g.changesSelection.paths)
 	}
+	tt.Key(ui.Shift, ui.KeyDown)
+	tt.Key(ui.Shift, ui.KeyDown)
+	tt.Frame()
+	if len(g.changesSelection.paths) != 2 || !g.changesSelection.paths["c.txt"] || !g.changesSelection.paths["new.txt"] ||
+		g.changesSelection.cursor != "new.txt" || !g.changesFocused {
+		t.Fatalf("shift down across the group header = %+v", g.changesSelection)
+	}
 	entered := false
 	w.cmds["git.showChangesDiff"] = func() { entered = true }
 	tt.Key(0, ui.KeyEnter)
@@ -174,5 +183,101 @@ func TestGitChangeListPreviewAndInput(t *testing.T) {
 	click("b.txt", 0)
 	if preview.preview || w.activeTab() == preview || w.activeTab().path != filepath.Join(root, "b.txt") {
 		t.Fatalf("double click did not retain the diff and open the file: %+v, active %+v", preview, w.activeTab())
+	}
+}
+
+func TestGitChangeFolderIdentityAcrossSections(t *testing.T) {
+	w := &Workbench{git: newTestGitState()}
+	g := &w.git
+	g.changesTree = true
+	g.status.Files = []gitx.FileStatus{
+		{Path: "src/old.go", Index: '.', Worktree: 'M'},
+		{Path: "src/new.go", Index: '?', Worktree: '?'},
+	}
+	w.indexStatus()
+	if len(g.changesRows) != 6 {
+		t.Fatalf("expected a group, directory, and file per section: %+v", g.changesRows)
+	}
+	tracked, untracked := g.changesRows[1], g.changesRows[4]
+	if !tracked.directory() || !untracked.directory() || tracked.rowKey() == untracked.rowKey() ||
+		len(tracked.items) != 1 || tracked.items[0].file.Path != "src/old.go" ||
+		len(untracked.items) != 1 || untracked.items[0].file.Path != "src/new.go" {
+		t.Fatalf("same directory crossed group boundaries: %+v, %+v", tracked, untracked)
+	}
+	g.changesSelection.replace(g.visibleChangePaths())
+	w.clickGitChange(tracked, 0)
+	if !slices.Equal(g.visibleChangePaths(), []string{"src/new.go"}) ||
+		len(g.changesSelection.paths) != 1 || !g.changesSelection.paths["src/new.go"] {
+		t.Fatalf("collapsing tracked folder selected hidden files or hid the untracked folder: %+v", g.changesSelection)
+	}
+}
+
+func mixedChangeWorkbench(t *testing.T) (*Workbench, <-chan func()) {
+	t.Helper()
+	w := newTestWorkbench(t, "")
+	updates := make(chan func(), 64)
+	w.updateFn = func(fn func()) { updates <- fn }
+	root := attachTestWorkspace(t, w, nil)
+	repo, real, _ := initTempGitAt(t, root, map[string]string{"old.txt": "before"})
+	for _, name := range []string{"old.txt", "new.txt", "other.txt"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte("after"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	g := &w.git
+	g.repo, g.real, g.wsRoot, g.sub, g.ctx = repo, real, root, ".", t.Context()
+	st, err := repo.Status(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.status = st
+	w.indexStatus()
+	return w, updates
+}
+
+func TestGitChangeMixedSelectionActions(t *testing.T) {
+	w, updates := mixedChangeWorkbench(t)
+	g := &w.git
+	paths := g.visibleChangePaths()
+	if !slices.Equal(paths, []string{"old.txt", "new.txt", "other.txt"}) {
+		t.Fatalf("visible selection order = %q", paths)
+	}
+	g.changesSelection.choose(paths, 0, false, false)
+	g.changesSelection.choose(paths, 1, false, true)
+	menu := w.changeRowMenu(g.changesRows[3])
+	action := func(label string, danger bool) {
+		t.Helper()
+		at := slices.IndexFunc(menu, func(item menuEntry) bool { return item.Label == label })
+		if at < 0 || menu[at].Disabled || menu[at].Danger != danger {
+			t.Fatalf("missing or inappropriate action %q for the selection", label)
+		}
+		menu[at].Do()
+	}
+	action(locales.ActionDelete(), true)
+	if w.ask == nil || !w.ask.danger || w.ask.title != locales.ConfirmTrashTitle("new.txt") {
+		t.Fatalf("only the selected untracked file can be deleted: %+v", w.ask)
+	}
+	w.ask = nil
+	action(locales.GitRollbackMenu(), true)
+	if w.ask == nil || !w.ask.danger || w.ask.title != locales.GitDiscardMany(2) {
+		t.Fatalf("rollback must confirm the two selected files: %+v", w.ask)
+	}
+	w.ask = nil
+	action(locales.GitStage(), false)
+	waitUpdateUntil(t, updates, func() bool { return !g.busy }, "stage mixed selection")
+	after, err := g.repo.Status(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after.Files) != 3 {
+		t.Fatalf("unexpected status after staging: %+v", after.Files)
+	}
+	for _, f := range after.Files {
+		if (f.Path == "other.txt") != (f.Index == '?') || (f.Path != "other.txt" && checkOf(f) != ui.CheckOn) {
+			t.Fatalf("staging crossed the selection boundary: %+v", after.Files)
+		}
+	}
+	if len(g.changesSelection.paths) != 2 || !g.changesSelection.paths["new.txt"] || !g.changesSelection.paths["old.txt"] {
+		t.Fatalf("selection lost when untracked file moved into tracked: %+v", g.changesSelection)
 	}
 }

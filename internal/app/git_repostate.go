@@ -1473,10 +1473,10 @@ func (w *Workbench) clearActiveRepoViewState() {
 }
 
 // clearChangesViewState resets the shared changes list state (rows, selection,
-// line counts, scroll positions, and split initialization).
+// line counts, and scroll positions).
 func (w *Workbench) clearChangesViewState() {
 	g := &w.git
-	g.changesRows = [3][]gitChangeRow{}
+	g.conflictRows, g.changesRows = nil, nil
 	g.changesSelection = gitChangeSelection{}
 	g.changesFocused = false
 	g.changesCounts = nil
@@ -1486,9 +1486,7 @@ func (w *Workbench) clearChangesViewState() {
 		g.changesCancel = nil
 	}
 	g.conflictList.ScrollTo(0, ui.Start)
-	g.trackedList.ScrollTo(0, ui.Start)
-	g.untrackedList.ScrollTo(0, ui.Start)
-	g.splitInit = false
+	g.changesList.ScrollTo(0, ui.Start)
 	g.changesKeyMulti = false
 }
 

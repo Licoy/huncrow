@@ -17,14 +17,28 @@ import (
 )
 
 func (g *gitState) rebuildChangeRows() {
-	previous := g.changesRows[0]
+	previous := g.conflictRows
 	repos := g.changeViewRepos()
-	groupByRepo := !g.changesFlat
-	for i := range 3 {
-		g.changesRows[i] = gitMergedChangeRows(repos, i, groupByRepo, g.changesTree, g.changesCollapsed)
+	rows := func(section int) []gitChangeRow {
+		return gitMergedChangeRows(repos, section, !g.changesFlat, g.changesTree, g.changesCollapsed)
+	}
+	g.conflictRows = rows(0)
+	g.changesRows = nil
+	for i, collapsed := range []bool{g.trackedCollapsed, g.untrackedCollapsed} {
+		section := i + 1
+		header := gitChangeRow{kind: changeRowSection, key: "section\x00" + strconv.Itoa(section), section: section}
+		g.changesRows = append(g.changesRows, header)
+		if collapsed {
+			continue
+		}
+		files := rows(section)
+		if len(files) == 0 {
+			files = []gitChangeRow{{kind: changeRowEmpty, key: "empty\x00" + strconv.Itoa(section), section: section}}
+		}
+		g.changesRows = append(g.changesRows, files...)
 	}
 	firstFile := func(row gitChangeRow) bool { return row.isFile() }
-	current := g.changesRows[0]
+	current := g.conflictRows
 	first := slices.IndexFunc(current, firstFile)
 	if first >= gitConflictViewportRows {
 		old := slices.IndexFunc(previous, firstFile)
@@ -39,22 +53,33 @@ func (w *Workbench) gitChangesFocused(c *ui.Context) bool {
 		return false
 	}
 	g := &w.git
-	return g.conflictList.Handle.FocusWithin(c) || g.trackedList.Handle.FocusWithin(c) || g.untrackedList.Handle.FocusWithin(c)
+	return g.conflictList.Handle.FocusWithin(c) || g.changesList.Handle.FocusWithin(c)
 }
 
 func (g *gitState) visibleChangePaths() []string {
 	var paths []string
-	collapsed := [3]bool{g.conflictCollapsed, g.trackedCollapsed, g.untrackedCollapsed}
-	for i, rows := range g.changesRows {
-		if !collapsed[i] {
-			for _, row := range rows {
-				if row.isFile() {
-					paths = append(paths, row.rowKey())
-				}
+	for _, rows := range [][]gitChangeRow{g.conflictRows, g.changesRows} {
+		for _, row := range rows {
+			if row.isFile() && !(row.section == 0 && g.conflictCollapsed) {
+				paths = append(paths, row.rowKey())
 			}
 		}
 	}
 	return paths
+}
+
+// A collapsed folder or group cannot remain part of a later selection action.
+// Keep selected files in the other groups, including the separate conflict pane.
+func (g *gitState) changeGroupToggled(collapsed bool) {
+	g.rebuildChangeRows()
+	if !collapsed || len(g.changesSelection.paths) == 0 {
+		return
+	}
+	visible := make(map[string]bool)
+	for _, key := range g.visibleChangePaths() {
+		visible[key] = true
+	}
+	g.changesSelection.retainKeys(visible)
 }
 
 func (w *Workbench) gitFileList(c *ui.Context, p *theme.Palette, rows []gitChangeRow, list *ui.ListState, label string) {
@@ -72,9 +97,18 @@ func (w *Workbench) gitFileList(c *ui.Context, p *theme.Palette, rows []gitChang
 		}
 		// Rows reserve a chevron slot when the list can hold folders or
 		// repository headers, so each level steps its checkbox by one indent.
-		slot := w.git.changesTree || slices.ContainsFunc(rows, func(r gitChangeRow) bool { return !r.isFile() })
+		slot := w.git.changesTree || slices.ContainsFunc(rows, gitChangeRow.repoHeader)
 		el.Rows(func(row ui.ListRow) {
-			w.gitFileRow(row, p, rows[row.Index], list, slot)
+			change := rows[row.Index]
+			switch change.kind {
+			case changeRowSection:
+				w.gitSectionHeader(row.Context, p, change.section)
+			case changeRowEmpty:
+				ui.Text(row.Context, locales.GitSectionEmpty()).FontSize(theme.FontCaption).TextColor(p.Text3).
+					SingleLine().Padding(theme.Space4, theme.Space24)
+			default:
+				w.gitFileRow(row, p, change, list, slot)
+			}
 		})
 	})
 }
@@ -91,8 +125,8 @@ func (w *Workbench) moveGitChange(c *ui.Context, step int, extend bool) {
 	}
 	i = max(0, min(len(paths)-1, i+step))
 	g.changesSelection.choose(paths, i, false, extend)
-	lists := [3]*ui.ListState{&g.conflictList, &g.trackedList, &g.untrackedList}
-	for j, rows := range g.changesRows {
+	lists := [2]*ui.ListState{&g.conflictList, &g.changesList}
+	for j, rows := range [][]gitChangeRow{g.conflictRows, g.changesRows} {
 		at := slices.IndexFunc(rows, func(row gitChangeRow) bool { return row.isFile() && row.rowKey() == paths[i] })
 		if at >= 0 {
 			lists[j].ScrollIntoView(at)
@@ -193,7 +227,7 @@ func (w *Workbench) clickGitChange(change gitChangeRow, mods ui.Modifiers) {
 			g.changesCollapsed = make(map[string]bool)
 		}
 		g.changesCollapsed[key] = !g.changesCollapsed[key]
-		g.rebuildChangeRows()
+		g.changeGroupToggled(g.changesCollapsed[key])
 		return
 	}
 	paths := g.visibleChangePaths()
