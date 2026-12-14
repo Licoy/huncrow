@@ -532,6 +532,12 @@ func (w *Workbench) saveActive() {
 			}
 			return
 		}
+		// Explicit Save also keeps a clean preview open. Background and
+		// bulk saves use save directly, without changing clean previews.
+		if t.preview && t.canSaveOriginal() && !t.isUntitled() && !t.needsClosePrompt() {
+			t.preview = false
+			return
+		}
 		w.save(t)
 	}
 }
