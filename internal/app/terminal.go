@@ -73,6 +73,7 @@ type termSession struct {
 	// if the session closes before its terminal attaches.
 	startCancel context.CancelFunc
 	view        ui.Handle
+	controls    *conPTYControls
 }
 
 func (s *termSession) cancelStart() {
@@ -283,6 +284,9 @@ func (w *Workbench) newTerminalCommand(dir, title string, command, env []string)
 		},
 		OnExit: func(code int) { w.updateLive(func() { w.termExited(s, code) }) },
 		OnKey:  func(mods ui.Modifiers, key ui.Key) bool { return w.termKey(s, mods, key) },
+	}
+	if needsConPTYControls() {
+		o = w.withConPTYControls(s, o)
 	}
 	go func() {
 		defer cancelStart()
@@ -550,6 +554,9 @@ func (w *Workbench) startTerminal(s *termSession, check func() error) {
 		},
 		OnExit: func(code int) { w.updateLive(func() { w.termExited(s, code) }) },
 		OnKey:  func(mods ui.Modifiers, key ui.Key) bool { return w.termKey(s, mods, key) },
+	}
+	if needsConPTYControls() {
+		o = w.withConPTYControls(s, o)
 	}
 	go func() {
 		defer cancelStart()
@@ -1767,8 +1774,11 @@ func (w *Workbench) terminalView(c *ui.Context, p *theme.Palette) {
 			s.theme = tt
 			s.term.SetTheme(tt, tt)
 		}
-		terminal.View(c.Key("term-"+strconv.Itoa(s.id)), s.term).Bind(&s.view).Grow(1).MinHeight(0).
+		view := terminal.View(c.Key("term-"+strconv.Itoa(s.id)), s.term).Bind(&s.view).Grow(1).MinHeight(0).
 			Label(locales.TerminalLabel(label))
+		if s.controls != nil {
+			view.ObserveInput(s.controls.observe)
+		}
 	}
 	if w.term.focus {
 		w.term.focus = false
