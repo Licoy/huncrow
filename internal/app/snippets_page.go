@@ -211,10 +211,11 @@ type snippetsPageState struct {
 
 	unsaved  *snippetUnsavedPrompt
 	conflict *snippetConflictState
+	importer *snippetImportDialog
 }
 
 func (pg *snippetsPageState) hasModalDialog() bool {
-	return (pg.unsaved != nil && pg.unsaved.open) || (pg.conflict != nil && pg.conflict.open)
+	return (pg.unsaved != nil && pg.unsaved.open) || (pg.conflict != nil && pg.conflict.open) || pg.importer != nil
 }
 
 func (pg *snippetsPageState) dirty() bool {
@@ -1677,6 +1678,7 @@ func (w *Workbench) openSnippetsPageWithRecord(record bool) {
 
 func (w *Workbench) stopSnippetsPage() {
 	pg := &w.snippets.page
+	w.clearSnippetImport()
 	wasSaving := pg.saving
 	oldGen := pg.opGen
 	pg.opGen++
@@ -1699,6 +1701,7 @@ func (w *Workbench) stopSnippetsPage() {
 
 func (w *Workbench) onSnippetsTabClosed() {
 	pg := &w.snippets.page
+	w.clearSnippetImport()
 	pg.unsaved = nil
 	pg.conflict = nil
 	pg.pendingSelect = nil
@@ -2798,7 +2801,7 @@ func (w *Workbench) snippetsLeftPane(c *ui.Context, p *theme.Palette, view *snip
 	}
 	col.Children(func() {
 		ui.Column(c).Padding(theme.Space12, padX, theme.Space8, padX).Gap(theme.Space8).AlignItems(ui.Stretch).Children(func() {
-			// Search input + New Snippet button.
+			// Search, import and create snippets.
 			ui.Row(c).Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
 				searchBox := ui.Row(c).Grow(1).MinWidth(0).Height(theme.SettingsSearchH).
 					Padding(0, theme.Space8).Gap(theme.Space6).Radius(theme.RadiusM).
@@ -2824,6 +2827,12 @@ func (w *Workbench) snippetsLeftPane(c *ui.Context, p *theme.Palette, view *snip
 						in.OnShortcut(0, ui.KeyUp, func() { w.stepSnippetSelection(view, rows, -1) })
 					}
 				})
+				IconButton{
+					Icon:     icons.RemoteUpload,
+					Label:    locales.SnippetsImportTitle(),
+					Framed:   true,
+					Disabled: pg.saving || pg.importer != nil,
+				}.Build(c.Key("snippets-import-btn")).OnClick(w.pickSnippetImportFile)
 				IconButton{
 					Icon:   icons.Add,
 					Label:  locales.SnippetsPageNew(),
@@ -2971,18 +2980,8 @@ func (w *Workbench) snippetsLangFilterControl(c *ui.Context, p *theme.Palette, v
 	if pg.langFilter != "" {
 		curLabel = snippetLanguageName(pg.langFilter)
 	}
-	display := locales.SnippetsLangFilterLabel(curLabel)
-	btn := ui.ButtonBase(c.Key("trigger")).FillWidth().Height(theme.ButtonHeight).
-		Padding(0, theme.Space10).Gap(theme.Space6).Radius(theme.RadiusM).
-		Background(p.Elev).Border(theme.Hairline, p.Line).
-		Label(locales.SnippetsLangFilterAccessible()).Cursor(ui.CursorPointer)
-	if btn.Hovered() || btn.Pressed() {
-		btn.Background(p.Hover.Over(p.Elev))
-	}
-	btn.Children(func() {
-		ui.Text(c, display).FontSize(theme.FontUI).TextColor(p.Text).Grow(1).MinWidth(0).SingleLine()
-		ui.Icon(c, icons.ChevronDown).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
-	})
+	btn := snippetLanguageTrigger(c, p, locales.SnippetsLangFilterLabel(curLabel))
+	btn.Label(locales.SnippetsLangFilterAccessible())
 	w.popupMenu(c, p, btn, popupMenuOptions{
 		ID:        "snippets-lang-filter-" + viewID,
 		At:        ui.AnchorBottomStart,
@@ -2995,6 +2994,20 @@ func (w *Workbench) snippetsLangFilterControl(c *ui.Context, p *theme.Palette, v
 	}, func() []menuEntry {
 		return w.snippetLangFilterMenuEntries()
 	})
+}
+
+func snippetLanguageTrigger(c *ui.Context, p *theme.Palette, display string) ui.Element {
+	btn := ui.ButtonBase(c.Key("trigger")).FillWidth().Height(theme.ButtonHeight).
+		Padding(0, theme.Space10).Gap(theme.Space6).Radius(theme.RadiusM).
+		Background(p.Elev).Border(theme.Hairline, p.Line).Cursor(ui.CursorPointer)
+	if btn.Hovered() || btn.Pressed() {
+		btn.Background(p.Hover.Over(p.Elev))
+	}
+	btn.Children(func() {
+		ui.Text(c, display).FontSize(theme.FontUI).TextColor(p.Text).Grow(1).MinWidth(0).SingleLine()
+		ui.Icon(c, icons.ChevronDown).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
+	})
+	return btn
 }
 
 func (w *Workbench) snippetLangFilterMenuEntries() []menuEntry {
@@ -3837,6 +3850,7 @@ func (w *Workbench) snippetsFooterBar(c *ui.Context, p *theme.Palette, view *sni
 func (w *Workbench) snippetsPageDialogsView(c *ui.Context, p *theme.Palette) {
 	w.snippetsUnsavedDialogView(c, p)
 	w.snippetsConflictDialogView(c, p)
+	w.snippetImportView(c, p)
 }
 
 func (w *Workbench) snippetsUnsavedDialogView(c *ui.Context, p *theme.Palette) {

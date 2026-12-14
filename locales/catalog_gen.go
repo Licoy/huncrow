@@ -35650,6 +35650,180 @@ func (msgs Messages) SnippetsPageNew() string {
 	return Catalog.Format(msgs.locale, "snippetsPageNew", nil)
 }
 
+// SnippetsImportTitle says "Import VS Code Snippets"
+// in the language the app shows.
+//
+// Snippet manager import button and native file chooser and preview title.
+func SnippetsImportTitle() string { return In(i18n.Locale()).SnippetsImportTitle() }
+
+// SnippetsImportTitle says "Import VS Code Snippets"
+// in the language of msgs.
+//
+// Snippet manager import button and native file chooser and preview title.
+func (msgs Messages) SnippetsImportTitle() string {
+	return Catalog.Format(msgs.locale, "snippetsImportTitle", nil)
+}
+
+// SnippetsImportFilter says "VS Code snippets (.json, .code-snippets)"
+// in the language the app shows.
+//
+// File type filter in the native snippet picker.
+func SnippetsImportFilter() string { return In(i18n.Locale()).SnippetsImportFilter() }
+
+// SnippetsImportFilter says "VS Code snippets (.json, .code-snippets)"
+// in the language of msgs.
+//
+// File type filter in the native snippet picker.
+func (msgs Messages) SnippetsImportFilter() string {
+	return Catalog.Format(msgs.locale, "snippetsImportFilter", nil)
+}
+
+// SnippetsImportReading says "Reading snippets…"
+// in the language the app shows.
+//
+// Status while reading the selected file and checking user snippets.
+func SnippetsImportReading() string { return In(i18n.Locale()).SnippetsImportReading() }
+
+// SnippetsImportReading says "Reading snippets…"
+// in the language of msgs.
+//
+// Status while reading the selected file and checking user snippets.
+func (msgs Messages) SnippetsImportReading() string {
+	return Catalog.Format(msgs.locale, "snippetsImportReading", nil)
+}
+
+// SnippetsImportLanguage says "Language for snippets without a scope"
+// in the language the app shows.
+//
+// Language picker for imported snippets without an explicit scope.
+func SnippetsImportLanguage() string { return In(i18n.Locale()).SnippetsImportLanguage() }
+
+// SnippetsImportLanguage says "Language for snippets without a scope"
+// in the language of msgs.
+//
+// Language picker for imported snippets without an explicit scope.
+func (msgs Messages) SnippetsImportLanguage() string {
+	return Catalog.Format(msgs.locale, "snippetsImportLanguage", nil)
+}
+
+// SnippetsImportSelect says "Choose a language…"
+// in the language the app shows.
+//
+// Prompt for an unrecognized JSON filename before importing.
+func SnippetsImportSelect() string { return In(i18n.Locale()).SnippetsImportSelect() }
+
+// SnippetsImportSelect says "Choose a language…"
+// in the language of msgs.
+//
+// Prompt for an unrecognized JSON filename before importing.
+func (msgs Messages) SnippetsImportSelect() string {
+	return Catalog.Format(msgs.locale, "snippetsImportSelect", nil)
+}
+
+// SnippetsImportPreview says "{count, plural, one {# snippet will be added to your user snippets.} other {# snippets will be added to your user sni…"
+// in the language the app shows.
+//
+// Number of new snippets in the preview after exclusions.
+func SnippetsImportPreview(count int) string { return In(i18n.Locale()).SnippetsImportPreview(count) }
+
+// SnippetsImportPreview says "{count, plural, one {# snippet will be added to your user snippets.} other {# snippets will be added to your user sni…"
+// in the language of msgs.
+//
+// Number of new snippets in the preview after exclusions.
+func (msgs Messages) SnippetsImportPreview(count int) string {
+	return Catalog.Format(msgs.locale, "snippetsImportPreview", map[string]any{"count": count})
+}
+
+// SnippetsImportConflicts says "{count, plural, one {# name conflict will be skipped} other {# name conflicts will be skipped}} · {names}"
+// in the language the app shows.
+//
+// Count and example names of duplicate snippets skipped during import.
+func SnippetsImportConflicts(count int, names string) string {
+	return In(i18n.Locale()).SnippetsImportConflicts(count, names)
+}
+
+// SnippetsImportConflicts says "{count, plural, one {# name conflict will be skipped} other {# name conflicts will be skipped}} · {names}"
+// in the language of msgs.
+//
+// Count and example names of duplicate snippets skipped during import.
+func (msgs Messages) SnippetsImportConflicts(count int, names string) string {
+	return Catalog.Format(msgs.locale, "snippetsImportConflicts", map[string]any{"count": count, "names": names})
+}
+
+// SnippetsImportInvalid says "{count, plural, one {# invalid snippet will be skipped} other {# invalid snippets will be skipped}} · {names}"
+// in the language the app shows.
+//
+// Count and example names of invalid entries in the selected file.
+func SnippetsImportInvalid(count int, names string) string {
+	return In(i18n.Locale()).SnippetsImportInvalid(count, names)
+}
+
+// SnippetsImportInvalid says "{count, plural, one {# invalid snippet will be skipped} other {# invalid snippets will be skipped}} · {names}"
+// in the language of msgs.
+//
+// Count and example names of invalid entries in the selected file.
+func (msgs Messages) SnippetsImportInvalid(count int, names string) string {
+	return Catalog.Format(msgs.locale, "snippetsImportInvalid", map[string]any{"count": count, "names": names})
+}
+
+// SnippetsImportFormat says "Choose a VS Code .json or .code-snippets file. Each snippet needs a name, prefix and body."
+// in the language the app shows.
+//
+// File format guidance for invalid snippet documents and entries.
+func SnippetsImportFormat() string { return In(i18n.Locale()).SnippetsImportFormat() }
+
+// SnippetsImportFormat says "Choose a VS Code .json or .code-snippets file. Each snippet needs a name, prefix and body."
+// in the language of msgs.
+//
+// File format guidance for invalid snippet documents and entries.
+func (msgs Messages) SnippetsImportFormat() string {
+	return Catalog.Format(msgs.locale, "snippetsImportFormat", nil)
+}
+
+// SnippetsImportEmpty says "This file contains no snippets."
+// in the language the app shows.
+//
+// Shown for an empty snippet object.
+func SnippetsImportEmpty() string { return In(i18n.Locale()).SnippetsImportEmpty() }
+
+// SnippetsImportEmpty says "This file contains no snippets."
+// in the language of msgs.
+//
+// Shown for an empty snippet object.
+func (msgs Messages) SnippetsImportEmpty() string {
+	return Catalog.Format(msgs.locale, "snippetsImportEmpty", nil)
+}
+
+// SnippetsImportChanged says "Your user snippets have changed. Reopen the file to review conflicts."
+// in the language the app shows.
+//
+// The import preview is out of date because a new conflicting snippet
+// appeared.
+func SnippetsImportChanged() string { return In(i18n.Locale()).SnippetsImportChanged() }
+
+// SnippetsImportChanged says "Your user snippets have changed. Reopen the file to review conflicts."
+// in the language of msgs.
+//
+// The import preview is out of date because a new conflicting snippet
+// appeared.
+func (msgs Messages) SnippetsImportChanged() string {
+	return Catalog.Format(msgs.locale, "snippetsImportChanged", nil)
+}
+
+// SnippetsImportFailed says "Could not import snippets ({error})"
+// in the language the app shows.
+//
+// Error reading or saving a snippet import.
+func SnippetsImportFailed(error string) string { return In(i18n.Locale()).SnippetsImportFailed(error) }
+
+// SnippetsImportFailed says "Could not import snippets ({error})"
+// in the language of msgs.
+//
+// Error reading or saving a snippet import.
+func (msgs Messages) SnippetsImportFailed(error string) string {
+	return Catalog.Format(msgs.locale, "snippetsImportFailed", map[string]any{"error": error})
+}
+
 // SnippetsLevelFilterLabel says "Filter by scope"
 // in the language the app shows.
 //

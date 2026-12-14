@@ -31,9 +31,13 @@ func decodeSnippet(name string, raw json.RawMessage, level Level, path string) (
 	if err != nil {
 		return Snippet{}, fmt.Errorf("body: %w", err)
 	}
-	description, err := optionalString(fields["description"])
-	if err != nil {
-		return Snippet{}, fmt.Errorf("description: %w", err)
+	var description string
+	if raw := fields["description"]; raw != nil {
+		lines, err := decodeStringList(raw)
+		if err != nil {
+			return Snippet{}, fmt.Errorf("description: %w", err)
+		}
+		description = strings.Join(lines, "\n")
 	}
 	var languages []string
 	if snippetExtension(path) == ".json" {
