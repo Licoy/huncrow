@@ -82,6 +82,7 @@ const (
 	aiMenuTest aiMenuAction = iota
 	aiMenuHomepage
 	aiMenuEdit
+	aiMenuOutput
 	aiMenuReset
 	aiMenuSep
 	aiMenuUninstall
@@ -664,7 +665,9 @@ func (w *Workbench) aiAgentRow(c *ui.Context, p *theme.Palette, agent agents.Age
 		if s := w.lsp.install; s != nil && agent.Preset != nil && agent.Preset.Adapter != "" {
 			adapterInfo = s.snapshot.adapters[agent.Preset.Adapter]
 			job = s.jobs[agent.Preset.Adapter]
-			failure = s.failures[agent.Preset.Adapter]
+			if len(cfg.Command) == 0 && !cfg.Disabled {
+				failure = s.failures[agent.Preset.Adapter]
+			}
 		}
 	}
 	busy := job.action != 0
@@ -883,7 +886,7 @@ func aiAgentStatusFor(agent agents.Agent, detecting, loaded bool, adapter lspIns
 	case agents.MissingAdapter:
 		tip := ""
 		if agent.Preset != nil {
-			tip = agent.Preset.Adapter
+			tip = locales.AiAdapterMissingHint(agent.Preset.Adapter)
 		}
 		if !adapter.available.Supported {
 			if reason := lspInstallReasonText(adapter.available.Reason); reason != "" {
@@ -983,6 +986,9 @@ func aiAgentMenuItems(agent agents.Agent, overridden, adapterInstalled, busy, te
 		items = append(items, aiAgentMenuItem{action: aiMenuHomepage})
 	}
 	items = append(items, aiAgentMenuItem{action: aiMenuEdit, disabled: rowBusy})
+	if agent.Preset != nil && agent.Preset.Adapter != "" {
+		items = append(items, aiAgentMenuItem{action: aiMenuOutput})
+	}
 	if agent.Preset != nil && overridden {
 		items = append(items, aiAgentMenuItem{action: aiMenuReset, disabled: rowBusy})
 	}
@@ -1032,6 +1038,15 @@ func (w *Workbench) aiAgentMenuEntries(agent agents.Agent, overridden, adapterIn
 				Disabled: item.disabled,
 				Do:       func() { w.openAIAgentForm(id) },
 			})
+		case aiMenuOutput:
+			if !w.isRemote() {
+				entries = append(entries, menuEntry{
+					Key:   key + "-output",
+					Icon:  icons.OpenFile,
+					Label: locales.AiAdapterOutput(),
+					Do:    w.openAIAdapterOutput,
+				})
+			}
 		case aiMenuReset:
 			entries = append(entries, menuEntry{
 				Key:      key + "-reset",

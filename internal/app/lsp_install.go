@@ -360,6 +360,11 @@ func (w *Workbench) runLSPInstallAction(name string, action lspInstallAction) {
 	}
 	s.jobs[name] = lspInstallJob{gen: gen, action: action, cancel: cancel}
 	delete(s.failures, name)
+	if action != lspInstallRemove && isAIAdapter(name) {
+		w.forLSPInstallWindows(func(wb *Workbench) {
+			wb.logf(outputApp, false, locales.AiAdapterInstallStarted(name))
+		})
+	}
 	w.lspInstallChanged(false, false)
 	epoch.workers.Go(func() {
 		defer cancel()
@@ -390,7 +395,9 @@ func (w *Workbench) completeLSPInstallAction(name string, gen uint64, err error)
 	if !s.finishJob(name, gen, err) {
 		return
 	}
-	if failure := s.failures[name]; failure.err != nil {
+	if s.jobs[name].action != lspInstallRemove && isAIAdapter(name) {
+		w.reportAIAdapterInstall(name, err)
+	} else if failure := s.failures[name]; failure.err != nil {
 		ch := outputLSP
 		if isAIAdapter(name) {
 			ch = outputApp

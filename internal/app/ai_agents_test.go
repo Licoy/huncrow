@@ -143,7 +143,7 @@ func TestAIAgentStatusMappingAndColors(t *testing.T) {
 			adapter:  lspInstallServer{available: lspinstall.Availability{Supported: true}},
 			wantKind: aiStatusMissingAdapter,
 			wantText: locales.AiAgentMissingAdapter(),
-			wantTip:  "codex-acp",
+			wantTip:  locales.AiAdapterMissingHint("codex-acp"),
 		},
 		{
 			name:     "missing adapter unsupported reason",
@@ -241,6 +241,7 @@ func TestAIAgentMenuItems(t *testing.T) {
 			want: []aiAgentMenuItem{
 				{action: aiMenuTest},
 				{action: aiMenuEdit},
+				{action: aiMenuOutput},
 				{action: aiMenuReset},
 				{action: aiMenuSep},
 				{action: aiMenuUninstall, danger: true},
@@ -265,6 +266,7 @@ func TestAIAgentMenuItems(t *testing.T) {
 			want: []aiAgentMenuItem{
 				{action: aiMenuTest, disabled: true},
 				{action: aiMenuEdit, disabled: true},
+				{action: aiMenuOutput},
 				{action: aiMenuReset, disabled: true},
 				{action: aiMenuSep},
 				{action: aiMenuUninstall, disabled: true, danger: true},

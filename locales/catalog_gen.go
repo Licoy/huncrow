@@ -25782,6 +25782,116 @@ func (msgs Messages) AiAgentMissingAdapter() string {
 	return Catalog.Format(msgs.locale, "aiAgentMissingAdapter", nil)
 }
 
+// AiAdapterMissingHint says "Install {name} or retry an interrupted installation. To use your own ACP adapter, choose Edit and enter its command."
+// in the language the app shows.
+//
+// Tooltip on a local AI agent whose managed ACP adapter is missing.
+func AiAdapterMissingHint(name string) string { return In(i18n.Locale()).AiAdapterMissingHint(name) }
+
+// AiAdapterMissingHint says "Install {name} or retry an interrupted installation. To use your own ACP adapter, choose Edit and enter its command."
+// in the language of msgs.
+//
+// Tooltip on a local AI agent whose managed ACP adapter is missing.
+func (msgs Messages) AiAdapterMissingHint(name string) string {
+	return Catalog.Format(msgs.locale, "aiAdapterMissingHint", map[string]any{"name": name})
+}
+
+// AiAdapterCommandHint says "Leave blank to use the adapter managed by Huncrow. To use your own, enter its ACP command from PATH or an absolute pa…"
+// in the language the app shows.
+//
+// Command field guidance for a managed ACP adapter preset on the local
+// machine.
+func AiAdapterCommandHint() string { return In(i18n.Locale()).AiAdapterCommandHint() }
+
+// AiAdapterCommandHint says "Leave blank to use the adapter managed by Huncrow. To use your own, enter its ACP command from PATH or an absolute pa…"
+// in the language of msgs.
+//
+// Command field guidance for a managed ACP adapter preset on the local
+// machine.
+func (msgs Messages) AiAdapterCommandHint() string {
+	return Catalog.Format(msgs.locale, "aiAdapterCommandHint", nil)
+}
+
+// AiAdapterOutput says "View Installation Output"
+// in the language the app shows.
+//
+// Opens the Huncrow output channel for ACP adapter installation details.
+func AiAdapterOutput() string { return In(i18n.Locale()).AiAdapterOutput() }
+
+// AiAdapterOutput says "View Installation Output"
+// in the language of msgs.
+//
+// Opens the Huncrow output channel for ACP adapter installation details.
+func (msgs Messages) AiAdapterOutput() string {
+	return Catalog.Format(msgs.locale, "aiAdapterOutput", nil)
+}
+
+// AiAdapterInstallStarted says "Installing {name}…"
+// in the language the app shows.
+//
+// Huncrow output entry when a managed ACP adapter installation starts.
+func AiAdapterInstallStarted(name string) string {
+	return In(i18n.Locale()).AiAdapterInstallStarted(name)
+}
+
+// AiAdapterInstallStarted says "Installing {name}…"
+// in the language of msgs.
+//
+// Huncrow output entry when a managed ACP adapter installation starts.
+func (msgs Messages) AiAdapterInstallStarted(name string) string {
+	return Catalog.Format(msgs.locale, "aiAdapterInstallStarted", map[string]any{"name": name})
+}
+
+// AiAdapterInstalled says "Installed {name}."
+// in the language the app shows.
+//
+// Huncrow output entry after a managed ACP adapter installation succeeds.
+func AiAdapterInstalled(name string) string { return In(i18n.Locale()).AiAdapterInstalled(name) }
+
+// AiAdapterInstalled says "Installed {name}."
+// in the language of msgs.
+//
+// Huncrow output entry after a managed ACP adapter installation succeeds.
+func (msgs Messages) AiAdapterInstalled(name string) string {
+	return Catalog.Format(msgs.locale, "aiAdapterInstalled", map[string]any{"name": name})
+}
+
+// AiAdapterInstallCanceled says "Installation of {name} was canceled. Install again to restart the download."
+// in the language the app shows.
+//
+// Notification and output entry after an ACP adapter installation is
+// interrupted.
+func AiAdapterInstallCanceled(name string) string {
+	return In(i18n.Locale()).AiAdapterInstallCanceled(name)
+}
+
+// AiAdapterInstallCanceled says "Installation of {name} was canceled. Install again to restart the download."
+// in the language of msgs.
+//
+// Notification and output entry after an ACP adapter installation is
+// interrupted.
+func (msgs Messages) AiAdapterInstallCanceled(name string) string {
+	return Catalog.Format(msgs.locale, "aiAdapterInstallCanceled", map[string]any{"name": name})
+}
+
+// AiAdapterInstallFailed says "Could not install {name} — {reason}"
+// in the language the app shows.
+//
+// Notification summarizing a failed ACP adapter installation with a link to
+// the full output.
+func AiAdapterInstallFailed(name string, reason string) string {
+	return In(i18n.Locale()).AiAdapterInstallFailed(name, reason)
+}
+
+// AiAdapterInstallFailed says "Could not install {name} — {reason}"
+// in the language of msgs.
+//
+// Notification summarizing a failed ACP adapter installation with a link to
+// the full output.
+func (msgs Messages) AiAdapterInstallFailed(name string, reason string) string {
+	return Catalog.Format(msgs.locale, "aiAdapterInstallFailed", map[string]any{"name": name, "reason": reason})
+}
+
 // AiAgentNeedsNode says "Node.js required"
 // in the language the app shows.
 //

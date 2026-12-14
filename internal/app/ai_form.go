@@ -102,6 +102,9 @@ func (f *aiAgentForm) body(c *ui.Context, p *theme.Palette, w *Workbench) {
 		cmdHint := locales.AiAgentCommandCustomHint()
 		if f.preset != nil {
 			cmdHint = locales.AiAgentCommandPresetHint()
+			if f.preset.Kind == agents.KindAdapter && !w.isRemote() {
+				cmdHint = locales.AiAdapterCommandHint()
+			}
 		}
 		lspFormField(c.Key("ai-command-field"), p, locales.AiAgentCommand(), cmdHint, func() {
 			d.input(c.Key("ai-form-command"), p, locales.AiAgentCommand(), &draft.command, false).
