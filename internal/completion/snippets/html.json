@@ -1,0 +1,50 @@
+[
+  {
+    "prefix": "html",
+    "label": "html document",
+    "body": "<!doctype html>\n<html lang=\"${1:en}\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>${2:Title}</title>\n</head>\n<body>\n  $0\n</body>\n</html>",
+    "description": "Start a responsive HTML document."
+  },
+  {
+    "prefix": "link",
+    "label": "link stylesheet",
+    "body": "<link rel=\"stylesheet\" href=\"${1:styles.css}\">$0",
+    "description": "Load an external stylesheet."
+  },
+  {
+    "prefix": "script",
+    "label": "script module",
+    "body": "<script type=\"module\" src=\"${1:main.js}\"></script>$0",
+    "description": "Load a JavaScript module."
+  },
+  {
+    "prefix": "input",
+    "label": "input with label",
+    "body": "<label for=\"${1:name}\">${2:Name}</label>\n<input id=\"$1\" name=\"$1\" type=\"${3:text}\">$0",
+    "description": "Connect a label to a form field."
+  },
+  {
+    "prefix": "form",
+    "label": "form submission",
+    "body": "<form action=\"${1:/}\" method=\"${2:post}\">\n  $0\n  <button type=\"submit\">${3:Submit}</button>\n</form>",
+    "description": "Build a form with a submit button."
+  },
+  {
+    "prefix": "img",
+    "label": "img with alt text",
+    "body": "<img src=\"${1:image.png}\" alt=\"${2:description}\" loading=\"lazy\">$0",
+    "description": "Add a lazy-loaded image with alternative text."
+  },
+  {
+    "prefix": "wrap",
+    "label": "wrap selection in tag",
+    "body": "<${1:div}>$TM_SELECTED_TEXT</$1>$0",
+    "description": "Surround the selection with matching tags."
+  },
+  {
+    "prefix": "details",
+    "label": "details disclosure",
+    "body": "<details>\n  <summary>${1:Details}</summary>\n  $TM_SELECTED_TEXT$0\n</details>",
+    "description": "Wrap content in a collapsible disclosure."
+  }
+]

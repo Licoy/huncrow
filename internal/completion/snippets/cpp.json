@@ -64,5 +64,23 @@
     "label": "vector declaration",
     "body": "std::vector<${1:int}> ${2:values}{${3:1, 2, 3}};\n$0",
     "description": "Declare a vector with initial values."
+  },
+  {
+    "prefix": "cout",
+    "label": "cout output line",
+    "body": "std::cout << ${1:value} << '\\n';$0",
+    "description": "Write a line to the standard output stream."
+  },
+  {
+    "prefix": "sort",
+    "label": "sort container",
+    "body": "std::sort(${1:values}.begin(), $1.end());$0",
+    "description": "Sort a random-access container in place."
+  },
+  {
+    "prefix": "lock",
+    "label": "lock guard",
+    "body": "std::lock_guard<std::mutex> ${1:lock}(${2:mutex});\n$0",
+    "description": "Hold a mutex until the end of the scope."
   }
 ]

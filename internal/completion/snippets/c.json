@@ -70,5 +70,23 @@
     "label": "test function",
     "body": "static void test_${1:name}(void) {\n    assert(${2:condition});\n    $0\n}",
     "description": "Define a test function with an assertion."
+  },
+  {
+    "prefix": "printf",
+    "label": "printf formatted line",
+    "body": "printf(\"${1:%d}\\n\", ${2:value});$0",
+    "description": "Print a value with a format specifier."
+  },
+  {
+    "prefix": "enum",
+    "label": "enum declaration",
+    "body": "enum ${1:State} {\n    ${2:READY},\n    $0\n};",
+    "description": "Declare a named enumeration."
+  },
+  {
+    "prefix": "sizeofarr",
+    "label": "sizeofarr element count",
+    "body": "sizeof(${1:array}) / sizeof($1[0])$0",
+    "description": "Count elements of an array before it decays to a pointer."
   }
 ]

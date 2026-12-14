@@ -70,5 +70,47 @@
     "label": "test case",
     "body": "test('${1:description}', () => {\n  $0\n});",
     "description": "Declare a test with the project's test runner."
+  },
+  {
+    "prefix": "log",
+    "label": "log to console",
+    "body": "console.log(${1:value});$0",
+    "description": "Log a value to the console."
+  },
+  {
+    "prefix": "error",
+    "label": "error to console",
+    "body": "console.error(${1:error});$0",
+    "description": "Report an error to the console."
+  },
+  {
+    "prefix": "map",
+    "label": "map array values",
+    "body": "${1:items}.map((${2:item}) => ${3:$2.value})$0",
+    "description": "Transform each item in an array."
+  },
+  {
+    "prefix": "filter",
+    "label": "filter array values",
+    "body": "${1:items}.filter((${2:item}) => ${3:$2.active})$0",
+    "description": "Keep array items matching a condition."
+  },
+  {
+    "prefix": "fetch",
+    "label": "fetch JSON response",
+    "body": "const ${1:response} = await fetch(${2:url});\nif (!$1.ok) {\n  throw new Error($1.statusText);\n}\nconst ${3:data} = await $1.json();\n$0",
+    "description": "Check the HTTP response before parsing JSON."
+  },
+  {
+    "prefix": "timeout",
+    "label": "timeout delayed callback",
+    "body": "setTimeout(() => {\n  $0\n}, ${1:1000});",
+    "description": "Run a callback after a delay in milliseconds."
+  },
+  {
+    "prefix": "describe",
+    "label": "describe test suite",
+    "body": "describe('${1:feature}', () => {\n  $0\n});",
+    "description": "Group related test cases."
   }
 ]

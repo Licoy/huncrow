@@ -70,5 +70,29 @@
     "label": "test function",
     "body": "#[test]\nfn ${1:name}() {\n    $0\n}",
     "description": "Declare a unit test."
+  },
+  {
+    "prefix": "println",
+    "label": "println debug value",
+    "body": "println!(\"{:?}\", ${1:value});$0",
+    "description": "Print the debug representation of a value."
+  },
+  {
+    "prefix": "iflet",
+    "label": "iflet optional value",
+    "body": "if let Some(${1:value}) = ${2:option} {\n    $0\n}",
+    "description": "Run a block when an option contains a value."
+  },
+  {
+    "prefix": "derive",
+    "label": "derive common traits",
+    "body": "#[derive(${1:Debug, Clone, PartialEq})]\n$0",
+    "description": "Derive standard traits on a type."
+  },
+  {
+    "prefix": "collect",
+    "label": "collect mapped vector",
+    "body": "let ${1:values}: Vec<_> = ${2:items}.iter().map(|${3:item}| ${4:$3.clone()}).collect();\n$0",
+    "description": "Map an iterator into a vector."
   }
 ]

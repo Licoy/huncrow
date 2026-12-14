@@ -1,0 +1,50 @@
+[
+  {
+    "prefix": "flex",
+    "label": "flex center",
+    "body": "display: flex;\nalign-items: center;\njustify-content: center;\n$0",
+    "description": "Center content on both flex axes."
+  },
+  {
+    "prefix": "grid",
+    "label": "grid responsive columns",
+    "body": "display: grid;\ngrid-template-columns: repeat(auto-fit, minmax(${1:16rem}, 1fr));\ngap: ${2:1rem};\n$0",
+    "description": "Fit as many grid columns as the available space allows."
+  },
+  {
+    "prefix": "media",
+    "label": "media minimum width",
+    "body": "@media (min-width: ${1:48rem}) {\n  $0\n}",
+    "description": "Apply styles above a viewport width."
+  },
+  {
+    "prefix": "keyframes",
+    "label": "keyframes animation",
+    "body": "@keyframes ${1:fade-in} {\n  from { opacity: ${2:0}; }\n  to { opacity: ${3:1}; }\n}\n$0",
+    "description": "Animate opacity between two values."
+  },
+  {
+    "prefix": "ellipsis",
+    "label": "ellipsis single line",
+    "body": "overflow: hidden;\nwhite-space: nowrap;\ntext-overflow: ellipsis;\n$0",
+    "description": "Truncate a long line with an ellipsis."
+  },
+  {
+    "prefix": "var",
+    "label": "var custom property",
+    "body": "var(--${1:color}, ${2:currentColor})$0",
+    "description": "Reference a custom property with a default value."
+  },
+  {
+    "prefix": "focus",
+    "label": "focus keyboard focus",
+    "body": ":focus-visible {\n  outline: ${1:2px} solid currentColor;\n  outline-offset: ${2:2px};\n  $0\n}",
+    "description": "Draw an offset focus indicator for keyboard navigation."
+  },
+  {
+    "prefix": "dark",
+    "label": "dark color scheme",
+    "body": "@media (prefers-color-scheme: dark) {\n  $0\n}",
+    "description": "Apply styles when the user prefers dark colors."
+  }
+]

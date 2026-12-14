@@ -1,0 +1,50 @@
+[
+  {
+    "prefix": "link",
+    "label": "link with text",
+    "body": "[${1:${TM_SELECTED_TEXT:label}}](${2:https://example.com})$0",
+    "description": "Use the selected text as a link label."
+  },
+  {
+    "prefix": "img",
+    "label": "img image",
+    "body": "![${1:description}](${2:image.png})$0",
+    "description": "Embed an image with alternative text."
+  },
+  {
+    "prefix": "code",
+    "label": "code fenced block",
+    "body": "```${1:go}\n$TM_SELECTED_TEXT$0\n```",
+    "description": "Fence a code sample and label its language."
+  },
+  {
+    "prefix": "table",
+    "label": "table two columns",
+    "body": "| ${1:Name} | ${2:Value} |\n| --- | --- |\n| ${3:Key} | ${4:Data} |\n$0",
+    "description": "Start a two-column Markdown table."
+  },
+  {
+    "prefix": "task",
+    "label": "task checklist item",
+    "body": "- [ ] ${1:Task}$0",
+    "description": "Add an unchecked task."
+  },
+  {
+    "prefix": "bold",
+    "label": "bold selection",
+    "body": "**${1:${TM_SELECTED_TEXT:text}}**$0",
+    "description": "Emphasize text with bold formatting."
+  },
+  {
+    "prefix": "details",
+    "label": "details collapsible section",
+    "body": "<details>\n<summary>${1:Details}</summary>\n\n$TM_SELECTED_TEXT$0\n\n</details>",
+    "description": "Place Markdown inside a collapsible section."
+  },
+  {
+    "prefix": "date",
+    "label": "date ISO date",
+    "body": "$CURRENT_YEAR-$CURRENT_MONTH-$CURRENT_DATE$0",
+    "description": "Insert the current local date."
+  }
+]

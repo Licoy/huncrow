@@ -70,5 +70,53 @@
     "label": "test function",
     "body": "func Test${1:Name}(t *testing.T) {\n\t$0\n}",
     "description": "Declare a test in a Go test file."
+  },
+  {
+    "prefix": "pln",
+    "label": "pln print line",
+    "body": "fmt.Println(${1:value})$0",
+    "description": "Print values followed by a newline."
+  },
+  {
+    "prefix": "pf",
+    "label": "pf formatted print",
+    "body": "fmt.Printf(\"${1:%v}\\n\", ${2:value})$0",
+    "description": "Print a formatted line."
+  },
+  {
+    "prefix": "goroutine",
+    "label": "goroutine anonymous function",
+    "body": "go func() {\n\t$0\n}()",
+    "description": "Start a goroutine with an inline function."
+  },
+  {
+    "prefix": "defer",
+    "label": "defer cleanup block",
+    "body": "defer func() {\n\t$0\n}()",
+    "description": "Run cleanup code when the surrounding function returns."
+  },
+  {
+    "prefix": "ctx",
+    "label": "ctx timeout",
+    "body": "ctx, cancel := context.WithTimeout(${1:ctx}, ${2:5}*time.Second)\ndefer cancel()\n$0",
+    "description": "Derive a context with a timeout and release its timer."
+  },
+  {
+    "prefix": "select",
+    "label": "select channel receive",
+    "body": "select {\ncase ${1:value} := <-${2:ch}:\n\t$0\ncase <-${3:ctx}.Done():\n\treturn $3.Err()\n}",
+    "description": "Wait for a value or propagate cancellation."
+  },
+  {
+    "prefix": "subtest",
+    "label": "subtest named test case",
+    "body": "t.Run(\"${1:case}\", func(t *testing.T) {\n\t$0\n})",
+    "description": "Run a named test case inside a Go test."
+  },
+  {
+    "prefix": "bench",
+    "label": "bench benchmark",
+    "body": "func Benchmark${1:Name}(b *testing.B) {\n\tfor b.Loop() {\n\t\t$0\n\t}\n}",
+    "description": "Benchmark an operation with testing.B.Loop."
   }
 ]

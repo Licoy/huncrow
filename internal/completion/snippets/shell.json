@@ -1,0 +1,50 @@
+[
+  {
+    "prefix": "bash",
+    "label": "bash script",
+    "body": "#!/usr/bin/env bash\nset -euo pipefail\n\n$0",
+    "description": "Start a Bash script with strict error handling."
+  },
+  {
+    "prefix": "if",
+    "label": "if file exists",
+    "body": "if [ -f \"${1:path}\" ]; then\n  ${0::}\nfi",
+    "description": "Check whether a path is a regular file."
+  },
+  {
+    "prefix": "for",
+    "label": "for arguments",
+    "body": "for ${1:arg} in \"\\$@\"; do\n  printf '%s\\n' \"\\$$1\"\n  $0\ndone",
+    "description": "Iterate over arguments without splitting words."
+  },
+  {
+    "prefix": "readlines",
+    "label": "readlines from file",
+    "body": "while IFS= read -r ${1:line}; do\n  ${0::}\ndone < \"${2:input.txt}\"",
+    "description": "Read lines without trimming whitespace or interpreting escapes."
+  },
+  {
+    "prefix": "fn",
+    "label": "fn function",
+    "body": "${1:run}() {\n  ${0::}\n}",
+    "description": "Define a shell function."
+  },
+  {
+    "prefix": "case",
+    "label": "case argument dispatch",
+    "body": "case \"\\${1:-}\" in\n  ${1:start})\n    $0\n    ;;\n  *)\n    exit 1\n    ;;\nesac",
+    "description": "Select a branch based on the first argument."
+  },
+  {
+    "prefix": "stderr",
+    "label": "stderr error message",
+    "body": "printf '%s\\n' \"${1:message}\" >&2$0",
+    "description": "Write a line to standard error."
+  },
+  {
+    "prefix": "command",
+    "label": "command availability check",
+    "body": "if command -v ${1:git} >/dev/null 2>&1; then\n  ${0::}\nfi",
+    "description": "Check that the shell can locate a command."
+  }
+]

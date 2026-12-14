@@ -70,5 +70,41 @@
     "label": "test function",
     "body": "def test_${1:name}():\n    assert ${2:condition}\n    $0",
     "description": "Declare a test function with an assertion."
+  },
+  {
+    "prefix": "main",
+    "label": "main script entry point",
+    "body": "def main():\n    ${1:pass}\n\n\nif __name__ == \"__main__\":\n    main()\n$0",
+    "description": "Keep script execution separate from module imports."
+  },
+  {
+    "prefix": "print",
+    "label": "print value",
+    "body": "print(${1:value})$0",
+    "description": "Print a value to standard output."
+  },
+  {
+    "prefix": "enum",
+    "label": "enum indexed iteration",
+    "body": "for ${1:index}, ${2:item} in enumerate(${3:items}):\n    ${0:pass}",
+    "description": "Iterate over items with their indices."
+  },
+  {
+    "prefix": "comp",
+    "label": "comp list comprehension",
+    "body": "[${1:item} for $1 in ${2:items} if ${3:condition}]$0",
+    "description": "Build a filtered list in one expression."
+  },
+  {
+    "prefix": "dataclass",
+    "label": "dataclass data model",
+    "body": "from dataclasses import dataclass\n\n\n@dataclass\nclass ${1:Record}:\n    ${2:name}: ${3:str}\n    $0",
+    "description": "Define a data class with a typed field."
+  },
+  {
+    "prefix": "readfile",
+    "label": "readfile UTF-8 text",
+    "body": "with open(${1:path}, encoding=\"utf-8\") as ${2:file}:\n    ${3:text} = $2.read()\n$0",
+    "description": "Read a UTF-8 file and close it automatically."
   }
 ]

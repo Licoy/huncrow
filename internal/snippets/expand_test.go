@@ -223,3 +223,36 @@ func FuzzExpand(f *testing.F) {
 		requireMyGoText(t, out)
 	})
 }
+
+func TestExpandedCatalogTriggers(t *testing.T) {
+	lib, problems := Load(t.Context(), Dirs{})
+	if len(problems) != 0 {
+		t.Fatal(problems)
+	}
+	for _, tc := range []struct{ lang, trigger, text string }{
+		{"markdown", "link", "[selected](https://example.com)"},
+		{"html", "wrap", "<div>selected</div>"},
+		{"shellscript", "for", "for arg in \"$@\"; do\n  printf '%s\\n' \"$arg\"\n  \ndone"},
+		{"css", "var", "var(--color, currentColor)"},
+		{"go", "pf", "fmt.Printf(\"%v\\n\", value)"},
+		{"python", "comp", "[item for item in items if condition]"},
+		{"javascriptreact", "map", "items.map((item) => item.value)"},
+		{"typescriptreact", "log", "console.log(value);"},
+		{"rust", "println", "println!(\"{:?}\", value);"},
+		{"c", "sizeofarr", "sizeof(array) / sizeof(array[0])"},
+		{"cpp", "sort", "std::sort(values.begin(), values.end());"},
+	} {
+		t.Run(tc.lang+"/"+tc.trigger, func(t *testing.T) {
+			items := lib.Items(tc.lang, tc.trigger, true)
+			items = append(items, completion.KeywordItems(tc.lang, tc.trigger)...)
+			top := completion.Merge(tc.trigger, nil, items, 1)
+			if len(top) != 1 || top[0].Source != completion.FromSnippet || top[0].Label != tc.trigger {
+				t.Fatalf("unexpected first completion: %+v", top)
+			}
+			expanded := Expand(top[0].Insert, Vars{SelectedText: "selected"})
+			if got := requireMyGoText(t, expanded); got != tc.text || !strings.Contains(expanded, "$0") {
+				t.Fatalf("expanded %q into %q, want %q and final tab stop", expanded, got, tc.text)
+			}
+		})
+	}
+}
