@@ -707,11 +707,11 @@ func TestRemoteGitDiscard(t *testing.T) {
 			case strings.Contains(args, "ls-tree -rt -z --full-tree"):
 				out := "100644 blob aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\tsrc/main.go\x00"
 				return RemoteCommandResult{Stdout: []byte(out)}, nil
-			case strings.Contains(args, "restore --worktree --source=HEAD -- src/main.go"):
-				ran = append(ran, "restore:src/main.go")
+			case strings.Contains(args, "--literal-pathspecs restore --worktree -- src/main.go"):
+				ran = append(ran, "index:src/main.go")
 				return RemoteCommandResult{}, nil
-			case strings.Contains(args, "rm -f -- added.txt"):
-				ran = append(ran, "rm:added.txt")
+			case strings.Contains(args, "--literal-pathspecs restore --worktree --source=HEAD -- added.txt"):
+				ran = append(ran, "head:added.txt")
 				return RemoteCommandResult{}, nil
 			default:
 				return RemoteCommandResult{ExitCode: 2, Stderr: []byte("unexpected: " + args)}, nil
@@ -733,7 +733,7 @@ func TestRemoteGitDiscard(t *testing.T) {
 	if _, err := repo.Discard(ctx, "src/main.go", "added.txt"); err != nil {
 		t.Fatalf("Discard tracked+added: %v", err)
 	}
-	if strings.Join(*ran, ",") != "restore:src/main.go,rm:added.txt" {
+	if strings.Join(*ran, ",") != "index:src/main.go,head:added.txt" {
 		t.Fatalf("unexpected discard commands: %v", *ran)
 	}
 	if _, err := repo.Discard(ctx, "untracked.tmp"); !errors.Is(err, errors.ErrUnsupported) {

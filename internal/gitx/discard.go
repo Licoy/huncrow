@@ -79,12 +79,11 @@ func (r *Repo) Discard(ctx context.Context, paths ...string) (Undo, error) {
 }
 
 type remoteDiscardTarget struct {
-	name    string
-	abs     string
-	exists  bool
-	tracked bool
-	inHead  bool
-	inIdx   bool
+	name      string
+	abs       string
+	exists    bool
+	tracked   bool
+	fromIndex bool
 }
 
 func (r *Repo) discardRemote(ctx context.Context, paths []string) error {
@@ -119,7 +118,7 @@ func (r *Repo) discardRemote(ctx context.Context, paths []string) error {
 			}
 		}
 		key := modes.key(name)
-		if info := modes.wanted[key]; info != nil && info.requested {
+		if info := modes.wanted[key]; info != nil && info.requested != "" {
 			continue
 		}
 		st, err := r.git.remote.Stat(ctx, abs)
@@ -135,7 +134,7 @@ func (r *Repo) discardRemote(ctx context.Context, paths []string) error {
 			exists = true
 		}
 		targets = append(targets, remoteDiscardTarget{name: name, abs: abs, exists: exists})
-		modes.wanted[key] = &discardPathState{requested: true}
+		modes.wanted[key] = &discardPathState{requested: name}
 		for parent := path.Dir(key); parent != "."; parent = path.Dir(parent) {
 			if modes.wanted[parent] == nil {
 				modes.wanted[parent] = &discardPathState{}
@@ -159,11 +158,10 @@ func (r *Repo) discardRemote(ctx context.Context, paths []string) error {
 		if state.directory {
 			return fmt.Errorf("gitx: discard path %q is a directory in Git", target.name)
 		}
-		target.inHead = state.inHead
-		target.inIdx = state.inIndex
-		target.tracked = target.inIdx || (target.inHead && !target.exists)
+		target.fromIndex = state.fromIndex
+		target.tracked = state.inIndex || state.inHead && !target.exists
 		if target.tracked {
-			if target.inHead && !head {
+			if !head {
 				return fmt.Errorf("gitx: discard %q from HEAD: %w", target.name, ErrNoCommits)
 			}
 			continue
@@ -179,22 +177,27 @@ func (r *Repo) discardRemote(ctx context.Context, paths []string) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		switch {
-		case target.tracked && target.inHead:
-			if _, err := r.run(ctx, "--literal-pathspecs", "restore", "--worktree", "--source=HEAD", "--", target.name); err != nil {
+		if target.tracked {
+			if err := r.restoreDiscardPath(ctx, target.name, target.fromIndex); err != nil {
 				return err
 			}
-		case target.tracked && target.inIdx:
-			if _, err := r.run(ctx, "--literal-pathspecs", "rm", "-f", "--", target.name); err != nil {
-				return err
-			}
-		default:
-			if err := remover.Remove(ctx, target.abs); err != nil {
-				return fmt.Errorf("gitx: remove untracked %q: %w", target.name, err)
-			}
+		} else if err := remover.Remove(ctx, target.abs); err != nil {
+			return fmt.Errorf("gitx: remove untracked %q: %w", target.name, err)
 		}
 	}
 	return nil
+}
+
+// Restoring from the index refreshes its stat cache after checkout filters
+// change the worktree byte count (e.g. LF to CRLF). When the index differs,
+// --source=HEAD restores the worktree without replacing the staged content.
+func (r *Repo) restoreDiscardPath(ctx context.Context, name string, fromIndex bool) error {
+	args := []string{"--literal-pathspecs", "restore", "--worktree"}
+	if !fromIndex {
+		args = append(args, "--source=HEAD")
+	}
+	_, err := r.run(ctx, append(args, "--", name)...)
+	return err
 }
 
 func (r *Repo) applyDiscard(ctx context.Context, root *os.Root, targets []discardTarget, backups map[string]discardBackup, trasher Trasher, quarantine recovery.QuarantineFunc, undo *discardUndo) error {
@@ -246,7 +249,7 @@ func (r *Repo) discardTracked(ctx context.Context, root *os.Root, target discard
 	if err := r.verifyDiscardFile(root, target.name, target.info); err != nil {
 		return err
 	}
-	if _, err := r.run(ctx, "--literal-pathspecs", "restore", "--worktree", "--source=HEAD", "--", target.name); err != nil {
+	if err := r.restoreDiscardPath(ctx, target.name, target.fromIndex); err != nil {
 		return err
 	}
 	info, err := r.discardFile(root, target.name)

@@ -15,9 +15,10 @@ import (
 )
 
 type discardTarget struct {
-	name    string
-	info    fs.FileInfo
-	tracked bool
+	name      string
+	info      fs.FileInfo
+	tracked   bool
+	fromIndex bool
 }
 
 func (r *Repo) discardTargets(ctx context.Context, root *os.Root, paths []string, canTrash bool) ([]discardTarget, error) {
@@ -33,7 +34,7 @@ func (r *Repo) discardTargets(ctx context.Context, root *os.Root, paths []string
 			return nil, err
 		}
 		key := modes.key(name)
-		if info := modes.wanted[key]; info != nil && info.requested {
+		if info := modes.wanted[key]; info != nil && info.requested != "" {
 			continue
 		}
 		info, err := r.discardFile(root, name)
@@ -41,7 +42,7 @@ func (r *Repo) discardTargets(ctx context.Context, root *os.Root, paths []string
 			return nil, err
 		}
 		targets = append(targets, discardTarget{name: name, info: info})
-		modes.wanted[key] = &discardPathState{requested: true}
+		modes.wanted[key] = &discardPathState{requested: name}
 		for parent := path.Dir(key); parent != "."; parent = path.Dir(parent) {
 			if modes.wanted[parent] == nil {
 				modes.wanted[parent] = &discardPathState{}
@@ -142,7 +143,10 @@ func (r *Repo) checkDiscardParents(root *os.Root, name string) error {
 }
 
 type discardPathState struct {
-	requested, inIndex, inHead, directory, gitlink bool
+	requested                           string
+	inIndex, inHead, directory, gitlink bool
+	indexBlob                           fileObject
+	fromIndex                           bool
 }
 
 type discardModes struct {
@@ -191,10 +195,11 @@ func (m discardModes) read(output []byte, index bool) error {
 		}
 		key := m.key(name)
 		if state := m.wanted[key]; state != nil {
-			state.inIndex = state.inIndex || index
-			state.inHead = state.inHead || !index
 			state.directory = state.directory || mode == "040000"
 			state.gitlink = state.gitlink || mode == "160000"
+			if err := state.record(metadata, name, index); err != nil {
+				return err
+			}
 		}
 		for parent := path.Dir(key); parent != "."; parent = path.Dir(parent) {
 			if state := m.wanted[parent]; state != nil {
@@ -202,6 +207,38 @@ func (m discardModes) read(output []byte, index bool) error {
 			}
 		}
 	}
+	return nil
+}
+
+// discardPathStates reads the index before the tree. A unique stage-zero
+// regular file is an equivalent restore source only when its path, mode and
+// object ID match HEAD. An unmerged or case-folded duplicate is ambiguous.
+func (s *discardPathState) record(metadata, name string, index bool) error {
+	fields := strings.Fields(metadata)
+	if len(fields) != 3 {
+		return fmt.Errorf("gitx: invalid discard metadata %q", metadata)
+	}
+	mode := fields[0]
+	if index {
+		oid, stage := fields[1], fields[2]
+		if !validObjectID(oid) || len(stage) != 1 || stage[0] < '0' || stage[0] > '3' {
+			return fmt.Errorf("gitx: invalid discard index entry %q", metadata)
+		}
+		if !s.inIndex && name == s.requested && stage == "0" && (mode == "100644" || mode == "100755") {
+			s.indexBlob = fileObject{mode: mode, oid: oid}
+		} else {
+			s.indexBlob = fileObject{}
+		}
+		s.inIndex = true
+		return nil
+	}
+	kind, oid := fields[1], fields[2]
+	if !validObjectID(oid) {
+		return fmt.Errorf("gitx: invalid discard tree entry %q", metadata)
+	}
+	s.fromIndex = !s.inHead && name == s.requested && kind == "blob" &&
+		s.indexBlob.mode == mode && s.indexBlob.oid == oid
+	s.inHead = true
 	return nil
 }
 
@@ -217,6 +254,7 @@ func (m discardModes) verifyTarget(target *discardTarget, head, canTrash bool) e
 		return fmt.Errorf("gitx: discard path %q is a directory in Git", target.name)
 	}
 	target.tracked = state.inIndex || state.inHead && target.info == nil
+	target.fromIndex = state.fromIndex
 	if target.tracked {
 		if !head {
 			return fmt.Errorf("gitx: discard %q from HEAD: %w", target.name, ErrNoCommits)
