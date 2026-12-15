@@ -524,6 +524,7 @@ func (w *Workbench) splitTab(id int) {
 	}
 
 	nt := &docTab{id: w.nextID, group: dst, path: src.path, preview: false}
+	nt.mdOutlineOpen = w.initialMarkdownOutline(src.path)
 	w.nextID++
 	at := w.insertIndexForGroup(dst)
 	w.tabs = slices.Insert(w.tabs, at, nt)
@@ -744,7 +745,7 @@ func (w *Workbench) editorSplitArea(c *ui.Context, p *theme.Palette) {
 		if w.leftOpen {
 			est -= w.leftSplitSizeFor(winW)
 		}
-		if w.structureOpen {
+		if w.structureVisible() {
 			est -= w.structureWidth
 		}
 		if w.aiOpen {

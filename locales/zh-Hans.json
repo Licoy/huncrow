@@ -2565,6 +2565,8 @@
   "commandMarkdownWidthCustom": "Markdown：预览宽度 - 自定义",
   "settingMarkdownOpenMode": "Markdown 默认打开模式",
   "settingMarkdownOpenModeHint": "打开 Markdown 文件时的默认视图，新建文件与源码定位跳转仍保持编辑模式。",
+  "settingMarkdownOpenOutlineByDefault": "默认展开 Markdown 目录",
+  "settingMarkdownOpenOutlineByDefaultHint": "在新标签页打开 Markdown 文件时，自动在右侧「结构」面板显示标题目录，关闭面板只影响当前标签页。",
   "settingMarkdownPreviewWidthMode": "Markdown 预览宽度",
   "settingMarkdownPreviewWidthModeHint": "全屏预览 Markdown 时的内容宽度，可选自适应（820–1200 px）、全宽或自定义。",
   "settingMarkdownPreviewWidth": "Markdown 自定义预览宽度",

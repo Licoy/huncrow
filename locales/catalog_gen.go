@@ -37936,6 +37936,40 @@ func (msgs Messages) SettingMarkdownOpenModeHint() string {
 	return Catalog.Format(msgs.locale, "settingMarkdownOpenModeHint", nil)
 }
 
+// SettingMarkdownOpenOutlineByDefault says "Open Markdown Outline by Default"
+// in the language the app shows.
+//
+// Name of the markdown.openOutlineByDefault setting.
+func SettingMarkdownOpenOutlineByDefault() string {
+	return In(i18n.Locale()).SettingMarkdownOpenOutlineByDefault()
+}
+
+// SettingMarkdownOpenOutlineByDefault says "Open Markdown Outline by Default"
+// in the language of msgs.
+//
+// Name of the markdown.openOutlineByDefault setting.
+func (msgs Messages) SettingMarkdownOpenOutlineByDefault() string {
+	return Catalog.Format(msgs.locale, "settingMarkdownOpenOutlineByDefault", nil)
+}
+
+// SettingMarkdownOpenOutlineByDefaultHint says "Show headings in the Structure panel when opening a Markdown file in a new tab. Closing the panel affects only that tab."
+// in the language the app shows.
+//
+// Explains the tab-specific Structure panel behavior when
+// markdown.openOutlineByDefault is enabled.
+func SettingMarkdownOpenOutlineByDefaultHint() string {
+	return In(i18n.Locale()).SettingMarkdownOpenOutlineByDefaultHint()
+}
+
+// SettingMarkdownOpenOutlineByDefaultHint says "Show headings in the Structure panel when opening a Markdown file in a new tab. Closing the panel affects only that tab."
+// in the language of msgs.
+//
+// Explains the tab-specific Structure panel behavior when
+// markdown.openOutlineByDefault is enabled.
+func (msgs Messages) SettingMarkdownOpenOutlineByDefaultHint() string {
+	return Catalog.Format(msgs.locale, "settingMarkdownOpenOutlineByDefaultHint", nil)
+}
+
 // SettingMarkdownPreviewWidthMode says "Markdown Preview Width"
 // in the language the app shows.
 //

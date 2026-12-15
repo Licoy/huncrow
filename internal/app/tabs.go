@@ -159,6 +159,7 @@ type docTab struct {
 
 	// Per-tab native Markdown preview state.
 	mdMode             markdownMode
+	mdOutlineOpen      *bool // nil follows the workspace Structure panel setting.
 	mdOpts             *mygomd.Options
 	mdDir              string
 	mdImageRoot        *workspace.Workspace
@@ -534,6 +535,7 @@ func (w *Workbench) openRemoteDocument(path string, preview bool, gi int, access
 		externalRemote: true,
 		preview:        preview,
 		mdMode:         w.initialMarkdownMode(path),
+		mdOutlineOpen:  w.initialMarkdownOutline(path),
 	}
 	w.nextID++
 	at := w.insertIndexForGroup(gi)
@@ -695,6 +697,7 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, access docum
 					w.lspCloseTab(t)
 				}
 				*t = docTab{id: t.id, group: gi, path: path, scope: scope, access: access, preview: true, mdMode: w.initialMarkdownMode(path)}
+				t.mdOutlineOpen = w.initialMarkdownOutline(path)
 				w.activeGroup = gi
 				w.groupActive[gi] = t.id
 				w.active = t.id
@@ -710,6 +713,7 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, access docum
 		}
 	}
 	t := &docTab{id: w.nextID, group: gi, path: path, scope: scope, access: access, preview: preview, mdMode: w.initialMarkdownMode(path)}
+	t.mdOutlineOpen = w.initialMarkdownOutline(path)
 	w.nextID++
 	at := w.insertIndexForGroup(gi)
 	w.tabs = slices.Insert(w.tabs, at, t)
@@ -795,6 +799,7 @@ func (w *Workbench) goPlace(e navEntry) {
 			gi = 0
 		}
 		t = &docTab{id: w.nextID, group: gi, path: e.Path, scope: scope, access: e.access, goTo: &pos}
+		t.mdOutlineOpen = w.initialMarkdownOutline(e.Path)
 		if e.access == libraryDocument && w.ws != nil && w.ws.IsRemote() {
 			t.scope, t.externalRemote = w.ws, true
 		}

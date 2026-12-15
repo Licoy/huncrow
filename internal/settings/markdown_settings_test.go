@@ -47,6 +47,7 @@ func TestLoadInvalidMarkdownSettings(t *testing.T) {
 		invalid    []string
 	}{
 		{"markdown.openMode", `"preview"`, []string{`"raw"`, `true`, `1`, `null`}},
+		{"markdown.openOutlineByDefault", `true`, []string{`"true"`, `1`, `null`}},
 		{"markdown.previewWidthMode", `"full"`, []string{`"wide"`, `false`, `820`, `null`}},
 		{"markdown.previewWidth", `1000`, []string{`0`, `-100`, `559`, `2401`, `960.5`, `"960"`, `null`}},
 		{"markdown.remoteImages", `"https"`, []string{`"http"`, `true`, `1`, `null`}},
@@ -70,6 +71,7 @@ func TestSaveMarkdownSettingsRoundTrip(t *testing.T) {
 	const prefix = "{\n  \"future.option\": 1,\n"
 	const source = prefix + "}\n"
 	const updated = prefix + `  "markdown.openMode": "preview",
+  "markdown.openOutlineByDefault": true,
   "markdown.previewWidthMode": "custom",
   "markdown.previewWidth": 1120,
   "markdown.remoteImages": "https",
@@ -78,6 +80,7 @@ func TestSaveMarkdownSettingsRoundTrip(t *testing.T) {
 	path := writeSettings(t, source)
 	s := Defaults()
 	s.MarkdownOpenMode = MarkdownOpenModePreview
+	s.MarkdownOpenOutline = true
 	s.MarkdownPreviewWidthMode = MarkdownPreviewWidthCustom
 	s.MarkdownPreviewWidth = 1120
 	s.MarkdownRemoteImages = MarkdownRemoteImagesHTTPS

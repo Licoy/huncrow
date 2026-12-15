@@ -124,7 +124,7 @@ func (w *Workbench) center(c *ui.Context, p *theme.Palette) {
 			}
 			top.Children(func() {
 				w.editorSplitArea(c, p)
-				if w.structureOpen && !maxed {
+				if w.structureVisible() && !maxed {
 					winW, _ := c.Size()
 					maxW := theme.StructurePanelMax
 					if winW > 0 {

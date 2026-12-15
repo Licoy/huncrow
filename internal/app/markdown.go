@@ -67,6 +67,15 @@ func (w *Workbench) initialMarkdownMode(path string) markdownMode {
 	return defaultMarkdownOpenMode(w.set.MarkdownOpenMode)
 }
 
+// Snapshot the default when creating the tab. Reloading or refreshing headings
+// must keep the tab's choice, even if the setting has changed in the meantime.
+func (w *Workbench) initialMarkdownOutline(path string) *bool {
+	if w.set.MarkdownOpenOutline && mdpkg.IsMarkdownPath(path) {
+		return new(true)
+	}
+	return nil
+}
+
 // markdownModeName is the session name of the mode of a tab of path. An SVG
 // names its source edit, because it opens in preview.
 func markdownModeName(path string, mode markdownMode) string {

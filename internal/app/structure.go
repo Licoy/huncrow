@@ -118,10 +118,23 @@ type structurePanelState struct {
 	lastTabID     int
 }
 
+// structureOpenFor keeps Markdown overrides out of the saved workspace layout.
+func (w *Workbench) structureOpenFor(t *docTab) *bool {
+	if t != nil && t.mdOutlineOpen != nil && (t.kind == kindLoading || isMarkdownTab(t)) {
+		return t.mdOutlineOpen
+	}
+	return &w.structureOpen
+}
+
+func (w *Workbench) structureVisible() bool {
+	return *w.structureOpenFor(w.activeTab())
+}
+
 // toggleStructure opens or closes the right-side Structure panel.
 func (w *Workbench) toggleStructure() {
-	w.structureOpen = !w.structureOpen
-	if w.structureOpen {
+	open := w.structureOpenFor(w.activeTab())
+	*open = !*open
+	if *open {
 		w.bottomMax = false
 	}
 }
@@ -1020,7 +1033,7 @@ func (w *Workbench) structurePanel(c *ui.Context, p *theme.Palette, width float3
 					Icon:  icons.Close,
 					Label: locales.ActionCloseStructure(),
 					Keys:  w.shortcut("view.structure"),
-				}.Build(c.Key("structure-close")).OnClick(func() { w.structureOpen = false })
+				}.Build(c.Key("structure-close")).OnClick(func() { *w.structureOpenFor(t) = false })
 			})
 		})
 

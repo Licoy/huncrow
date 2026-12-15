@@ -1267,7 +1267,7 @@ func (w *Workbench) pathBarFor(c *ui.Context, p *theme.Palette, gi int) {
 			w.setActiveGroup(gi)
 			w.wrap = !w.wrap
 		})
-		IconButton{Icon: icons.ListTree, Label: locales.ActionViewStructure(), Keys: w.shortcut("view.structure"), On: w.structureOpen}.
+		IconButton{Icon: icons.ListTree, Label: locales.ActionViewStructure(), Keys: w.shortcut("view.structure"), On: *w.structureOpenFor(t)}.
 			Build(c.Key("editor-structure-" + gs)).OnClick(func() {
 			w.setActiveGroup(gi)
 			w.toggleStructure()

@@ -74,7 +74,7 @@ func (w *Workbench) aiPanelMaxWidth(winW float32) float32 {
 		if w.leftOpen {
 			used += w.leftSplitSizeFor(winW)
 		}
-		if w.structureOpen && !(w.bottomOpen && w.bottomMax) {
+		if w.structureVisible() && !(w.bottomOpen && w.bottomMax) {
 			used += max(theme.StructurePanelMin, min(w.structureWidth, theme.StructurePanelMax))
 		}
 		maxW = max(theme.AIPanelMin, min(theme.AIPanelMax, winW-used-theme.AIPanelEditorMin))

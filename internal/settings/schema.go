@@ -80,6 +80,7 @@ var fields = [...]settingField{
 	field(editorFormatOnSaveKey, func(s *Settings) *bool { return &s.EditorFormatOnSave }, nil),
 	field("editor.builtinSnippets", func(s *Settings) *bool { return &s.EditorBuiltinSnippets }, nil),
 	enumField("markdown.openMode", func(s *Settings) *string { return &s.MarkdownOpenMode }, MarkdownOpenModeEdit, MarkdownOpenModePreview, MarkdownOpenModeSplit),
+	field("markdown.openOutlineByDefault", func(s *Settings) *bool { return &s.MarkdownOpenOutline }, nil),
 	enumField("markdown.previewWidthMode", func(s *Settings) *string { return &s.MarkdownPreviewWidthMode }, MarkdownPreviewWidthAuto, MarkdownPreviewWidthFull, MarkdownPreviewWidthCustom),
 	field("markdown.previewWidth", func(s *Settings) *int { return &s.MarkdownPreviewWidth }, intRange(MinMarkdownPreviewWidth, MaxMarkdownPreviewWidth)),
 	enumField("markdown.remoteImages", func(s *Settings) *string { return &s.MarkdownRemoteImages }, MarkdownRemoteImagesAll, MarkdownRemoteImagesHTTPS, MarkdownRemoteImagesOff),

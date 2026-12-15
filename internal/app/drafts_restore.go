@@ -134,6 +134,7 @@ func (w *Workbench) installDraft(record recoveredDraft, standalone bool) {
 	}
 	if len(views) == 0 {
 		t := &docTab{id: w.nextID, group: w.activeGroup, path: d.Path, untitled: d.Untitled, access: access}
+		t.mdOutlineOpen = w.initialMarkdownOutline(d.Path)
 		if access == workspaceDocument {
 			t.scope = w.ws
 		}

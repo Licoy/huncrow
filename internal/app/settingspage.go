@@ -190,6 +190,7 @@ var settingTexts = map[string][2]func() string{
 	"editor.formatOnSave":           {locales.SettingEditorFormatOnSave, locales.SettingEditorFormatOnSaveHint},
 	"editor.builtinSnippets":        {locales.SettingEditorBuiltinSnippets, locales.SettingEditorBuiltinSnippetsHint},
 	"markdown.openMode":             {locales.SettingMarkdownOpenMode, locales.SettingMarkdownOpenModeHint},
+	"markdown.openOutlineByDefault": {locales.SettingMarkdownOpenOutlineByDefault, locales.SettingMarkdownOpenOutlineByDefaultHint},
 	"markdown.previewWidthMode":     {locales.SettingMarkdownPreviewWidthMode, locales.SettingMarkdownPreviewWidthModeHint},
 	"markdown.previewWidth":         {locales.SettingMarkdownPreviewWidth, locales.SettingMarkdownPreviewWidthHint},
 	"markdown.remoteImages":         {locales.SettingMarkdownRemoteImages, locales.SettingMarkdownRemoteImagesHint},
@@ -1398,6 +1399,8 @@ func boolSetting(s *settings.Settings, key string) *bool {
 		return &s.EditorFormatOnSave
 	case "editor.builtinSnippets":
 		return &s.EditorBuiltinSnippets
+	case "markdown.openOutlineByDefault":
+		return &s.MarkdownOpenOutline
 	case "files.trimTrailingWhitespace":
 		return &s.FilesTrimTrailing
 	case "files.insertFinalNewline":

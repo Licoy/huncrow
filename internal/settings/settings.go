@@ -138,6 +138,7 @@ type Settings struct {
 	EditorFormatOnSave       bool
 	EditorBuiltinSnippets    bool
 	MarkdownOpenMode         string
+	MarkdownOpenOutline      bool
 	MarkdownPreviewWidthMode string
 	MarkdownPreviewWidth     int
 	MarkdownRemoteImages     string

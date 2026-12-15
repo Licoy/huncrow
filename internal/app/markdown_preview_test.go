@@ -276,7 +276,7 @@ func TestMarkdownPreviewWidthResolutionAndSettings(t *testing.T) {
 
 	// Settings page wiring: category, accessors, ranges, and labels.
 	s := settings.Defaults()
-	for _, key := range []string{"markdown.openMode", "markdown.previewWidthMode", "markdown.previewWidth", "markdown.remoteImages"} {
+	for _, key := range []string{"markdown.openMode", "markdown.openOutlineByDefault", "markdown.previewWidthMode", "markdown.previewWidth", "markdown.remoteImages"} {
 		if got := categoryOf(key); got != catEditor {
 			t.Fatalf("categoryOf(%q) = %v; want catEditor", key, got)
 		}
@@ -286,6 +286,9 @@ func TestMarkdownPreviewWidthResolutionAndSettings(t *testing.T) {
 	}
 	if ptr := stringSetting(&s, "markdown.openMode"); ptr != &s.MarkdownOpenMode {
 		t.Fatal("stringSetting missing markdown.openMode")
+	}
+	if ptr := boolSetting(&s, "markdown.openOutlineByDefault"); ptr != &s.MarkdownOpenOutline {
+		t.Fatal("boolSetting missing markdown.openOutlineByDefault")
 	}
 	if ptr := stringSetting(&s, "markdown.previewWidthMode"); ptr != &s.MarkdownPreviewWidthMode {
 		t.Fatal("stringSetting missing markdown.previewWidthMode")

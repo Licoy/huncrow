@@ -83,7 +83,7 @@ func (w *Workbench) nativeMenuState() nativeMenuSnapshot {
 		canCloseTab:   w.canCloseActiveTab(),
 		canCloseAll:   w.hasUnpinnedTabs(),
 		leftOpen:      w.leftOpen,
-		structureOpen: w.structureOpen,
+		structureOpen: w.structureVisible(),
 		aiOpen:        w.aiOpen,
 		bottomOpen:    w.bottomOpen,
 		bottomMax:     w.bottomMax,
@@ -603,7 +603,7 @@ func (w *Workbench) nativeViewMenuItems() []*mygo.MenuItem {
 		{
 			Label:       locales.ActionViewStructure(),
 			Type:        mygo.MenuItemCheckbox,
-			Checked:     w.structureOpen,
+			Checked:     w.structureVisible(),
 			Accelerator: w.nativeMenuAccel("view.structure"),
 			Click:       w.menuClick(func() { w.run("view.structure") }),
 		},
@@ -1193,7 +1193,7 @@ func (w *Workbench) appViewMenuEntries() []menuEntry {
 		{
 			Label:    locales.ActionViewStructure(),
 			Shortcut: w.shortcut("view.structure").Text,
-			Checked:  w.structureOpen,
+			Checked:  w.structureVisible(),
 			Do:       func() { w.run("view.structure") },
 		},
 		{

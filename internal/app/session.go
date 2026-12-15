@@ -469,6 +469,7 @@ func (w *Workbench) restoreSession(st session.State) {
 			goScroll:  stTab.Scroll,
 			hasScroll: stTab.Scroll > 0,
 		}
+		t.mdOutlineOpen = w.initialMarkdownOutline(stTab.Path)
 		if stTab.External && stTab.Library {
 			t.access = libraryDocument
 		}
