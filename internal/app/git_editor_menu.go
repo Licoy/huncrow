@@ -92,7 +92,9 @@ func (w *Workbench) liveTreeRowMenu(file string) []menuEntry {
 			}()
 		}
 	}
-	return []menuEntry{{Dynamic: func() []menuEntry { return w.treeRowMenuEntries(file) }}}
+	// Only the Git submenu needs live updates. Build Paste on open: querying
+	// clipboard formats during a GTK draw can stall the Wayland event loop.
+	return w.treeRowMenuEntries(file)
 }
 
 func unavailableGitText(target gitFileTarget) string {
@@ -200,14 +202,16 @@ func (w *Workbench) gitFileEditEntries(t *docTab, target gitFileTarget) []menuEn
 }
 
 func (w *Workbench) treeGitMenu(file string, directory bool) menuEntry {
-	target := w.gitFileTarget(file, directory, w.tabFor(file))
-	entries := []menuEntry{
-		w.gitFileMenuItem("git.fileHistory", locales.GitFileHistory(), icons.Recent, target.reason,
-			func() { w.openFileHistory(target) }),
-		{Sep: true},
+	build := func() []menuEntry {
+		target := w.gitFileTarget(file, directory, w.tabFor(file))
+		entries := []menuEntry{
+			w.gitFileMenuItem("git.fileHistory", locales.GitFileHistory(), icons.Recent, target.reason,
+				func() { w.openFileHistory(target) }),
+			{Sep: true},
+		}
+		return append(entries, w.gitFileCompareEntries(target)...)
 	}
-	entries = append(entries, w.gitFileCompareEntries(target)...)
-	return menuEntry{Icon: icons.Git, Label: locales.GitMenu(), Sub: entries}
+	return menuEntry{Icon: icons.Git, Label: locales.GitMenu(), Sub: []menuEntry{{Dynamic: build}}}
 }
 
 func (w *Workbench) activeGitFileTarget() gitFileTarget {
