@@ -184,7 +184,9 @@ func (w *Workbench) aiComposerBox(c *ui.Context, p *theme.Palette, chat *aiChatS
 			if chat != nil {
 				agentID = chat.agent.ID
 			}
-			if optModel.Model != nil {
+			if chat.isProvider() {
+				w.aiModelChip(c, p, agentID, acp.ConfigOption{CurrentValue: chat.agent.Provider.Model}, ready, fit)
+			} else if optModel.Model != nil {
 				w.aiModelChip(c, p, agentID, *optModel.Model, interactive, fit)
 			}
 			if optModel.ThoughtLevel != nil {
@@ -354,6 +356,9 @@ func (w *Workbench) aiModeMenuEntries(p *theme.Palette, opt acp.ConfigOption) []
 }
 
 func (w *Workbench) aiModelMenuEntries(agentID string, dark bool, opt acp.ConfigOption) []menuEntry {
+	if chat := w.ai.chat; chat.isProvider() && chat.agent.ID == agentID {
+		return w.aiProviderChatModelEntries(chat, dark)
+	}
 	rows := flattenAIOptionRows(opt)
 	entries := make([]menuEntry, 0, len(rows))
 	optionID := opt.ID

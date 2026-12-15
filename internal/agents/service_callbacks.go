@@ -46,17 +46,26 @@ func (c *serviceConn) RequestPermission(ctx context.Context, req acp.PermissionR
 	if optID, ok := s.autoAllowIDEMCPPermission(chat, req); ok {
 		return acp.PermissionOutcome{OptionID: optID}, nil
 	}
+	return s.askPermission(ctx, chat, req), nil
+}
+
+func (s *Service) askPermission(ctx context.Context, chat *serviceChat, req acp.PermissionRequest) acp.PermissionOutcome {
+	cancelled := acp.PermissionOutcome{Cancelled: true}
 	if s.opts.Host == nil {
-		return cancelled, nil
+		return cancelled
 	}
 	id := PermissionID(rand.Text())
 	p := &servicePermission{ctx: ctx, chat: chat, outcome: make(chan acp.PermissionOutcome, 1)}
 	s.mu.Lock()
+	if s.closed || ctx.Err() != nil || chat.ctx.Err() != nil {
+		s.mu.Unlock()
+		return cancelled
+	}
 	s.permissions[id] = p
 	s.mu.Unlock()
 	defer s.finishPermission(id)
 
-	// ACP validates the outcome against the original options after this callback.
+	// The caller validates the outcome against the original options.
 	req.Options = slices.Clone(req.Options)
 	s.emit(EventPermission{Chat: chat.id, ID: id, Request: req})
 	select {
@@ -64,10 +73,10 @@ func (c *serviceConn) RequestPermission(ctx context.Context, req acp.PermissionR
 	case <-chat.ctx.Done():
 	case outcome := <-p.outcome:
 		if ctx.Err() == nil && chat.ctx.Err() == nil {
-			return outcome, nil
+			return outcome
 		}
 	}
-	return cancelled, nil
+	return cancelled
 }
 
 func (s *Service) finishPermission(id PermissionID) {

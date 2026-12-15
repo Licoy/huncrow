@@ -25520,7 +25520,7 @@ func (msgs Messages) SettingAIIncludeEditorContext() string {
 	return Catalog.Format(msgs.locale, "settingAIIncludeEditorContext", nil)
 }
 
-// SettingAIIncludeEditorContextHint says "Allow AI agents to query the active file, selection, and open workspace tabs on demand via tools."
+// SettingAIIncludeEditorContextHint says "Let ACP agents inspect open workspace tabs on demand. Direct API chats send the active file path and cursor line or t…"
 // in the language the app shows.
 //
 // Description of the ai.includeEditorContext setting.
@@ -25528,7 +25528,7 @@ func SettingAIIncludeEditorContextHint() string {
 	return In(i18n.Locale()).SettingAIIncludeEditorContextHint()
 }
 
-// SettingAIIncludeEditorContextHint says "Allow AI agents to query the active file, selection, and open workspace tabs on demand via tools."
+// SettingAIIncludeEditorContextHint says "Let ACP agents inspect open workspace tabs on demand. Direct API chats send the active file path and cursor line or t…"
 // in the language of msgs.
 //
 // Description of the ai.includeEditorContext setting.
@@ -25638,14 +25638,14 @@ func (msgs Messages) SettingAIProviders() string {
 	return Catalog.Format(msgs.locale, "settingAIProviders", nil)
 }
 
-// SettingAIProvidersHint says "Configure OpenAI-compatible or Anthropic API services (currently used for Git commit message generation). API keys ar…"
+// SettingAIProvidersHint says "Use OpenAI-compatible or Anthropic APIs for Git commit messages and chat in trusted local single-folder workspaces. K…"
 // in the language the app shows.
 //
 // Explains what the custom API provider setting configures and how API keys
 // are stored.
 func SettingAIProvidersHint() string { return In(i18n.Locale()).SettingAIProvidersHint() }
 
-// SettingAIProvidersHint says "Configure OpenAI-compatible or Anthropic API services (currently used for Git commit message generation). API keys ar…"
+// SettingAIProvidersHint says "Use OpenAI-compatible or Anthropic APIs for Git commit messages and chat in trusted local single-folder workspaces. K…"
 // in the language of msgs.
 //
 // Explains what the custom API provider setting configures and how API keys
@@ -28722,29 +28722,327 @@ func (msgs Messages) AiNewChat() string {
 	return Catalog.Format(msgs.locale, "aiNewChat", nil)
 }
 
-// AiSelectAgent says "Select Agent"
+// AiSelectAgent says "Select Agent or API Provider"
 // in the language the app shows.
 //
-// Accessible label and tooltip for the AI agent selector dropdown in the
-// panel header.
+// Accessible label and tooltip for the AI agent and API provider selector
+// in the panel header.
 func AiSelectAgent() string { return In(i18n.Locale()).AiSelectAgent() }
 
-// AiSelectAgent says "Select Agent"
+// AiSelectAgent says "Select Agent or API Provider"
 // in the language of msgs.
 //
-// Accessible label and tooltip for the AI agent selector dropdown in the
-// panel header.
+// Accessible label and tooltip for the AI agent and API provider selector
+// in the panel header.
 func (msgs Messages) AiSelectAgent() string {
 	return Catalog.Format(msgs.locale, "aiSelectAgent", nil)
 }
 
-// AiManageAgents says "Manage Agents…"
+// AiChatProviderName says "API · {name}"
+// in the language the app shows.
+//
+// Provider name in the direct chat picker.
+func AiChatProviderName(name string) string { return In(i18n.Locale()).AiChatProviderName(name) }
+
+// AiChatProviderName says "API · {name}"
+// in the language of msgs.
+//
+// Provider name in the direct chat picker.
+func (msgs Messages) AiChatProviderName(name string) string {
+	return Catalog.Format(msgs.locale, "aiChatProviderName", map[string]any{"name": name})
+}
+
+// AiChatProviderHint says "This provider can read workspace files and asks before each edit. Chat history lasts only for this session."
+// in the language the app shows.
+//
+// Empty state explaining memory-only direct chats.
+func AiChatProviderHint() string { return In(i18n.Locale()).AiChatProviderHint() }
+
+// AiChatProviderHint says "This provider can read workspace files and asks before each edit. Chat history lasts only for this session."
+// in the language of msgs.
+//
+// Empty state explaining memory-only direct chats.
+func (msgs Messages) AiChatProviderHint() string {
+	return Catalog.Format(msgs.locale, "aiChatProviderHint", nil)
+}
+
+// AiChatSwitchHint says "Switching starts a new chat"
+// in the language the app shows.
+//
+// Notice above chat provider and model choices.
+func AiChatSwitchHint() string { return In(i18n.Locale()).AiChatSwitchHint() }
+
+// AiChatSwitchHint says "Switching starts a new chat"
+// in the language of msgs.
+//
+// Notice above chat provider and model choices.
+func (msgs Messages) AiChatSwitchHint() string {
+	return Catalog.Format(msgs.locale, "aiChatSwitchHint", nil)
+}
+
+// AiChatProviderUpdated says "Provider settings changed. The previous chat has ended."
+// in the language the app shows.
+//
+// Notice after editing or removing the active provider.
+func AiChatProviderUpdated() string { return In(i18n.Locale()).AiChatProviderUpdated() }
+
+// AiChatProviderUpdated says "Provider settings changed. The previous chat has ended."
+// in the language of msgs.
+//
+// Notice after editing or removing the active provider.
+func (msgs Messages) AiChatProviderUpdated() string {
+	return Catalog.Format(msgs.locale, "aiChatProviderUpdated", nil)
+}
+
+// AiChatProviderModelRequired says "Set a default model or fetch models in the provider settings."
+// in the language the app shows.
+//
+// Guide for API providers without a chat model.
+func AiChatProviderModelRequired() string { return In(i18n.Locale()).AiChatProviderModelRequired() }
+
+// AiChatProviderModelRequired says "Set a default model or fetch models in the provider settings."
+// in the language of msgs.
+//
+// Guide for API providers without a chat model.
+func (msgs Messages) AiChatProviderModelRequired() string {
+	return Catalog.Format(msgs.locale, "aiChatProviderModelRequired", nil)
+}
+
+// AiChatProviderContextTip says "{path} — The active file path and cursor line or selected text will be sent with your message"
+// in the language the app shows.
+//
+// Tooltip describing direct chat context.
+func AiChatProviderContextTip(path string) string {
+	return In(i18n.Locale()).AiChatProviderContextTip(path)
+}
+
+// AiChatProviderContextTip says "{path} — The active file path and cursor line or selected text will be sent with your message"
+// in the language of msgs.
+//
+// Tooltip describing direct chat context.
+func (msgs Messages) AiChatProviderContextTip(path string) string {
+	return Catalog.Format(msgs.locale, "aiChatProviderContextTip", map[string]any{"path": path})
+}
+
+// AiChatACPOnlyHint says "Use an ACP agent here. API chat requires a trusted local single-folder workspace."
+// in the language the app shows.
+//
+// No-agent guidance for workspaces without direct chat support.
+func AiChatACPOnlyHint() string { return In(i18n.Locale()).AiChatACPOnlyHint() }
+
+// AiChatACPOnlyHint says "Use an ACP agent here. API chat requires a trusted local single-folder workspace."
+// in the language of msgs.
+//
+// No-agent guidance for workspaces without direct chat support.
+func (msgs Messages) AiChatACPOnlyHint() string {
+	return Catalog.Format(msgs.locale, "aiChatACPOnlyHint", nil)
+}
+
+// AiChatToolList says "List Directory"
+// in the language the app shows.
+//
+// Title for list_directory.
+func AiChatToolList() string { return In(i18n.Locale()).AiChatToolList() }
+
+// AiChatToolList says "List Directory"
+// in the language of msgs.
+//
+// Title for list_directory.
+func (msgs Messages) AiChatToolList() string {
+	return Catalog.Format(msgs.locale, "aiChatToolList", nil)
+}
+
+// AiChatToolRead says "Read File"
+// in the language the app shows.
+//
+// Title for read_file.
+func AiChatToolRead() string { return In(i18n.Locale()).AiChatToolRead() }
+
+// AiChatToolRead says "Read File"
+// in the language of msgs.
+//
+// Title for read_file.
+func (msgs Messages) AiChatToolRead() string {
+	return Catalog.Format(msgs.locale, "aiChatToolRead", nil)
+}
+
+// AiChatToolWrite says "Write File"
+// in the language the app shows.
+//
+// Title for write_file.
+func AiChatToolWrite() string { return In(i18n.Locale()).AiChatToolWrite() }
+
+// AiChatToolWrite says "Write File"
+// in the language of msgs.
+//
+// Title for write_file.
+func (msgs Messages) AiChatToolWrite() string {
+	return Catalog.Format(msgs.locale, "aiChatToolWrite", nil)
+}
+
+// AiChatToolEdit says "Edit File"
+// in the language the app shows.
+//
+// Title for edit_file.
+func AiChatToolEdit() string { return In(i18n.Locale()).AiChatToolEdit() }
+
+// AiChatToolEdit says "Edit File"
+// in the language of msgs.
+//
+// Title for edit_file.
+func (msgs Messages) AiChatToolEdit() string {
+	return Catalog.Format(msgs.locale, "aiChatToolEdit", nil)
+}
+
+// AiChatProviderBusy says "A response is already in progress."
+// in the language the app shows.
+//
+// Direct chat turn already running.
+func AiChatProviderBusy() string { return In(i18n.Locale()).AiChatProviderBusy() }
+
+// AiChatProviderBusy says "A response is already in progress."
+// in the language of msgs.
+//
+// Direct chat turn already running.
+func (msgs Messages) AiChatProviderBusy() string {
+	return Catalog.Format(msgs.locale, "aiChatProviderBusy", nil)
+}
+
+// AiChatProviderWorkspace says "Open a trusted local folder to use API chat."
+// in the language the app shows.
+//
+// A local workspace is required.
+func AiChatProviderWorkspace() string { return In(i18n.Locale()).AiChatProviderWorkspace() }
+
+// AiChatProviderWorkspace says "Open a trusted local folder to use API chat."
+// in the language of msgs.
+//
+// A local workspace is required.
+func (msgs Messages) AiChatProviderWorkspace() string {
+	return Catalog.Format(msgs.locale, "aiChatProviderWorkspace", nil)
+}
+
+// AiChatProviderContextLimit says "The conversation is too long. Start a new chat or send less context."
+// in the language the app shows.
+//
+// Direct chat context limit.
+func AiChatProviderContextLimit() string { return In(i18n.Locale()).AiChatProviderContextLimit() }
+
+// AiChatProviderContextLimit says "The conversation is too long. Start a new chat or send less context."
+// in the language of msgs.
+//
+// Direct chat context limit.
+func (msgs Messages) AiChatProviderContextLimit() string {
+	return Catalog.Format(msgs.locale, "aiChatProviderContextLimit", nil)
+}
+
+// AiChatProviderToolLimit says "This turn reached the tool call limit."
+// in the language the app shows.
+//
+// Direct chat tool call limit.
+func AiChatProviderToolLimit() string { return In(i18n.Locale()).AiChatProviderToolLimit() }
+
+// AiChatProviderToolLimit says "This turn reached the tool call limit."
+// in the language of msgs.
+//
+// Direct chat tool call limit.
+func (msgs Messages) AiChatProviderToolLimit() string {
+	return Catalog.Format(msgs.locale, "aiChatProviderToolLimit", nil)
+}
+
+// AiChatProviderFileTooLarge says "Choose a text file no larger than 256 KiB."
+// in the language the app shows.
+//
+// Workspace tool and attachment size limit.
+func AiChatProviderFileTooLarge() string { return In(i18n.Locale()).AiChatProviderFileTooLarge() }
+
+// AiChatProviderFileTooLarge says "Choose a text file no larger than 256 KiB."
+// in the language of msgs.
+//
+// Workspace tool and attachment size limit.
+func (msgs Messages) AiChatProviderFileTooLarge() string {
+	return Catalog.Format(msgs.locale, "aiChatProviderFileTooLarge", nil)
+}
+
+// AiChatProviderInvalidText says "Only UTF-8 text files are supported."
+// in the language the app shows.
+//
+// Provider attachment must be plain text.
+func AiChatProviderInvalidText() string { return In(i18n.Locale()).AiChatProviderInvalidText() }
+
+// AiChatProviderInvalidText says "Only UTF-8 text files are supported."
+// in the language of msgs.
+//
+// Provider attachment must be plain text.
+func (msgs Messages) AiChatProviderInvalidText() string {
+	return Catalog.Format(msgs.locale, "aiChatProviderInvalidText", nil)
+}
+
+// AiChatProviderFileChanged says "The file changed or closed during review. No edit was applied."
+// in the language the app shows.
+//
+// Open editor changed before an approved edit was applied.
+func AiChatProviderFileChanged() string { return In(i18n.Locale()).AiChatProviderFileChanged() }
+
+// AiChatProviderFileChanged says "The file changed or closed during review. No edit was applied."
+// in the language of msgs.
+//
+// Open editor changed before an approved edit was applied.
+func (msgs Messages) AiChatProviderFileChanged() string {
+	return Catalog.Format(msgs.locale, "aiChatProviderFileChanged", nil)
+}
+
+// AiChatProviderDenied says "The write was declined."
+// in the language the app shows.
+//
+// The user declined a write.
+func AiChatProviderDenied() string { return In(i18n.Locale()).AiChatProviderDenied() }
+
+// AiChatProviderDenied says "The write was declined."
+// in the language of msgs.
+//
+// The user declined a write.
+func (msgs Messages) AiChatProviderDenied() string {
+	return Catalog.Format(msgs.locale, "aiChatProviderDenied", nil)
+}
+
+// AiChatProviderFileAccess says "Could not access the file. Check its path and permissions."
+// in the language the app shows.
+//
+// Workspace file error.
+func AiChatProviderFileAccess() string { return In(i18n.Locale()).AiChatProviderFileAccess() }
+
+// AiChatProviderFileAccess says "Could not access the file. Check its path and permissions."
+// in the language of msgs.
+//
+// Workspace file error.
+func (msgs Messages) AiChatProviderFileAccess() string {
+	return Catalog.Format(msgs.locale, "aiChatProviderFileAccess", nil)
+}
+
+// AiChatProviderEditorUnavailable says "The editor is unavailable. Try again."
+// in the language the app shows.
+//
+// The editor did not respond to a workspace tool call.
+func AiChatProviderEditorUnavailable() string {
+	return In(i18n.Locale()).AiChatProviderEditorUnavailable()
+}
+
+// AiChatProviderEditorUnavailable says "The editor is unavailable. Try again."
+// in the language of msgs.
+//
+// The editor did not respond to a workspace tool call.
+func (msgs Messages) AiChatProviderEditorUnavailable() string {
+	return Catalog.Format(msgs.locale, "aiChatProviderEditorUnavailable", nil)
+}
+
+// AiManageAgents says "Manage Agents and Providers…"
 // in the language the app shows.
 //
 // Menu item at the bottom of the AI agent dropdown that opens AI settings.
 func AiManageAgents() string { return In(i18n.Locale()).AiManageAgents() }
 
-// AiManageAgents says "Manage Agents…"
+// AiManageAgents says "Manage Agents and Providers…"
 // in the language of msgs.
 //
 // Menu item at the bottom of the AI agent dropdown that opens AI settings.
@@ -28752,13 +29050,13 @@ func (msgs Messages) AiManageAgents() string {
 	return Catalog.Format(msgs.locale, "aiManageAgents", nil)
 }
 
-// AiNoReadyAgents says "No agents ready"
+// AiNoReadyAgents says "No chat service available"
 // in the language the app shows.
 //
 // Disabled menu row shown when no AI agents are ready to use.
 func AiNoReadyAgents() string { return In(i18n.Locale()).AiNoReadyAgents() }
 
-// AiNoReadyAgents says "No agents ready"
+// AiNoReadyAgents says "No chat service available"
 // in the language of msgs.
 //
 // Disabled menu row shown when no AI agents are ready to use.
@@ -28852,13 +29150,13 @@ func (msgs Messages) AiDetectingAgents() string {
 	return Catalog.Format(msgs.locale, "aiDetectingAgents", nil)
 }
 
-// AiNoAgentTitle says "No Available Agents"
+// AiNoAgentTitle says "No Chat Available"
 // in the language the app shows.
 //
 // Heading shown in the AI panel when no ready AI agents were detected.
 func AiNoAgentTitle() string { return In(i18n.Locale()).AiNoAgentTitle() }
 
-// AiNoAgentTitle says "No Available Agents"
+// AiNoAgentTitle says "No Chat Available"
 // in the language of msgs.
 //
 // Heading shown in the AI panel when no ready AI agents were detected.
@@ -28866,13 +29164,13 @@ func (msgs Messages) AiNoAgentTitle() string {
 	return Catalog.Format(msgs.locale, "aiNoAgentTitle", nil)
 }
 
-// AiNoAgentHint says "Install or configure an ACP coding agent in AI Settings."
+// AiNoAgentHint says "Add an API provider in AI settings or install an ACP coding agent."
 // in the language the app shows.
 //
 // Hint shown in the AI panel when no ready AI agents were detected.
 func AiNoAgentHint() string { return In(i18n.Locale()).AiNoAgentHint() }
 
-// AiNoAgentHint says "Install or configure an ACP coding agent in AI Settings."
+// AiNoAgentHint says "Add an API provider in AI settings or install an ACP coding agent."
 // in the language of msgs.
 //
 // Hint shown in the AI panel when no ready AI agents were detected.
@@ -32208,14 +32506,14 @@ func (msgs Messages) AiContextFileTip(path string) string {
 	return Catalog.Format(msgs.locale, "aiContextFileTip", map[string]any{"path": path})
 }
 
-// AiContextExcludedTip says "{path} — Editor context tools paused for this chat"
+// AiContextExcludedTip says "{path} — Editor context paused for this chat"
 // in the language the app shows.
 //
 // Tooltip for the dimmed editor context chip when paused for the current
 // conversation.
 func AiContextExcludedTip(path string) string { return In(i18n.Locale()).AiContextExcludedTip(path) }
 
-// AiContextExcludedTip says "{path} — Editor context tools paused for this chat"
+// AiContextExcludedTip says "{path} — Editor context paused for this chat"
 // in the language of msgs.
 //
 // Tooltip for the dimmed editor context chip when paused for the current
@@ -32240,14 +32538,14 @@ func (msgs Messages) AiContextPinTip() string {
 	return Catalog.Format(msgs.locale, "aiContextPinTip", nil)
 }
 
-// AiContextExcludeSession says "Pause editor context tools in this chat"
+// AiContextExcludeSession says "Pause editor context for this chat"
 // in the language the app shows.
 //
 // Accessible label and tooltip for the toggle button on the editor context
 // chip when editor context tools are enabled for the chat.
 func AiContextExcludeSession() string { return In(i18n.Locale()).AiContextExcludeSession() }
 
-// AiContextExcludeSession says "Pause editor context tools in this chat"
+// AiContextExcludeSession says "Pause editor context for this chat"
 // in the language of msgs.
 //
 // Accessible label and tooltip for the toggle button on the editor context
@@ -32256,14 +32554,14 @@ func (msgs Messages) AiContextExcludeSession() string {
 	return Catalog.Format(msgs.locale, "aiContextExcludeSession", nil)
 }
 
-// AiContextIncludeSession says "Allow editor context tools in this chat"
+// AiContextIncludeSession says "Include editor context in this chat"
 // in the language the app shows.
 //
 // Accessible label and tooltip for the toggle button on the editor context
 // chip when editor context tools are paused for the chat.
 func AiContextIncludeSession() string { return In(i18n.Locale()).AiContextIncludeSession() }
 
-// AiContextIncludeSession says "Allow editor context tools in this chat"
+// AiContextIncludeSession says "Include editor context in this chat"
 // in the language of msgs.
 //
 // Accessible label and tooltip for the toggle button on the editor context

@@ -93,7 +93,7 @@ func aiExplicitRefsCover(refs []agents.Ref, implicit agents.Ref) bool {
 // live editor context to agents via the built-in IDE MCP tools rather than
 // attaching implicit <ide_context> prompt blocks on every message.
 func (w *Workbench) aiEditorContextUsesTools() bool {
-	return w.ws != nil && !w.isRemote()
+	return w.ws != nil && !w.isRemote() && !w.ai.chat.isProvider()
 }
 
 // aiComposerContextStatus describes the editor context indicator shown in the
@@ -119,7 +119,7 @@ func (w *Workbench) aiComposerContext() (aiComposerContextStatus, bool) {
 		openCount = w.aiWorkspaceOpenTabCount()
 	}
 	ref, hasRef := aiEditorRefWithOptions(w.aiCurrentEditorTab(), false, true)
-	if hasRef && w.aiEditorContextUsesTools() {
+	if hasRef && (w.aiEditorContextUsesTools() || w.ai.chat.isProvider()) {
 		root := w.aiRootPath()
 		style := w.pathStyle()
 		cleanRoot := ""
@@ -157,9 +157,8 @@ func (w *Workbench) aiComposerImplicitContext() (ref agents.Ref, excluded bool, 
 }
 
 // aiSendImplicitRef constructs the full implicit editor context ref to attach
-// when sending from the composer. Local workspaces deliver editor context on
-// demand via IDE MCP tools, so implicit prompt injection is skipped locally and
-// retained only for remote workspaces until remote MCP bridging is enabled.
+// when sending from the composer. Local ACP agents use IDE MCP tools, while
+// API providers and remote agents receive prompt context.
 func (w *Workbench) aiSendImplicitRef(chat *aiChatSession, explicitRefs []agents.Ref) (agents.Ref, bool) {
 	if !w.set.AIIncludeEditorContext || !w.aiCanConnect() {
 		return agents.Ref{}, false
@@ -169,6 +168,11 @@ func (w *Workbench) aiSendImplicitRef(chat *aiChatSession, explicitRefs []agents
 	}
 	if chat != nil && chat.excludeEditorContext {
 		return agents.Ref{}, false
+	}
+	if chat.isProvider() {
+		if _, _, ok := aiTabWorkspaceEntry(w.aiCurrentEditorTab(), w.aiRootPath(), w.pathStyle()); !ok {
+			return agents.Ref{}, false
+		}
 	}
 	ref, ok := aiEditorRefWithOptions(w.aiCurrentEditorTab(), true, true)
 	if !ok || aiExplicitRefsCover(explicitRefs, ref) {
@@ -586,6 +590,9 @@ func (w *Workbench) aiImplicitComposerItem(ref agents.Ref, excluded bool, root s
 		} else {
 			it.Tooltip = locales.AiContextFileTip(relDisplay)
 		}
+	}
+	if w.ai.chat.isProvider() && !excluded {
+		it.Tooltip = locales.AiChatProviderContextTip(relDisplay)
 	}
 	it.Tooltip += "\n" + locales.AiContextPinTip()
 	it.Action = w.aiSessionEditorContextAction(excluded)

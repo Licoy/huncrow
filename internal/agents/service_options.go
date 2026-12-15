@@ -86,6 +86,9 @@ func (s *Service) SetOption(ctx context.Context, id ChatID, optionID, value stri
 	if err != nil {
 		return nil, err
 	}
+	if chat.provider != nil {
+		return nil, acp.ErrNotSupported
+	}
 	ctx, end := chat.requestContext(ctx)
 	defer end()
 	select {

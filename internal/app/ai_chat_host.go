@@ -14,6 +14,11 @@ import (
 
 const aiHostTimeout = 5 * time.Second
 
+var (
+	errProviderEditorUnavailable = errors.New("provider editor unavailable")
+	errProviderEditorReadOnly    = errors.New("provider editor is read-only")
+)
+
 // aiChatHost bridges agents.Service callbacks from background goroutines onto
 // the workbench's main UI thread without deadlocking on window shutdown.
 type aiChatHost struct {
@@ -49,6 +54,75 @@ func (h *aiChatHost) OpenDocument(path string) (string, bool) {
 		return "", false
 	}
 	return text, ok
+}
+
+// OpenProviderDocument distinguishes a closed file from an unavailable editor.
+// Only the former allows the provider to use its workspace file on disk.
+func (h *aiChatHost) OpenProviderDocument(ctx context.Context, path string) (string, bool, error) {
+	var text string
+	var open bool
+	err := h.providerDocument(ctx, path, func(t *docTab) error {
+		if t != nil {
+			text, open = t.st.Buffer.String(), true
+		}
+		return nil
+	})
+	if err != nil {
+		return "", false, err
+	}
+	return text, open, nil
+}
+
+// ApplyProviderEdit compares the approved text and edits it in the same UI
+// callback. A tab closed during approval must never fall through to disk.
+func (h *aiChatHost) ApplyProviderEdit(ctx context.Context, path, expected, content string) error {
+	next := normalizeBufferText(content)
+	return h.providerDocument(ctx, path, func(t *docTab) error {
+		if t == nil || t.st.Buffer.String() != expected {
+			return agents.ErrProviderFileChanged
+		}
+		if t.st.ReadOnly {
+			return errProviderEditorReadOnly
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if expected != next {
+			t.st.Buffer.Edit(textEdit(expected, next))
+			t.preview = false
+		}
+		return nil
+	})
+}
+
+func (h *aiChatHost) providerDocument(ctx context.Context, path string, use func(*docTab) error) error {
+	var err error
+	if !h.runOnMainCtx(ctx, func() {
+		w := h.w
+		switch {
+		case ctx.Err() != nil:
+			err = ctx.Err()
+		case !w.aiProviderChatAvailable() || !w.ws.Contains(path):
+			err = agents.ErrProviderWorkspace
+		default:
+			t := w.aiFindOpenTextTab(path)
+			if t != nil && (t.access != workspaceDocument || t.scope != nil && t.scope != w.ws) {
+				err = agents.ErrProviderWorkspace
+				return
+			}
+			if t == nil && w.tabForPath(path) != nil {
+				err = agents.ErrProviderFileChanged
+				return
+			}
+			err = use(t)
+		}
+	}) {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return errProviderEditorUnavailable
+	}
+	return err
 }
 
 // ApplyToOpenDocument replaces the contents of an open text editor buffer on
@@ -124,34 +198,31 @@ func (h *aiChatHost) runOnMainCtx(ctx context.Context, fn func()) bool {
 		return false
 	}
 	done := make(chan struct{})
-	// abandoned keeps fn from running once the caller has given up waiting:
-	// the agents service then falls back to the disk, and a late buffer edit
-	// would apply the same change twice.
-	var abandoned atomic.Bool
+	// Exactly one of the UI callback and the timeout can claim this work.
+	var claimed atomic.Bool
+	var ran bool
 	h.w.update(func() {
 		defer close(done)
-		if !h.w.shutDown && !abandoned.Load() {
+		if !h.w.shutDown && ctx.Err() == nil && claimed.CompareAndSwap(false, true) {
 			fn()
+			ran = true
 		}
 	})
 	timer := time.NewTimer(h.waitTimeout())
 	defer timer.Stop()
 	select {
 	case <-done:
-		return true
+		return ran
 	case <-ctx.Done():
 	case <-closedCh:
 	case <-timer.C:
 	}
-	abandoned.Store(true)
-	// fn may have started before the flag was set; wait for it to finish so
-	// its result is reported rather than lost.
-	select {
-	case <-done:
-		return true
-	default:
+	if claimed.CompareAndSwap(false, true) {
 		return false
 	}
+	// The callback already started. Never report an in-progress edit as missed.
+	<-done
+	return ran
 }
 
 // aiHostChannel returns a channel closed when the workbench shuts down, and

@@ -13,6 +13,7 @@ import (
 	"github.com/Licoy/huncrow/internal/acp"
 	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/idemcp"
+	"github.com/Licoy/huncrow/internal/llm"
 	"github.com/Licoy/huncrow/internal/netproxy"
 )
 
@@ -62,6 +63,8 @@ type ServiceOptions struct {
 	Client acp.ClientInfo
 	Host   Host
 	Proxy  *netproxy.Service
+	// KeyStore is resolved only when sending a prompt with a credential reference.
+	KeyStore func() (*llm.KeyStore, error)
 
 	// PrivateSessionDir stores persistent ownership markers for background sessions.
 	PrivateSessionDir string
@@ -138,7 +141,7 @@ var (
 	ErrChatDisconnected = errors.New("agents: chat disconnected")
 )
 
-// Service manages local ACP processes and routing. It is safe for concurrent use.
+// Service manages ACP processes and direct provider chats. It is safe for concurrent use.
 type Service struct {
 	opts ServiceOptions
 
@@ -157,13 +160,14 @@ type serviceChat struct {
 	id            ChatID
 	sessionID     string
 	conn          *serviceConn
+	provider      *providerChat // Mutually exclusive with conn.
 	ctx           context.Context
 	cancel        context.CancelFunc
 	setOption     chan struct{}
 	ideMCPSession idemcp.SessionHandle
 	ideMCPEnabled bool
 
-	// Options, toolMeta, and readiness are guarded by conn.service.mu.
+	// Options, toolMeta, and readiness are guarded by Service.mu.
 	ready    bool
 	toolMeta map[string]toolCallMeta
 	sessionOptions
@@ -182,6 +186,9 @@ func NewService(opts ServiceOptions) *Service {
 // Open creates a conversation in ws. Initial updates may arrive before this
 // returns; the host can buffer them by ChatID until it receives ChatInfo.
 func (s *Service) Open(ctx context.Context, agent Agent, ws Workspace) (ChatInfo, error) {
+	if agent.ProviderID != "" {
+		return s.openProvider(ctx, agent, ws)
+	}
 	c, err := s.connection(ctx, agent, ws)
 	if err != nil {
 		return ChatInfo{}, err
@@ -259,6 +266,9 @@ func (s *Service) Prompt(ctx context.Context, id ChatID, blocks []acp.ContentBlo
 	if err != nil {
 		return "", err
 	}
+	if chat.provider != nil {
+		return chat.provider.prompt(ctx, blocks)
+	}
 	ctx, end := chat.requestContext(ctx)
 	defer end()
 	return chat.conn.conn.Prompt(ctx, chat.sessionID, blocks)
@@ -270,6 +280,12 @@ func (s *Service) Cancel(id ChatID) error {
 	if err != nil {
 		return err
 	}
+	if chat.provider != nil {
+		s.mu.Lock()
+		chat.provider.cancelLocked()
+		s.mu.Unlock()
+		return nil
+	}
 	return chat.conn.conn.Cancel(chat.sessionID)
 }
 
@@ -279,7 +295,11 @@ func (s *Service) CloseChat(id ChatID) {
 	var mcpHandle idemcp.SessionHandle
 	if chat := s.chats[id]; chat != nil {
 		delete(s.chats, id)
-		delete(chat.conn.routes, chat.sessionID)
+		if chat.provider != nil {
+			chat.provider.closeLocked()
+		} else {
+			delete(chat.conn.routes, chat.sessionID)
+		}
 		mcpHandle = chat.ideMCPSession
 		chat.ideMCPSession = idemcp.SessionHandle{}
 		chat.cancel()
@@ -314,6 +334,12 @@ func (s *Service) Shutdown() {
 		c.cancel()
 	}
 	clear(s.connections)
+	for _, chat := range s.chats {
+		if chat.provider != nil {
+			chat.cancel()
+			chat.provider.closeLocked()
+		}
+	}
 	clear(s.chats)
 	ideMCP := s.ideMCP
 	s.ideMCP = nil
@@ -386,7 +412,7 @@ func (s *Service) chatLocked(id ChatID) (*serviceChat, error) {
 	if chat == nil {
 		return nil, fmt.Errorf("%w: %q", ErrChatNotFound, id)
 	}
-	if !chat.conn.available() {
+	if chat.provider == nil && !chat.conn.available() {
 		return nil, fmt.Errorf("%w: %q", ErrChatDisconnected, id)
 	}
 	return chat, nil

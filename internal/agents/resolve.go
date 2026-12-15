@@ -1,4 +1,4 @@
-// Package agents describes and detects local ACP agents.
+// Package agents manages ACP agents and local conversations with API providers.
 package agents
 
 import (
@@ -31,7 +31,12 @@ type Agent struct {
 	Preset   *Preset
 	Status   Status
 	Detail   string
-	Launch   LaunchCommand // Valid when Status is Ready.
+	Launch   LaunchCommand // Ready ACP agents only.
+
+	// ProviderID selects a direct conversation. Provider contains only metadata
+	// and an opaque credential reference, never the key itself.
+	ProviderID string
+	Provider   settings.AIProvider
 }
 
 // LaunchCommand contains an absolute executable path, its arguments and a

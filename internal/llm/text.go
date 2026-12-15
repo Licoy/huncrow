@@ -148,6 +148,12 @@ func (p *textParser) add(text string) error {
 }
 
 func (p *textParser) read(body *bufio.Reader) error {
+	return readProtocol(body, p.event)
+}
+
+type protocolEvent func(string, []byte, bool) (bool, error)
+
+func readProtocol(body *bufio.Reader, event protocolEvent) error {
 	if prefix, _ := body.Peek(3); bytes.Equal(prefix, []byte("\xef\xbb\xbf")) {
 		body.Discard(3)
 	}
@@ -163,10 +169,10 @@ func (p *textParser) read(body *bufio.Reader) error {
 		var raw []byte
 		raw, err = io.ReadAll(body)
 		if err == nil {
-			done, err = p.event("", raw, false)
+			done, err = event("", raw, false)
 		}
 	} else {
-		done, err = readEvents(body, p.event)
+		done, err = readEvents(body, event)
 	}
 	if errors.Is(err, io.ErrUnexpectedEOF) {
 		return ErrIncompleteResponse
@@ -206,7 +212,7 @@ func (p *textParser) event(name string, data []byte, stream bool) (bool, error) 
 	}
 }
 
-func readEvents(body *bufio.Reader, event func(string, []byte, bool) (bool, error)) (bool, error) {
+func readEvents(body *bufio.Reader, event protocolEvent) (bool, error) {
 	lines := bufio.NewScanner(body)
 	// The response reader already enforces the byte limit, including long lines.
 	lines.Buffer(nil, math.MaxInt)

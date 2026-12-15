@@ -240,9 +240,10 @@ func (w *Workbench) aiChatIndex() (*agents.ChatIndex, error) {
 
 func (w *Workbench) aiHistoryTargetAgent() (agents.Agent, bool) {
 	if w.ai.chat != nil && w.ai.chat.agent.ID != "" {
-		return w.ai.chat.agent, true
+		return w.ai.chat.agent, !w.ai.chat.isProvider()
 	}
-	return aiPickAgent(w.aiChatAgents(), w.ai.selectedAgentID, w.set.AIDefaultAgent)
+	agent, ok := aiPickAgent(w.aiChatAgents(), w.ai.selectedAgentID, w.set.AIDefaultAgent)
+	return agent, ok && agent.ProviderID == ""
 }
 
 func (w *Workbench) aiCanOpenHistory() bool {
@@ -391,7 +392,7 @@ func (w *Workbench) syncAIRecentFromHistory(agentID, curSess string, items []aiH
 // ensureAIRecentLoaded lazily loads up to 3 recent conversations for the empty
 // chat state using the same agent-sessions / local-index sources as history.
 func (w *Workbench) ensureAIRecentLoaded(chat *aiChatSession) {
-	if chat == nil || chat.agent.ID == "" || !w.aiCanConnect() {
+	if chat == nil || chat.isProvider() || chat.agent.ID == "" || !w.aiCanConnect() {
 		return
 	}
 	if w.win == nil && w.updateFn == nil {

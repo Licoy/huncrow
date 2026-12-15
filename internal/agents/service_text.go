@@ -89,6 +89,9 @@ func (s *Service) ProbeTextOptions(ctx context.Context, agent Agent, model strin
 }
 
 func (s *Service) withTextSession(ctx context.Context, agent Agent, run func(context.Context, *textProcess, *textTurn) error) error {
+	if agent.ProviderID != "" {
+		return acp.ErrNotSupported
+	}
 	if agent.Status != Ready || agent.ID == "" || agent.Launch.Command == "" {
 		return errors.New("agents: background agent is not ready")
 	}

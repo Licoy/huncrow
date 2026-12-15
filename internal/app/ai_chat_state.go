@@ -70,6 +70,8 @@ const aiWorkingQuietDelay = 800 * time.Millisecond
 // aiChatSession holds the UI state for the single active conversation in a window.
 type aiChatSession struct {
 	agent               agents.Agent
+	promptCancel        context.CancelFunc
+	preparing           *aiPendingPrompt
 	info                agents.ChatInfo
 	transcript          *agents.Transcript
 	status              aiChatStatus
@@ -107,6 +109,44 @@ type aiChatSession struct {
 	lastScrollMaxY       float32
 	mdCache              map[int]*aiMarkdownEntryCache
 	mermaidID            uint64
+}
+
+func (c *aiChatSession) isProvider() bool {
+	return c != nil && c.agent.ProviderID != ""
+}
+
+func (c *aiChatSession) running() bool {
+	return c != nil && c.status == aiChatRunning
+}
+
+// Direct chat has no ACP cancel notification. Create the turn context before
+// preparing references so Stop works even before Service.Prompt is entered.
+func (c *aiChatSession) beginPrompt(parent context.Context) context.Context {
+	c.resetWorkingTracking()
+	c.status = aiChatRunning
+	c.transcript.Begin()
+	c.autoScroll = true
+	c.wantScrollBottom = true
+	if !c.isProvider() {
+		return parent
+	}
+	ctx, cancel := context.WithCancel(parent)
+	c.promptCancel = cancel
+	return ctx
+}
+
+func (c *aiChatSession) endPrompt(stop acp.StopReason, err error) {
+	if c.promptCancel != nil {
+		c.promptCancel()
+		c.promptCancel = nil
+	}
+	c.preparing = nil
+	c.transcript.End(stop, err)
+	clear(c.permResponding)
+	clear(c.permFocused)
+	clear(c.permHandles)
+	c.status = aiChatReady
+	c.resetWorkingTracking()
 }
 
 var nextAIChatMermaidID atomic.Uint64

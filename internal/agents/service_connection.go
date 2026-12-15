@@ -38,6 +38,9 @@ type serviceConn struct {
 }
 
 func (s *Service) connection(ctx context.Context, agent Agent, ws Workspace) (*serviceConn, error) {
+	if agent.ProviderID != "" {
+		return nil, acp.ErrNotSupported
+	}
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()

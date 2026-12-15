@@ -56,12 +56,16 @@ type textBlock struct {
 	Text string `json:"text"`
 }
 
-type responsesResult struct {
+type responseStatus struct {
 	eventError
 	Status            string `json:"status"`
 	IncompleteDetails struct {
 		Reason string `json:"reason"`
 	} `json:"incomplete_details"`
+}
+
+type responsesResult struct {
+	responseStatus
 	Output []struct {
 		Type    string      `json:"type"`
 		Content []textBlock `json:"content"`
@@ -111,20 +115,27 @@ func (p *textParser) responses(name string, data []byte, stream bool) (bool, err
 	}
 }
 
-func (p *textParser) responsesResult(result *responsesResult) (bool, error) {
+func (result *responseStatus) check() error {
 	if err := checkEvent(result.eventError, ""); err != nil {
-		return false, err
+		return err
 	}
 	if result.Status == "failed" {
-		return false, &APIError{}
+		return &APIError{}
 	}
 	if result.Status == "incomplete" {
 		switch result.IncompleteDetails.Reason {
 		case "max_output_tokens":
-			return false, ErrTokenLimit
+			return ErrTokenLimit
 		case "content_filter":
-			return false, ErrRefused
+			return ErrRefused
 		}
+	}
+	return nil
+}
+
+func (p *textParser) responsesResult(result *responsesResult) (bool, error) {
+	if err := result.check(); err != nil {
+		return false, err
 	}
 	useFinalText := false
 	for _, item := range result.Output {

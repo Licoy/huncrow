@@ -1,21 +1,50 @@
 package app
 
-import "github.com/Licoy/huncrow/internal/agents"
+import (
+	"slices"
+	"strings"
 
-// aiChatAgents returns the detected agents shared with the AI settings page
-// (aiAgentsState), starting detection on first use. It is empty until the
-// first detection finishes.
+	"github.com/Licoy/huncrow/internal/agents"
+	"github.com/Licoy/huncrow/locales"
+)
+
+// Append API providers only to the chat picker. ACP detection, the default
+// agent setting and commit generation keep their original list and ordering.
 func (w *Workbench) aiChatAgents() []agents.Agent {
 	w.ensureAIAgentsDetected()
-	if !w.aiAgents.loaded {
-		return nil
+	var list []agents.Agent
+	if w.aiAgents.loaded {
+		list = w.aiAgents.agents
 	}
-	return w.aiAgents.agents
+	if !w.aiProviderChatAvailable() || len(w.set.AIProviders) == 0 {
+		return list
+	}
+	list = slices.Clip(list)
+	for _, entry := range sortedAIProviders(w.set.AIProviders) {
+		prov := entry.provider
+		prov.Model = strings.TrimSpace(prov.Model)
+		if prov.Model == "" {
+			for _, model := range prov.Models {
+				if prov.Model = strings.TrimSpace(model); prov.Model != "" {
+					break
+				}
+			}
+		}
+		a := agents.Agent{
+			ID: "provider:" + entry.id, ProviderID: entry.id, Provider: prov,
+			Name: locales.AiChatProviderName(aiProviderDisplayName(entry.id, prov)), Status: agents.Ready,
+		}
+		if prov.Model == "" {
+			a.Status = agents.Invalid
+		}
+		list = append(list, a)
+	}
+	return list
 }
 
 // aiChatAgentsLoading reports whether the first agent detection is still pending.
 func (w *Workbench) aiChatAgentsLoading() bool {
-	return !w.aiAgents.loaded
+	return !w.aiAgents.loaded && !w.ai.chat.isProvider()
 }
 
 // aiReadyAgents returns agents from list whose status is agents.Ready.

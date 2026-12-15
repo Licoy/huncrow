@@ -16,7 +16,7 @@ import (
 
 // aiCanStartNewChat reports whether the "New Chat" action is currently enabled.
 func (w *Workbench) aiCanStartNewChat() bool {
-	if !w.aiCanConnect() {
+	if !w.aiCanConnect() || w.ai.chat.isProvider() && w.ai.chat.running() {
 		return false
 	}
 	return len(aiReadyAgents(w.aiChatAgents())) > 0
@@ -78,37 +78,18 @@ func (w *Workbench) aiAgentDropdown(c *ui.Context, p *theme.Palette) {
 }
 
 func (w *Workbench) aiChatAgentMenuEntries(dark bool) []menuEntry {
-	ready := aiReadyAgents(w.aiChatAgents())
-	currentID := ""
-	if w.ai.chat != nil {
-		currentID = w.ai.chat.agent.ID
-	} else if a, ok := aiPickAgent(ready, w.ai.selectedAgentID, w.set.AIDefaultAgent); ok {
-		currentID = a.ID
-	}
-	entries := make([]menuEntry, 0, len(ready)+2)
-	if len(ready) == 0 {
-		entries = append(entries, menuEntry{
-			Label:    locales.AiNoReadyAgents(),
-			Disabled: true,
-		})
-	} else {
-		for _, a := range ready {
-			id := a.ID
-			isCurrent := id == currentID
-			entry := menuEntry{
-				Key:      "ai-agent-" + id,
-				Label:    a.Name,
-				Checked:  isCurrent,
-				Selected: isCurrent,
-				Do:       func() { w.aiSelectAgent(id) },
-			}
-			if brand := aibrands.Agent(id); brand != nil {
-				entry.Image = brand.For(dark)
-			} else {
-				entry.Icon = icons.AI
-			}
-			entries = append(entries, entry)
+	currentID := w.aiActiveAgentID()
+	var entries []menuEntry
+	for _, a := range w.aiChatAgents() {
+		if a.Status != agents.Ready && a.ProviderID == "" {
+			continue
 		}
+		entries = append(entries, w.aiChatAgentEntry(a, currentID == a.ID, dark))
+	}
+	if len(entries) == 0 {
+		entries = append(entries, menuEntry{Label: locales.AiNoReadyAgents(), Disabled: true})
+	} else if w.ai.chat != nil && len(entries) > 1 && w.aiProviderChatAvailable() && len(w.set.AIProviders) > 0 {
+		entries = append([]menuEntry{{Label: locales.AiChatSwitchHint(), Header: true}}, entries...)
 	}
 	entries = append(entries,
 		menuEntry{Sep: true},
@@ -157,7 +138,13 @@ func (w *Workbench) aiChatBody(c *ui.Context, p *theme.Palette, width float32) {
 
 	ready := aiReadyAgents(allAgents)
 	if len(ready) == 0 && w.ai.chat == nil {
-		w.aiNoticeState(c, p, icons.AI, locales.AiNoAgentTitle(), locales.AiNoAgentHint(), func() {
+		hint := locales.AiNoAgentHint()
+		if w.ws.IsRemote() || w.ws.IsMultiRoot() {
+			hint = locales.AiChatACPOnlyHint()
+		} else if len(w.set.AIProviders) > 0 {
+			hint = locales.AiChatProviderModelRequired()
+		}
+		w.aiNoticeState(c, p, icons.AI, locales.AiNoAgentTitle(), hint, func() {
 			textButton(c.Key("ai-no-agent-settings"), p, locales.ActionOpenAISettings(), buttonPrimary).
 				OnClick(w.openAISettings)
 		})
@@ -458,6 +445,9 @@ func (w *Workbench) aiEmptyChat(c *ui.Context, p *theme.Palette, chat *aiChatSes
 	if nl := w.shortcut("ai.newline"); !nl.IsZero() {
 		hint = locales.AiEmptyChatHint(name, nl.Text)
 	}
+	if chat.isProvider() {
+		hint = locales.AiChatProviderHint()
+	}
 	ui.Scroll(c.Key("ai-empty-scroll")).Fill().Padding(theme.Space24).Gap(theme.Space8).
 		AlignItems(ui.Center).Justify(ui.Center).Children(func() {
 		brand := aibrands.Agent(chat.agent.ID)
@@ -475,7 +465,9 @@ func (w *Workbench) aiEmptyChat(c *ui.Context, p *theme.Palette, chat *aiChatSes
 		ui.Text(c, locales.AiEmptyChatTitle(name)).FontSize(theme.FontTitle).FontWeight(theme.WeightSemibold).
 			TextColor(p.Text).TextAlign(ui.Center).MaxWidth(theme.AICardMaxWidth)
 		ui.Text(c, hint).FontSize(theme.FontSmall).TextColor(p.Text2).TextAlign(ui.Center).MaxWidth(theme.AICardMaxWidth)
-		w.aiEmptyRecentChats(c, p, chat)
+		if !chat.isProvider() {
+			w.aiEmptyRecentChats(c, p, chat)
+		}
 	})
 }
 

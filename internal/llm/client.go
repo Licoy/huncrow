@@ -1,4 +1,4 @@
-// Package llm provides plain-text generation for custom AI endpoints.
+// Package llm provides text generation and tool-calling chat for custom AI endpoints.
 package llm
 
 import (

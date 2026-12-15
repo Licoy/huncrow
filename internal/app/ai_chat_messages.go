@@ -304,6 +304,18 @@ func aiMonospaceDetail(c *ui.Context, p *theme.Palette, text string, color ui.Co
 // kind), content and locations.
 func (w *Workbench) aiResolvedToolDetails(tool *agents.ToolCall) (title string, content []acp.ToolCallContent, locations []acp.ToolCallLocation) {
 	title = tool.Title
+	if w.ai.chat.isProvider() {
+		switch title {
+		case "list_directory":
+			title = locales.AiChatToolList()
+		case "read_file":
+			title = locales.AiChatToolRead()
+		case "write_file":
+			title = locales.AiChatToolWrite()
+		case "edit_file":
+			title = locales.AiChatToolEdit()
+		}
+	}
 	if title == "" {
 		title = aiToolKindFallbackTitle(tool.Kind)
 	}
@@ -480,7 +492,7 @@ func (w *Workbench) aiApprovalCard(c *ui.Context, p *theme.Palette, chat *aiChat
 	responding := chat.permResponding[perm.ID]
 	title, content, locations := w.aiResolvedToolDetails(tool)
 	kindLabel := ""
-	if tool.Kind != "" {
+	if !chat.isProvider() && tool.Kind != "" {
 		kindLabel = aiToolKindFallbackTitle(tool.Kind)
 	}
 	headTitle := title

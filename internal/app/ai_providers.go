@@ -568,6 +568,7 @@ func (w *Workbench) deleteAIProvider(id string) {
 			}
 			delete(w.set.AIProviders, id)
 			delete(w.applied.AIProviders, id)
+			w.aiChatProviderChanged(id, prov)
 			w.aiProviders.clearTest(id)
 			w.reconcileAICommitProviderModelsState(w.effectiveAICommitMessage())
 			if cleanupWarn {

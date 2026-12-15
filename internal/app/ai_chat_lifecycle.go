@@ -85,6 +85,7 @@ func (w *Workbench) aiService() *agents.Service {
 				Version: w.opts.AppVersion,
 			},
 			Host:                 host,
+			KeyStore:             w.aiProviderKeyStore,
 			Proxy:                w.opts.Proxy,
 			PrivateSessionDir:    privateSessionDir,
 			EditorContext:        host.EditorContext,
@@ -238,10 +239,18 @@ func (w *Workbench) aiMaybeAutoConnect() {
 
 // aiNewChat starts a fresh conversation with the currently preferred ready agent.
 func (w *Workbench) aiNewChat() {
+	if w.ai.chat.isProvider() && w.ai.chat.running() {
+		return
+	}
 	w.aiCloseHistory()
 	w.aiRestorePendingSendToDraft()
 	w.aiOpen = true
 	if !w.aiCanConnect() {
+		return
+	}
+	if w.ai.chat.isProvider() {
+		w.aiStartChat(w.ai.chat.agent)
+		w.ai.focusInput = true
 		return
 	}
 	list := w.aiChatAgents()
@@ -256,18 +265,17 @@ func (w *Workbench) aiNewChat() {
 
 // aiSelectAgent switches to the chosen ready agent and starts a fresh chat.
 func (w *Workbench) aiSelectAgent(agentID string) {
-	w.aiCloseHistory()
-	w.aiRestorePendingSendToDraft()
-	w.ai.selectedAgentID = agentID
 	if !w.aiCanConnect() {
 		return
 	}
 	agent, ok := aiFindAgent(w.aiChatAgents(), agentID)
-	if !ok || agent.Status != agents.Ready {
+	if !ok || agent.Status != agents.Ready || w.aiSwitchBlocked(agent) {
 		return
 	}
-	w.aiStartChat(agent)
-	w.ai.focusInput = true
+	if chat := w.ai.chat; chat != nil && chat.agent.ID == agentID {
+		return
+	}
+	w.aiSwitchChat(agent)
 }
 
 // aiStartChat closes any existing conversation and calls Service.Open for agent.
@@ -280,8 +288,11 @@ func (w *Workbench) aiStartChat(agent agents.Agent) {
 	gen := w.ai.gen
 	ctx := w.ai.ensureOpContext(w.ctx)
 	svc := w.aiService()
+	if agent.ProviderID != "" {
+		agent.Provider = agent.Provider.Clone()
+	}
 	chat := newAIChatSession(agent)
-	chat.applyDefaults = true
+	chat.applyDefaults = !chat.isProvider()
 	w.ai.chat = chat
 	go func() {
 		info, err := svc.Open(ctx, agent, ws)
@@ -390,6 +401,10 @@ func (w *Workbench) aiFinishOpen(gen uint64, svc *agents.Service, agent agents.A
 		return
 	}
 	chat.status = aiChatError
+	if chat.isProvider() {
+		chat.errMsg = aiChatProviderError(err)
+		return
+	}
 	if errors.Is(err, acp.ErrNotSupported) {
 		chat.errMsg = locales.AiHistoryLoadUnsupported()
 		return
@@ -514,7 +529,7 @@ func (w *Workbench) aiSend(text string) bool {
 // When clearComposer is true, the composer draft and reference chips are cleared.
 func (w *Workbench) aiSendWithRefs(text string, refs []agents.Ref, clearComposer bool) bool {
 	chat := w.ai.chat
-	if chat == nil || chat.status != aiChatReady || chat.info.ID == "" {
+	if chat == nil || chat.status != aiChatReady || chat.info.ID == "" || chat.isProvider() && !w.aiProviderChatAvailable() {
 		return false
 	}
 	trimmed := strings.TrimSpace(text)
@@ -534,7 +549,7 @@ func (w *Workbench) aiSendWithRefs(text string, refs []agents.Ref, clearComposer
 	// read is needed.
 	snapshots := make(map[string]string, len(allRefs))
 	for _, ref := range allRefs {
-		if ref.Kind == agents.RefFile && !ref.Implicit && ref.Path != "" {
+		if !chat.isProvider() && ref.Kind == agents.RefFile && !ref.Implicit && ref.Path != "" {
 			if t := w.aiFindOpenTextTab(ref.Path); t != nil {
 				snapshots[ref.Path] = t.st.Buffer.String()
 			}
@@ -548,16 +563,10 @@ func (w *Workbench) aiSendWithRefs(text string, refs []agents.Ref, clearComposer
 	if chat.firstPrompt == "" {
 		chat.firstPrompt = aiFirstPromptSummary(trimmed, explicitRefs, w.aiRootPath())
 	}
-	chat.resetWorkingTracking()
-	chat.status = aiChatRunning
-	chat.transcript.Begin()
-	chat.autoScroll = true
-	chat.wantScrollBottom = true
-
 	gen := w.ai.gen
 	chatID := chat.info.ID
 	caps := chat.info.Agent.AgentCapabilities.PromptCapabilities
-	ctx := w.ai.ensureOpContext(w.ctx)
+	ctx := chat.beginPrompt(w.ai.ensureOpContext(w.ctx))
 	svc := w.aiService()
 
 	if len(allRefs) == 0 {
@@ -567,7 +576,9 @@ func (w *Workbench) aiSendWithRefs(text string, refs []agents.Ref, clearComposer
 		return true
 	}
 
-	closedCh, _ := w.aiHostChannel()
+	if chat.isProvider() {
+		chat.preparing = &aiPendingPrompt{text: text, refs: explicitRefs}
+	}
 	var remoteFS agents.RemoteFS
 	if w.ws != nil && w.ws.IsRemote() && w.remote.session != nil && w.remote.wsBackend != nil {
 		_, _, remoteFS = w.remote.session.ACPRuntime(w.remote.wsBackend.HandleID(), w.remote.wsBackend)
@@ -585,7 +596,7 @@ func (w *Workbench) aiSendWithRefs(text string, refs []agents.Ref, clearComposer
 				return remoteFS.ReadTextFile(ctx, path)
 			}
 		}
-		refBlocks, _ := agents.Blocks(allRefs, caps, readFile)
+		refBlocks, err := agents.Blocks(allRefs, caps, readFile)
 		blocks := make([]acp.ContentBlock, 0, len(refBlocks)+1)
 		if trimmed != "" {
 			blocks = append(blocks, acp.TextBlock(text))
@@ -594,27 +605,21 @@ func (w *Workbench) aiSendWithRefs(text string, refs []agents.Ref, clearComposer
 
 		// Record the user message on the UI thread before Prompt starts so it
 		// always precedes streamed agent chunks in Transcript.Entries.
-		added := make(chan bool, 1)
-		w.update(func() {
-			if w.shutDown || gen != w.ai.gen || w.ai.chat != chat {
-				added <- false
+		w.updateLive(func() {
+			if gen != w.ai.gen || w.ai.chat != chat || ctx.Err() != nil {
 				return
 			}
+			if err != nil {
+				chat.endPrompt("", err)
+				w.aiRestorePromptToDraft(text, explicitRefs)
+				w.toast(locales.AiAttachFailed(err.Error()))
+				return
+			}
+			chat.preparing = nil
 			chat.transcript.AddUser(blocks)
 			chat.wantScrollBottom = true
-			added <- true
+			go w.aiRunPrompt(ctx, gen, svc, chat, chatID, blocks)
 		})
-		select {
-		case ok := <-added:
-			if !ok {
-				return
-			}
-		case <-closedCh:
-			return
-		case <-ctx.Done():
-			return
-		}
-		w.aiRunPrompt(ctx, gen, svc, chat, chatID, blocks)
 	}()
 	return true
 }
@@ -630,25 +635,31 @@ func (w *Workbench) aiPromptCaller(svc *agents.Service) func(context.Context, ag
 }
 
 func (w *Workbench) aiRunPrompt(ctx context.Context, gen uint64, svc *agents.Service, chat *aiChatSession, chatID agents.ChatID, blocks []acp.ContentBlock) {
-	stop, err := w.aiPromptCaller(svc)(ctx, chatID, blocks)
+	stop, err := acp.StopCancelled, ctx.Err()
+	if err == nil {
+		stop, err = w.aiPromptCaller(svc)(ctx, chatID, blocks)
+	}
 	w.updateLive(func() {
 		if gen != w.ai.gen || w.ai.chat != chat {
 			return
 		}
-		chat.transcript.End(stop, err)
-		clear(chat.permResponding)
-		clear(chat.permFocused)
-		clear(chat.permHandles)
+		chat.endPrompt(stop, err)
+		if chat.isProvider() && errors.Is(err, agents.ErrProviderPermissionDenied) {
+			w.toast(locales.AiChatProviderDenied())
+			return
+		}
 		if errors.Is(err, agents.ErrChatDisconnected) {
 			chat.status = aiChatDisconnected
 			chat.errMsg = err.Error()
 			return
 		}
-		chat.status = aiChatReady
-		chat.resetWorkingTracking()
 		if err != nil {
 			if !errors.Is(err, context.Canceled) && stop != acp.StopCancelled {
-				chat.addTurnError(locales.AiPromptFailed(err.Error()), blocks)
+				message := err.Error()
+				if chat.isProvider() {
+					message = aiChatProviderError(err)
+				}
+				chat.addTurnError(locales.AiPromptFailed(message), blocks)
 				chat.wantScrollBottom = true
 			}
 			return
@@ -661,7 +672,7 @@ func (w *Workbench) aiRunPrompt(ctx context.Context, gen uint64, svc *agents.Ser
 
 // aiRetryTurnError dismisses the failed turn banner and retries its prompt blocks.
 func (w *Workbench) aiRetryTurnError(chat *aiChatSession, errID uint64) {
-	if chat == nil || w.ai.chat != chat || chat.status != aiChatReady || chat.info.ID == "" {
+	if chat == nil || w.ai.chat != chat || chat.status != aiChatReady || chat.info.ID == "" || chat.isProvider() && !w.aiProviderChatAvailable() {
 		return
 	}
 	var blocks []acp.ContentBlock
@@ -675,15 +686,9 @@ func (w *Workbench) aiRetryTurnError(chat *aiChatSession, errID uint64) {
 		return
 	}
 	chat.dismissTurnError(errID)
-	chat.resetWorkingTracking()
-	chat.status = aiChatRunning
-	chat.transcript.Begin()
-	chat.autoScroll = true
-	chat.wantScrollBottom = true
-
 	gen := w.ai.gen
 	chatID := chat.info.ID
-	ctx := w.ai.ensureOpContext(w.ctx)
+	ctx := chat.beginPrompt(w.ai.ensureOpContext(w.ctx))
 	svc := w.aiService()
 	go w.aiRunPrompt(ctx, gen, svc, chat, chatID, blocks)
 }
@@ -710,6 +715,14 @@ func (w *Workbench) aiCancel() {
 	if chat.status != aiChatRunning || chat.info.ID == "" || w.ai.service == nil {
 		return
 	}
+	if chat.promptCancel != nil {
+		chat.promptCancel()
+		if pending := chat.preparing; pending != nil {
+			chat.endPrompt(acp.StopCancelled, context.Canceled)
+			w.aiRestorePromptToDraft(pending.text, pending.refs)
+		}
+		return
+	}
 	svc := w.ai.service
 	chatID := chat.info.ID
 	go func() {
@@ -722,7 +735,7 @@ func (w *Workbench) aiCancel() {
 // the default for this agent's new chats, and rolls back with a toast on failure.
 func (w *Workbench) aiSetOption(optionID, value string) {
 	chat := w.ai.chat
-	if chat == nil || chat.info.ID == "" || (w.ai.service == nil && w.ai.setOptionFn == nil) {
+	if chat == nil || chat.isProvider() || chat.info.ID == "" || (w.ai.service == nil && w.ai.setOptionFn == nil) {
 		return
 	}
 	if chat.status != aiChatReady && chat.status != aiChatRunning {

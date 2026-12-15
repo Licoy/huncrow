@@ -1365,8 +1365,10 @@ func (f *aiProviderForm) startSave(w *Workbench) {
 				if w.applied.AIProviders == nil {
 					w.applied.AIProviders = make(map[string]settings.AIProvider)
 				}
+				before := w.set.AIProviders[targetID]
 				w.set.AIProviders[targetID] = saved.Clone()
 				w.applied.AIProviders[targetID] = saved.Clone()
+				w.aiChatProviderChanged(targetID, before)
 				w.aiProviders.clearTest(targetID)
 				w.reconcileAICommitProviderModelsState(w.effectiveAICommitMessage())
 				if cleanupWarn {

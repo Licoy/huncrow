@@ -578,6 +578,9 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 		w.detectAIAgents()
 	}
 	if !reflect.DeepEqual(s.AIProviders, old.AIProviders) {
+		for id, before := range old.AIProviders {
+			w.aiChatProviderChanged(id, before)
+		}
 		w.aiProviders.pruneTestsForSettings(s.AIProviders)
 		w.reconcileAICommitProviderModelsState(w.effectiveAICommitMessage())
 	}
