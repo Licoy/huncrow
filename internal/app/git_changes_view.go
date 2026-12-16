@@ -110,6 +110,9 @@ func (g *gitState) changeGroupToggled(collapsed bool) {
 
 func (w *Workbench) gitFileList(c *ui.Context, p *theme.Palette, rows []gitChangeRow, list *ui.ListState, label string) {
 	listTheme(c, p).Children(func() {
+		// The left padding is Space6. changeRowInset gives it back when the
+		// section header is outside this list, so the first row still steps
+		// one TreeIndent past that header.
 		el := ui.List(c, list, len(rows)).ItemKey(func(i int) any { return rows[i].rowKey() }).
 			Focusable().Grow(1).MinHeight(0).Padding(0, theme.ScrollbarGutter, theme.Space4, theme.Space6).Label(label)
 		for _, key := range w.keyIdx.gitChanges {
@@ -124,13 +127,19 @@ func (w *Workbench) gitFileList(c *ui.Context, p *theme.Palette, rows []gitChang
 		// Rows reserve a chevron slot when the list can hold folders or
 		// repository headers, so each level steps its checkbox by one indent.
 		slot := w.git.changesTree || slices.ContainsFunc(rows, gitChangeRow.repoHeader)
+		// A section header drawn in this list shares its left padding. The
+		// conflict header sits outside the list, so that padding is already
+		// part of the step down to the first row.
+		headerInList := slices.ContainsFunc(rows, func(row gitChangeRow) bool {
+			return row.kind == changeRowSection
+		})
 		el.Rows(func(row ui.ListRow) {
 			change := rows[row.Index]
 			switch change.kind {
 			case changeRowSection:
 				w.gitSectionHeader(row.Context, p, change.section)
 			default:
-				w.gitFileRow(row, p, change, list, slot)
+				w.gitFileRow(row, p, change, list, slot, headerInList)
 			}
 		})
 	})
@@ -164,13 +173,13 @@ type gitChangeClick struct {
 	opened bool
 }
 
-func (w *Workbench) gitFileRow(row ui.ListRow, p *theme.Palette, change gitChangeRow, list *ui.ListState, slot bool) {
+func (w *Workbench) gitFileRow(row ui.ListRow, p *theme.Palette, change gitChangeRow, list *ui.ListState, slot, headerInList bool) {
 	c := row.Context
 	g := &w.git
 	key := change.rowKey()
 	selected := change.isFile() && g.changesSelection.paths[key]
-	indent := float32(change.depth) * theme.TreeIndent
-	e := ui.ButtonBase(c).Row().Justify(ui.Start).Height(theme.GitRowHeight).Padding(0, theme.Space6, 0, theme.Space10+indent).Gap(theme.Space6).
+	inset := changeRowInset(change.depth, headerInList, slot)
+	e := ui.ButtonBase(c).Row().Justify(ui.Start).Height(theme.GitRowHeight).Padding(0, theme.Space6, 0, inset).Gap(theme.Space6).
 		Radius(theme.RadiusS).FontSize(theme.FontUI).Cursor(ui.CursorPointer).Label(change.name).Selected(selected)
 	switch {
 	case change.repoHeader():
@@ -198,7 +207,7 @@ func (w *Workbench) gitFileRow(row ui.ListRow, p *theme.Palette, change gitChang
 	}
 	e.Children(func() {
 		for i := range change.depth {
-			ui.Box(c).Absolute().Left(theme.Space10 + float32(i)*theme.TreeIndent + theme.TreeGuideX).
+			ui.Box(c).Absolute().Left(changeRowInset(i, headerInList, slot) + theme.TreeGuideX).
 				Top(0).Bottom(0).Width(theme.Hairline).Background(p.Guide).PassThrough()
 		}
 		if slot {
@@ -273,6 +282,28 @@ func (w *Workbench) clickGitChange(change gitChangeRow, mods ui.Modifiers) {
 			w.openGitFileDiffFor(rs, change.file)
 		}
 	}
+}
+
+// changeRowInset is the left padding of a file, directory, or repository
+// row. With a chevron slot, the first row steps one TreeIndent past the
+// section header's chevron and each deeper level steps again. Without one
+// (the flat list), the row starts where that header's checkbox starts:
+// Space8, then the chevron, then the gap.
+//
+// Headers in the changes list share that list's left padding (Space6). The
+// conflict header is outside its list, so the list padding already supplies
+// that much of the step and the row gives it back.
+func changeRowInset(depth int, headerInList, slot bool) float32 {
+	inset := theme.Space8 + theme.TreeChevron + theme.Space6
+	if slot {
+		inset = theme.Space8 + float32(depth+1)*theme.TreeIndent
+	} else {
+		inset += float32(depth) * theme.TreeIndent
+	}
+	if !headerInList {
+		inset -= theme.Space6
+	}
+	return inset
 }
 
 // gitChangeChevron fills a row's chevron slot: the chevron of a folder or a
