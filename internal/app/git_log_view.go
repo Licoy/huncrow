@@ -2,6 +2,7 @@ package app
 
 import (
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -92,12 +93,12 @@ func (w *Workbench) gitLogBranchRow(c *ui.Context, p *theme.Palette, it branchIt
 			e.Icon = icons.KindField
 		}
 	}
-	button := branchMenuButton(c.Key(it.id), p, e).AlignSelf(ui.Stretch)
+	button := branchMenuButton(c.Key(it.id), p, e).AlignSelf(ui.Stretch).
+		Margin(0, 0, 0, gitLogBranchInset(it))
 	if e.Do != nil {
 		button.OnClick(e.Do)
 		return
 	}
-	button.Margin(0, 0, 0, theme.Space12)
 	if !s.multi && button.DoubleClicked() {
 		services := c.Services()
 		w.chooseBranch(it)
@@ -113,6 +114,30 @@ func (w *Workbench) gitLogBranchRow(c *ui.Context, p *theme.Palette, it branchIt
 	}
 	if !s.multi {
 		w.contextMenu(button, func() []menuEntry { return w.branchSubmenuEntries(it) })
+	}
+}
+
+// gitLogBranchInset steps a log branch row in from the section headers.
+// A local branch, a tag, and a remote's own header take one step, so
+// "origin 分支" sits under "远程分支". A branch on that remote takes a
+// second step.
+func gitLogBranchInset(it branchItem) float32 {
+	return float32(gitLogBranchLevel(it)) * theme.Space12
+}
+
+func gitLogBranchLevel(it branchItem) int {
+	switch {
+	case it.id == "all" || it.id == "head":
+		return 0
+	case it.header != "":
+		if strings.HasPrefix(it.id, "remote:") {
+			return 1
+		}
+		return 0
+	case it.remote != "":
+		return 2
+	default:
+		return 1
 	}
 }
 

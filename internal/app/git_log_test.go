@@ -17,6 +17,27 @@ import (
 	"github.com/Licoy/huncrow/locales"
 )
 
+func TestGitLogBranchLevel(t *testing.T) {
+	cases := []struct {
+		name string
+		it   branchItem
+		want int
+	}{
+		{"all", branchItem{id: "all"}, 0},
+		{"head", branchItem{id: "head"}, 0},
+		{"section", branchItem{id: "remotes", header: "远程分支"}, 0},
+		{"local", branchItem{branch: gitx.Branch{Name: "main"}}, 1},
+		{"remote group", branchItem{id: "remote:origin", header: "origin 分支"}, 1},
+		{"remote branch", branchItem{remote: "origin", branch: gitx.Branch{Name: "origin/main", Remote: true}}, 2},
+		{"tag", branchItem{tag: gitx.Tag{Name: "v1"}}, 1},
+	}
+	for _, tc := range cases {
+		if got := gitLogBranchLevel(tc.it); got != tc.want {
+			t.Errorf("%s level = %d, want %d", tc.name, got, tc.want)
+		}
+	}
+}
+
 func TestGitLogOptionsAndChips(t *testing.T) {
 	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.FixedZone("test", 8*60*60))
 	f := session.GitLog{Text: " a.* ", Head: true, Regex: true, MatchCase: true, Refs: []string{"refs/heads/main"},
