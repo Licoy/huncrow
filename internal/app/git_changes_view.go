@@ -137,7 +137,7 @@ func (w *Workbench) gitFileList(c *ui.Context, p *theme.Palette, rows []gitChang
 			change := rows[row.Index]
 			switch change.kind {
 			case changeRowSection:
-				w.gitSectionHeader(row.Context, p, change.section)
+				w.gitSectionHeader(row.Context, p, change.section, true)
 			default:
 				w.gitFileRow(row, p, change, list, slot, headerInList)
 			}
@@ -339,8 +339,7 @@ func (w *Workbench) gitChangeRepoHeader(c *ui.Context, p *theme.Palette, row git
 	if count == 0 {
 		count = len(row.files)
 	}
-	ui.Text(c, strconv.Itoa(count)).FontSize(theme.FontCaption).TextColor(p.Text3).Shrink(0).
-		Label(locales.GitChanges(count))
+	gitChangeCount(c, count, p.Text3)
 }
 
 func (w *Workbench) gitChangeDirectory(c *ui.Context, p *theme.Palette, row gitChangeRow) {
@@ -361,8 +360,15 @@ func (w *Workbench) gitChangeDirectory(c *ui.Context, p *theme.Palette, row gitC
 	ui.Image(c, fileicons.Lookup(row.name, true, !collapsed)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
 	ui.Text(c, row.name).TextColor(p.Text2).SingleLine().MinWidth(0).Shrink(1)
 	ui.Spacer(c)
-	ui.Text(c, strconv.Itoa(len(row.files))).FontSize(theme.FontCaption).TextColor(p.Text3).Shrink(0).
-		Label(locales.GitChanges(len(row.files)))
+	gitChangeCount(c, len(row.files), p.Text3)
+}
+
+// gitChangeCount draws how many files a repository or directory holds, in
+// the same trailing column as a file's status letter and centered on it.
+func gitChangeCount(c *ui.Context, count int, color ui.Color) {
+	ui.Text(c, strconv.Itoa(count)).FontSize(theme.FontCaption).TextColor(color).SingleLine().
+		MinWidth(theme.GitLetterWidth).TextAlign(ui.Center).Shrink(0).
+		Label(locales.GitChanges(count))
 }
 
 func (w *Workbench) gitChangeFile(c *ui.Context, p *theme.Palette, row gitChangeRow, selected bool) {

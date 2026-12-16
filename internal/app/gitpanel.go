@@ -405,14 +405,14 @@ func (w *Workbench) gitConflictSection(c *ui.Context, p *theme.Palette) {
 		minimum += theme.GitRowHeight
 	}
 	ui.Column(c.Key("git-pane-conflicts")).Height(height).MinHeight(minimum).AlignItems(ui.Stretch).Clip().Children(func() {
-		w.gitSectionHeader(c.Key("git-head-conflicts"), p, 0)
+		w.gitSectionHeader(c.Key("git-head-conflicts"), p, 0, false)
 		if !g.conflictCollapsed {
 			w.gitFileList(c.Key("git-list-conflicts"), p, g.conflictRows, &g.conflictList, locales.GitGroupConflicts())
 		}
 	})
 }
 
-func (w *Workbench) gitSectionHeader(c *ui.Context, p *theme.Palette, section int) {
+func (w *Workbench) gitSectionHeader(c *ui.Context, p *theme.Palette, section int, inList bool) {
 	g := &w.git
 	title, collapsed := locales.GitGroupTracked(), g.sectionCollapsed(section)
 	switch section {
@@ -422,8 +422,15 @@ func (w *Workbench) gitSectionHeader(c *ui.Context, p *theme.Palette, section in
 		title = locales.GitGroupUntracked()
 	}
 	count := g.sectionFileCount(section)
+	// The count badge centers on the status letter. File rows inset that
+	// letter by Space6; a header outside the list also misses the list's
+	// scrollbar gutter.
+	right := theme.Space6
+	if !inList {
+		right += theme.ScrollbarGutter
+	}
 	b := ui.ButtonBase(c).Height(theme.GitGroupHeight).Shrink(0).
-		Padding(0, theme.Space10, 0, theme.Space8).Gap(theme.Space6).Justify(ui.Start).
+		Padding(0, right, 0, theme.Space8).Gap(theme.Space6).Justify(ui.Start).
 		Cursor(ui.CursorPointer).Role(ui.RoleHeading).Label(title).Description(locales.GitChanges(count)).Expanded(!*collapsed)
 	if b.Hovered() || b.Pressed() {
 		b.Background(p.Hover)
@@ -444,10 +451,16 @@ func (w *Workbench) gitSectionHeader(c *ui.Context, p *theme.Palette, section in
 		ui.Text(c, title).FontSize(theme.FontCaption).FontWeight(theme.WeightSemibold).
 			TextColor(titleColor).SingleLine().MinWidth(0).Shrink(1)
 		ui.Spacer(c)
-		ui.Row(c).MinWidth(theme.CountHeight).Height(theme.CountHeight).Padding(0, theme.Space5).
-			Center().Radius(theme.RadiusFull).Background(countBg).Shrink(0).Children(func() {
-			ui.Text(c, strconv.Itoa(count)).FontSize(theme.FontCount).FontWeight(theme.WeightSemibold).
-				TextColor(countColor).SingleLine()
+		// The pill is wider than the letter column and grows with the
+		// count. Anchoring its center on the column keeps the digit on
+		// the letter whatever the pill's width.
+		ui.Box(c).Width(theme.GitLetterWidth).Height(theme.CountHeight).Shrink(0).AlignSelf(ui.Center).Children(func() {
+			ui.Row(c).Absolute().LeftPercent(50).TranslatePercent(-50, 0).
+				MinWidth(theme.CountHeight).Height(theme.CountHeight).Padding(0, theme.Space5).
+				Center().Radius(theme.RadiusFull).Background(countBg).Children(func() {
+				ui.Text(c, strconv.Itoa(count)).FontSize(theme.FontCount).FontWeight(theme.WeightSemibold).
+					TextColor(countColor).SingleLine()
+			})
 		})
 	})
 	b.OnClick(func() {
