@@ -4,7 +4,6 @@ import (
 	"container/list"
 	"context"
 	"errors"
-	"image"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -25,6 +24,9 @@ const (
 	mdImageMemBudget  = 96 << 20 // 96 MiB decoded bitmap cache per window
 	mdImageDiskLimit  = 128 << 20
 	mdImageMaxEntries = 512
+	// mdSVGRasterScale rasterizes SVG images at 2 pixels per DIP so badges
+	// and diagrams stay sharp on high-DPI displays (#104).
+	mdSVGRasterScale = 2
 )
 
 type mdImageState uint8
@@ -46,7 +48,7 @@ type mdImageEntry struct {
 	key     mdImageKey
 	state   mdImageState
 	src     ui.ImageSource
-	w, h    int
+	w, h    int // display size in DIPs
 	bytes   int64
 	err     error
 	isSVG   bool
@@ -58,7 +60,7 @@ type mdImageEntry struct {
 type mdImageSnapshot struct {
 	state mdImageState
 	src   ui.ImageSource
-	w, h  int
+	w, h  int // display size in DIPs
 	err   error
 }
 
@@ -186,6 +188,7 @@ func (s *markdownImageStore) newLoader(ctx context.Context, w *Workbench, ws *wo
 	}
 	return mdpkg.NewPreviewImagesWithOptions(ctx, ws, docPath, mdpkg.PreviewImageOptions{
 		ParseSVG:     wrappedSVG,
+		SVGScale:     mdSVGRasterScale,
 		RemotePolicy: markdownRemotePolicy(w.set.MarkdownRemoteImages),
 		HTTPClient:   clientFn,
 		DiskCache:    s.diskCache(w.stateDir()),
@@ -252,13 +255,15 @@ func (s *markdownImageStore) request(
 	go func() {
 		var (
 			bitmap ui.ImageSource
-			bw, bh int
+			bw, bh int // bitmap pixels
+			dw, dh int // display DIPs
 		)
-		err := loader.Load(trimmed, func(img image.Image) {
-			if img != nil {
-				b := img.Bounds()
+		err := loader.LoadSized(trimmed, func(img mdpkg.PreviewImage) {
+			if img.Image != nil {
+				b := img.Image.Bounds()
 				bw, bh = b.Dx(), b.Dy()
-				bitmap = ui.NewBitmap(img)
+				dw, dh = img.Width, img.Height
+				bitmap = ui.NewBitmap(img.Image)
 			}
 		})
 
@@ -274,7 +279,7 @@ func (s *markdownImageStore) request(
 			} else {
 				entry.state = mdImageReady
 				entry.src = bitmap
-				entry.w, entry.h = bw, bh
+				entry.w, entry.h = dw, dh
 				entry.bytes = int64(bw) * int64(bh) * 4
 				entry.isSVG = svgUsed
 				entry.svgDark = dark
@@ -295,6 +300,8 @@ func (s *markdownImageStore) request(
 
 // loadSync loads rawSource synchronously (reusing the shared cache and
 // deduplicating concurrent requests) for MyGo's Options.LoadImage callback.
+// It is a fallback: renderMarkdownCustomBlock builds every paragraph holding
+// an image, at its DIP size, before MyGo's own image paragraphs could.
 func (s *markdownImageStore) loadSync(
 	w *Workbench,
 	ws *workspace.Workspace,

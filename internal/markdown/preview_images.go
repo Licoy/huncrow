@@ -83,9 +83,24 @@ type SVGPreview struct {
 	Rasterize     func(width, height int) image.Image
 }
 
+// PreviewImage is a decoded preview bitmap and the size it shows at in DIPs.
+// An SVG rasterized above 1x has more pixels than DIPs so it stays sharp on
+// high-DPI displays; other images show at their bitmap size.
+type PreviewImage struct {
+	Image         image.Image
+	Width, Height int
+}
+
+// maxSVGScale bounds PreviewImageOptions.SVGScale.
+const maxSVGScale = 4
+
 // PreviewImageOptions configures a PreviewImages loader.
 type PreviewImageOptions struct {
-	ParseSVG         func([]byte) (SVGPreview, error)
+	ParseSVG func([]byte) (SVGPreview, error)
+	// SVGScale is how many pixels per DIP SVGs rasterize at (1 when unset,
+	// at most 4). It drops toward 1 when the scaled bitmap would exceed the
+	// per-image pixel budget.
+	SVGScale         float64
 	RemotePolicy     RemoteImagePolicy
 	HTTPClient       func(context.Context) (*http.Client, error)
 	DiskCache        *RemoteImageDiskCache
@@ -105,6 +120,7 @@ type PreviewImages struct {
 	ws              *workspace.Workspace
 	document        string
 	parseSVG        func([]byte) (SVGPreview, error)
+	svgScale        float64
 	remotePolicy    RemoteImagePolicy
 	httpClient      func(context.Context) (*http.Client, error)
 	diskCache       *RemoteImageDiskCache
@@ -134,6 +150,7 @@ func NewPreviewImages(ctx context.Context, ws *workspace.Workspace, document str
 		ws:              ws,
 		document:        document,
 		parseSVG:        parseSVG,
+		svgScale:        1,
 		remotePolicy:    RemoteImagesOff,
 		timeout:         remoteImageTimeout,
 		maxImages:       previewImageCount,
@@ -157,6 +174,7 @@ func NewPreviewImagesWithOptions(ctx context.Context, ws *workspace.Workspace, d
 		ws:              ws,
 		document:        document,
 		parseSVG:        opts.ParseSVG,
+		svgScale:        min(max(opts.SVGScale, 1), maxSVGScale),
 		remotePolicy:    opts.RemotePolicy,
 		httpClient:      opts.HTTPClient,
 		diskCache:       opts.DiskCache,
@@ -202,6 +220,11 @@ func NewPreviewImagesWithOptions(ctx context.Context, ws *workspace.Workspace, d
 // data:image URI, or remote HTTP(S) image according to RemotePolicy).
 // The standard GIF decoder reads only the first frame.
 func (p *PreviewImages) Load(source string, use func(image.Image)) error {
+	return p.LoadSized(source, func(img PreviewImage) { use(img.Image) })
+}
+
+// LoadSized is Load, also reporting the size the image shows at in DIPs.
+func (p *PreviewImages) LoadSized(source string, use func(PreviewImage)) error {
 	trimmed := strings.TrimSpace(source)
 	if trimmed == "" {
 		return ErrPreviewImageLocal
@@ -220,7 +243,7 @@ func (p *PreviewImages) Load(source string, use func(image.Image)) error {
 	}
 }
 
-func (p *PreviewImages) loadLocal(path string, use func(image.Image)) error {
+func (p *PreviewImages) loadLocal(path string, use func(PreviewImage)) error {
 	if p.ws == nil || path == "" {
 		return ErrPreviewImageLocal
 	}
@@ -261,7 +284,7 @@ func (p *PreviewImages) loadLocal(path string, use func(image.Image)) error {
 	return nil
 }
 
-func (p *PreviewImages) loadDataURI(raw string, use func(image.Image)) error {
+func (p *PreviewImages) loadDataURI(raw string, use func(PreviewImage)) error {
 	mimeType, data, err := decodeDataImageURI(raw, p.maxImageBytes)
 	if err != nil {
 		return err
@@ -283,7 +306,7 @@ func (p *PreviewImages) loadDataURI(raw string, use func(image.Image)) error {
 	return nil
 }
 
-func (p *PreviewImages) loadRemote(rawURL string, use func(image.Image)) error {
+func (p *PreviewImages) loadRemote(rawURL string, use func(PreviewImage)) error {
 	parsed, err := p.validateRemoteURL(rawURL)
 	if err != nil {
 		return err
@@ -486,52 +509,55 @@ func (p *PreviewImages) buildHTTPClient(ctx context.Context) (*http.Client, erro
 	return client, nil
 }
 
-func (p *PreviewImages) decode(pathHint, contentType string, data []byte) (img image.Image, err error) {
+func (p *PreviewImages) decode(pathHint, contentType string, data []byte) (out PreviewImage, err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			img = nil
+			out = PreviewImage{}
 			err = fmt.Errorf("markdown: image decode panic: %v", r)
 		}
 	}()
 	if isSVGPayload(pathHint, contentType, data) {
 		if p.parseSVG == nil {
-			return nil, errors.New("markdown: no SVG preview parser")
+			return PreviewImage{}, errors.New("markdown: no SVG preview parser")
 		}
 		if err := checkPreviewSVG(data); err != nil {
-			return nil, err
+			return PreviewImage{}, err
 		}
 		svg, err := p.parseSVG(data)
 		if err != nil {
-			return nil, err
+			return PreviewImage{}, err
 		}
-		w, h, err := p.reserveSVGPixels(float64(svg.Width), float64(svg.Height))
+		size, err := svgPreviewSize(float64(svg.Width), float64(svg.Height), p.svgScale)
 		if err != nil {
-			return nil, err
+			return PreviewImage{}, err
+		}
+		if err := p.reserve(0, 0, size.pixW*size.pixH); err != nil {
+			return PreviewImage{}, err
 		}
 		if err := p.ctx.Err(); err != nil {
-			return nil, err
+			return PreviewImage{}, err
 		}
-		return svg.Rasterize(w, h), nil
+		return PreviewImage{Image: svg.Rasterize(size.pixW, size.pixH), Width: size.w, Height: size.h}, nil
 	}
 	config, _, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
-		return nil, err
+		return PreviewImage{}, err
 	}
 	if err := p.checkDecodeBounds(config.Width, config.Height); err != nil {
-		return nil, err
+		return PreviewImage{}, err
 	}
 	outW, outH := scaledDimensions(config.Width, config.Height, p.maxDisplaySide)
 	if err := p.reserve(0, 0, outW*outH); err != nil {
-		return nil, err
+		return PreviewImage{}, err
 	}
 	decoded, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
-		return nil, err
+		return PreviewImage{}, err
 	}
 	if outW < config.Width || outH < config.Height {
-		return downsampleImage(decoded, outW, outH), nil
+		decoded = downsampleImage(decoded, outW, outH)
 	}
-	return decoded, nil
+	return PreviewImage{Image: decoded, Width: outW, Height: outH}, nil
 }
 
 func (p *PreviewImages) checkDecodeBounds(width, height int) error {
@@ -544,15 +570,34 @@ func (p *PreviewImages) checkDecodeBounds(width, height int) error {
 	return nil
 }
 
-func (p *PreviewImages) reserveSVGPixels(width, height float64) (int, int, error) {
+// svgSize is an SVG's display size in DIPs and the bitmap it rasterizes to.
+type svgSize struct {
+	w, h       int
+	pixW, pixH int
+}
+
+// svgPreviewSize sizes an SVG of width×height DIPs at scale pixels per DIP,
+// lowering the scale (never below 1) until the bitmap fits the per-image
+// side and pixel limits.
+func svgPreviewSize(width, height, scale float64) (svgSize, error) {
 	if !(width > 0 && width <= previewImageSide && height > 0 && height <= previewImageSide) {
-		return 0, 0, ErrPreviewImageLimit
+		return svgSize{}, ErrPreviewImageLimit
 	}
 	w, h := int(math.Ceil(width)), int(math.Ceil(height))
 	if w*h > previewImagePixels {
-		return 0, 0, ErrPreviewImageLimit
+		return svgSize{}, ErrPreviewImageLimit
 	}
-	return w, h, p.reserve(0, 0, w*h)
+	scale = max(scale, 1)
+	scale = min(scale, previewImageSide/width, previewImageSide/height, math.Sqrt(previewImagePixels/(width*height)))
+	if scale <= 1 {
+		return svgSize{w: w, h: h, pixW: w, pixH: h}, nil
+	}
+	pw, ph := int(math.Ceil(width*scale)), int(math.Ceil(height*scale))
+	if pw*ph > previewImagePixels || pw > previewImageSide || ph > previewImageSide {
+		// Rounding up crossed a limit the scale was clamped to; round down.
+		pw, ph = max(w, int(width*scale)), max(h, int(height*scale))
+	}
+	return svgSize{w: w, h: h, pixW: pw, pixH: ph}, nil
 }
 
 func scaledDimensions(w, h, maxSide int) (int, int) {
