@@ -249,6 +249,15 @@ func TestComputeGitGraphSplitLayout(t *testing.T) {
 	if collapsed.showSplitter {
 		t.Errorf("collapsed graph should not show splitter: %+v", collapsed)
 	}
+
+	covered := computeGitGraphSplitLayout(500, 1, true, true, 0, 96)
+	if !covered.showSplitter || covered.maxGraph != 500 || covered.graphH != 500 {
+		t.Fatalf("graph covering an empty changes pane = %+v", covered)
+	}
+	kept := computeGitGraphSplitLayout(500, 1, true, true, 152, 96)
+	if kept.graphH != 348 {
+		t.Errorf("full ratio still leaves the file list = %v; want 348", kept.graphH)
+	}
 }
 
 func TestRebuildGraphRowsAndHelpers(t *testing.T) {

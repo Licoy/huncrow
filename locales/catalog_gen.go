@@ -6922,6 +6922,20 @@ func (msgs Messages) GitNoChanges() string {
 	return Catalog.Format(msgs.locale, "gitNoChanges", nil)
 }
 
+// GitNoChangesHint says "Saved edits show up here."
+// in the language the app shows.
+//
+// The hint under the Git view's empty changes message.
+func GitNoChangesHint() string { return In(i18n.Locale()).GitNoChangesHint() }
+
+// GitNoChangesHint says "Saved edits show up here."
+// in the language of msgs.
+//
+// The hint under the Git view's empty changes message.
+func (msgs Messages) GitNoChangesHint() string {
+	return Catalog.Format(msgs.locale, "gitNoChangesHint", nil)
+}
+
 // GitStageAll says "Stage All"
 // in the language the app shows.
 //

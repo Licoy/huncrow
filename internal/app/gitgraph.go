@@ -33,7 +33,10 @@ func computeGitGraphSplitLayout(availH, graphRatio float32, changesOpen, graphOp
 	if availH <= 0 {
 		availH = minChanges + minGraph
 	}
-	if graphRatio <= 0 || graphRatio >= 1 {
+	// A ratio of 1 lets the graph cover a pane whose minimum is zero, such
+	// as the empty changes hint. Anything outside (0, 1] falls back to the
+	// default split.
+	if graphRatio <= 0 || graphRatio > 1 {
 		graphRatio = 0.45
 	}
 	totalMin := minChanges + minGraph

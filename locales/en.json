@@ -2214,6 +2214,10 @@
   "@gitNoChanges": {
     "description": "The Git view's summary while the working tree is clean."
   },
+  "gitNoChangesHint": "Saved edits show up here.",
+  "@gitNoChangesHint": {
+    "description": "The hint under the Git view's empty changes message."
+  },
   "gitStageAll": "Stage All",
   "@gitStageAll": {
     "description": "Stages every change of the Git view."

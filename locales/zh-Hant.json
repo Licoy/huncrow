@@ -474,6 +474,7 @@
   "gitFetchDone": "已擷取",
   "gitSyncDone": "已同步",
   "gitNoChanges": "沒有變更",
+  "gitNoChangesHint": "儲存後的變更會顯示在這裡。",
   "gitStageAll": "全部暫存",
   "gitUnstageAll": "全部取消暫存",
   "gitGroupConflicts": "合併衝突",
