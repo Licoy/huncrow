@@ -19,7 +19,6 @@ const (
 	changeRowDirectory
 	changeRowRepo
 	changeRowSection
-	changeRowEmpty
 )
 
 // gitChangeItem pairs a changed file status with its owning repository.

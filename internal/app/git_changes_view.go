@@ -24,18 +24,12 @@ func (g *gitState) rebuildChangeRows() {
 	}
 	g.conflictRows = rows(0)
 	g.changesRows = nil
-	for i, collapsed := range []bool{g.trackedCollapsed, g.untrackedCollapsed} {
-		section := i + 1
+	for _, section := range g.changeSections() {
 		header := gitChangeRow{kind: changeRowSection, key: "section\x00" + strconv.Itoa(section), section: section}
 		g.changesRows = append(g.changesRows, header)
-		if collapsed {
-			continue
+		if !*g.sectionCollapsed(section) {
+			g.changesRows = append(g.changesRows, rows(section)...)
 		}
-		files := rows(section)
-		if len(files) == 0 {
-			files = []gitChangeRow{{kind: changeRowEmpty, key: "empty\x00" + strconv.Itoa(section), section: section}}
-		}
-		g.changesRows = append(g.changesRows, files...)
 	}
 	firstFile := func(row gitChangeRow) bool { return row.isFile() }
 	current := g.conflictRows
@@ -46,6 +40,38 @@ func (g *gitState) rebuildChangeRows() {
 			g.conflictList.ScrollIntoView(first)
 		}
 	}
+}
+
+// changeSections are the change groups the list shows: tracked and untracked,
+// each only while it holds files.
+func (g *gitState) changeSections() []int {
+	var sections []int
+	for _, section := range []int{1, 2} {
+		if g.sectionFileCount(section) > 0 {
+			sections = append(sections, section)
+		}
+	}
+	return sections
+}
+
+func (g *gitState) sectionCollapsed(section int) *bool {
+	switch section {
+	case 0:
+		return &g.conflictCollapsed
+	case 2:
+		return &g.untrackedCollapsed
+	default:
+		return &g.trackedCollapsed
+	}
+}
+
+// sectionItems are the files of a change group across the shown repositories.
+func (g *gitState) sectionItems(section int) []gitChangeItem {
+	var items []gitChangeItem
+	for _, rs := range g.changeViewRepos() {
+		items = append(items, wrapChangeItems(rs, repoSectionFiles(rs, section))...)
+	}
+	return items
 }
 
 func (w *Workbench) gitChangesFocused(c *ui.Context) bool {
@@ -103,9 +129,6 @@ func (w *Workbench) gitFileList(c *ui.Context, p *theme.Palette, rows []gitChang
 			switch change.kind {
 			case changeRowSection:
 				w.gitSectionHeader(row.Context, p, change.section)
-			case changeRowEmpty:
-				ui.Text(row.Context, locales.GitSectionEmpty()).FontSize(theme.FontCaption).TextColor(p.Text3).
-					SingleLine().Padding(theme.Space4, theme.Space24)
 			default:
 				w.gitFileRow(row, p, change, list, slot)
 			}

@@ -198,11 +198,26 @@ func TestGitChangeSectionRows(t *testing.T) {
 			t.Errorf("collapsed=(%t,%t): rows=%v; want %v", tc.tracked, tc.untracked, got, tc.want)
 		}
 	}
-	g.trackedCollapsed, g.untrackedCollapsed = false, false
+	// Empty groups are hidden and keep their collapsed state for when they
+	// hold files again (#105).
+	g.trackedCollapsed, g.untrackedCollapsed = false, true
+	g.status.Files = []gitx.FileStatus{{Path: "src/old.go", Index: '.', Worktree: 'M'}}
+	w.indexStatus()
+	if got := g.changeSections(); !slices.Equal(got, []int{1}) || len(g.changesRows) != 2 || g.changesRows[0].section != 1 {
+		t.Fatalf("untracked group shown while empty: sections=%v rows=%+v", got, g.changesRows)
+	}
+	if items := g.sectionItems(1); len(items) != 1 || items[0].file.Path != "src/old.go" || len(g.sectionItems(2)) != 0 {
+		t.Fatalf("section items = %+v / %+v", items, g.sectionItems(2))
+	}
+	g.status.Files = []gitx.FileStatus{{Path: "src/new.go", Index: '?', Worktree: '?'}}
+	w.indexStatus()
+	if got := g.changeSections(); !slices.Equal(got, []int{2}) || len(g.changesRows) != 1 || !g.untrackedCollapsed {
+		t.Fatalf("untracked group lost its collapsed state: sections=%v rows=%+v", got, g.changesRows)
+	}
 	g.status.Files = nil
 	w.indexStatus()
-	if len(g.changesRows) != 4 || g.changesRows[1].kind != changeRowEmpty || g.changesRows[3].kind != changeRowEmpty || len(g.visibleChangePaths()) != 0 {
-		t.Fatalf("empty groups became selectable: %+v", g.changesRows)
+	if len(g.changeSections()) != 0 || len(g.changesRows) != 0 || len(g.visibleChangePaths()) != 0 {
+		t.Fatalf("a clean tree still lists groups: %+v", g.changesRows)
 	}
 }
 

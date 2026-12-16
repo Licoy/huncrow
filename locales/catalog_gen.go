@@ -11474,22 +11474,6 @@ func (msgs Messages) GitResizeCommitMessage() string {
 	return Catalog.Format(msgs.locale, "gitResizeCommitMessage", nil)
 }
 
-// GitSectionEmpty says "No files"
-// in the language the app shows.
-//
-// Shown inside an expanded Git change section when it currently has no
-// files.
-func GitSectionEmpty() string { return In(i18n.Locale()).GitSectionEmpty() }
-
-// GitSectionEmpty says "No files"
-// in the language of msgs.
-//
-// Shown inside an expanded Git change section when it currently has no
-// files.
-func (msgs Messages) GitSectionEmpty() string {
-	return Catalog.Format(msgs.locale, "gitSectionEmpty", nil)
-}
-
 // TreeRootSelect says "Workspace Root"
 // in the language the app shows.
 //

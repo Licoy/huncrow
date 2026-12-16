@@ -3731,10 +3731,6 @@
   "@gitResizeCommitMessage": {
     "description": "Accessible label for the splitter above the Git commit message editor."
   },
-  "gitSectionEmpty": "No files",
-  "@gitSectionEmpty": {
-    "description": "Shown inside an expanded Git change section when it currently has no files."
-  },
   "treeRootSelect": "Workspace Root",
   "@treeRootSelect": {
     "description": "Tooltip and accessible hint for the clickable workspace root row in the files tree."

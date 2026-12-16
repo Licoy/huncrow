@@ -340,17 +340,30 @@ func (w *Workbench) gitSections(c *ui.Context, p *theme.Palette) {
 
 func (w *Workbench) gitChangesAndHistory(c *ui.Context, p *theme.Palette) {
 	g := &w.git
-	changesOpen := !g.trackedCollapsed || !g.untrackedCollapsed
+	sections := g.changeSections()
+	changesOpen := false
+	for _, section := range sections {
+		changesOpen = changesOpen || !*g.sectionCollapsed(section)
+	}
 	avail := g.graphArea.Bounds(c).H
 	if g.graphRatio <= 0 || g.graphRatio >= 1 {
 		g.graphRatio = 0.45
+	}
+	if len(sections) == 0 {
+		// A clean tree lists no groups (the summary says so); history takes the space.
+		if !g.graphCollapsed {
+			w.gitGraphPane(c, p, 0, true)
+		} else {
+			w.gitGraphHeader(c, p)
+		}
+		return
 	}
 	spec := computeGitGraphSplitLayout(avail, g.graphRatio, changesOpen, !g.graphCollapsed, theme.GitSectionMin, theme.GitGraphMin)
 	list := ui.Column(c.Key("git-changes")).AlignItems(ui.Stretch).MinHeight(0)
 	if changesOpen {
 		list.Grow(1)
 	} else {
-		list.Height(2*theme.GitGroupHeight + theme.Space4).Shrink(0)
+		list.Height(float32(len(sections))*theme.GitGroupHeight + theme.Space4).Shrink(0)
 	}
 	list.Children(func() {
 		count := g.sectionFileCount(1) + g.sectionFileCount(2)
@@ -401,12 +414,12 @@ func (w *Workbench) gitConflictSection(c *ui.Context, p *theme.Palette) {
 
 func (w *Workbench) gitSectionHeader(c *ui.Context, p *theme.Palette, section int) {
 	g := &w.git
-	title, collapsed := locales.GitGroupTracked(), &g.trackedCollapsed
+	title, collapsed := locales.GitGroupTracked(), g.sectionCollapsed(section)
 	switch section {
 	case 0:
-		title, collapsed = locales.GitGroupConflicts(), &g.conflictCollapsed
+		title = locales.GitGroupConflicts()
 	case 2:
-		title, collapsed = locales.GitGroupUntracked(), &g.untrackedCollapsed
+		title = locales.GitGroupUntracked()
 	}
 	count := g.sectionFileCount(section)
 	b := ui.ButtonBase(c).Height(theme.GitGroupHeight).Shrink(0).
@@ -425,6 +438,9 @@ func (w *Workbench) gitSectionHeader(c *ui.Context, p *theme.Palette, section in
 			chev = icons.ChevronRight
 		}
 		ui.Icon(c, chev).FontSize(theme.TreeChevron).TextColor(p.Text3).Shrink(0)
+		if section != 0 && w.set.GitStageCheckboxes {
+			w.gitSectionStageBox(c, p, section, title)
+		}
 		ui.Text(c, title).FontSize(theme.FontCaption).FontWeight(theme.WeightSemibold).
 			TextColor(titleColor).SingleLine().MinWidth(0).Shrink(1)
 		ui.Spacer(c)
@@ -437,6 +453,19 @@ func (w *Workbench) gitSectionHeader(c *ui.Context, p *theme.Palette, section in
 	b.OnClick(func() {
 		*collapsed = !*collapsed
 		g.changeGroupToggled(*collapsed)
+	})
+}
+
+// gitSectionStageBox stages or unstages a whole change group, as a folder's
+// check box does for the folder.
+func (w *Workbench) gitSectionStageBox(c *ui.Context, p *theme.Palette, section int, title string) {
+	items := w.git.sectionItems(section)
+	files := changeItemFiles(items)
+	state := gitDirectoryCheck(files)
+	cap := gitCapabilities(files)
+	pending := (!cap.stage && !cap.unstage) || allItemReposBusy(items)
+	w.gitStageBox(c, p, title, state, pending, func() {
+		w.stageChangeItems(items, state == ui.CheckOn)
 	})
 }
 
