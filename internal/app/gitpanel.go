@@ -354,7 +354,7 @@ func (w *Workbench) gitChangesAndHistory(c *ui.Context, p *theme.Palette) {
 		if !g.graphCollapsed {
 			w.gitGraphPane(c, p, 0, true)
 		} else {
-			w.gitGraphHeader(c, p)
+			w.gitCollapsedGraphHeader(c, p, false)
 		}
 		return
 	}
@@ -370,11 +370,17 @@ func (w *Workbench) gitChangesAndHistory(c *ui.Context, p *theme.Palette) {
 		w.gitFileList(c.Key("git-list-changes"), p, g.changesRows, &g.changesList, locales.GitChanges(count))
 	})
 	if !spec.showSplitter {
-		ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
 		if !g.graphCollapsed {
+			ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
 			w.gitGraphPane(c, p, 0, true)
-		} else {
+		} else if changesOpen {
+			ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
 			w.gitGraphHeader(c, p)
+		} else {
+			// Change groups are only their headers. Keep the graph header on
+			// the bottom edge; collapsing or refreshing the list above must
+			// not pull it up.
+			w.gitCollapsedGraphHeader(c, p, true)
 		}
 		return
 	}
@@ -393,6 +399,17 @@ func (w *Workbench) gitChangesAndHistory(c *ui.Context, p *theme.Palette) {
 		g.graphRatio = max(0.15, min(0.85, g.graphPx/avail))
 	}
 	w.gitGraphPane(c, p, split.Size(), false)
+}
+
+// gitCollapsedGraphHeader keeps the collapsed graph header on the bottom edge
+// of the changes area. The gap above it absorbs the file list growing,
+// shrinking, or collapsing, so the header stays put.
+func (w *Workbench) gitCollapsedGraphHeader(c *ui.Context, p *theme.Palette, separate bool) {
+	ui.Spacer(c).MinHeight(0)
+	if separate {
+		ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
+	}
+	w.gitGraphHeader(c, p)
 }
 
 const gitConflictViewportRows = int(theme.GitConflictMax-theme.Space4) / int(theme.GitRowHeight)
