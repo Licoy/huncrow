@@ -150,6 +150,7 @@ type gitLogState struct {
 	detailKey, detailHash, detailError               string
 	files                                            ui.Selection[string]
 	fileList, branchesList                           ui.ListState
+	messageRatio                                     float32 // Percent of the detail column the commit message takes.
 	collapsed                                        map[string]bool
 	fileCollapsed                                    map[string]bool
 	authorQuery                                      string

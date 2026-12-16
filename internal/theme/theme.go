@@ -661,6 +661,7 @@ const (
 	GitLogPathWidth        float32 = 120
 	GitLogBranchRatio      float32 = 20
 	GitLogDetailRatio      float32 = 65
+	GitLogMessageRatio     float32 = 40
 	GitSelectionListRatio  float32 = 35
 	GitLogPanelHeight      float32 = 370
 	GitLogPathPickerHeight float32 = 180
