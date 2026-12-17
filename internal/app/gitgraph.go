@@ -356,7 +356,7 @@ func (w *Workbench) gitCommitRow(row ui.ListRow, p *theme.Palette, idx int) {
 
 	tip := commitTooltip(cm, time.Now())
 	e := ui.Row(c).Height(theme.GitGraphRowHeight).Padding(0, theme.Space6, 0, 0).Gap(theme.Space4).
-		Radius(theme.RadiusS).FontSize(theme.FontUI).TextColor(p.Text).
+		Radius(theme.RadiusS).FontSize(theme.FontCaption).TextColor(p.Text).
 		Cursor(ui.CursorPointer).Label(cm.Subject).Tooltip(tip).Expanded(expanded)
 	if hovered {
 		e.Background(p.Hover)
@@ -369,7 +369,7 @@ func (w *Workbench) gitCommitRow(row ui.ListRow, p *theme.Palette, idx int) {
 		ui.Box(c).Width(graphW).Height(theme.GitGraphRowHeight).Shrink(0).Draw(func(pt *ui.Painter, rect ui.Rect) {
 			drawCommitGraph(pt, rect, gr, p, rowBg)
 		})
-		subj := ui.Text(c, cm.Subject).FontSize(theme.FontUI).TextColor(p.Text).SingleLine().MinWidth(0).Shrink(1).Grow(1)
+		subj := ui.Text(c, cm.Subject).FontSize(theme.FontCaption).TextColor(p.Text).SingleLine().MinWidth(0).Shrink(1).Grow(1)
 		if expanded || row.Selected() {
 			subj.TextColor(p.AccentText)
 		}
