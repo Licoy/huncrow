@@ -93,7 +93,8 @@ func TestGitLogOptionsAndChips(t *testing.T) {
 func TestGitLogSessionRoundTrip(t *testing.T) {
 	dir, root := t.TempDir(), t.TempDir()
 	f := session.GitLog{Text: "subject", Refs: []string{"refs/heads/main"}, Authors: []string{"<me@example.com>"}, Paths: []string{"src/app.go"},
-		Date: "7d", Regex: true, MatchCase: true, Follow: true, FileTree: true, BranchRatio: 21, DetailRatio: 62}
+		Date: "7d", Regex: true, MatchCase: true, Follow: true, FileTree: true, BranchRatio: 21, DetailRatio: 62,
+		Columns: map[string]float32{gitLogColAuthor: 180}}
 	w := Workbench{section: sectionGitLog, bottomOpen: true}
 	w.git.log.state = f
 	snapshot := w.sessionState()
@@ -106,8 +107,95 @@ func TestGitLogSessionRoundTrip(t *testing.T) {
 		t.Fatalf("restored session = %+v, %v", restored, err)
 	}
 	w.git.log.state.Refs[0] = "refs/heads/changed"
-	if snapshot.GitLog.Refs[0] != "refs/heads/main" {
-		t.Fatal("session snapshot shares the live ref slice")
+	w.git.log.state.Columns[gitLogColAuthor] = 90
+	if snapshot.GitLog.Refs[0] != "refs/heads/main" || snapshot.GitLog.Columns[gitLogColAuthor] != 180 {
+		t.Fatal("session snapshot shares the live git log state")
+	}
+}
+
+func TestGitLogColumnWidths(t *testing.T) {
+	author := gitLogColumnSpec(gitLogColAuthor)
+	if w, ok := gitLogUserWidth(author, nil); ok || w != 0 {
+		t.Fatalf("unset width = %v, %v", w, ok)
+	}
+	got, over := gitLogResizeWidth(100, 10, 0, author.min, 110)
+	if got != 110 || over != 0 {
+		t.Fatalf("resize within range = %v over %v", got, over)
+	}
+	got, over = gitLogResizeWidth(100, 20, 0, author.min, 110)
+	if got != 110 || over != 10 {
+		t.Fatalf("resize past max = %v over %v", got, over)
+	}
+	got, over = gitLogResizeWidth(got, -30, over, author.min, 110)
+	if got != 90 || over != 0 {
+		t.Fatalf("resize back from the limit = %v over %v", got, over)
+	}
+	got, over = gitLogResizeWidth(author.min, -20, 0, author.min, 110)
+	if got != author.min || over != -20 {
+		t.Fatalf("resize past min = %v over %v", got, over)
+	}
+
+	var st session.GitLog
+	gitLogSetColumnWidth(&st, author, 10)
+	if st.Columns[gitLogColAuthor] != author.min {
+		t.Fatalf("stored width = %v, want the minimum", st.Columns[gitLogColAuthor])
+	}
+	if gitLogColumnFloor(author, st.Columns) != author.min {
+		t.Fatal("floor ignored the stored width")
+	}
+	gitLogSetColumnWidth(&st, author, 180)
+	if gitLogColumnFloor(gitLogColumnSpec(gitLogColSubject), st.Columns) != gitLogSubjectMin() {
+		t.Fatal("subject floor changed without a stored width")
+	}
+	pinned := map[string]float32{gitLogColSubject: 220}
+	if _, ok := gitLogUserWidth(gitLogColumnSpec(gitLogColSubject), pinned); ok {
+		t.Fatal("a stored subject width pinned the title column")
+	}
+	if gitLogColumnFloor(gitLogColumnSpec(gitLogColSubject), pinned) != gitLogSubjectMin() {
+		t.Fatal("subject floor followed a stored width")
+	}
+	date := gitLogColumnSpec(gitLogColDate)
+	// Dragging the date column's left edge outward (to the left) widens
+	// the date and narrows the author.
+	newAuthor, newDate, over, setAuthor, setDate := gitLogTransfer(104, 104, -20, 0, author, date)
+	if !setAuthor || !setDate || newAuthor != 84 || newDate != 124 || over != 0 {
+		t.Fatalf("drag date outward = author %v date %v over %v", newAuthor, newDate, over)
+	}
+	newAuthor, newDate, over, _, _ = gitLogTransfer(104, 104, 20, 0, author, date)
+	if newAuthor != 124 || newDate != 84 || over != 0 {
+		t.Fatalf("drag author outward = author %v date %v over %v", newAuthor, newDate, over)
+	}
+	newAuthor, newDate, over, _, _ = gitLogTransfer(104, date.min+5, 20, 0, author, date)
+	if newAuthor != 109 || newDate != date.min || over != 15 {
+		t.Fatalf("drag stopped at date minimum = author %v date %v over %v", newAuthor, newDate, over)
+	}
+	subject := gitLogColumnSpec(gitLogColSubject)
+	_, newAuthor, over, setSubject, setAuthor := gitLogTransfer(300, 104, 10, 0, subject, author)
+	if setSubject || !setAuthor || newAuthor != 94 || over != 0 {
+		t.Fatalf("subject edge = set %v author %v over %v", setSubject, newAuthor, over)
+	}
+	plain := gitLogRowMinWidth(20, false, false, nil)
+	wide := gitLogRowMinWidth(20, false, false, st.Columns)
+	if wide != plain-author.min+180 {
+		t.Fatalf("row minimum = %v, want %v", wide, plain-author.min+180)
+	}
+	gitLogClearColumnWidth(&st, gitLogColAuthor)
+	if _, ok := st.Columns[gitLogColAuthor]; ok {
+		t.Fatal("cleared width still stored")
+	}
+
+	st.Columns = map[string]float32{gitLogColDate: 140}
+	cp := cloneGitLogState(st)
+	cp.Columns[gitLogColDate] = 200
+	if st.Columns[gitLogColDate] != 140 {
+		t.Fatal("clone shares the column map")
+	}
+	if !gitLogStatesEqual(st, cloneGitLogState(st)) || gitLogStatesEqual(st, cp) {
+		t.Fatal("column widths did not compare")
+	}
+	hist := fileHistoryFilters(st, "src/old.go", false)
+	if hist.Columns[gitLogColDate] != 140 || hist.Text != "" {
+		t.Fatalf("file history dropped column widths: %+v", hist)
 	}
 }
 

@@ -84,6 +84,7 @@
   "outputEmpty": "使用上方的頻道選擇器查看其他記錄。",
   "resizeLeftPanel": "調整左側面板大小",
   "resizeBottomPanel": "調整底部面板大小",
+  "resizeGitLogColumn": "調整{column}欄寬",
   "statusErrors": "{count} 個錯誤",
   "statusWarnings": "{count} 個警告",
   "statusColumnMode": "欄",

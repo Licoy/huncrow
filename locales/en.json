@@ -304,6 +304,13 @@
   "@resizeBottomPanel": {
     "description": "The divider above the bottom panel."
   },
+  "resizeGitLogColumn": "Resize {column}",
+  "@resizeGitLogColumn": {
+    "description": "The drag handle on the trailing edge of a Git log column header.",
+    "placeholders": {
+      "column": { "type": "String" }
+    }
+  },
   "statusErrors": "{count, plural, one {# error} other {# errors}}",
   "@statusErrors": {
     "description": "The error count in the status bar, for assistive technology.",

@@ -123,20 +123,21 @@ type GitBlame struct {
 
 // GitLog stores the Git log filters and splitter ratios for one workspace.
 type GitLog struct {
-	Refs        []string `json:"refs,omitempty"`
-	Authors     []string `json:"authors,omitempty"`
-	Paths       []string `json:"paths,omitempty"`
-	Text        string   `json:"text,omitempty"`
-	Date        string   `json:"date,omitempty"`
-	Since       string   `json:"since,omitempty"`
-	Until       string   `json:"until,omitempty"`
-	Head        bool     `json:"head,omitempty"`
-	Regex       bool     `json:"regex,omitempty"`
-	MatchCase   bool     `json:"matchCase,omitempty"`
-	Follow      bool     `json:"follow,omitempty"`
-	FileTree    bool     `json:"fileTree,omitempty"`
-	BranchRatio float32  `json:"branchRatio,omitempty"` // Percent; values ≤ 1 use the default.
-	DetailRatio float32  `json:"detailRatio,omitempty"` // Percent; values ≤ 1 use the default.
+	Refs        []string           `json:"refs,omitempty"`
+	Authors     []string           `json:"authors,omitempty"`
+	Paths       []string           `json:"paths,omitempty"`
+	Text        string             `json:"text,omitempty"`
+	Date        string             `json:"date,omitempty"`
+	Since       string             `json:"since,omitempty"`
+	Until       string             `json:"until,omitempty"`
+	Head        bool               `json:"head,omitempty"`
+	Regex       bool               `json:"regex,omitempty"`
+	MatchCase   bool               `json:"matchCase,omitempty"`
+	Follow      bool               `json:"follow,omitempty"`
+	FileTree    bool               `json:"fileTree,omitempty"`
+	BranchRatio float32            `json:"branchRatio,omitempty"` // Percent; values ≤ 1 use the default.
+	DetailRatio float32            `json:"detailRatio,omitempty"` // Percent; values ≤ 1 use the default.
+	Columns     map[string]float32 `json:"columns,omitempty"`     // Column widths in DIPs; missing or non-positive uses the default.
 }
 
 // Load reads a workspace snapshot, dropping tabs whose files have disappeared.

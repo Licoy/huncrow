@@ -1248,6 +1248,20 @@ func (msgs Messages) ResizeBottomPanel() string {
 	return Catalog.Format(msgs.locale, "resizeBottomPanel", nil)
 }
 
+// ResizeGitLogColumn says "Resize {column}"
+// in the language the app shows.
+//
+// The drag handle on the trailing edge of a Git log column header.
+func ResizeGitLogColumn(column string) string { return In(i18n.Locale()).ResizeGitLogColumn(column) }
+
+// ResizeGitLogColumn says "Resize {column}"
+// in the language of msgs.
+//
+// The drag handle on the trailing edge of a Git log column header.
+func (msgs Messages) ResizeGitLogColumn(column string) string {
+	return Catalog.Format(msgs.locale, "resizeGitLogColumn", map[string]any{"column": column})
+}
+
 // StatusErrors says "{count, plural, one {# error} other {# errors}}"
 // in the language the app shows.
 //

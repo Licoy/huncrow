@@ -106,10 +106,10 @@ func TestGitSelectionHistoryLineMapping(t *testing.T) {
 }
 
 func TestGitFileHistoryFiltersAndHosting(t *testing.T) {
-	prev := session.GitLog{Text: "old query", DetailRatio: 70}
+	prev := session.GitLog{Text: "old query", DetailRatio: 70, Columns: map[string]float32{gitLogColAuthor: 180}}
 	filters := fileHistoryFilters(prev, "src/old.go", false)
 	opts, err := gitLogOptions(filters, time.Now())
-	if err != nil || !opts.Follow || !slices.Equal(opts.Paths, []string{"src/old.go"}) || opts.Text != "" || filters.DetailRatio != 70 {
+	if err != nil || !opts.Follow || !slices.Equal(opts.Paths, []string{"src/old.go"}) || opts.Text != "" || filters.DetailRatio != 70 || filters.Columns[gitLogColAuthor] != 180 {
 		t.Fatalf("file history options = %+v, err %v", opts, err)
 	}
 	filters = fileHistoryFilters(prev, "src", true)

@@ -258,7 +258,7 @@ func (w *Workbench) gitLogFilterChips(c *ui.Context, p *theme.Palette) {
 		})
 		IconButton{Icon: icons.Clear, Label: locales.GitLogClearFilters()}.Build(c.Key("git-log-clear")).OnClick(func() {
 			f := s.state
-			s.state = session.GitLog{BranchRatio: f.BranchRatio, DetailRatio: f.DetailRatio, FileTree: f.FileTree}
+			s.state = session.GitLog{BranchRatio: f.BranchRatio, DetailRatio: f.DetailRatio, FileTree: f.FileTree, Columns: f.Columns}
 			w.gitLogFilterChanged()
 		})
 	})
