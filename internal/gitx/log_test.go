@@ -179,3 +179,54 @@ func TestBuildGraphContinuityAndMerges(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildGraphSkipsParentsOutsideTheList(t *testing.T) {
+	// Filtered logs keep real parent hashes for commits the filter dropped.
+	// Those hashes must not leave a lane open for the rest of the graph.
+	commits := []LogCommit{
+		{Hash: "c3", Parents: []string{"hidden-3", "hidden-merge"}},
+		{Hash: "c2", Parents: []string{"hidden-2"}},
+		{Hash: "c1", Parents: []string{"hidden-1"}},
+	}
+	rows := BuildGraph(commits)
+	if len(rows) != len(commits) {
+		t.Fatalf("len(rows) = %d; want %d", len(rows), len(commits))
+	}
+	for i, row := range rows {
+		if row.Lane != 0 || row.MaxLane != 0 {
+			t.Fatalf("row %d = %+v; want a single lane", i, row)
+		}
+		for _, e := range row.Edges {
+			if e.Kind == GraphPass || e.Kind == GraphBottom {
+				t.Fatalf("row %d edge %+v; omitted parents must not open lanes", i, e)
+			}
+		}
+	}
+}
+
+func TestBuildGraphConnectsParentLaterInList(t *testing.T) {
+	commits := []LogCommit{
+		{Hash: "child", Parents: []string{"parent"}},
+		{Hash: "other", Parents: []string{"missing"}},
+		{Hash: "parent"},
+	}
+	rows := BuildGraph(commits)
+	if rows[0].Lane != 0 || rows[2].Lane != 0 {
+		t.Fatalf("child/parent lanes = %d/%d; want 0/0", rows[0].Lane, rows[2].Lane)
+	}
+	if rows[1].Lane != 1 || rows[1].MaxLane != 1 {
+		t.Fatalf("row 1 = %+v; want the unrelated commit beside the parent lane", rows[1])
+	}
+	var passed bool
+	for _, e := range rows[1].Edges {
+		if e.Kind == GraphPass && e.FromCol == 0 && e.ToCol == 0 {
+			passed = true
+		}
+		if e.Kind == GraphBottom {
+			t.Fatalf("row 1 edge %+v; missing parent must not continue", e)
+		}
+	}
+	if !passed {
+		t.Fatalf("row 1 edges = %+v; want the parent lane to pass through", rows[1].Edges)
+	}
+}

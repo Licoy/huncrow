@@ -37,9 +37,20 @@ type graphLane struct {
 
 // BuildGraph computes topological lane assignments and continuous per-row edges
 // for commits ordered as returned by Repo.Log.
+//
+// A parent opens a lane only when that commit appears later in the list. Search,
+// author, date, and path filters omit intermediate commits but still report their
+// real parent hashes; keeping a lane for every missing parent paints one
+// permanent vertical line per row.
 func BuildGraph(commits []LogCommit) []GraphRow {
 	if len(commits) == 0 {
 		return nil
+	}
+	later := make(map[string]int, len(commits))
+	for i, c := range commits {
+		if _, ok := later[c.Hash]; !ok {
+			later[c.Hash] = i
+		}
 	}
 	rows := make([]GraphRow, len(commits))
 	var inLanes []graphLane
@@ -115,6 +126,9 @@ func BuildGraph(commits []LogCommit) []GraphRow {
 		}
 
 		for pi, parent := range c.Parents {
+			if at, ok := later[parent]; !ok || at <= i {
+				continue
+			}
 			if existing := findExpected(parent); existing >= 0 {
 				edgeColor := commitColor
 				if pi > 0 {
