@@ -15,16 +15,21 @@ import (
 func LockDirectory(dir *os.File) (func() error, error) {
 	// A Windows mutex is local to the host. Use the open directory's volume
 	// and file ID so different names of that directory share one mutex.
-	var id struct {
-		volume uint64
-		file   [16]byte
-	}
-	err := windows.GetFileInformationByHandleEx(windows.Handle(dir.Fd()), windows.FileIdInfo,
+	dirHandle := windows.Handle(dir.Fd())
+	var id windowsDirectoryID
+	err := windows.GetFileInformationByHandleEx(dirHandle, windows.FileIdInfo,
 		(*byte)(unsafe.Pointer(&id)), uint32(unsafe.Sizeof(id)))
+	name, err := windowsSaveMutexName(id, err, func() (windowsDirectoryID, error) {
+		var info windows.ByHandleFileInformation
+		if err := windows.GetFileInformationByHandle(dirHandle, &info); err != nil {
+			return windowsDirectoryID{}, err
+		}
+		return legacyWindowsDirectoryID(info.VolumeSerialNumber, info.FileIndexHigh, info.FileIndexLow), nil
+	})
+	runtime.KeepAlive(dir)
 	if err != nil {
 		return nil, &os.PathError{Op: "identify save directory", Path: dir.Name(), Err: err}
 	}
-	name := fmt.Sprintf(`Global\Huncrow.DocumentSave.%016x.%x`, id.volume, id.file)
 	handle, err := windows.CreateMutexEx(nil, windows.StringToUTF16Ptr(name), 0, windows.SYNCHRONIZE|windows.MUTEX_MODIFY_STATE)
 	if err != nil && !errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
 		return nil, &os.PathError{Op: "create save mutex", Path: dir.Name(), Err: err}
