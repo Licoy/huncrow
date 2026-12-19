@@ -15,16 +15,10 @@ import (
 func LockDirectory(dir *os.File) (func() error, error) {
 	// A Windows mutex is local to the host. Use the open directory's volume
 	// and file ID so different names of that directory share one mutex.
-	var id struct {
-		volume uint64
-		file   [16]byte
-	}
-	err := windows.GetFileInformationByHandleEx(windows.Handle(dir.Fd()), windows.FileIdInfo,
-		(*byte)(unsafe.Pointer(&id)), uint32(unsafe.Sizeof(id)))
+	name, err := directoryLockName(dir, queryDirectoryID, windows.GetFileInformationByHandle)
 	if err != nil {
-		return nil, &os.PathError{Op: "identify save directory", Path: dir.Name(), Err: err}
+		return nil, err
 	}
-	name := fmt.Sprintf(`Global\Huncrow.DocumentSave.%016x.%x`, id.volume, id.file)
 	handle, err := windows.CreateMutexEx(nil, windows.StringToUTF16Ptr(name), 0, windows.SYNCHRONIZE|windows.MUTEX_MODIFY_STATE)
 	if err != nil && !errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
 		return nil, &os.PathError{Op: "create save mutex", Path: dir.Name(), Err: err}
@@ -43,4 +37,36 @@ func LockDirectory(dir *os.File) (func() error, error) {
 		defer runtime.UnlockOSThread()
 		return errors.Join(windows.ReleaseMutex(handle), windows.CloseHandle(handle))
 	}, nil
+}
+
+type directoryID struct {
+	volume uint64
+	file   [16]byte
+}
+
+func queryDirectoryID(h windows.Handle, id *directoryID) error {
+	return windows.GetFileInformationByHandleEx(h, windows.FileIdInfo,
+		(*byte)(unsafe.Pointer(id)), uint32(unsafe.Sizeof(*id)))
+}
+
+func directoryLockName(dir *os.File, query func(windows.Handle, *directoryID) error,
+	queryLegacy func(windows.Handle, *windows.ByHandleFileInformation) error) (string, error) {
+	h := windows.Handle(dir.Fd())
+	var id directoryID
+	err := query(h, &id)
+	if err == nil {
+		return fmt.Sprintf(`Global\Huncrow.DocumentSave.%016x.%x`, id.volume, id.file), nil
+	}
+	if !errors.Is(err, windows.ERROR_NOT_SUPPORTED) {
+		return "", &os.PathError{Op: "identify save directory", Path: dir.Name(), Err: err}
+	}
+	// Some network redirectors, including WSL shares, may not support
+	// FileIdInfo. Fall back to the legacy volume serial number and
+	// 64-bit file index when available.
+	var legacy windows.ByHandleFileInformation
+	if err := queryLegacy(h, &legacy); err != nil {
+		return "", &os.PathError{Op: "identify save directory", Path: dir.Name(), Err: err}
+	}
+	index := uint64(legacy.FileIndexHigh)<<32 | uint64(legacy.FileIndexLow)
+	return fmt.Sprintf(`Global\Huncrow.DocumentSave.%08x.%016x`, legacy.VolumeSerialNumber, index), nil
 }
