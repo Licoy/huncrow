@@ -151,7 +151,6 @@ type gitLogState struct {
 	detailKey, detailHash, detailError               string
 	files                                            ui.Selection[string]
 	fileList, branchesList                           ui.ListState
-	messageRatio                                     float32 // Percent of the detail column the commit message takes.
 	collapsed                                        map[string]bool
 	fileCollapsed                                    map[string]bool
 	authorQuery                                      string
@@ -237,7 +236,7 @@ func gitLogStatesEqual(a, b session.GitLog) bool {
 		a.Text == b.Text && a.Date == b.Date && a.Since == b.Since && a.Until == b.Until &&
 		a.Head == b.Head && a.Regex == b.Regex && a.MatchCase == b.MatchCase && a.Follow == b.Follow &&
 		a.FileTree == b.FileTree && a.BranchRatio == b.BranchRatio && a.DetailRatio == b.DetailRatio &&
-		maps.Equal(a.Columns, b.Columns)
+		a.MessageRatio == b.MessageRatio && maps.Equal(a.Columns, b.Columns)
 }
 
 func gitLogOptions(f session.GitLog, now time.Time) (gitx.LogOptions, error) {

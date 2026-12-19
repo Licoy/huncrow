@@ -341,61 +341,29 @@ func (w *Workbench) gitSections(c *ui.Context, p *theme.Palette) {
 func (w *Workbench) gitChangesAndHistory(c *ui.Context, p *theme.Palette) {
 	g := &w.git
 	sections := g.changeSections()
-	clean := len(sections) == 0
-	changesOpen := clean && !g.graphCollapsed
-	if !clean {
-		for _, section := range sections {
-			changesOpen = changesOpen || !*g.sectionCollapsed(section)
-		}
-	}
-	avail := g.graphArea.Bounds(c).H
-	if g.graphRatio <= 0 || g.graphRatio > 1 {
-		g.graphRatio = 0.45
-	}
-	if clean && g.graphCollapsed {
-		// The hint fills the gap and keeps the header on the bottom edge,
-		// with the same top border the header has when changes are listed.
-		w.gitCleanTreeHint(c, p)
-		ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
-		w.gitGraphHeader(c, p)
+	if len(sections) == 0 && !g.graphCollapsed {
+		// Conflicts have their own pane. History takes all remaining space.
+		w.gitGraphPane(c, p, 0, true)
 		return
 	}
-	// A clean tree's hint may be covered completely. A file list keeps a minimum
-	// so dragging the graph up cannot hide the changes.
-	minChanges := theme.GitSectionMin
-	if clean {
-		minChanges = 0
+	changesOpen := false
+	if len(sections) > 0 {
+		changesOpen = w.gitChangeGroups(c, p, sections)
 	}
-	spec := computeGitGraphSplitLayout(avail, g.graphRatio, changesOpen, !g.graphCollapsed, minChanges, theme.GitGraphMin)
-	list := ui.Column(c.Key("git-changes")).AlignItems(ui.Stretch).MinHeight(0)
-	if changesOpen {
-		list.Grow(1).Shrink(1)
-		if clean {
-			list.Clip()
-		}
-	} else {
-		list.Height(float32(len(sections))*theme.GitGroupHeight + theme.Space4).Shrink(0)
-	}
-	list.Children(func() {
-		if clean {
-			w.gitCleanTreeHint(c, p)
-			return
-		}
-		count := g.sectionFileCount(1) + g.sectionFileCount(2)
-		w.gitFileList(c.Key("git-list-changes"), p, g.changesRows, &g.changesList, locales.GitChanges(count))
-	})
+	avail := g.graphArea.Bounds(c).H
+	spec := computeGitGraphSplitLayout(avail, g.graphRatio, changesOpen, !g.graphCollapsed, theme.GitSectionMin, theme.GitGraphMin)
 	if !spec.showSplitter {
-		if !g.graphCollapsed {
-			ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
-			w.gitGraphPane(c, p, 0, true)
-		} else if changesOpen {
-			ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
+		if g.showCleanTreeHint() {
+			w.gitCleanTreeHint(c, p)
+		} else if g.graphCollapsed && !changesOpen {
+			// Keep the history header at the bottom even with all groups collapsed.
+			ui.Spacer(c).MinHeight(0)
+		}
+		ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
+		if g.graphCollapsed {
 			w.gitGraphHeader(c, p)
 		} else {
-			// Change groups are only their headers. Keep the graph header on
-			// the bottom edge; collapsing or refreshing the list above must
-			// not pull it up.
-			w.gitCollapsedGraphHeader(c, p, true)
+			w.gitGraphPane(c, p, 0, true)
 		}
 		return
 	}
@@ -411,15 +379,33 @@ func (w *Workbench) gitChangesAndHistory(c *ui.Context, p *theme.Palette) {
 	}
 	split.Build(c.Key("split-git-graph"))
 	if avail > 0 && g.graphPx != spec.graphH {
-		// File lists stay partly visible. The empty hint may be covered, so
-		// its ratio can reach 1.
-		hi := float32(0.85)
-		if clean {
-			hi = 1
-		}
-		g.graphRatio = max(0.15, min(hi, g.graphPx/avail))
+		g.graphRatio = max(0.15, min(0.85, g.graphPx/avail))
 	}
 	w.gitGraphPane(c, p, split.Size(), false)
+}
+
+// gitChangeGroups reports whether any group is expanded.
+func (w *Workbench) gitChangeGroups(c *ui.Context, p *theme.Palette, sections []int) bool {
+	g := &w.git
+	open := false
+	for _, section := range sections {
+		open = open || !*g.sectionCollapsed(section)
+	}
+	list := ui.Column(c.Key("git-changes")).AlignItems(ui.Stretch).MinHeight(0)
+	if open {
+		list.Grow(1)
+	} else {
+		list.Height(float32(len(sections))*theme.GitGroupHeight + theme.Space4).Shrink(0)
+	}
+	list.Children(func() {
+		count := g.sectionFileCount(1) + g.sectionFileCount(2)
+		w.gitFileList(c.Key("git-list-changes"), p, g.changesRows, &g.changesList, locales.GitChanges(count))
+	})
+	return open
+}
+
+func (g *gitState) showCleanTreeHint() bool {
+	return g.graphCollapsed && g.totalChangeCount() == 0
 }
 
 // gitCleanTreeHint fills the changes area while there is nothing to commit
@@ -432,18 +418,6 @@ func (w *Workbench) gitCleanTreeHint(c *ui.Context, p *theme.Palette) {
 		ui.Text(c, locales.GitNoChanges()).FontSize(theme.FontSmall).TextColor(p.Text2).TextAlign(ui.Center)
 		ui.Text(c, locales.GitNoChangesHint()).FontSize(theme.FontCaption).TextColor(p.Text3).TextAlign(ui.Center)
 	})
-}
-
-// gitCollapsedGraphHeader keeps the collapsed graph header on the bottom edge
-// of the changes area. The gap above it absorbs the file list growing,
-// shrinking, or collapsing, so the header stays put. separate draws the
-// section's top border.
-func (w *Workbench) gitCollapsedGraphHeader(c *ui.Context, p *theme.Palette, separate bool) {
-	ui.Spacer(c).MinHeight(0)
-	if separate {
-		ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
-	}
-	w.gitGraphHeader(c, p)
 }
 
 const gitConflictViewportRows = int(theme.GitConflictMax-theme.Space4) / int(theme.GitRowHeight)

@@ -240,6 +240,14 @@ func (w *Workbench) openGitLogDates() {
 	w.showGitForm(d)
 }
 
+// gitLogWithoutFilters keeps the workspace's layout when replacing the query.
+func gitLogWithoutFilters(f session.GitLog) session.GitLog {
+	return session.GitLog{
+		BranchRatio: f.BranchRatio, DetailRatio: f.DetailRatio, MessageRatio: f.MessageRatio,
+		FileTree: f.FileTree, Columns: f.Columns,
+	}
+}
+
 func (w *Workbench) gitLogFilterChips(c *ui.Context, p *theme.Palette) {
 	s := &w.git.log
 	chips := gitLogChips(s.state)
@@ -257,8 +265,7 @@ func (w *Workbench) gitLogFilterChips(c *ui.Context, p *theme.Palette) {
 			}
 		})
 		IconButton{Icon: icons.Clear, Label: locales.GitLogClearFilters()}.Build(c.Key("git-log-clear")).OnClick(func() {
-			f := s.state
-			s.state = session.GitLog{BranchRatio: f.BranchRatio, DetailRatio: f.DetailRatio, FileTree: f.FileTree, Columns: f.Columns}
+			s.state = gitLogWithoutFilters(s.state)
 			w.gitLogFilterChanged()
 		})
 	})

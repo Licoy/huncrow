@@ -79,10 +79,10 @@ func (w *Workbench) gitLogDetails(c *ui.Context, p *theme.Palette) {
 		case s.detail.Hash == "":
 			ui.Text(c, locales.GitCommitLoading()).FontSize(theme.FontUI).TextColor(p.Text2).Padding(theme.Space8)
 		default:
-			if s.messageRatio <= 1 || s.messageRatio >= 99 {
-				s.messageRatio = theme.GitLogMessageRatio
+			if s.state.MessageRatio <= 1 || s.state.MessageRatio >= 99 {
+				s.state.MessageRatio = theme.GitLogMessageRatio
 			}
-			ui.SplitVerticalPercent(c.Key("git-log-message-split"), &s.messageRatio,
+			ui.SplitVerticalPercent(c.Key("git-log-message-split"), &s.state.MessageRatio,
 				func() { w.gitLogDetailMessage(c, p, s.detail) },
 				func() {
 					if !w.gitFileHistoryDetail(c, p, s.detail) {

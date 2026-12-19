@@ -14,6 +14,7 @@ import (
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/keymap"
 	"github.com/Licoy/huncrow/internal/session"
+	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -94,7 +95,7 @@ func TestGitLogSessionRoundTrip(t *testing.T) {
 	dir, root := t.TempDir(), t.TempDir()
 	f := session.GitLog{Text: "subject", Refs: []string{"refs/heads/main"}, Authors: []string{"<me@example.com>"}, Paths: []string{"src/app.go"},
 		Date: "7d", Regex: true, MatchCase: true, Follow: true, FileTree: true, BranchRatio: 21, DetailRatio: 62,
-		Columns: map[string]float32{gitLogColAuthor: 180}}
+		MessageRatio: 37, Columns: map[string]float32{gitLogColAuthor: 180}}
 	w := Workbench{section: sectionGitLog, bottomOpen: true}
 	w.git.log.state = f
 	snapshot := w.sessionState()
@@ -106,10 +107,29 @@ func TestGitLogSessionRoundTrip(t *testing.T) {
 	if err != nil || parsePanelView(restored.PanelView) != sectionGitLog || !restored.PanelOpen || !gitLogStatesEqual(restored.GitLog, f) {
 		t.Fatalf("restored session = %+v, %v", restored, err)
 	}
+	w.git.log.state.MessageRatio = 52
+	if restored.GitLog.MessageRatio != 37 || gitLogStatesEqual(restored.GitLog, w.git.log.state) {
+		t.Fatal("resizing just the commit message did not change the saved layout")
+	}
 	w.git.log.state.Refs[0] = "refs/heads/changed"
 	w.git.log.state.Columns[gitLogColAuthor] = 90
 	if snapshot.GitLog.Refs[0] != "refs/heads/main" || snapshot.GitLog.Columns[gitLogColAuthor] != 180 {
 		t.Fatal("session snapshot shares the live git log state")
+	}
+}
+
+func TestGitLogLayoutSurvivesFilterChanges(t *testing.T) {
+	layout := session.GitLog{BranchRatio: 22, DetailRatio: 67, MessageRatio: 36, FileTree: true,
+		Columns: map[string]float32{gitLogColDate: 140}}
+	query := cloneGitLogState(layout)
+	query.Text, query.Head, query.Regex = "old", true, true
+	query.Refs = []string{"refs/heads/main"}
+	history := fileHistoryFilters(query, "src/old.go", false)
+	if history.MessageRatio != layout.MessageRatio || history.Columns[gitLogColDate] != 140 || history.Text != "" {
+		t.Fatalf("file history lost the layout or kept the query: %+v", history)
+	}
+	if cleared := gitLogWithoutFilters(history); !gitLogStatesEqual(cleared, layout) {
+		t.Fatalf("clearing file history filters left %+v, want %+v", cleared, layout)
 	}
 }
 
@@ -118,23 +138,6 @@ func TestGitLogColumnWidths(t *testing.T) {
 	if w, ok := gitLogUserWidth(author, nil); ok || w != 0 {
 		t.Fatalf("unset width = %v, %v", w, ok)
 	}
-	got, over := gitLogResizeWidth(100, 10, 0, author.min, 110)
-	if got != 110 || over != 0 {
-		t.Fatalf("resize within range = %v over %v", got, over)
-	}
-	got, over = gitLogResizeWidth(100, 20, 0, author.min, 110)
-	if got != 110 || over != 10 {
-		t.Fatalf("resize past max = %v over %v", got, over)
-	}
-	got, over = gitLogResizeWidth(got, -30, over, author.min, 110)
-	if got != 90 || over != 0 {
-		t.Fatalf("resize back from the limit = %v over %v", got, over)
-	}
-	got, over = gitLogResizeWidth(author.min, -20, 0, author.min, 110)
-	if got != author.min || over != -20 {
-		t.Fatalf("resize past min = %v over %v", got, over)
-	}
-
 	var st session.GitLog
 	gitLogSetColumnWidth(&st, author, 10)
 	if st.Columns[gitLogColAuthor] != author.min {
@@ -153,26 +156,6 @@ func TestGitLogColumnWidths(t *testing.T) {
 	}
 	if gitLogColumnFloor(gitLogColumnSpec(gitLogColSubject), pinned) != gitLogSubjectMin() {
 		t.Fatal("subject floor followed a stored width")
-	}
-	date := gitLogColumnSpec(gitLogColDate)
-	// Dragging the date column's left edge outward (to the left) widens
-	// the date and narrows the author.
-	newAuthor, newDate, over, setAuthor, setDate := gitLogTransfer(104, 104, -20, 0, author, date)
-	if !setAuthor || !setDate || newAuthor != 84 || newDate != 124 || over != 0 {
-		t.Fatalf("drag date outward = author %v date %v over %v", newAuthor, newDate, over)
-	}
-	newAuthor, newDate, over, _, _ = gitLogTransfer(104, 104, 20, 0, author, date)
-	if newAuthor != 124 || newDate != 84 || over != 0 {
-		t.Fatalf("drag author outward = author %v date %v over %v", newAuthor, newDate, over)
-	}
-	newAuthor, newDate, over, _, _ = gitLogTransfer(104, date.min+5, 20, 0, author, date)
-	if newAuthor != 109 || newDate != date.min || over != 15 {
-		t.Fatalf("drag stopped at date minimum = author %v date %v over %v", newAuthor, newDate, over)
-	}
-	subject := gitLogColumnSpec(gitLogColSubject)
-	_, newAuthor, over, setSubject, setAuthor := gitLogTransfer(300, 104, 10, 0, subject, author)
-	if setSubject || !setAuthor || newAuthor != 94 || over != 0 {
-		t.Fatalf("subject edge = set %v author %v over %v", setSubject, newAuthor, over)
 	}
 	plain := gitLogRowMinWidth(20, false, false, nil)
 	wide := gitLogRowMinWidth(20, false, false, st.Columns)
@@ -193,9 +176,53 @@ func TestGitLogColumnWidths(t *testing.T) {
 	if !gitLogStatesEqual(st, cloneGitLogState(st)) || gitLogStatesEqual(st, cp) {
 		t.Fatal("column widths did not compare")
 	}
-	hist := fileHistoryFilters(st, "src/old.go", false)
-	if hist.Columns[gitLogColDate] != 140 || hist.Text != "" {
-		t.Fatalf("file history dropped column widths: %+v", hist)
+}
+
+func TestGitLogTransfer(t *testing.T) {
+	author, date := gitLogColumnSpec(gitLogColAuthor), gitLogColumnSpec(gitLogColDate)
+	// Dragging the date column's left edge outward (to the left) widens
+	// the date and narrows the author.
+	newAuthor, newDate, over, setAuthor, setDate := gitLogTransfer(104, 104, -20, 0, author, date)
+	if !setAuthor || !setDate || newAuthor != 84 || newDate != 124 || over != 0 {
+		t.Fatalf("drag date outward = author %v date %v over %v", newAuthor, newDate, over)
+	}
+	newAuthor, newDate, over, _, _ = gitLogTransfer(104, 104, 20, 0, author, date)
+	if newAuthor != 124 || newDate != 84 || over != 0 {
+		t.Fatalf("drag author outward = author %v date %v over %v", newAuthor, newDate, over)
+	}
+	newAuthor, newDate, over, _, _ = gitLogTransfer(104, date.min+5, 20, 0, author, date)
+	if newAuthor != 109 || newDate != date.min || over != 15 {
+		t.Fatalf("drag stopped at date minimum = author %v date %v over %v", newAuthor, newDate, over)
+	}
+	subject := gitLogColumnSpec(gitLogColSubject)
+	_, newAuthor, over, setSubject, setAuthor := gitLogTransfer(300, 104, 10, 0, subject, author)
+	if setSubject || !setAuthor || newAuthor != 94 || over != 0 {
+		t.Fatalf("subject edge = set %v author %v over %v", setSubject, newAuthor, over)
+	}
+}
+
+func TestGitLogTransferOvershoot(t *testing.T) {
+	author, date := gitLogColumnSpec(gitLogColAuthor), gitLogColumnSpec(gitLogColDate)
+	const limit = theme.GitLogColumnMaxWidth
+	for _, tc := range []struct {
+		start, dx, bound, over float32
+	}{
+		{limit - 10, 20, limit, 10},
+		{author.min + 10, -20, author.min, -10},
+	} {
+		left, right, over, setLeft, setRight := gitLogTransfer(tc.start, 104, tc.dx, 0, author, date)
+		if !setLeft || !setRight || left != tc.bound || right != 104-tc.over || over != tc.over {
+			t.Fatalf("drag %v past limit: left %v right %v over %v", tc.dx, left, right, over)
+		}
+		// Moving back only partway through the overshoot must leave both columns still.
+		left, right, over, _, _ = gitLogTransfer(left, right, -tc.over/2, over, author, date)
+		if left != tc.bound || right != 104-tc.over || over != tc.over/2 {
+			t.Fatalf("premature movement: left %v right %v over %v", left, right, over)
+		}
+		left, right, over, _, _ = gitLogTransfer(left, right, -tc.over*1.5, over, author, date)
+		if left != tc.start || right != 104 || over != 0 {
+			t.Fatalf("return from limit: left %v right %v over %v", left, right, over)
+		}
 	}
 }
 

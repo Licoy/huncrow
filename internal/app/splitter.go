@@ -66,15 +66,7 @@ func (s Splitter) Build(c *ui.Context) ui.Element {
 	default:
 		*over = 0
 	}
-	back, forth := ui.KeyLeft, ui.KeyRight
-	if s.Across {
-		back, forth = ui.KeyUp, ui.KeyDown
-	}
-	if s.Reverse {
-		back, forth = forth, back
-	}
-	e.OnShortcut(0, back, func() { *s.Value = s.clamp(s.Size() - theme.Space10) })
-	e.OnShortcut(0, forth, func() { *s.Value = s.clamp(s.Size() + theme.Space10) })
+	s.bindKeys(e, func(delta float32) { *s.Value = s.clamp(s.Size() + delta) })
 
 	line := p.Line
 	if held || e.Hovered() || e.FocusVisible() {
@@ -89,6 +81,19 @@ func (s Splitter) Build(c *ui.Context) ui.Element {
 		}
 	})
 	return e
+}
+
+// bindKeys moves a focused divider along its resize axis.
+func (s Splitter) bindKeys(e ui.Element, move func(float32)) {
+	back, forth := ui.KeyLeft, ui.KeyRight
+	if s.Across {
+		back, forth = ui.KeyUp, ui.KeyDown
+	}
+	if s.Reverse {
+		back, forth = forth, back
+	}
+	e.OnShortcut(0, back, func() { move(-theme.Space10) })
+	e.OnShortcut(0, forth, func() { move(theme.Space10) })
 }
 
 // Size is the size the region shows at: *Value within Min and Max. Max

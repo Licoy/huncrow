@@ -36,8 +36,9 @@ func fileHistoryFilters(previous session.GitLog, rel string, dir bool) session.G
 	if dir && rel != "." {
 		rel += "/"
 	}
-	return session.GitLog{Paths: []string{rel}, Follow: !dir, BranchRatio: previous.BranchRatio,
-		DetailRatio: previous.DetailRatio, FileTree: previous.FileTree, Columns: previous.Columns}
+	f := gitLogWithoutFilters(previous)
+	f.Paths, f.Follow = []string{rel}, !dir
+	return f
 }
 
 func (w *Workbench) openFileHistory(target gitFileTarget) {
