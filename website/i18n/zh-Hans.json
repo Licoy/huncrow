@@ -392,7 +392,10 @@
         },
         "steps": [
           "安装包默认安装到当前用户的 %LOCALAPPDATA%\\Programs\\Huncrow，支持应用内更新。",
-          "便携版解压到任意可写目录运行 Huncrow.exe，配置默认保存于 %APPDATA%\\Huncrow。"
+          "将便携 ZIP 解压到可写目录并运行 Huncrow.exe，用户数据默认保存在 %APPDATA%\\Huncrow。",
+          "如需将用户数据保存在程序旁，请完全退出 Huncrow，在 Huncrow.exe 同级新建可写文件夹 HuncrowData 后重新启动，非空的 HUNCROW_USER_DATA 环境变量优先。",
+          "此操作仅更改用户数据目录，已有数据不会自动迁移，凭据仍保存在 Windows 凭据管理器中。",
+          "如需切回默认目录，或因 HuncrowData 是文件、链接或不可写目录而无法启动，请完全退出后将 HuncrowData 改名。"
         ],
         "verify": "Get-FileHash .\\huncrow-setup-{version}-amd64.exe -Algorithm SHA256"
       },

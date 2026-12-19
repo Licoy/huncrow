@@ -392,7 +392,10 @@
         },
         "steps": [
           "安裝程式預設安裝至目前使用者的 %LOCALAPPDATA%\\Programs\\Huncrow，支援應用程式內更新。",
-          "可攜版解壓縮至任意可寫資料夾後執行 Huncrow.exe，設定預設存放於 %APPDATA%\\Huncrow。"
+          "將可攜式 ZIP 解壓縮至可寫入的資料夾並執行 Huncrow.exe，使用者資料預設存放於 %APPDATA%\\Huncrow。",
+          "如需將使用者資料存放在程式旁，請完全結束 Huncrow，在 Huncrow.exe 所在的資料夾中建立可寫入的 HuncrowData 資料夾後重新啟動，非空白的 HUNCROW_USER_DATA 環境變數優先。",
+          "此操作僅變更使用者資料目錄，既有資料不會自動移轉，認證資訊仍保存在 Windows 認證管理員中。",
+          "如需切回預設目錄，或因 HuncrowData 是檔案、連結或無法寫入的資料夾而無法啟動，請完全結束 Huncrow 後將 HuncrowData 重新命名。"
         ],
         "verify": "Get-FileHash .\\huncrow-setup-{version}-amd64.exe -Algorithm SHA256"
       },

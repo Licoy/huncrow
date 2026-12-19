@@ -78,8 +78,13 @@ func main() {
 		}
 		log.Printf("huncrow: detach: %v", err)
 	}
-	if dir := os.Getenv("HUNCROW_USER_DATA"); dir != "" {
-		mygo.App.SetPath(mygo.PathUserData, dir)
+	dataDir, err := cli.UserDataOverride(runtime.GOOS, os.Getenv("HUNCROW_USER_DATA"), os.Executable)
+	if err != nil {
+		showUserDataError(err)
+		os.Exit(1)
+	}
+	if dataDir != "" {
+		mygo.App.SetPath(mygo.PathUserData, dataDir)
 	}
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
@@ -94,6 +99,26 @@ func main() {
 	}
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
+	}
+}
+
+// Packaged Windows apps have no console. Run only the native error dialog
+// so an invalid portable directory is visible without opening the editor.
+func showUserDataError(cause error) {
+	log.Print(cause)
+	mygo.App.WhenReady(func() {
+		if _, err := mygo.Dialog.Message(mygo.MessageOptions{
+			Type:    mygo.MessageError,
+			Title:   mygo.App.Name(),
+			Message: locales.ThemeNoUserData(),
+			Detail:  cause.Error(),
+		}); err != nil {
+			log.Print(err)
+		}
+		mygo.App.Quit()
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Print(err)
 	}
 }
 
@@ -714,8 +739,8 @@ func (u *appUpdates) Close() {
 	})
 }
 
-// userData is the application data directory, with the automation
-// override applied to both the workbench and its plugins.
+// userData is the application data directory, with any launch override
+// applied to both the workbench and its plugins.
 func userData() string {
 	dir, err := mygo.App.Path(mygo.PathUserData)
 	if err != nil {

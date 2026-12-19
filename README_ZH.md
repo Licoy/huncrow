@@ -106,6 +106,15 @@ Huncrow 是一款基于 Go 与 [mygo](https://github.com/egoist/mygo) 打造的�
 
 每个发行版本均附带 `SHA256SUMS` 文件用于校验下载包完整性。
 
+### Windows 便携版的用户数据
+
+ZIP 版默认使用 `%APPDATA%\Huncrow`，如果环境变量 `HUNCROW_USER_DATA` 非空，则始终优先使用它指定的目录。
+
+- 如需让设置和工作区状态随程序一起保存，请完全退出 Huncrow，在 `Huncrow.exe` 同级新建可写文件夹 `HuncrowData` 后重新启动。
+- 如需切回默认目录，请完全退出后将 `HuncrowData` 改名，如果同名文件、链接或不可写目录导致启动失败，也可以通过改名恢复启动。
+
+此操作仅更改用户数据目录，已有数据不会自动迁移，保存在 Windows 凭据管理器中的凭据也不会随文件夹移动。
+
 ## 开发
 
 基于 [mygo](https://github.com/egoist/mygo) 构建，需要 Go 1.27.4（可借助 `GOTOOLCHAIN` 自动下载），不需要 cgo。
