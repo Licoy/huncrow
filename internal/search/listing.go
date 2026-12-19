@@ -174,7 +174,7 @@ func (d gitDirectories) entries(rel string) (map[string]fs.FileMode, error) {
 		d.cached[rel] = nil
 		return nil, err
 	}
-	file, err := d.listing.files.Open(filepath.FromSlash(rel))
+	file, err := openListingDir(d.listing.files, filepath.FromSlash(rel))
 	if missingEntry(err) || d.listing.unreadable(rel, err) {
 		d.cached[rel] = nil
 		return nil, nil
@@ -332,7 +332,7 @@ func (l fileListing) walkDir(rel string) error {
 		return err
 	}
 	root, name := l.links.root(l.files, rel)
-	dir, err := root.Open(name)
+	dir, err := openListingDir(root, name)
 	if rel != "." && (missingEntry(err) || l.unreadable(rel, err)) {
 		return nil
 	}

@@ -16,10 +16,11 @@ const (
 )
 
 type lineMatcher struct {
-	original *regexp.Regexp
-	first    *regexp.Regexp
-	next     *regexp.Regexp
-	word     bool
+	original     *regexp.Regexp
+	first        *regexp.Regexp
+	next         *regexp.Regexp
+	word         bool
+	mayMatchLine func(string) bool
 }
 
 func newLineMatcher(q Query) (lineMatcher, error) {
@@ -90,6 +91,10 @@ func (m lineMatcher) matches(ctx context.Context, source string, capture bool) i
 
 func (m lineMatcher) inLine(ctx context.Context, line string, capture bool) iter.Seq[[]int] {
 	return func(yield func([]int) bool) {
+		// Long lines use the cancellable regexp reader.
+		if m.mayMatchLine != nil && len(line) <= runeCheckEvery && !m.mayMatchLine(line) {
+			return
+		}
 		previousEnd := -1
 		for start := 0; start <= len(line) && ctx.Err() == nil; {
 			indices := m.find(ctx, line, start, capture)
