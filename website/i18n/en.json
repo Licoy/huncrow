@@ -392,7 +392,10 @@
         },
         "steps": [
           "The installer installs for the current user into %LOCALAPPDATA%\\Programs\\Huncrow with in-app updates.",
-          "For the portable ZIP, extract into any writable folder and run Huncrow.exe (settings live in %APPDATA%\\Huncrow)."
+          "Extract the portable ZIP to a writable folder and run Huncrow.exe. User data defaults to %APPDATA%\\Huncrow.",
+          "To keep user data with the app, quit Huncrow completely, create a writable HuncrowData folder next to Huncrow.exe and relaunch. A non-empty HUNCROW_USER_DATA takes precedence.",
+          "Only the user data directory changes. Existing data stays in place and credentials remain in Windows Credential Manager.",
+          "To switch back or fix startup blocked by a file, link or unwritable folder named HuncrowData, quit completely and rename it."
         ],
         "verify": "Get-FileHash .\\huncrow-setup-{version}-amd64.exe -Algorithm SHA256"
       },

@@ -106,6 +106,15 @@ Download the latest release for your platform from the [Huncrow download page](h
 
 Every release includes `SHA256SUMS` to verify downloaded packages.
 
+### Portable user data on Windows
+
+The ZIP build uses `%APPDATA%\Huncrow` by default. If you set `HUNCROW_USER_DATA` to a non-empty path, Huncrow always uses that path.
+
+- To keep settings and workspace state with the app, quit Huncrow completely, create a writable folder named `HuncrowData` next to `Huncrow.exe`, then relaunch.
+- To switch back, quit completely and rename `HuncrowData`. This also restores startup if a file, link or unwritable folder with that name blocks it.
+
+Only the user data directory changes. Huncrow leaves existing data in place. Credentials stored in Windows Credential Manager stay there.
+
 ## Development
 
 Built with [mygo](https://github.com/egoist/mygo). Requires Go 1.27.4 (`GOTOOLCHAIN` can download it). No cgo is needed.
