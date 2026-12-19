@@ -7,9 +7,9 @@ import (
 )
 
 type glob struct {
-	parts    []string
-	basename bool
-	dirOnly  bool
+	parts     []string
+	matchName func(string) bool
+	dirOnly   bool
 }
 
 type globs []glob
@@ -31,16 +31,35 @@ func compileGlobs(patterns []string) (globs, error) {
 func parseGlob(pattern string) (glob, error) {
 	withoutSuffix := strings.TrimSuffix(pattern, "/")
 	g := glob{
-		parts:    strings.Split(strings.TrimPrefix(withoutSuffix, "/"), "/"),
-		basename: !strings.Contains(withoutSuffix, "/"),
-		dirOnly:  pattern != withoutSuffix,
+		parts:   strings.Split(strings.TrimPrefix(withoutSuffix, "/"), "/"),
+		dirOnly: pattern != withoutSuffix,
 	}
 	for _, part := range g.parts {
 		if _, err := path.Match(part, ""); err != nil {
 			return glob{}, err
 		}
 	}
+	// A single component after **/ matches the same names as a bare
+	// component. A leading slash on its own still anchors at the root.
+	if !strings.Contains(withoutSuffix, "/") || (len(g.parts) == 2 && g.parts[0] == "**") {
+		g.matchName = compileName(g.parts[len(g.parts)-1])
+	}
 	return g, nil
+}
+
+// Most file and search exclusions are literal names or suffixes.
+func compileName(pattern string) func(string) bool {
+	name, suffix := strings.CutPrefix(pattern, "*")
+	if strings.ContainsAny(name, `*?[\`) {
+		return func(s string) bool {
+			ok, _ := path.Match(pattern, s)
+			return ok
+		}
+	}
+	if suffix {
+		return func(s string) bool { return strings.HasSuffix(s, name) }
+	}
+	return func(s string) bool { return s == name }
 }
 
 func (g globs) matchesPath(rel string, isDir bool) bool {
@@ -66,14 +85,14 @@ func (g glob) matches(parts []string, isDir, prefix bool) bool {
 	if len(parts) == 0 {
 		return false
 	}
-	if !g.basename {
+	if g.matchName == nil {
 		return matchGlobParts(g.parts, parts, prefix)
 	}
 	if !prefix {
 		parts = parts[len(parts)-1:]
 	}
 	for _, part := range parts {
-		if ok, _ := path.Match(g.parts[0], part); ok {
+		if g.matchName(part) {
 			return true
 		}
 	}

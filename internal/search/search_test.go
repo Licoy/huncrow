@@ -58,6 +58,7 @@ func TestRunPrefilterMatchesFullDecode(t *testing.T) {
 		"utf16be.txt": "\xfe\xff\x00C\x00a\x00T\x00\n",
 		"gbk.txt":     "\xc4\xe3\xba\xc3 Cat\n", // GBK for 你好, with an ASCII suffix.
 		"miss.txt":    "unrelated text",
+		"multi.txt":   "unrelated\n中文\nCAT 𠮷\ncat\n" + strings.Repeat("x", runeCheckEvery) + " aſK\n",
 		"empty.txt":   "",
 	} {
 		writeSearchFixture(t, root, name, raw)
@@ -88,7 +89,7 @@ func TestRunPrefilterMatchesFullDecode(t *testing.T) {
 				t.Fatal(err)
 			}
 			// Compare with the original full document load and line matcher.
-			o.mayMatch = nil
+			o.mayMatch, o.matcher.mayMatchLine = nil, nil
 			want := make(map[string]FileResult)
 			entries, err := os.ReadDir(ws.Root())
 			if err != nil {

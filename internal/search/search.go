@@ -158,8 +158,10 @@ func searchConfig(q Query) (searchOptions, error) {
 		limit = defaultMaxResults
 	}
 	style := resolvePathStyle(q.PathStyle, q.Workspace)
+	probe, lineProbe := utf8Candidate(m.original)
+	m.mayMatchLine = lineProbe
 	return searchOptions{
-		matcher: m, mayMatch: utf8Candidate(m.original), include: include, filter: len(q.Include) > 0,
+		matcher: m, mayMatch: probe, include: include, filter: len(q.Include) > 0,
 		list: listOptions{exclude: exclude, useIgnoreFiles: q.UseIgnoreFiles, git: q.Git, gitBin: q.GitBin, trust: q.GitTrust, workspaceOnly: q.WorkspaceOnly, env: q.Env, svn: q.Svn},
 		load: load, limit: limit, overlay: newOverlayIndex(q.Overlay, style),
 	}, nil
