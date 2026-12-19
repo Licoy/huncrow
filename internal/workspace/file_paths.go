@@ -55,7 +55,7 @@ func (w *localBackend) fileRelative(path string) (string, error) {
 		}
 		return path, nil
 	}
-	path, base := filepath.ToSlash(path), filepath.ToSlash(w.root)
+	path, base := filepath.ToSlash(w.rootPrefixed(path)), filepath.ToSlash(w.root)
 	if path == base {
 		return ".", nil
 	}
@@ -253,7 +253,7 @@ func openMount(dir string, want fs.FileInfo) (*os.Root, error) {
 // relative to the walked directory, which must contain it.
 func (w *localBackend) mountRelative(m *mount, link string) (string, error) {
 	if m.prefix == "" {
-		return w.fileRelative(w.rootPrefixed(link))
+		return w.fileRelative(link)
 	}
 	if rel, ok := within(m.dir, m.info, link); ok {
 		return rel, nil
@@ -290,18 +290,17 @@ func splitRelative(rel string) []string {
 	return strings.Split(rel, string(filepath.Separator))
 }
 
-// rootPrefixed rewrites an absolute link target whose leading components name
-// the workspace root by another spelling, such as a Windows junction target
-// with a lowercase drive letter, so the rest resolves inside the root.
-func (w *localBackend) rootPrefixed(link string) string {
+// rootPrefixed accepts another spelling of the same root (e.g. a lowercase
+// drive letter from a language server or junction), leaving the suffix intact
+// so the confined walk still resolves symlinks before "..".
+func (w *localBackend) rootPrefixed(path string) string {
 	n := len(w.root)
-	if len(link) < n || link[:n] == w.root || !fsutil.EqualPath(link[:n], w.root) ||
-		len(link) > n && !os.IsPathSeparator(link[n]) && !os.IsPathSeparator(w.root[n-1]) {
-		return link
+	if len(path) < n || path[:n] == w.root ||
+		len(path) > n && !os.IsPathSeparator(path[n]) && !os.IsPathSeparator(w.root[n-1]) {
+		return path
 	}
-	info, err := os.Stat(link[:n])
-	if err != nil || !os.SameFile(w.info, info) {
-		return link
+	if !fsutil.EqualPath(path[:n], w.root) || !sameDir(path[:n], w.info) {
+		return path
 	}
-	return w.root + link[n:]
+	return w.root + path[n:]
 }
