@@ -341,40 +341,29 @@ func (w *Workbench) gitSections(c *ui.Context, p *theme.Palette) {
 func (w *Workbench) gitChangesAndHistory(c *ui.Context, p *theme.Palette) {
 	g := &w.git
 	sections := g.changeSections()
-	changesOpen := false
-	for _, section := range sections {
-		changesOpen = changesOpen || !*g.sectionCollapsed(section)
-	}
-	avail := g.graphArea.Bounds(c).H
-	if g.graphRatio <= 0 || g.graphRatio >= 1 {
-		g.graphRatio = 0.45
-	}
-	if len(sections) == 0 {
-		// A clean tree lists no groups (the summary says so); history takes the space.
-		if !g.graphCollapsed {
-			w.gitGraphPane(c, p, 0, true)
-		} else {
-			w.gitGraphHeader(c, p)
-		}
+	if len(sections) == 0 && !g.graphCollapsed {
+		// Conflicts have their own pane. History takes all remaining space.
+		w.gitGraphPane(c, p, 0, true)
 		return
 	}
-	spec := computeGitGraphSplitLayout(avail, g.graphRatio, changesOpen, !g.graphCollapsed, theme.GitSectionMin, theme.GitGraphMin)
-	list := ui.Column(c.Key("git-changes")).AlignItems(ui.Stretch).MinHeight(0)
-	if changesOpen {
-		list.Grow(1)
-	} else {
-		list.Height(float32(len(sections))*theme.GitGroupHeight + theme.Space4).Shrink(0)
+	changesOpen := false
+	if len(sections) > 0 {
+		changesOpen = w.gitChangeGroups(c, p, sections)
 	}
-	list.Children(func() {
-		count := g.sectionFileCount(1) + g.sectionFileCount(2)
-		w.gitFileList(c.Key("git-list-changes"), p, g.changesRows, &g.changesList, locales.GitChanges(count))
-	})
+	avail := g.graphArea.Bounds(c).H
+	spec := computeGitGraphSplitLayout(avail, g.graphRatio, changesOpen, !g.graphCollapsed, theme.GitSectionMin, theme.GitGraphMin)
 	if !spec.showSplitter {
+		if g.showCleanTreeHint() {
+			w.gitCleanTreeHint(c, p)
+		} else if g.graphCollapsed && !changesOpen {
+			// Keep the history header at the bottom even with all groups collapsed.
+			ui.Spacer(c).MinHeight(0)
+		}
 		ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
-		if !g.graphCollapsed {
-			w.gitGraphPane(c, p, 0, true)
-		} else {
+		if g.graphCollapsed {
 			w.gitGraphHeader(c, p)
+		} else {
+			w.gitGraphPane(c, p, 0, true)
 		}
 		return
 	}
@@ -395,6 +384,42 @@ func (w *Workbench) gitChangesAndHistory(c *ui.Context, p *theme.Palette) {
 	w.gitGraphPane(c, p, split.Size(), false)
 }
 
+// gitChangeGroups reports whether any group is expanded.
+func (w *Workbench) gitChangeGroups(c *ui.Context, p *theme.Palette, sections []int) bool {
+	g := &w.git
+	open := false
+	for _, section := range sections {
+		open = open || !*g.sectionCollapsed(section)
+	}
+	list := ui.Column(c.Key("git-changes")).AlignItems(ui.Stretch).MinHeight(0)
+	if open {
+		list.Grow(1)
+	} else {
+		list.Height(float32(len(sections))*theme.GitGroupHeight + theme.Space4).Shrink(0)
+	}
+	list.Children(func() {
+		count := g.sectionFileCount(1) + g.sectionFileCount(2)
+		w.gitFileList(c.Key("git-list-changes"), p, g.changesRows, &g.changesList, locales.GitChanges(count))
+	})
+	return open
+}
+
+func (g *gitState) showCleanTreeHint() bool {
+	return g.graphCollapsed && g.totalChangeCount() == 0
+}
+
+// gitCleanTreeHint fills the changes area while there is nothing to commit
+// and the graph is collapsed. The inbox is the empty tray, kept small so
+// the summary line above stays the louder status.
+func (w *Workbench) gitCleanTreeHint(c *ui.Context, p *theme.Palette) {
+	ui.Column(c).Grow(1).Shrink(1).MinHeight(0).Clip().Center().Gap(theme.Space4).Padding(theme.Space16).
+		Role(ui.RoleStatus).Label(locales.GitNoChanges()).Children(func() {
+		ui.Icon(c, icons.Inbox).FontSize(theme.IconSize).TextColor(p.Text3).Margin(0, 0, theme.Space2, 0)
+		ui.Text(c, locales.GitNoChanges()).FontSize(theme.FontSmall).TextColor(p.Text2).TextAlign(ui.Center)
+		ui.Text(c, locales.GitNoChangesHint()).FontSize(theme.FontCaption).TextColor(p.Text3).TextAlign(ui.Center)
+	})
+}
+
 const gitConflictViewportRows = int(theme.GitConflictMax-theme.Space4) / int(theme.GitRowHeight)
 
 func (w *Workbench) gitConflictSection(c *ui.Context, p *theme.Palette) {
@@ -405,14 +430,14 @@ func (w *Workbench) gitConflictSection(c *ui.Context, p *theme.Palette) {
 		minimum += theme.GitRowHeight
 	}
 	ui.Column(c.Key("git-pane-conflicts")).Height(height).MinHeight(minimum).AlignItems(ui.Stretch).Clip().Children(func() {
-		w.gitSectionHeader(c.Key("git-head-conflicts"), p, 0)
+		w.gitSectionHeader(c.Key("git-head-conflicts"), p, 0, false)
 		if !g.conflictCollapsed {
 			w.gitFileList(c.Key("git-list-conflicts"), p, g.conflictRows, &g.conflictList, locales.GitGroupConflicts())
 		}
 	})
 }
 
-func (w *Workbench) gitSectionHeader(c *ui.Context, p *theme.Palette, section int) {
+func (w *Workbench) gitSectionHeader(c *ui.Context, p *theme.Palette, section int, inList bool) {
 	g := &w.git
 	title, collapsed := locales.GitGroupTracked(), g.sectionCollapsed(section)
 	switch section {
@@ -422,8 +447,15 @@ func (w *Workbench) gitSectionHeader(c *ui.Context, p *theme.Palette, section in
 		title = locales.GitGroupUntracked()
 	}
 	count := g.sectionFileCount(section)
+	// The count badge centers on the status letter. File rows inset that
+	// letter by Space6; a header outside the list also misses the list's
+	// scrollbar gutter.
+	right := theme.Space6
+	if !inList {
+		right += theme.ScrollbarGutter
+	}
 	b := ui.ButtonBase(c).Height(theme.GitGroupHeight).Shrink(0).
-		Padding(0, theme.Space10, 0, theme.Space8).Gap(theme.Space6).Justify(ui.Start).
+		Padding(0, right, 0, theme.Space8).Gap(theme.Space6).Justify(ui.Start).
 		Cursor(ui.CursorPointer).Role(ui.RoleHeading).Label(title).Description(locales.GitChanges(count)).Expanded(!*collapsed)
 	if b.Hovered() || b.Pressed() {
 		b.Background(p.Hover)
@@ -444,10 +476,16 @@ func (w *Workbench) gitSectionHeader(c *ui.Context, p *theme.Palette, section in
 		ui.Text(c, title).FontSize(theme.FontCaption).FontWeight(theme.WeightSemibold).
 			TextColor(titleColor).SingleLine().MinWidth(0).Shrink(1)
 		ui.Spacer(c)
-		ui.Row(c).MinWidth(theme.CountHeight).Height(theme.CountHeight).Padding(0, theme.Space5).
-			Center().Radius(theme.RadiusFull).Background(countBg).Shrink(0).Children(func() {
-			ui.Text(c, strconv.Itoa(count)).FontSize(theme.FontCount).FontWeight(theme.WeightSemibold).
-				TextColor(countColor).SingleLine()
+		// The pill is wider than the letter column and grows with the
+		// count. Anchoring its center on the column keeps the digit on
+		// the letter whatever the pill's width.
+		ui.Box(c).Width(theme.GitLetterWidth).Height(theme.CountHeight).Shrink(0).AlignSelf(ui.Center).Children(func() {
+			ui.Row(c).Absolute().LeftPercent(50).TranslatePercent(-50, 0).
+				MinWidth(theme.CountHeight).Height(theme.CountHeight).Padding(0, theme.Space5).
+				Center().Radius(theme.RadiusFull).Background(countBg).Children(func() {
+				ui.Text(c, strconv.Itoa(count)).FontSize(theme.FontCount).FontWeight(theme.WeightSemibold).
+					TextColor(countColor).SingleLine()
+			})
 		})
 	})
 	b.OnClick(func() {

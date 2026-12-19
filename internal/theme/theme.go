@@ -651,16 +651,23 @@ const (
 	GitSectionMin  float32 = 76
 	GitConflictMax float32 = 132
 	// Git commit history graph metrics.
-	GitLogMaxGraphWidth    float32 = 126
-	GitLogRepoBarWidth     float32 = 3
-	GitLogRepoWidth        float32 = 92
-	GitLogSubjectMinWidth  float32 = 112
-	GitLogAuthorWidth      float32 = 104
-	GitLogDateWidth        float32 = 104
-	GitLogHashWidth        float32 = 76
-	GitLogPathWidth        float32 = 120
+	GitLogMaxGraphWidth   float32 = 126
+	GitLogRepoBarWidth    float32 = 3
+	GitLogRepoWidth       float32 = 92
+	GitLogSubjectMinWidth float32 = 112
+	// Wide enough for a short name, a relative date, and a 7-character
+	// hash. The title column keeps the rest of the row.
+	GitLogAuthorWidth float32 = 80
+	GitLogDateWidth   float32 = 84
+	GitLogHashWidth   float32 = 64
+	GitLogPathWidth   float32 = 120
+	// GitLogColumnMinWidth is the narrowest a dragged log column stays.
+	// GitLogColumnMaxWidth is the widest, past which further dragging waits.
+	GitLogColumnMinWidth   float32 = 48
+	GitLogColumnMaxWidth   float32 = 960
 	GitLogBranchRatio      float32 = 20
 	GitLogDetailRatio      float32 = 65
+	GitLogMessageRatio     float32 = 40
 	GitSelectionListRatio  float32 = 35
 	GitLogPanelHeight      float32 = 370
 	GitLogPathPickerHeight float32 = 180

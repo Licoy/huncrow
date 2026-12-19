@@ -304,6 +304,13 @@
   "@resizeBottomPanel": {
     "description": "The divider above the bottom panel."
   },
+  "resizeGitLogColumn": "Resize {column}",
+  "@resizeGitLogColumn": {
+    "description": "The drag handle on the trailing edge of a Git log column header.",
+    "placeholders": {
+      "column": { "type": "String" }
+    }
+  },
   "statusErrors": "{count, plural, one {# error} other {# errors}}",
   "@statusErrors": {
     "description": "The error count in the status bar, for assistive technology.",
@@ -2213,6 +2220,10 @@
   "gitNoChanges": "No changes",
   "@gitNoChanges": {
     "description": "The Git view's summary while the working tree is clean."
+  },
+  "gitNoChangesHint": "Saved edits show up here.",
+  "@gitNoChangesHint": {
+    "description": "The hint under the Git view's empty changes message."
   },
   "gitStageAll": "Stage All",
   "@gitStageAll": {

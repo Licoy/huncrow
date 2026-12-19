@@ -1248,6 +1248,20 @@ func (msgs Messages) ResizeBottomPanel() string {
 	return Catalog.Format(msgs.locale, "resizeBottomPanel", nil)
 }
 
+// ResizeGitLogColumn says "Resize {column}"
+// in the language the app shows.
+//
+// The drag handle on the trailing edge of a Git log column header.
+func ResizeGitLogColumn(column string) string { return In(i18n.Locale()).ResizeGitLogColumn(column) }
+
+// ResizeGitLogColumn says "Resize {column}"
+// in the language of msgs.
+//
+// The drag handle on the trailing edge of a Git log column header.
+func (msgs Messages) ResizeGitLogColumn(column string) string {
+	return Catalog.Format(msgs.locale, "resizeGitLogColumn", map[string]any{"column": column})
+}
+
 // StatusErrors says "{count, plural, one {# error} other {# errors}}"
 // in the language the app shows.
 //
@@ -6920,6 +6934,20 @@ func GitNoChanges() string { return In(i18n.Locale()).GitNoChanges() }
 // The Git view's summary while the working tree is clean.
 func (msgs Messages) GitNoChanges() string {
 	return Catalog.Format(msgs.locale, "gitNoChanges", nil)
+}
+
+// GitNoChangesHint says "Saved edits show up here."
+// in the language the app shows.
+//
+// The hint under the Git view's empty changes message.
+func GitNoChangesHint() string { return In(i18n.Locale()).GitNoChangesHint() }
+
+// GitNoChangesHint says "Saved edits show up here."
+// in the language of msgs.
+//
+// The hint under the Git view's empty changes message.
+func (msgs Messages) GitNoChangesHint() string {
+	return Catalog.Format(msgs.locale, "gitNoChangesHint", nil)
 }
 
 // GitStageAll says "Stage All"

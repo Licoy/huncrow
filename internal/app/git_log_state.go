@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -156,6 +157,8 @@ type gitLogState struct {
 	menuKey, menuAction                              string
 	menuRepo                                         *repoState
 	menuCheck                                        *gitCommitCheck
+	headerCols                                       gitLogHeaderHandles
+	colResize                                        gitLogColResize
 	jumpExact                                        bool
 	rewriteGeneration                                uint64
 	rebaseStashed                                    bool
@@ -224,6 +227,7 @@ func mergeGitLogMetadata(list []gitLogMetadata) gitLogMetadata {
 
 func cloneGitLogState(f session.GitLog) session.GitLog {
 	f.Refs, f.Authors, f.Paths = slices.Clone(f.Refs), slices.Clone(f.Authors), slices.Clone(f.Paths)
+	f.Columns = maps.Clone(f.Columns)
 	return f
 }
 
@@ -231,7 +235,8 @@ func gitLogStatesEqual(a, b session.GitLog) bool {
 	return slices.Equal(a.Refs, b.Refs) && slices.Equal(a.Authors, b.Authors) && slices.Equal(a.Paths, b.Paths) &&
 		a.Text == b.Text && a.Date == b.Date && a.Since == b.Since && a.Until == b.Until &&
 		a.Head == b.Head && a.Regex == b.Regex && a.MatchCase == b.MatchCase && a.Follow == b.Follow &&
-		a.FileTree == b.FileTree && a.BranchRatio == b.BranchRatio && a.DetailRatio == b.DetailRatio
+		a.FileTree == b.FileTree && a.BranchRatio == b.BranchRatio && a.DetailRatio == b.DetailRatio &&
+		a.MessageRatio == b.MessageRatio && maps.Equal(a.Columns, b.Columns)
 }
 
 func gitLogOptions(f session.GitLog, now time.Time) (gitx.LogOptions, error) {

@@ -224,6 +224,32 @@ func TestHunkAt(t *testing.T) {
 	}
 }
 
+func TestGitCleanTreeHint(t *testing.T) {
+	g := newTestGitState()
+	if g.showCleanTreeHint() {
+		t.Fatal("expanded history should have the whole changes area")
+	}
+	g.graphCollapsed = true
+	if !g.showCleanTreeHint() {
+		t.Fatal("collapsed history hid the clean tree hint")
+	}
+
+	// A conflict in another open repository has no tracked or untracked group.
+	other := &repoState{real: "/other"}
+	g.repos["/current"], g.repos["/other"] = g.repoState, other
+	other.status.Files = []gitx.FileStatus{{Path: "merge.go", Index: 'U', Worktree: 'U', Conflict: true}}
+	other.indexStatusData()
+	if len(g.changeSections()) != 0 || g.sectionFileCount(0) != 1 {
+		t.Fatal("expected a conflict as the only change")
+	}
+	for _, collapsed := range []bool{false, true} {
+		g.conflictCollapsed = collapsed
+		if g.showCleanTreeHint() {
+			t.Fatalf("conflict reported as a clean tree with conflictCollapsed=%t", collapsed)
+		}
+	}
+}
+
 func TestComputeGitGraphSplitLayout(t *testing.T) {
 	spec := computeGitGraphSplitLayout(500, 0.45, true, true, 152, 96)
 	if !spec.showSplitter || spec.graphH != 225 || spec.minGraph != 96 || spec.maxGraph != 348 {
@@ -248,6 +274,15 @@ func TestComputeGitGraphSplitLayout(t *testing.T) {
 	collapsed := computeGitGraphSplitLayout(500, 0.45, true, false, 152, 96)
 	if collapsed.showSplitter {
 		t.Errorf("collapsed graph should not show splitter: %+v", collapsed)
+	}
+
+	covered := computeGitGraphSplitLayout(500, 1, true, true, 0, 96)
+	if !covered.showSplitter || covered.maxGraph != 500 || covered.graphH != 500 {
+		t.Fatalf("graph covering an empty changes pane = %+v", covered)
+	}
+	kept := computeGitGraphSplitLayout(500, 1, true, true, 152, 96)
+	if kept.graphH != 348 {
+		t.Errorf("full ratio still leaves the file list = %v; want 348", kept.graphH)
 	}
 }
 

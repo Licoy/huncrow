@@ -79,10 +79,16 @@ func (w *Workbench) gitLogDetails(c *ui.Context, p *theme.Palette) {
 		case s.detail.Hash == "":
 			ui.Text(c, locales.GitCommitLoading()).FontSize(theme.FontUI).TextColor(p.Text2).Padding(theme.Space8)
 		default:
-			w.gitLogDetailMessage(c, p, s.detail)
-			if !w.gitFileHistoryDetail(c, p, s.detail) {
-				w.gitLogDetailFiles(c, p, s.detail)
+			if s.state.MessageRatio <= 1 || s.state.MessageRatio >= 99 {
+				s.state.MessageRatio = theme.GitLogMessageRatio
 			}
+			ui.SplitVerticalPercent(c.Key("git-log-message-split"), &s.state.MessageRatio,
+				func() { w.gitLogDetailMessage(c, p, s.detail) },
+				func() {
+					if !w.gitFileHistoryDetail(c, p, s.detail) {
+						w.gitLogDetailFiles(c, p, s.detail)
+					}
+				}).Grow(1).MinWidth(0).MinHeight(0).SplitReset(theme.GitLogMessageRatio)
 		}
 	})
 }
@@ -90,8 +96,8 @@ func (w *Workbench) gitLogDetails(c *ui.Context, p *theme.Palette) {
 func (w *Workbench) gitLogDetailMessage(c *ui.Context, p *theme.Palette, d gitx.CommitDetail) {
 	s := &w.git.log
 	detailRepo := w.gitLogDetailRepo()
-	ui.Scroll(c.Key("git-log-detail-meta")).Column().AlignItems(ui.Stretch).Shrink(0).
-		MaxHeight(theme.GitLogMetadataHeight).Padding(theme.Space8).Gap(theme.Space4).Children(func() {
+	ui.Scroll(c.Key("git-log-detail-meta")).Column().AlignItems(ui.Stretch).
+		Grow(1).MinWidth(0).MinHeight(0).Padding(theme.Space8).Gap(theme.Space4).Children(func() {
 		ui.Text(c, d.Subject).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).TextColor(p.Text).Selectable()
 		if d.Body != "" {
 			ui.Text(c, d.Body).FontSize(theme.FontUI).TextColor(p.Text).Selectable()
@@ -189,7 +195,7 @@ func (w *Workbench) gitLogDetailFiles(c *ui.Context, p *theme.Palette, d gitx.Co
 		})
 	}
 	ui.Row(c.Key("git-log-file-tools")).Shrink(0).Height(theme.GitRowHeight).Padding(0, theme.Space8).
-		BorderWidth(theme.Hairline, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
+		BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
 		gitLogCell(c, p.Text2, locales.GitLogChangedFiles(), 0)
 		icon, label := icons.ListTree, locales.GitChangesTree()
 		if s.state.FileTree {

@@ -2,6 +2,7 @@ package app
 
 import (
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -92,12 +93,12 @@ func (w *Workbench) gitLogBranchRow(c *ui.Context, p *theme.Palette, it branchIt
 			e.Icon = icons.KindField
 		}
 	}
-	button := branchMenuButton(c.Key(it.id), p, e).AlignSelf(ui.Stretch)
+	button := branchMenuButton(c.Key(it.id), p, e).AlignSelf(ui.Stretch).
+		Margin(0, 0, 0, gitLogBranchInset(it))
 	if e.Do != nil {
 		button.OnClick(e.Do)
 		return
 	}
-	button.Margin(0, 0, 0, theme.Space12)
 	if !s.multi && button.DoubleClicked() {
 		services := c.Services()
 		w.chooseBranch(it)
@@ -113,6 +114,30 @@ func (w *Workbench) gitLogBranchRow(c *ui.Context, p *theme.Palette, it branchIt
 	}
 	if !s.multi {
 		w.contextMenu(button, func() []menuEntry { return w.branchSubmenuEntries(it) })
+	}
+}
+
+// gitLogBranchInset steps a log branch row in from the section headers.
+// A local branch, a tag, and a remote's own header take one step, so
+// "origin 分支" sits under "远程分支". A branch on that remote takes a
+// second step.
+func gitLogBranchInset(it branchItem) float32 {
+	return float32(gitLogBranchLevel(it)) * theme.Space12
+}
+
+func gitLogBranchLevel(it branchItem) int {
+	switch {
+	case it.id == "all" || it.id == "head":
+		return 0
+	case it.header != "":
+		if strings.HasPrefix(it.id, "remote:") {
+			return 1
+		}
+		return 0
+	case it.remote != "":
+		return 2
+	default:
+		return 1
 	}
 }
 
@@ -149,7 +174,7 @@ func (w *Workbench) gitLogTable(c *ui.Context, p *theme.Palette) {
 		branchMenuButton(c.Key("git-log-exact"), p, menuEntry{Icon: icons.Focus, Label: locales.GitLogJump(cm.Short, cm.Subject)}).
 			OnClick(func() { w.selectGitLogCommit(cm) })
 	}
-	w.gitLogTableHeader(c, p)
+	head := w.gitLogTableHeader(c, p)
 	if s.err != "" || len(rows) == 0 {
 		label, color := s.err, p.Deleted
 		if label == "" {
@@ -201,7 +226,9 @@ func (w *Workbench) gitLogTable(c *ui.Context, p *theme.Palette) {
 	listTheme(c, p).Children(func() {
 		list := ui.List(c.Key("git-log-table"), &s.list, len(rows)).Bind(&s.table).Grow(1).MinHeight(0).
 			Label(locales.GitLogTitle()).ItemKey(func(i int) any { return rows[i].key() }).Selection(&s.selected).
-			TrackScroll(&s.scroll).Padding(0, theme.ScrollbarGutter, 0, 0)
+			TrackScroll(&s.scroll).Padding(0, theme.ScrollbarGutter, 0, 0).
+			RowWidth(gitLogRowMinWidth(s.graphWidth, s.multi, gitLogShowsPath(s.state), s.state.Columns))
+		head.ScrollWith(list)
 		if s.focusTable {
 			s.table.Focus(c)
 			s.focusTable = false
@@ -212,26 +239,25 @@ func (w *Workbench) gitLogTable(c *ui.Context, p *theme.Palette) {
 	})
 }
 
-func (w *Workbench) gitLogTableHeader(c *ui.Context, p *theme.Palette) {
+func (w *Workbench) gitLogTableHeader(c *ui.Context, p *theme.Palette) ui.Element {
 	s := &w.git.log
-	ui.Row(c.Key("git-log-columns")).Height(theme.GitRowHeight).Shrink(0).Gap(theme.Space6).
-		Padding(0, theme.ScrollbarGutter, 0, theme.Space6).Background(p.Chrome).Children(func() {
+	head := ui.Row(c.Key("git-log-columns")).Height(theme.GitRowHeight).Shrink(0).Gap(theme.Space6).
+		AlignItems(ui.Stretch).Clip().
+		Padding(0, theme.ScrollbarGutter, 0, theme.Space6).Background(p.Chrome)
+	head.Children(func() {
 		if s.multi {
-			ui.Box(c).Width(theme.GitLogRepoBarWidth).Shrink(0)
-			gitLogCell(c, p.Text2, locales.GitLogRepo(), theme.GitLogRepoWidth)
+			ui.Box(c).Width(theme.GitLogRepoBarWidth).Shrink(0).AlignSelf(ui.Center)
 		} else {
-			ui.Row(c).Width(s.graphWidth).Shrink(0).Children(func() {
+			ui.Row(c).Width(s.graphWidth).Shrink(0).AlignItems(ui.Center).Children(func() {
 				ui.Icon(c, icons.Branch).FontSize(theme.IconSmall).TextColor(p.Text2).Label(locales.GitGroupGraph())
 			})
 		}
-		gitLogSubjectColumn(gitLogCell(c, p.Text2, locales.GitLogSubject(), 0))
-		gitLogCell(c, p.Text2, locales.GitLogAuthor(), theme.GitLogAuthorWidth)
-		gitLogCell(c, p.Text2, locales.GitLogDate(), theme.GitLogDateWidth)
-		gitLogCell(c, p.Text2, locales.GitLogHash(), theme.GitLogHashWidth)
-		if gitLogCanFollow(s.state.Paths) && s.state.Follow || historyFolder(s.state) != "" {
-			gitLogCell(c, p.Text2, locales.GitLogPath(), theme.GitLogPathWidth)
+		cols := gitLogColumns(s.multi, gitLogShowsPath(s.state))
+		for i, col := range cols {
+			w.gitLogHeaderColumn(c, p, col, i == len(cols)-1)
 		}
 	})
+	return head
 }
 
 func gitLogCell(c *ui.Context, color ui.Color, label string, width float32) ui.Element {
@@ -248,6 +274,7 @@ func (w *Workbench) gitLogCommitRow(row ui.ListRow, p *theme.Palette, entry gitL
 	key := entry.key()
 	bg, color := p.Base, p.Text
 	line := ui.Row(c.Key("git-log-commit-"+key)).Height(theme.GitGraphRowHeight).Gap(theme.Space6).
+		AlignItems(ui.Stretch).
 		Padding(0, 0, 0, theme.Space6).Radius(theme.RadiusS).Cursor(ui.CursorPointer).
 		Tooltip(commitTooltip(cm, time.Now())).Label(cm.Subject)
 	switch {
@@ -277,7 +304,9 @@ func (w *Workbench) gitLogCommitRow(row ui.ListRow, p *theme.Palette, entry gitL
 			if row.Selected() {
 				repoColor = p.AccentText
 			}
-			gitLogCell(c, repoColor, entry.repoName, theme.GitLogRepoWidth).Tooltip(barTip)
+			w.gitLogDataColumn(c, gitLogColumnSpec(gitLogColRepo)).Tooltip(barTip).Children(func() {
+				ui.Text(c, entry.repoName).FontSize(theme.FontCaption).TextColor(repoColor).SingleLine().MinWidth(0)
+			})
 		} else {
 			graph := ui.Box(c).Width(s.graphWidth).Height(theme.GitGraphRowHeight).Shrink(0).Clip()
 			if i >= 0 && i < len(s.graph) {
@@ -285,14 +314,24 @@ func (w *Workbench) gitLogCommitRow(row ui.ListRow, p *theme.Palette, entry gitL
 				graph.Draw(func(pt *ui.Painter, r ui.Rect) { drawCommitGraph(pt, r, gr, p, bg) })
 			}
 		}
-		w.gitLogSubject(c, p, color, key, cm)
-		gitLogCell(c, color, cm.Author, theme.GitLogAuthorWidth)
-		gitLogCell(c, color, relTime(cm.When, time.Now()), theme.GitLogDateWidth).Tooltip(historyDisplayDate(cm.When))
-		gitLogCell(c, color, cm.Short, theme.GitLogHashWidth).Font(theme.CodeFont)
+		w.gitLogSubject(c, p, color, key, cm, w.gitLogDataColumn(c, gitLogColumnSpec(gitLogColSubject)))
+		w.gitLogDataColumn(c, gitLogColumnSpec(gitLogColAuthor)).Children(func() {
+			ui.Text(c, cm.Author).FontSize(theme.FontCaption).TextColor(color).SingleLine().MinWidth(0)
+		})
+		w.gitLogDataColumn(c, gitLogColumnSpec(gitLogColDate)).Tooltip(historyDisplayDate(cm.When)).Children(func() {
+			ui.Text(c, relTime(cm.When, time.Now())).FontSize(theme.FontCaption).TextColor(color).SingleLine().MinWidth(0)
+		})
+		w.gitLogDataColumn(c, gitLogColumnSpec(gitLogColHash)).Children(func() {
+			ui.Text(c, cm.Short).FontSize(theme.FontCaption).TextColor(color).SingleLine().MinWidth(0).Font(theme.CodeFont)
+		})
 		if s.state.Follow && gitLogCanFollow(s.state.Paths) {
-			gitLogCell(c, color, cm.Path, theme.GitLogPathWidth)
+			w.gitLogDataColumn(c, gitLogColumnSpec(gitLogColPath)).Children(func() {
+				ui.Text(c, cm.Path).FontSize(theme.FontCaption).TextColor(color).SingleLine().MinWidth(0)
+			})
 		} else if folder := historyFolder(s.state); folder != "" {
-			gitLogCell(c, color, folder, theme.GitLogPathWidth)
+			w.gitLogDataColumn(c, gitLogColumnSpec(gitLogColPath)).Children(func() {
+				ui.Text(c, folder).FontSize(theme.FontCaption).TextColor(color).SingleLine().MinWidth(0)
+			})
 		}
 	})
 	w.contextMenu(line, func() []menuEntry {
@@ -305,13 +344,8 @@ func (w *Workbench) gitLogCommitRow(row ui.ListRow, p *theme.Palette, entry gitL
 	})
 }
 
-func gitLogSubjectColumn(e ui.Element) ui.Element {
-	const width = theme.GitLogSubjectMinWidth + theme.BadgeDotSize + 2*theme.Space4
-	return e.Grow(1).Basis(width).MinWidth(width)
-}
-
-func (w *Workbench) gitLogSubject(c *ui.Context, p *theme.Palette, color ui.Color, key string, cm gitx.LogCommit) {
-	gitLogSubjectColumn(ui.Row(c)).Gap(theme.Space4).Clip().Children(func() {
+func (w *Workbench) gitLogSubject(c *ui.Context, p *theme.Palette, color ui.Color, key string, cm gitx.LogCommit, box ui.Element) {
+	box.Gap(theme.Space4).Clip().Children(func() {
 		if pushed, known := w.git.log.pushed[key]; known && !pushed {
 			ui.Box(c).Size(theme.BadgeDotSize, theme.BadgeDotSize).Radius(theme.RadiusFull).Background(p.Accent).
 				Shrink(0).Label(locales.GitLogUnpushed()).Tooltip(locales.GitLogUnpushed())

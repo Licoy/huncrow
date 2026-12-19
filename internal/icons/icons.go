@@ -168,6 +168,7 @@ var (
 	Pull             = load("download")
 	Sync             = load("refresh-cw")
 	Check            = load("check")
+	Inbox            = load("inbox")
 	Minus            = load("minus")
 	Discard          = load("undo-2")
 	OpenFile         = load("file-text")
