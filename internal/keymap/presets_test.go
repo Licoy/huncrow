@@ -18,7 +18,8 @@ func TestPresetDefaults(t *testing.T) {
 		"editor.addCursorBelow", "editor.selectLarger", "editor.selectSmaller", "editor.selectLine",
 		"editor.joinLines", "editor.indent", "editor.outdent", "editor.newlineBelow",
 		"editor.newlineAbove", "editor.fold", "editor.unfold", "editor.foldAll",
-		"editor.unfoldAll", "editor.findNext", "editor.findPrevious", "editor.showHover",
+		"editor.unfoldAll", "editor.findNext", "editor.findPrevious",
+		"editor.nextProblem", "editor.previousProblem", "editor.showHover",
 		"editor.moveToBracket", "editor.toggleSoftWrap", "editor.toggleColumnSelection",
 		"editor.format", "editor.formatSelection", "editor.formatWith",
 		"snippets.insert", "snippets.surround", "snippets.manage",
@@ -135,6 +136,25 @@ func checkPresetBindings(t *testing.T, goos string, defaults []Binding) {
 		}
 	}
 	checkStandardKeys(t, goos, km.Bindings())
+}
+
+func TestProblemNavigationBindings(t *testing.T) {
+	for _, goos := range []string{"darwin", "windows", "linux"} {
+		for _, preset := range Presets() {
+			t.Run(string(preset)+"/"+goos, func(t *testing.T) {
+				km := New(goos, PresetDefaults(preset, goos), nil)
+				for key, action := range map[string]string{"f8": "editor.nextProblem", "shift+f8": "editor.previousProblem"} {
+					chord := mustParse(t, key, goos)
+					if got, pending := km.Resolve(chord, Context{editorFocus: true}); got != action || pending {
+						t.Errorf("%s = (%q, %v), want %s", key, got, pending, action)
+					}
+					if got, pending := km.Resolve(chord, Context{terminalFocus: true}); got != "" || pending || km.PassToApp(chord) {
+						t.Errorf("%s was claimed outside the editor", key)
+					}
+				}
+			})
+		}
+	}
 }
 
 func TestPresetPlatformShortcuts(t *testing.T) {

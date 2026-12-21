@@ -3616,6 +3616,36 @@ func (msgs Messages) ActionEditorReferences() string {
 	return Catalog.Format(msgs.locale, "actionEditorReferences", nil)
 }
 
+// ActionEditorNextProblem says "Go to Next Problem"
+// in the language the app shows.
+//
+// The command selecting the next diagnostic across files in the workspace.
+func ActionEditorNextProblem() string { return In(i18n.Locale()).ActionEditorNextProblem() }
+
+// ActionEditorNextProblem says "Go to Next Problem"
+// in the language of msgs.
+//
+// The command selecting the next diagnostic across files in the workspace.
+func (msgs Messages) ActionEditorNextProblem() string {
+	return Catalog.Format(msgs.locale, "actionEditorNextProblem", nil)
+}
+
+// ActionEditorPreviousProblem says "Go to Previous Problem"
+// in the language the app shows.
+//
+// The command selecting the previous diagnostic across files in the
+// workspace.
+func ActionEditorPreviousProblem() string { return In(i18n.Locale()).ActionEditorPreviousProblem() }
+
+// ActionEditorPreviousProblem says "Go to Previous Problem"
+// in the language of msgs.
+//
+// The command selecting the previous diagnostic across files in the
+// workspace.
+func (msgs Messages) ActionEditorPreviousProblem() string {
+	return Catalog.Format(msgs.locale, "actionEditorPreviousProblem", nil)
+}
+
 // ActionGitCommit says "Git: Commit"
 // in the language the app shows.
 //

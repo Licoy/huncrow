@@ -209,6 +209,8 @@ var actionDefaults = [...]struct {
 	{"editor.unfoldAll", platformKeys{{"mod+k mod+j"}, {"ctrl+k ctrl+j"}}, platformKeys{{"mod+shift+="}, {"ctrl+shift+="}}, editorFocus, false},
 	{"editor.findNext", platformKeys{{"mod+g", "f3"}, {"f3"}}, platformKeys{{"mod+g"}, {"f3"}}, editorFocus, false},
 	{"editor.findPrevious", platformKeys{{"mod+shift+g", "shift+f3"}, {"shift+f3"}}, platformKeys{{"mod+shift+g"}, {"shift+f3"}}, editorFocus, false},
+	{"editor.nextProblem", platformKeys{{"f8"}, {"f8"}}, platformKeys{{"f8"}, {"f8"}}, editorFocus, false},
+	{"editor.previousProblem", platformKeys{{"shift+f8"}, {"shift+f8"}}, platformKeys{{"shift+f8"}, {"shift+f8"}}, editorFocus, false},
 	{"editor.showHover", platformKeys{{"mod+k mod+i"}, {"ctrl+k ctrl+i"}}, platformKeys{{"f1"}, {"ctrl+q"}}, editorFocus, false},
 	{"editor.moveToBracket", platformKeys{{`mod+shift+\`}, {`ctrl+shift+\`}}, platformKeys{{"ctrl+m"}, {"ctrl+shift+m"}}, editorFocus, false},
 	{"editor.toggleSoftWrap", platformKeys{{"alt+z"}, {"alt+z"}}, platformKeys{}, editorFocus, false},

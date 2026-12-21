@@ -859,9 +859,9 @@ func lineAndPreviewAtOffset(text string, offset int) (int, string) {
 
 // jumpToLocation navigates to loc, pushing the current cursor location onto
 // navigation history and selecting the target range when non-empty.
-func (w *Workbench) jumpToLocation(loc lsp.Location) {
+func (w *Workbench) jumpToLocation(loc lsp.Location) *docTab {
 	if loc.Path == "" {
-		return
+		return nil
 	}
 	w.lsp.defPicker.open = false
 	w.nav.Visit(w.place())
@@ -875,15 +875,16 @@ func (w *Workbench) jumpToLocation(loc lsp.Location) {
 		t = w.openFile(loc.Path, false)
 	}
 	if t == nil {
-		return
+		return nil
 	}
 	ensureMarkdownSourceVisible(t)
 	r := loc.Range
 	if t.st != nil && t.kind == kindText {
 		applyByteRange(t.st, r)
-		return
+	} else {
+		t.goRange = &r
 	}
-	t.goRange = &r
+	return t
 }
 
 // openLocationOutside opens path, a location outside the workspace, as a

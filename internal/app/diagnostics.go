@@ -208,10 +208,12 @@ func (w *Workbench) setFileProblems(path string, entries []problemEntry) {
 }
 
 func compareProblemEntry(a, b problemEntry) int {
-	if c := cmp.Compare(a.line, b.line); c != 0 {
+	// Closed files have byte offsets but no line or column yet. Keep equal
+	// ranges together so navigation can visit each distinct location once.
+	if c := cmp.Compare(a.start, b.start); c != 0 {
 		return c
 	}
-	if c := cmp.Compare(a.col, b.col); c != 0 {
+	if c := cmp.Compare(a.end, b.end); c != 0 {
 		return c
 	}
 	if c := cmp.Compare(a.severity, b.severity); c != 0 {
@@ -513,22 +515,7 @@ func buildProblemRows(byFile map[string][]problemEntry, collapsed map[string]boo
 	if len(byFile) == 0 {
 		return nil
 	}
-	type group struct {
-		path    string
-		rel     string
-		entries []problemEntry
-	}
-	groups := make([]group, 0, len(byFile))
-	for path, entries := range byFile {
-		if len(entries) == 0 {
-			continue
-		}
-		groups = append(groups, group{path: path, rel: rel(path), entries: entries})
-	}
-	slices.SortFunc(groups, func(a, b group) int {
-		return strings.Compare(a.rel, b.rel)
-	})
-
+	groups := sortedProblemGroups(byFile, rel)
 	rows := make([]problemRow, 0, len(groups)*2)
 	for _, g := range groups {
 		rows = append(rows, problemRow{
@@ -676,5 +663,15 @@ func (w *Workbench) problemItemRow(row ui.ListRow, p *theme.Palette, e problemEn
 }
 
 func (w *Workbench) openProblem(e problemEntry) {
-	w.jumpToLocation(lsp.Location{Path: e.path, Range: lsp.Range{Start: e.start, End: e.end}})
+	path := w.problemFileKey(e.path)
+	if tab := w.tabForPathInGroup(path, w.activeGroup); tab != nil {
+		path = tab.path
+	}
+	t := w.jumpToLocation(lsp.Location{Path: path, Range: lsp.Range{Start: e.start, End: e.end}})
+	if t != nil && (t.kind == kindText || t.kind == kindLoading) {
+		t.focusEditor = true
+		// A later load or session restore must not override this jump.
+		t.goTo, t.goLen = nil, 0
+		t.cliLocation, t.hasScroll = [2]int{}, false
+	}
 }

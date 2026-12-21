@@ -38,6 +38,8 @@ var vscodeActions = map[string]string{
 	"editor.action.revealDefinition":                 "editor.definition",
 	"editor.action.goToReferences":                   "editor.references",
 	"references-view.findReferences":                 "editor.references",
+	"editor.action.marker.nextInFiles":               "editor.nextProblem",
+	"editor.action.marker.prevInFiles":               "editor.previousProblem",
 	"git.commit":                                     "git.commit",
 	"workbench.action.openSettings":                  "settings.open",
 	"renameFile":                                     "tree.rename",

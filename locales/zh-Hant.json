@@ -247,6 +247,8 @@
   "actionEditorSuggest": "觸發建議",
   "actionEditorDefinition": "前往定義",
   "actionEditorReferences": "尋找用法",
+  "actionEditorNextProblem": "前往下一個問題",
+  "actionEditorPreviousProblem": "前往上一個問題",
   "actionGitCommit": "Git：提交",
   "actionSettingsOpen": "開啟設定",
   "actionTreeRename": "檔案：重新命名",

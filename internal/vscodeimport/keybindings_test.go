@@ -24,6 +24,8 @@ func TestMapKeybindingsCommandsAndContexts(t *testing.T) {
 		{"key":"f10", "command":"editor.action.moveLinesDownAction"},
 		{"key":"f11", "command":"editor.action.toggleWordWrap"},
 		{"key":"f12", "command":"editor.action.revealDefinition"},
+		{"key":"f8", "command":"editor.action.marker.nextInFiles"},
+		{"key":"shift+f8", "command":"-editor.action.marker.prevInFiles"},
 		{"key":"f12", "command":"example.unknownCommand"},
 		{"key":"ctrl+k ctrl+l m", "command":"workbench.action.quickOpen"},
 		{"key":"ctrl+not-a-key", "command":"workbench.action.quickOpen"},
@@ -46,6 +48,8 @@ func TestMapKeybindingsCommandsAndContexts(t *testing.T) {
 		{Action: "editor.moveLinesDown", Keys: "f10", When: "editorFocus"},
 		{Action: "editor.toggleSoftWrap", Keys: "f11", When: "editorFocus"},
 		{Action: "editor.definition", Keys: "f12", When: "editorFocus"},
+		{Action: "editor.nextProblem", Keys: "f8", When: "editorFocus"},
+		{Action: "-editor.previousProblem", Keys: "shift+f8", When: "editorFocus"},
 	}
 	if skipped != 8 || !slices.Equal(got, want) {
 		t.Errorf("bindings = %+v, skipped = %d, want %+v and 8", got, skipped, want)

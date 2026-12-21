@@ -1110,6 +1110,14 @@
   "@actionEditorReferences": {
     "description": "The command listing the places that use the symbol under the caret."
   },
+  "actionEditorNextProblem": "Go to Next Problem",
+  "@actionEditorNextProblem": {
+    "description": "The command selecting the next diagnostic across files in the workspace."
+  },
+  "actionEditorPreviousProblem": "Go to Previous Problem",
+  "@actionEditorPreviousProblem": {
+    "description": "The command selecting the previous diagnostic across files in the workspace."
+  },
   "actionGitCommit": "Git: Commit",
   "@actionGitCommit": {
     "description": "The command committing the staged changes."

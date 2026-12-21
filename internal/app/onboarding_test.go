@@ -22,7 +22,8 @@ func TestKeymapActionCommands(t *testing.T) {
 	w := newTestWorkbench(t, "")
 	// These editor actions are app aliases or operate on workbench state.
 	workbenchActions := []string{
-		"replace", "suggest", "definition", "references", "quickFix", "organizeImports", "split", "moveToOtherGroup", "focusOtherGroup", "toggleColumnSelection",
+		"replace", "suggest", "definition", "references", "nextProblem", "previousProblem",
+		"quickFix", "organizeImports", "split", "moveToOtherGroup", "focusOtherGroup", "toggleColumnSelection",
 		"toggleVimMode", "format", "formatSelection", "formatWith",
 	}
 	for _, action := range keymap.Actions() {
