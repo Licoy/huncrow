@@ -103,6 +103,7 @@ func (w *Workbench) commands() map[string]func() {
 		"editor.references":       w.findUsagesInActiveTab,
 		actionNextProblem:         func() { w.navigateProblem(1) },
 		actionPreviousProblem:     func() { w.navigateProblem(-1) },
+		actionRenameSymbol:        func() { w.startSymbolRename(w.activeTab()) },
 		actionQuickFix:            func() { w.requestQuickFix(w.activeTab(), nil) },
 		actionOrganizeImports:     func() { w.runOrganizeImports(w.activeTab()) },
 		actionFormatDocument:      func() { w.runFormatAction(w.activeTab(), actionFormatDocument) },

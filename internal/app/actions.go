@@ -72,6 +72,7 @@ var actionNames = map[string]func() string{
 	"editor.references":         locales.ActionEditorReferences,
 	actionNextProblem:           locales.ActionEditorNextProblem,
 	actionPreviousProblem:       locales.ActionEditorPreviousProblem,
+	actionRenameSymbol:          locales.ActionEditorRename,
 	actionQuickFix:              locales.ActionEditorQuickFix,
 	actionOrganizeImports:       locales.ActionEditorOrganizeImports,
 	"editor.toggleComment":      locales.EditorMenuToggleComment,

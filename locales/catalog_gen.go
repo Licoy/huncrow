@@ -37766,6 +37766,162 @@ func (msgs Messages) GitCommitAIErrProxyHTTP(code int) string {
 	return Catalog.Format(msgs.locale, "gitCommitAIErrProxyHTTP", map[string]any{"code": code})
 }
 
+// ActionEditorRename says "Rename Symbol"
+// in the language the app shows.
+//
+// Editor action and dialog title for language server symbol rename.
+func ActionEditorRename() string { return In(i18n.Locale()).ActionEditorRename() }
+
+// ActionEditorRename says "Rename Symbol"
+// in the language of msgs.
+//
+// Editor action and dialog title for language server symbol rename.
+func (msgs Messages) ActionEditorRename() string {
+	return Catalog.Format(msgs.locale, "actionEditorRename", nil)
+}
+
+// LspRenameName says "New name"
+// in the language the app shows.
+//
+// Label for the preselected symbol name input.
+func LspRenameName() string { return In(i18n.Locale()).LspRenameName() }
+
+// LspRenameName says "New name"
+// in the language of msgs.
+//
+// Label for the preselected symbol name input.
+func (msgs Messages) LspRenameName() string {
+	return Catalog.Format(msgs.locale, "lspRenameName", nil)
+}
+
+// LspRenameUnavailable says "Open an editable workspace file and wait for the language server to be ready"
+// in the language the app shows.
+//
+// Message when symbol rename is unavailable for the current editor.
+func LspRenameUnavailable() string { return In(i18n.Locale()).LspRenameUnavailable() }
+
+// LspRenameUnavailable says "Open an editable workspace file and wait for the language server to be ready"
+// in the language of msgs.
+//
+// Message when symbol rename is unavailable for the current editor.
+func (msgs Messages) LspRenameUnavailable() string {
+	return Catalog.Format(msgs.locale, "lspRenameUnavailable", nil)
+}
+
+// LspRenameUnsupported says "This language server does not support symbol rename"
+// in the language the app shows.
+//
+// Message when renameProvider is unavailable.
+func LspRenameUnsupported() string { return In(i18n.Locale()).LspRenameUnsupported() }
+
+// LspRenameUnsupported says "This language server does not support symbol rename"
+// in the language of msgs.
+//
+// Message when renameProvider is unavailable.
+func (msgs Messages) LspRenameUnsupported() string {
+	return Catalog.Format(msgs.locale, "lspRenameUnsupported", nil)
+}
+
+// LspRenameNoSymbol says "Cannot rename the symbol at the cursor"
+// in the language the app shows.
+//
+// Message when the cursor is not on a renameable symbol.
+func LspRenameNoSymbol() string { return In(i18n.Locale()).LspRenameNoSymbol() }
+
+// LspRenameNoSymbol says "Cannot rename the symbol at the cursor"
+// in the language of msgs.
+//
+// Message when the cursor is not on a renameable symbol.
+func (msgs Messages) LspRenameNoSymbol() string {
+	return Catalog.Format(msgs.locale, "lspRenameNoSymbol", nil)
+}
+
+// LspRenameNone says "The language server returned no changes"
+// in the language the app shows.
+//
+// Message when a rename request produces no edits.
+func LspRenameNone() string { return In(i18n.Locale()).LspRenameNone() }
+
+// LspRenameNone says "The language server returned no changes"
+// in the language of msgs.
+//
+// Message when a rename request produces no edits.
+func (msgs Messages) LspRenameNone() string {
+	return Catalog.Format(msgs.locale, "lspRenameNone", nil)
+}
+
+// LspRenameFailed says "Could not rename symbol ({error})"
+// in the language the app shows.
+//
+// Message containing a language server error during rename.
+func LspRenameFailed(error string) string { return In(i18n.Locale()).LspRenameFailed(error) }
+
+// LspRenameFailed says "Could not rename symbol ({error})"
+// in the language of msgs.
+//
+// Message containing a language server error during rename.
+func (msgs Messages) LspRenameFailed(error string) string {
+	return Catalog.Format(msgs.locale, "lspRenameFailed", map[string]any{"error": error})
+}
+
+// LspRenameTimeout says "Symbol rename timed out"
+// in the language the app shows.
+//
+// Message when a symbol rename times out.
+func LspRenameTimeout() string { return In(i18n.Locale()).LspRenameTimeout() }
+
+// LspRenameTimeout says "Symbol rename timed out"
+// in the language of msgs.
+//
+// Message when a symbol rename times out.
+func (msgs Messages) LspRenameTimeout() string {
+	return Catalog.Format(msgs.locale, "lspRenameTimeout", nil)
+}
+
+// LspRenamePreview says "Rename “{oldName}” to “{newName}”"
+// in the language the app shows.
+//
+// Heading for a rename affecting other files.
+func LspRenamePreview(oldName string, newName string) string {
+	return In(i18n.Locale()).LspRenamePreview(oldName, newName)
+}
+
+// LspRenamePreview says "Rename “{oldName}” to “{newName}”"
+// in the language of msgs.
+//
+// Heading for a rename affecting other files.
+func (msgs Messages) LspRenamePreview(oldName string, newName string) string {
+	return Catalog.Format(msgs.locale, "lspRenamePreview", map[string]any{"oldName": oldName, "newName": newName})
+}
+
+// LspRenameFiles says "{count, plural, one {Open and edit # file} other {Open and edit # files}} using your current auto-save settings."
+// in the language the app shows.
+//
+// Count of affected files and saving behavior in the rename confirmation.
+func LspRenameFiles(count int) string { return In(i18n.Locale()).LspRenameFiles(count) }
+
+// LspRenameFiles says "{count, plural, one {Open and edit # file} other {Open and edit # files}} using your current auto-save settings."
+// in the language of msgs.
+//
+// Count of affected files and saving behavior in the rename confirmation.
+func (msgs Messages) LspRenameFiles(count int) string {
+	return Catalog.Format(msgs.locale, "lspRenameFiles", map[string]any{"count": count})
+}
+
+// LspRenameEdits says "{count, plural, one {# edit} other {# edits}}"
+// in the language the app shows.
+//
+// Per-file edit count in the rename confirmation.
+func LspRenameEdits(count int) string { return In(i18n.Locale()).LspRenameEdits(count) }
+
+// LspRenameEdits says "{count, plural, one {# edit} other {# edits}}"
+// in the language of msgs.
+//
+// Per-file edit count in the rename confirmation.
+func (msgs Messages) LspRenameEdits(count int) string {
+	return Catalog.Format(msgs.locale, "lspRenameEdits", map[string]any{"count": count})
+}
+
 // ActionEditorQuickFix says "Quick Fix…"
 // in the language the app shows.
 //

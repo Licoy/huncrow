@@ -173,3 +173,20 @@ func decodeImportBindings(t *testing.T, raw string) []json.RawMessage {
 	}
 	return bindings
 }
+
+func TestMapKeybindingsRename(t *testing.T) {
+	raw := decodeImportBindings(t, `[
+        {"key":"f2","command":"-editor.action.rename"},
+        {"key":"ctrl+f2","command":"editor.action.rename"},
+        {"key":"f2","command":"renameFile"}
+    ]`)
+	got, skipped := mapKeybindings(raw, "linux")
+	want := []keymap.Binding{
+		{Action: "-editor.rename", Keys: "f2", When: "editorFocus"},
+		{Action: "editor.rename", Keys: "ctrl+f2", When: "editorFocus"},
+		{Action: "tree.rename", Keys: "f2", When: "treeFocus"},
+	}
+	if skipped != 0 || !slices.Equal(got, want) {
+		t.Fatalf("got %+v, skipped %d, want %+v", got, skipped, want)
+	}
+}

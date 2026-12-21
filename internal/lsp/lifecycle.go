@@ -30,6 +30,8 @@ type serverSession struct {
 	documentSymbols      bool
 	documentFormatting   bool
 	rangeFormatting      bool
+	rename               bool
+	prepareRename        bool
 	references           bool
 	diagnosticProvider   bool
 	diagnosticIdentifier string

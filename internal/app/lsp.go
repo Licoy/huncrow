@@ -42,6 +42,7 @@ type lspState struct {
 	def           defState
 	defCancel     context.CancelFunc
 	codeActions   codeActionState
+	rename        *symbolRename
 
 	settingsGen      uint64
 	settingsLoaded   bool
@@ -404,6 +405,7 @@ func (w *Workbench) stopLSP() {
 	w.cancelDefinition()
 	w.lsp.defPicker.open = false
 	w.cancelAllCodeActions()
+	w.cancelSymbolRename()
 	w.lsp.installDialog = nil
 	w.lsp.specs = nil
 	w.lsp.statuses = nil

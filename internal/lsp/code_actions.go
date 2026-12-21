@@ -385,10 +385,11 @@ func rangesOverlap(a, b Range) bool {
 }
 
 type editSourceSnapshot struct {
-	path    string
-	version int
-	text    string
-	valid   bool
+	path           string
+	version        int
+	text           string
+	valid          bool
+	renameVersions map[string]int
 }
 
 func (m *Manager) decodeCodeActions(ctx context.Context, raw json.RawMessage, enc PosEncoding, rt Runtime, source editSourceSnapshot, only []string) ([]CodeAction, error) {
@@ -619,9 +620,16 @@ func (m *Manager) decodeWorkspaceEditWithRuntime(ctx context.Context, raw json.R
 		if len(item.edits) == 0 {
 			continue
 		}
-		resolvedPath, text, err := m.editTargetText(item.path, item.version, source)
+		resolvedPath, text, err := m.editTargetText(ctx, item, source)
 		if err != nil {
 			return nil, err
+		}
+		if source.renameVersions != nil {
+			for _, edit := range item.edits {
+				if _, ok := renameRange(edit.Range, text, enc); !ok {
+					return nil, fmt.Errorf("lsp: invalid rename range in %q", resolvedPath)
+				}
+			}
 		}
 		edits, err := decodeWireTextEdits(item.edits, text, enc, "workspace")
 		if err != nil {
@@ -632,7 +640,11 @@ func (m *Manager) decodeWorkspaceEditWithRuntime(ctx context.Context, raw json.R
 	return &WorkspaceEdit{Files: files}, nil
 }
 
-func (m *Manager) editTargetText(path string, version *int, source editSourceSnapshot) (string, string, error) {
+func (m *Manager) editTargetText(ctx context.Context, item *pendingFileEdit, source editSourceSnapshot) (string, string, error) {
+	path, version := item.path, item.version
+	if source.renameVersions != nil {
+		return m.renameTargetText(ctx, item, source.renameVersions)
+	}
 	if source.valid && sameDocumentPath(path, source.path) {
 		if version == nil || *version == source.version {
 			return source.path, source.text, nil
@@ -650,7 +662,7 @@ func (m *Manager) editTargetText(path string, version *int, source editSourceSna
 		return docPath, snap.text, nil
 	}
 	m.mu.Unlock()
-	text, err := m.targetText(path)
+	text, err := m.targetTextContext(ctx, path)
 	if err != nil {
 		return "", "", err
 	}

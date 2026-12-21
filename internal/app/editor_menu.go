@@ -68,6 +68,13 @@ func (w *Workbench) editorContextMenuEntries(t *docTab) []menuEntry {
 					Disabled: !w.canOrganizeImportsTab(t),
 					Do:       func() { w.runOrganizeImports(t) },
 				},
+				menuEntry{
+					Icon:     icons.Edit,
+					Label:    locales.ActionEditorRename(),
+					Shortcut: w.shortcut(actionRenameSymbol).Text,
+					Disabled: w.renameUnavailable(t) != "",
+					Do:       func() { w.startSymbolRename(t) },
+				},
 			)
 		}
 		entries = append(entries, menuEntry{Sep: true})
