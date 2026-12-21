@@ -9,7 +9,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
-	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/keymap"
 	"github.com/Licoy/huncrow/internal/remoteuri"
@@ -866,7 +865,7 @@ func (w *Workbench) appRecentMenuEntries() []menuEntry {
 				e := entry
 				name := projectBaseName(e.Path)
 				recent = append(recent, menuEntry{
-					Image:    fileicons.Lookup(name, false, false),
+					Image:    w.fileIcons(w.currentPalette()).File(name),
 					Label:    name,
 					Note:     formatDisplayPath(e.Path, w.opts.HomeDir),
 					Disabled: e.Missing,

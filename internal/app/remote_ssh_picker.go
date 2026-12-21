@@ -14,7 +14,6 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/remoteproto"
@@ -1295,8 +1294,7 @@ func (w *Workbench) remotePathPickerView(c *ui.Context, p *theme.Palette) {
 							r.Background(p.Hover)
 						}
 						r.Children(func() {
-							ui.Image(rc, fileicons.Lookup(e.Name, e.IsDir, false)).
-								Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+							fileIconImage(rc, w.fileIcons(p).Lookup(e.Name, e.IsDir, false), fg)
 							ui.Text(rc, e.Name).FontSize(theme.FontUI).TextColor(fg).Grow(1).MinWidth(0).SingleLine()
 						})
 						entry := e

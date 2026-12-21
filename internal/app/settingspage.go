@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Licoy/huncrow/internal/document"
+	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/fonts"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/keymap"
@@ -160,6 +161,7 @@ var settingTexts = map[string][2]func() string{
 	"workbench.keymap":              {locales.SettingWorkbenchKeymap, locales.SettingWorkbenchKeymapHint},
 	"workbench.locale":              {locales.SettingWorkbenchLocale, locales.SettingWorkbenchLocaleHint},
 	"workbench.theme":               {locales.SettingWorkbenchTheme, locales.SettingWorkbenchThemeHint},
+	"workbench.fileIconTheme":       {locales.SettingWorkbenchFileIconTheme, locales.SettingWorkbenchFileIconThemeHint},
 	"workbench.colorTheme":          {themeStrSettingColorTheme, themeStrSettingColorThemeHint},
 	"workbench.colorCustomizations": {themeStrSettingCustomizations, themeStrSettingCustomizationsHint},
 	"workbench.tabsWrap":            {locales.SettingWorkbenchTabsWrap, locales.SettingWorkbenchTabsWrapHint},
@@ -270,6 +272,12 @@ func enumLabel(key, value string) string {
 		return locales.KeymapVSCode()
 	case "workbench.keymap=jetbrains":
 		return locales.KeymapJetBrains()
+	case "workbench.fileIconTheme=" + settings.FileIconMaterial:
+		return locales.FileIconMaterial()
+	case "workbench.fileIconTheme=" + settings.FileIconCatppuccin:
+		return locales.FileIconCatppuccin()
+	case "workbench.fileIconTheme=" + settings.FileIconLucide:
+		return locales.FileIconLucide()
 	case "workbench.railIconSize=small":
 		return locales.SettingWorkbenchRailIconSizeSmall()
 	case "workbench.railIconSize=medium":
@@ -690,6 +698,8 @@ func (w *Workbench) settingMatches(key string, matches func(...string) bool) boo
 	switch key {
 	case "workbench.keymap":
 		return w.keymapProfilesMatch(matches)
+	case "workbench.fileIconTheme":
+		return matches(locales.FileIconMaterial(), locales.FileIconCatppuccin(), locales.FileIconLucide())
 	case "workbench.locale":
 		return matches(locales.LangPacksTitle())
 	case "network.proxy":
@@ -1032,7 +1042,12 @@ func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.K
 			sel := max(slices.Index(k.Enum, *str), 0)
 			var pills []Pill
 			for _, v := range k.Enum {
-				pills = append(pills, Pill{Text: enumLabel(k.Key, v)})
+				pill := Pill{Text: enumLabel(k.Key, v)}
+				if k.Key == "workbench.fileIconTheme" {
+					style := fileicons.Theme{Name: v, Dark: p.Dark}
+					pill.Images = []*ui.SVG{style.Lookup("src", true, false), style.File("index.ts")}
+				}
+				pills = append(pills, pill)
 			}
 			Pills(c.Key("ctl"), settingName(k.Key), &sel, pills)
 			*str = k.Enum[sel]
@@ -1448,6 +1463,8 @@ func stringSetting(s *settings.Settings, key string) *string {
 	switch key {
 	case "workbench.keymap":
 		return &s.WorkbenchKeymap
+	case "workbench.fileIconTheme":
+		return &s.FileIconTheme
 	case "workbench.railIconSize":
 		return &s.WorkbenchRailIconSize
 	case "workbench.leftPanelStartup":

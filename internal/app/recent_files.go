@@ -11,7 +11,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Licoy/huncrow/internal/cli"
-	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/remoteuri"
@@ -326,7 +325,7 @@ func (w *Workbench) recentFileRow(c *ui.Context, p *theme.Palette, e session.Rec
 			btn.Opacity(theme.ExitedCapsuleAlpha)
 		}
 		btn.Children(func() {
-			ui.Image(c, fileicons.Lookup(name, false, false)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+			fileIconImage(c, w.fileIcons(p).File(name), nameColor)
 			ui.Text(c, name).FontSize(theme.FontUI).FontWeight(theme.WeightSemibold).
 				TextColor(nameColor).SingleLine().Shrink(0).MaxWidth(theme.TabTitleMax)
 			ui.Text(c, parent).FontSize(theme.FontCaption).TextColor(p.Text3).

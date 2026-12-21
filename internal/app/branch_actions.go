@@ -34,7 +34,9 @@ func branchMenuButton(c *ui.Context, p *theme.Palette, item menuEntry) ui.Elemen
 		e.Background(p.Hover)
 	}
 	e.Children(func() {
-		if item.Icon != nil {
+		if item.Image != nil {
+			ui.Image(c, item.Image).Size(theme.IconSmall, theme.IconSmall).TextColor(color).Shrink(0)
+		} else if item.Icon != nil {
 			iconColor := color
 			if !item.Disabled && item.Tint.A > 0 {
 				iconColor = item.Tint

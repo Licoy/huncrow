@@ -12,7 +12,6 @@ import (
 
 	"github.com/Licoy/huncrow/internal/agents"
 	"github.com/Licoy/huncrow/internal/document"
-	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/lsp"
@@ -1094,7 +1093,7 @@ func (w *Workbench) tabOverflowMenuEntriesFor(p *theme.Palette, gi int) []menuEn
 			if t.isUntitled() {
 				iconName = ""
 			}
-			entry.Image = fileicons.Lookup(iconName, false, false)
+			entry.Image = w.fileIcons(p).File(iconName)
 		}
 		if file := t.file(); file != "" {
 			if dir := path.Dir(w.relPath(file)); dir != "." && dir != "/" {
@@ -1629,7 +1628,7 @@ func (w *Workbench) tabContents(c *ui.Context, p *theme.Palette, t *docTab, grou
 			if t.isUntitled() {
 				iconName = ""
 			}
-			img := ui.Image(c, fileicons.Lookup(iconName, false, false)).Size(theme.TabIconSize, theme.TabIconSize).Shrink(0)
+			img := ui.Image(c, w.fileIcons(p).File(iconName)).Size(theme.TabIconSize, theme.TabIconSize).TextColor(iconColor).Shrink(0)
 			if style.dimIcon {
 				img.Opacity(theme.TreeIgnoredIconAlpha)
 			}

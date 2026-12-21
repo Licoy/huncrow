@@ -194,7 +194,7 @@ func (w *Workbench) gitStashFiles(c *ui.Context, p *theme.Palette, item gitx.Sta
 	}
 	ui.Column(c).Padding(0, 0, 0, theme.Space12).AlignItems(ui.Stretch).Children(func() {
 		for _, file := range s.files {
-			gitChangedFileButton(c.Key(file.Path), p, file).
+			w.gitChangedFileButton(c.Key(file.Path), p, file).
 				OnClick(func() { w.openStashDiff(item.Hash, file) })
 		}
 	})

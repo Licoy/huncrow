@@ -494,7 +494,7 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 			w.win.Invalidate()
 		}
 	}
-	if s.WorkbenchRailIconSize != old.WorkbenchRailIconSize && w.win != nil {
+	if (s.WorkbenchRailIconSize != old.WorkbenchRailIconSize || s.FileIconTheme != old.FileIconTheme) && w.win != nil {
 		w.win.Invalidate()
 	}
 	if (s.WorkbenchZoom != old.WorkbenchZoom || s.WorkbenchFontFamily != old.WorkbenchFontFamily) && w.win != nil {

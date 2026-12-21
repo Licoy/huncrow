@@ -1761,6 +1761,16 @@
   "@settingWorkbenchThemeHint": {
     "description": "The description of a setting on the settings page."
   },
+  "settingWorkbenchFileIconTheme": "File Icon Theme",
+  "@settingWorkbenchFileIconTheme": {"description": "Name of the workbench.fileIconTheme setting."},
+  "settingWorkbenchFileIconThemeHint": "Choose icons for files and folders. Catppuccin follows the active light or dark theme.",
+  "@settingWorkbenchFileIconThemeHint": {"description": "Explains which icons change and how Catppuccin chooses its palette."},
+  "fileIconMaterial": "Material",
+  "@fileIconMaterial": {"description": "Default file and folder icons from Material Icon Theme."},
+  "fileIconCatppuccin": "Catppuccin",
+  "@fileIconCatppuccin": {"description": "File and folder icons from Catppuccin Icons."},
+  "fileIconLucide": "Lucide",
+  "@fileIconLucide": {"description": "Monochrome file and folder icons from Lucide."},
   "settingEditorFontSize": "Font Size",
   "@settingEditorFontSize": {
     "description": "The name of a setting on the settings page."

@@ -880,7 +880,7 @@ func (w *Workbench) menuItemRow(c *ui.Context, p *theme.Palette, session popupMe
 				ui.Row(c).Size(theme.MenuIconCol, theme.MenuIconCol).Center().Shrink(0).Children(func() {
 					switch {
 					case e.Image != nil:
-						img := ui.Image(c, e.Image).Size(theme.MenuIconCol, theme.MenuIconCol)
+						img := ui.Image(c, e.Image).Size(theme.MenuIconCol, theme.MenuIconCol).TextColor(iconColor)
 						if e.DimImage {
 							img.Opacity(theme.TreeIgnoredIconAlpha)
 						}

@@ -285,7 +285,7 @@ func (w *Workbench) gitComparisonFiles(c *ui.Context, p *theme.Palette, d *gitCo
 		list.OnShortcut(0, ui.KeyEnter, func() { open(*at) })
 		list.Rows(func(row ui.ListRow) {
 			file := files[row.Index]
-			gitChangedFileButton(row.Context.Key("comparison-file-"+file.Path), p, file, row.Selected()).OnClick(func() {
+			w.gitChangedFileButton(row.Context.Key("comparison-file-"+file.Path), p, file, row.Selected()).OnClick(func() {
 				d.files.Choose(row.Index)
 				open(row.Index)
 			})

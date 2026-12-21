@@ -9,7 +9,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/theme"
@@ -357,7 +356,7 @@ func (w *Workbench) gitChangeDirectory(c *ui.Context, p *theme.Palette, row gitC
 			w.stageChangeItems(items, state == ui.CheckOn)
 		})
 	}
-	ui.Image(c, fileicons.Lookup(row.name, true, !collapsed)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+	fileIconImage(c, w.fileIcons(p).Lookup(row.name, true, !collapsed), p.Text2)
 	ui.Text(c, row.name).TextColor(p.Text2).SingleLine().MinWidth(0).Shrink(1)
 	ui.Spacer(c)
 	gitChangeCount(c, len(row.files), p.Text3)
@@ -382,15 +381,16 @@ func (w *Workbench) gitChangeFile(c *ui.Context, p *theme.Palette, row gitChange
 		disabled := rs == nil || rs.busy || rs.pending[f.Path]
 		w.gitStageBox(c, p, row.name, checkOf(f), disabled, func() { w.toggleStageFor(rs, f) })
 	}
-	icon := fileicons.Lookup(row.name, false, false)
+	iconName := row.name
 	if f.Submodule {
-		icon = fileicons.Lookup("git", true, false)
+		iconName = ".git"
 	}
-	ui.Image(c, icon).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+	icon := w.fileIcons(p).Lookup(iconName, f.Submodule, false)
 	color, secondary := markColor(p, mark.kind), p.Text3
 	if selected {
 		color, secondary = p.AccentText, p.AccentText
 	}
+	fileIconImage(c, icon, color)
 	title := ui.Text(c, row.name).TextColor(color).SingleLine().MinWidth(0).Shrink(1).MaxWidth(theme.TabTitleMax)
 	if !gitChangeHasWorktree(f) {
 		title.Strikethrough()

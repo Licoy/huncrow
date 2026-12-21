@@ -77,6 +77,47 @@ func TestSaveWorkbenchTabsWrapRoundTrip(t *testing.T) {
 	assertLoadedSettings(t, path, settings, nil)
 }
 
+func TestFileIconThemeRoundTrip(t *testing.T) {
+	path := writeSettings(t, `{"workbench.fileIconTheme":"invalid"}`)
+	assertLoadedSettings(t, path, Defaults(), []string{"workbench.fileIconTheme"})
+	s := Defaults()
+	for _, value := range []string{FileIconCatppuccin, FileIconLucide, FileIconMaterial} {
+		s.FileIconTheme = value
+		if err := Save(path, s); err != nil {
+			t.Fatal(err)
+		}
+		assertLoadedSettings(t, path, s, nil)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "workbench.fileIconTheme") {
+		t.Errorf("reset kept the default folder icon setting: %s", data)
+	}
+}
+
+func TestFileIconThemeReadsFolderSelection(t *testing.T) {
+	path := writeSettings(t, `{"workbench.folderIconTheme":"catppuccin"}`)
+	s := Defaults()
+	s.FileIconTheme = FileIconCatppuccin
+	assertLoadedSettings(t, path, s, nil)
+	if err := Save(path, s); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "workbench.folderIconTheme") || !strings.Contains(string(data), "workbench.fileIconTheme") {
+		t.Fatalf("unified icon setting not persisted: %s", data)
+	}
+	assertLoadedSettings(t, path, s, nil)
+	both := writeSettings(t, `{"workbench.fileIconTheme":"lucide","workbench.folderIconTheme":"catppuccin"}`)
+	s.FileIconTheme = FileIconLucide
+	assertLoadedSettings(t, both, s, nil)
+}
+
 func TestSaveWorkbenchRailIconSizeRoundTrip(t *testing.T) {
 	const source = `// Workbench settings
 {
@@ -411,6 +452,7 @@ func TestSaveValidatesValuesBeforeWriting(t *testing.T) {
 		"editor.fontSize":         func(s *Settings) { s.EditorFontSize = float32(math.NaN()) },
 		"workbench.theme":         func(s *Settings) { s.Theme = "pink" },
 		"workbench.colorTheme":    func(s *Settings) { s.ColorTheme = " \t" },
+		"workbench.fileIconTheme": func(s *Settings) { s.FileIconTheme = "invalid" },
 		"workbench.railIconSize":  func(s *Settings) { s.WorkbenchRailIconSize = "huge" },
 		"workbench.keymap":        func(s *Settings) { s.WorkbenchKeymap = "unknown" },
 		"editor.selectionMode":    func(s *Settings) { s.EditorSelectionMode = "block" },

@@ -675,6 +675,16 @@ func (w *Workbench) treeWorkspaceMenuEntries() []menuEntry {
 	return entries
 }
 
+func (w *Workbench) fileIcons(p *theme.Palette) fileicons.Theme {
+	return fileicons.Theme{Name: w.set.FileIconTheme, Dark: p.Dark}
+}
+
+// Image uses the row color for Lucide's currentColor and keeps the other
+// themes' original SVG colors.
+func fileIconImage(c *ui.Context, icon *ui.SVG, color ui.Color) ui.Element {
+	return ui.Image(c, icon).Size(theme.FileIconSize, theme.FileIconSize).TextColor(color).Shrink(0)
+}
+
 // treeRootRow renders the clickable workspace root header above the file tree.
 // Clicking it clears child selection so new files, folders, and paste actions
 // target the workspace root.
@@ -712,7 +722,7 @@ func (w *Workbench) treeRootRow(c *ui.Context, p *theme.Palette, root string) {
 		}
 	}
 	row.Children(func() {
-		ui.Image(c, fileicons.Lookup(name, true, true)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+		fileIconImage(c, w.fileIcons(p).Root(name, true), color)
 		ui.Text(c, name).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).TextColor(color).
 			SingleLine().MinWidth(0).Shrink(1)
 	})
@@ -758,8 +768,7 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 		ed := t.edit
 		ui.Row(c).Grow(1).Height(theme.TreeRowHeight).Gap(theme.Space6).Padding(0, theme.Space8, 0, theme.Space6).
 			Children(func() {
-				ui.Image(c, fileicons.Lookup(ed.text, ed.kind == editNewFolder, false)).
-					Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+				fileIconImage(c, w.fileIcons(p).Lookup(ed.text, ed.kind == editNewFolder, false), p.Text)
 				w.treeInput(c, p, ed)
 			})
 		return
@@ -774,7 +783,7 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 		Padding(0, theme.Space8, 0, theme.Space6).FontSize(theme.FontBody).TextColor(p.Text)
 	if ed := t.edit; ed != nil && ed.kind == editRename && ed.target == path {
 		row.Children(func() {
-			ui.Image(c, fileicons.Lookup(e.Name, e.IsDir, open)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+			fileIconImage(c, w.fileIcons(p).Lookup(e.Name, e.IsDir, open), p.Text)
 			w.treeInput(c, p, ed)
 		})
 		return
@@ -809,7 +818,7 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 		if !e.IsDir && errors > 0 && !selected {
 			style.textColor = p.Deleted
 		}
-		img := ui.Image(c, fileicons.Lookup(e.Name, e.IsDir, open)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+		img := fileIconImage(c, w.fileIcons(p).Lookup(e.Name, e.IsDir, open), style.textColor)
 		if style.dimIcon {
 			img.Opacity(theme.TreeIgnoredIconAlpha)
 		}
@@ -1001,7 +1010,7 @@ func (w *Workbench) treeMultiRootRow(c *ui.Context, p *theme.Palette, root strin
 		if t.selection.Has(root) {
 			color = p.AccentText
 		}
-		ui.Image(c, fileicons.Lookup(iconName, true, open)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+		fileIconImage(c, w.fileIcons(p).Root(iconName, open), color)
 		ui.Text(c, name).FontWeight(theme.WeightSemibold).SingleLine().MinWidth(0).Shrink(1).TextColor(color)
 		if kind != markNone {
 			ui.Spacer(c)

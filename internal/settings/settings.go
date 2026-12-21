@@ -23,6 +23,13 @@ const (
 	ThemeDark Theme = "dark"
 )
 
+// File icon themes apply to both files and folders.
+const (
+	FileIconMaterial   = "material"
+	FileIconCatppuccin = "catppuccin"
+	FileIconLucide     = "lucide"
+)
+
 // Left activity rail icon size presets.
 const (
 	RailIconSizeSmall  = "small"
@@ -117,6 +124,7 @@ const (
 type Settings struct {
 	Locale                   string
 	Theme                    Theme
+	FileIconTheme            string
 	ColorTheme               string
 	ColorCustomizations      map[string]string
 	WorkbenchTabsWrap        bool
@@ -214,6 +222,7 @@ type Settings struct {
 func Defaults() Settings {
 	return Settings{
 		Theme:                    ThemeSystem,
+		FileIconTheme:            FileIconMaterial,
 		ColorTheme:               "huncrow",
 		ColorCustomizations:      map[string]string{},
 		WorkbenchEnablePreview:   true,
@@ -356,11 +365,14 @@ func Load(path string) (Settings, []Warning, error) {
 
 	settings := defaults
 	var warnings []Warning
-	for _, property := range file.properties {
-		field, ok := fieldsByKey[property.key]
+	for _, prop := range file.properties {
+		field, ok := fieldsByKey[prop.key]
 		message := "unknown setting"
 		if ok {
-			if err := field.decode(&settings, property.value); err == nil {
+			if field.key != prop.key && slices.ContainsFunc(file.properties, func(p property) bool { return p.key == field.key }) {
+				continue
+			}
+			if err := field.decode(&settings, prop.value); err == nil {
 				continue
 			} else {
 				if field.reset != nil {
@@ -369,7 +381,7 @@ func Load(path string) (Settings, []Warning, error) {
 				message = err.Error()
 			}
 		}
-		warnings = append(warnings, Warning{property.key, sourceLine(data, property.start), message})
+		warnings = append(warnings, Warning{prop.key, sourceLine(data, prop.start), message})
 	}
 	return settings, warnings, nil
 }

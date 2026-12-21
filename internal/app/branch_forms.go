@@ -216,7 +216,7 @@ func (w *Workbench) confirmSmartCheckoutFor(rs *repoState, target gitx.CheckoutT
 		ui.Scroll(c.Key("smart-checkout-files")).MaxHeight(theme.DialogListMax).Padding(theme.Space8).Gap(theme.Space4).
 			Background(p.Base).Radius(theme.RadiusM).Children(func() {
 			for _, file := range files {
-				gitChangedFileButton(c.Key(file), p, gitx.CommitFile{Path: file, Status: 'M'}).
+				w.gitChangedFileButton(c.Key(file), p, gitx.CommitFile{Path: file, Status: 'M'}).
 					OnClick(func() { w.openFile(rs.absPath(file), true) })
 			}
 		})

@@ -3,7 +3,6 @@ package app
 import (
 	"github.com/egoist/mygo/ui"
 
-	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
@@ -69,22 +68,22 @@ func (w *Workbench) gitConflictHeader(c *ui.Context, p *theme.Palette, labels [2
 	ui.Row(c.Key("conflict-columns")).Gap(theme.Space8).Shrink(0).
 		Padding(0, theme.Space8+theme.ScrollbarGutter, 0, theme.Space8).
 		Children(func() {
-			gitConflictColumns(c, p.Text2, [3]string{locales.GitConflictNameColumn(), ourTitle, theirTitle}, false)
+			gitConflictColumns(c, p.Text2, [3]string{locales.GitConflictNameColumn(), ourTitle, theirTitle}, nil)
 		})
 }
 
 // The header and file rows share flex proportions and horizontal insets
 // so both side columns keep their starts as the dialog resizes.
-func gitConflictColumns(c *ui.Context, color ui.Color, text [3]string, file bool) {
+func gitConflictColumns(c *ui.Context, color ui.Color, text [3]string, icon *ui.SVG) {
 	ui.Row(c).Grow(2).Basis(0).MinWidth(0).Gap(theme.Space8).AlignItems(ui.Center).Children(func() {
-		if file {
-			ui.Image(c, fileicons.Lookup(text[0], false, false)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+		if icon != nil {
+			fileIconImage(c, icon, color)
 		}
 		ui.Text(c, text[0]).TextColor(color).SingleLine().MinWidth(0).Shrink(1)
 	})
 	for _, label := range text[1:] {
 		cell := ui.Text(c, label).TextColor(color).Grow(1).Basis(0).MinWidth(0).SingleLine().FontSize(theme.FontCaption)
-		if !file {
+		if icon == nil {
 			cell.FontWeight(theme.WeightSemibold).Tooltip(label)
 		}
 	}

@@ -112,7 +112,7 @@ func (w *Workbench) lspServerRow(c *ui.Context, p *theme.Palette, spec lsp.Serve
 			Role(ui.RoleButton).Label(locales.LspServerEdit(spec.Name))
 		setButtonDisabled(rowBtn, busy).DimDisabled(false)
 		rowBtn.Children(func() {
-			ui.Image(c, lspServerIcon(spec)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+			fileIconImage(c, w.fileIcons(p).File(lspIconName(spec.FileTypes)), p.Text)
 			lspServerSummary(c.Key("summary"), p, spec, server)
 			if statusInfo.kind != lspStatusNone {
 				lspServerStatusView(c, p, key, statusInfo)
@@ -226,10 +226,6 @@ func lspServerStatusView(c *ui.Context, p *theme.Palette, key string, info lspSe
 		}
 		ui.Text(tc, info.text).FontSize(theme.FontSmall).TextColor(color).SingleLine().Shrink(0)
 	})
-}
-
-func lspServerIcon(spec lsp.ServerSpec) *ui.SVG {
-	return lspFileTypesIcon(spec.FileTypes)
 }
 
 func lspServerTag(spec lsp.ServerSpec, server lspInstallServer) string {

@@ -51,6 +51,7 @@ type settingField struct {
 var fields = [...]settingField{
 	field("workbench.locale", func(s *Settings) *string { return &s.Locale }, validateLocale),
 	enumField("workbench.theme", func(s *Settings) *Theme { return &s.Theme }, string(ThemeSystem), string(ThemeLight), string(ThemeDark)),
+	enumField("workbench.fileIconTheme", func(s *Settings) *string { return &s.FileIconTheme }, FileIconMaterial, FileIconCatppuccin, FileIconLucide),
 	field(colorThemeKey, func(s *Settings) *string { return &s.ColorTheme }, validateColorTheme),
 	field(colorCustomizationsKey, func(s *Settings) *map[string]string { return &s.ColorCustomizations }, nil),
 	field("workbench.tabsWrap", func(s *Settings) *bool { return &s.WorkbenchTabsWrap }, nil),
@@ -152,6 +153,8 @@ var fieldsByKey = func() map[string]settingField {
 	for _, field := range fields {
 		byKey[field.key] = field
 	}
+	// Read the earlier folder-only preference. Save writes the unified key.
+	byKey["workbench.folderIconTheme"] = byKey["workbench.fileIconTheme"]
 	return byKey
 }()
 

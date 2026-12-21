@@ -5302,6 +5302,78 @@ func (msgs Messages) SettingWorkbenchThemeHint() string {
 	return Catalog.Format(msgs.locale, "settingWorkbenchThemeHint", nil)
 }
 
+// SettingWorkbenchFileIconTheme says "File Icon Theme"
+// in the language the app shows.
+//
+// Name of the workbench.fileIconTheme setting.
+func SettingWorkbenchFileIconTheme() string { return In(i18n.Locale()).SettingWorkbenchFileIconTheme() }
+
+// SettingWorkbenchFileIconTheme says "File Icon Theme"
+// in the language of msgs.
+//
+// Name of the workbench.fileIconTheme setting.
+func (msgs Messages) SettingWorkbenchFileIconTheme() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchFileIconTheme", nil)
+}
+
+// SettingWorkbenchFileIconThemeHint says "Choose icons for files and folders. Catppuccin follows the active light or dark theme."
+// in the language the app shows.
+//
+// Explains which icons change and how Catppuccin chooses its palette.
+func SettingWorkbenchFileIconThemeHint() string {
+	return In(i18n.Locale()).SettingWorkbenchFileIconThemeHint()
+}
+
+// SettingWorkbenchFileIconThemeHint says "Choose icons for files and folders. Catppuccin follows the active light or dark theme."
+// in the language of msgs.
+//
+// Explains which icons change and how Catppuccin chooses its palette.
+func (msgs Messages) SettingWorkbenchFileIconThemeHint() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchFileIconThemeHint", nil)
+}
+
+// FileIconMaterial says "Material"
+// in the language the app shows.
+//
+// Default file and folder icons from Material Icon Theme.
+func FileIconMaterial() string { return In(i18n.Locale()).FileIconMaterial() }
+
+// FileIconMaterial says "Material"
+// in the language of msgs.
+//
+// Default file and folder icons from Material Icon Theme.
+func (msgs Messages) FileIconMaterial() string {
+	return Catalog.Format(msgs.locale, "fileIconMaterial", nil)
+}
+
+// FileIconCatppuccin says "Catppuccin"
+// in the language the app shows.
+//
+// File and folder icons from Catppuccin Icons.
+func FileIconCatppuccin() string { return In(i18n.Locale()).FileIconCatppuccin() }
+
+// FileIconCatppuccin says "Catppuccin"
+// in the language of msgs.
+//
+// File and folder icons from Catppuccin Icons.
+func (msgs Messages) FileIconCatppuccin() string {
+	return Catalog.Format(msgs.locale, "fileIconCatppuccin", nil)
+}
+
+// FileIconLucide says "Lucide"
+// in the language the app shows.
+//
+// Monochrome file and folder icons from Lucide.
+func FileIconLucide() string { return In(i18n.Locale()).FileIconLucide() }
+
+// FileIconLucide says "Lucide"
+// in the language of msgs.
+//
+// Monochrome file and folder icons from Lucide.
+func (msgs Messages) FileIconLucide() string {
+	return Catalog.Format(msgs.locale, "fileIconLucide", nil)
+}
+
 // SettingEditorFontSize says "Font Size"
 // in the language the app shows.
 //

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"path"
 	"slices"
 
 	"github.com/egoist/mygo/ui"
@@ -221,7 +222,7 @@ func (w *Workbench) gitConflictDialogRow(row ui.ListRow, p *theme.Palette, d *gi
 	}
 	e.Children(func() {
 		ours, theirs := conflictSideStatuses(f.ConflictKind)
-		gitConflictColumns(c, color, [3]string{rel, ours, theirs}, true)
+		gitConflictColumns(c, color, [3]string{rel, ours, theirs}, w.fileIcons(p).File(path.Base(rel)))
 	})
 	if e.DoubleClicked() {
 		d.selection.choose(d.paths, row.Index, false, false)

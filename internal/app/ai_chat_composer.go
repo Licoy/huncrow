@@ -106,7 +106,7 @@ func (w *Workbench) aiComposerBox(c *ui.Context, p *theme.Palette, chat *aiChatS
 				items = append(items, it)
 			}
 			ui.Column(c.Key("ai-refs-strip")).FillWidth().Padding(theme.Space2, theme.Space2, 0, theme.Space2).Children(func() {
-				aiAttachStrip(c, p, items, nil)
+				w.aiAttachStrip(c, p, items, nil)
 			})
 		}
 

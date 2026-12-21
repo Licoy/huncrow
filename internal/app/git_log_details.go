@@ -255,7 +255,7 @@ func (w *Workbench) gitLogDetailFileRow(row ui.ListRow, p *theme.Palette, d gitx
 		if s.state.FileTree {
 			label = item.name
 		}
-		gitChangedFileContent(c, p, file, label, color)
+		w.gitChangedFileContent(c, p, file, label, color)
 	})
 	if base.RowClicked() {
 		w.openCommitDiffFor(detailRepo, d, file)

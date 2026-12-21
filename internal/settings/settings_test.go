@@ -11,7 +11,7 @@ import (
 func TestDefaultsAndKeys(t *testing.T) {
 	keys := Keys()
 	want := []string{
-		`workbench.locale=""`, `workbench.theme="system"`, `workbench.colorTheme="huncrow"`,
+		`workbench.locale=""`, `workbench.theme="system"`, `workbench.fileIconTheme="material"`, `workbench.colorTheme="huncrow"`,
 		`workbench.colorCustomizations={}`, `workbench.tabsWrap=false`, `workbench.enablePreview=true`, `workbench.railIconSize="small"`,
 		`workbench.leftPanelStartup="remember"`, `workbench.recentProjectWindow="auto"`,
 		`workbench.zoom=100`, `workbench.fontFamily=""`, `workbench.keymap="vscode"`,
@@ -47,6 +47,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 	}
 	enums := map[string][]string{
 		"workbench.theme":               {"system", "light", "dark"},
+		"workbench.fileIconTheme":       {"material", "catppuccin", "lucide"},
 		"workbench.railIconSize":        {"small", "medium", "large"},
 		"workbench.leftPanelStartup":    {"remember", "open", "closed"},
 		"workbench.recentProjectWindow": {"auto", "current", "new"},

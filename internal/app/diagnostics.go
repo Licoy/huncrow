@@ -11,7 +11,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
-	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/lsp"
 	"github.com/Licoy/huncrow/internal/theme"
@@ -604,7 +603,7 @@ func (w *Workbench) problemFileRow(row ui.ListRow, p *theme.Palette, r problemRo
 			color = p.AccentText
 		}
 		ui.Icon(c, chev).FontSize(theme.IconSmall).TextColor(color).Shrink(0)
-		ui.Image(c, fileicons.Lookup(name, false, false)).Size(theme.TabIconSize, theme.TabIconSize).Shrink(0)
+		ui.Image(c, w.fileIcons(p).File(name)).Size(theme.TabIconSize, theme.TabIconSize).TextColor(color).Shrink(0)
 		ui.Text(c, name).FontSize(theme.FontUI).FontWeight(theme.WeightSemibold).TextColor(p.Text).SingleLine().Shrink(0)
 		if dir != "" {
 			ui.Text(c, dir).FontSize(theme.FontSmall).TextColor(p.Text3).SingleLine().MinWidth(0).Shrink(1)

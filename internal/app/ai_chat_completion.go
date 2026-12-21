@@ -12,7 +12,6 @@ import (
 
 	"github.com/Licoy/huncrow/internal/acp"
 	"github.com/Licoy/huncrow/internal/agents"
-	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/search"
@@ -695,7 +694,7 @@ func (w *Workbench) aiCompletionOverlay(c *ui.Context, p *theme.Palette, anchor 
 					case it.loading:
 						ui.Spinner(rc).Size(theme.AISpinnerSize, theme.AISpinnerSize).TextColor(p.AccentText).Label(it.title)
 					case it.file != "":
-						ui.Image(rc, fileicons.Lookup(it.file, false, false)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+						fileIconImage(rc, w.fileIcons(p).File(it.file), iconColor)
 					case it.icon != nil:
 						ui.Icon(rc, it.icon).FontSize(theme.IconSmall).TextColor(iconColor).Shrink(0)
 					}

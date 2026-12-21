@@ -7,7 +7,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/theme"
@@ -181,7 +180,7 @@ func (w *Workbench) gitGraphPane(c *ui.Context, p *theme.Palette, fixedH float32
 	})
 }
 
-func gitChangedFileButton(c *ui.Context, p *theme.Palette, f gitx.CommitFile, selected ...bool) ui.Element {
+func (w *Workbench) gitChangedFileButton(c *ui.Context, p *theme.Palette, f gitx.CommitFile, selected ...bool) ui.Element {
 	b := gitChangedFileStyle(ui.ButtonBase(c)).Label(f.Path).Tooltip(f.Path)
 	color := markColor(p, commitFileMark(f.Status).kind)
 	switch {
@@ -191,7 +190,7 @@ func gitChangedFileButton(c *ui.Context, p *theme.Palette, f gitx.CommitFile, se
 		b.Background(p.Hover)
 	}
 	b.Children(func() {
-		gitChangedFileContent(c, p, f, f.Path, color)
+		w.gitChangedFileContent(c, p, f, f.Path, color)
 	})
 	return b
 }
@@ -201,9 +200,9 @@ func gitChangedFileStyle(row ui.Element) ui.Element {
 		Gap(theme.Space6).AlignItems(ui.Center).Cursor(ui.CursorPointer)
 }
 
-func gitChangedFileContent(c *ui.Context, p *theme.Palette, f gitx.CommitFile, name string, color ui.Color) {
+func (w *Workbench) gitChangedFileContent(c *ui.Context, p *theme.Palette, f gitx.CommitFile, name string, color ui.Color) {
 	mark := commitFileMark(f.Status)
-	ui.Image(c, fileicons.Lookup(path.Base(f.Path), false, false)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+	fileIconImage(c, w.fileIcons(p).File(path.Base(f.Path)), color)
 	ui.Text(c, name).FontSize(theme.FontUI).TextColor(color).SingleLine().MinWidth(0).Grow(1)
 	ui.Text(c, mark.letter).Font(theme.CodeFont).FontSize(theme.FontLetter).TextColor(markColor(p, mark.kind)).
 		Width(theme.GitLetterWidth).TextAlign(ui.Center).Shrink(0).Label(markName(mark)).Tooltip(markName(mark))
@@ -473,7 +472,7 @@ func (w *Workbench) gitCommitFileRow(row ui.ListRow, p *theme.Palette, hash stri
 			e.Background(p.Hover)
 		}
 		e.Children(func() {
-			ui.Image(c, fileicons.Lookup(name, false, false)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+			fileIconImage(c, w.fileIcons(p).File(name), p.Text)
 			title := ui.Text(c, name).TextColor(markColor(p, mark.kind)).SingleLine().MinWidth(0).Shrink(0).
 				MaxWidth(theme.TabTitleMax)
 			if row.Selected() {

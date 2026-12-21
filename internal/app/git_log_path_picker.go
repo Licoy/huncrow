@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/internal/workspace"
@@ -141,7 +140,9 @@ func (w *Workbench) gitLogPathRow(c *ui.Context, p *theme.Palette, d *formDialog
 		if e.IsDir {
 			rel += "/"
 		}
-		branchMenuButton(c.Key(e.Path), p, menuEntry{Label: e.Name, Icon: fileicons.Lookup(e.Name, e.IsDir, false), Checked: slices.Contains(f.paths, rel)}).
+		item := menuEntry{Label: e.Name, Checked: slices.Contains(f.paths, rel)}
+		item.Image = w.fileIcons(p).Lookup(e.Name, e.IsDir, false)
+		branchMenuButton(c.Key(e.Path), p, item).
 			Grow(1).OnClick(func() {
 			if e.IsDir {
 				w.listGitLogPaths(d, f, e.Path)

@@ -5,7 +5,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
@@ -457,8 +456,13 @@ func (w *Workbench) treeStickyRow(c *ui.Context, p *theme.Palette, entry treeSti
 		ui.Row(c).Grow(1).MinWidth(0).Height(theme.TreeRowHeight).
 			Gap(theme.Space6).Padding(0, theme.Space8, 0, theme.Space6).
 			AlignItems(ui.Center).FontSize(theme.FontBody).TextColor(p.Text).Children(func() {
-			img := ui.Image(c, fileicons.Lookup(iconName, true, true)).
-				Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+			var icon *ui.SVG
+			if isRoot {
+				icon = w.fileIcons(p).Root(iconName, true)
+			} else {
+				icon = w.fileIcons(p).Lookup(iconName, true, true)
+			}
+			img := fileIconImage(c, icon, style.textColor)
 			if style.dimIcon {
 				img.Opacity(theme.TreeIgnoredIconAlpha)
 			}

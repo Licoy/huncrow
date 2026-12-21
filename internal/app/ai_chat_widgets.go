@@ -10,7 +10,6 @@ import (
 	"github.com/Licoy/huncrow/internal/acp"
 	"github.com/Licoy/huncrow/internal/agents"
 	"github.com/Licoy/huncrow/internal/aibrands"
-	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
@@ -517,7 +516,7 @@ func parseAIFileURIRange(raw string) (path string, startLine, endLine int) {
 
 // aiAttachStrip renders compact attachment/reference cards shared between the
 // composer (with action buttons) and sent user messages (clickable when openURI != nil).
-func aiAttachStrip(c *ui.Context, p *theme.Palette, items []aiAttachItem, openURI func(string)) {
+func (w *Workbench) aiAttachStrip(c *ui.Context, p *theme.Palette, items []aiAttachItem, openURI func(string)) {
 	if len(items) == 0 {
 		return
 	}
@@ -571,8 +570,7 @@ func aiAttachStrip(c *ui.Context, p *theme.Palette, items []aiAttachItem, openUR
 					ui.Box(c).Size(side, side).Shrink(0).Center().Background(p.AIFill()).Children(func() {
 						switch {
 						case it.FileIconName != "":
-							img := ui.Image(c, fileicons.Lookup(it.FileIconName, false, false)).
-								Size(theme.FileIconSize, theme.FileIconSize)
+							img := fileIconImage(c, w.fileIcons(p).File(it.FileIconName), iconColor)
 							if it.Muted {
 								img.Opacity(theme.AIDisabledAlpha)
 							}

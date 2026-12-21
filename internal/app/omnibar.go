@@ -12,7 +12,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
-	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/keymap"
 	"github.com/Licoy/huncrow/internal/outline"
@@ -1067,7 +1066,7 @@ func (w *Workbench) omniList(c *ui.Context, p *theme.Palette) {
 			case it.loading:
 				ui.Spinner(c).FontSize(theme.IconSize).TextColor(iconColor)
 			case it.file != "":
-				ui.Image(c, fileicons.Lookup(it.file, false, false)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+				fileIconImage(c, w.fileIcons(p).File(it.file), color)
 			case it.icon != nil:
 				size := theme.IconSize
 				if it.hasKind {

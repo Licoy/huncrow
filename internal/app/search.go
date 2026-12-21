@@ -14,7 +14,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
-	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/search"
 	"github.com/Licoy/huncrow/internal/theme"
@@ -603,7 +602,7 @@ func (w *Workbench) searchFileRow(row ui.ListRow, p *theme.Palette, f *searchFil
 			chevron = icons.ChevronRight
 		}
 		ui.Icon(c, chevron).FontSize(theme.TreeChevron).TextColor(p.Text3)
-		ui.Image(c, fileicons.Lookup(f.name, false, false)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+		fileIconImage(c, w.fileIcons(p).File(f.name), p.Text)
 		ui.Text(c, f.name).FontWeight(theme.WeightSemibold).SingleLine().Shrink(0).MaxWidth(theme.TabTitleMax)
 		ui.Text(c, f.dir).FontSize(theme.FontCaption).TextColor(p.Text3).SingleLine().MinWidth(0).Shrink(1)
 		ui.Spacer(c)

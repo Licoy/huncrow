@@ -14,7 +14,6 @@ import (
 
 	"github.com/Licoy/huncrow/internal/completion"
 	"github.com/Licoy/huncrow/internal/document"
-	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/lsp"
 	"github.com/Licoy/huncrow/internal/theme"
@@ -967,7 +966,7 @@ func (w *Workbench) defPickerView(c *ui.Context, p *theme.Palette, anchor ui.Ele
 					color = p.AccentText
 				}
 				b.Children(func() {
-					ui.Image(rc, fileicons.Lookup(name, false, false)).Size(theme.TabIconSize, theme.TabIconSize).Shrink(0)
+					ui.Image(rc, w.fileIcons(p).File(name)).Size(theme.TabIconSize, theme.TabIconSize).TextColor(color).Shrink(0)
 					ui.Text(rc, fmt.Sprintf("%s:%d", rel, it.line)).FontSize(theme.FontSmall).
 						TextColor(color).SingleLine().Shrink(0)
 					if it.preview != "" {

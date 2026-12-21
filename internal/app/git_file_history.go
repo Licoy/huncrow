@@ -123,7 +123,7 @@ func (w *Workbench) gitFileHistoryDetail(c *ui.Context, p *theme.Palette, detail
 		})
 	}
 	if file, found := historyCommitFile(detail.Files, cm.Path); found {
-		gitChangedFileButton(c.Key("file-history-diff-file"), p, file).
+		w.gitChangedFileButton(c.Key("file-history-diff-file"), p, file).
 			OnClick(func() { w.openCommitDiffFor(rs, detail, file) })
 	}
 	if st := s.historyDiff.st; st != nil {

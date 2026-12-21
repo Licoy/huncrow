@@ -8,7 +8,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/lsp"
 	"github.com/Licoy/huncrow/internal/settings"
@@ -175,7 +174,7 @@ func (w *Workbench) lspPresetPickerView(c *ui.Context, p *theme.Palette) {
 						return
 					}
 					preset := *it.preset
-					ui.Image(rc, lspFileTypesIcon(preset.FileTypes)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+					fileIconImage(rc, w.fileIcons(p).File(lspIconName(preset.FileTypes)), titleColor)
 					ui.Text(rc, preset.Language).TextColor(titleColor).SingleLine().Shrink(0)
 					ui.Text(rc, lspPresetSubtitle(preset)).Font(theme.CodeFont).FontSize(theme.FontSmall).
 						TextColor(p.Text3).SingleLine().MinWidth(0).Shrink(1)
@@ -290,15 +289,15 @@ func lspPresetSubtitle(preset lsp.Preset) string {
 	return preset.Name + " · " + cmd
 }
 
-func lspFileTypesIcon(fileTypes map[string]string) *ui.SVG {
+func lspIconName(fileTypes map[string]string) string {
 	keys := slices.Sorted(maps.Keys(fileTypes))
 	for _, k := range keys {
 		if strings.HasPrefix(k, ".") {
-			return fileicons.Lookup("x"+k, false, false)
+			return "x" + k
 		}
 	}
 	if len(keys) > 0 {
-		return fileicons.Lookup(keys[0], false, false)
+		return keys[0]
 	}
-	return fileicons.Lookup("", false, false)
+	return ""
 }

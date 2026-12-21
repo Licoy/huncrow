@@ -9,10 +9,11 @@ import (
 	"github.com/Licoy/huncrow/locales"
 )
 
-// Pill is a segment of Pills: its text, and a count after it unless 0.
+// Pill is a text segment with optional leading images and trailing count.
 type Pill struct {
-	Text  string
-	Count int
+	Text   string
+	Images []*ui.SVG
+	Count  int
 }
 
 // Pills creates text segments choosing *selected among items, as the bottom
@@ -59,6 +60,9 @@ func pills(c *ui.Context, label string, selected *int, items []Pill, disabled bo
 				seg.Description(locales.ProblemCount(it.Count))
 			}
 			seg.Children(func() {
+				for _, img := range it.Images {
+					fileIconImage(c, img, color)
+				}
 				t := ui.Text(c, it.Text).FontSize(theme.FontSmall).TextColor(color).SingleLine()
 				if on {
 					t.FontWeight(theme.WeightSemibold)
