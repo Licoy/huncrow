@@ -32,6 +32,12 @@ type completionTabState struct {
 	cancel          context.CancelFunc
 	source          string
 	meta            map[completionMetaKey]completionMeta
+	rendered        []editor.Completion
+	selected        int
+	scrolled        *completionEdit
+	buffer          *editor.Buffer
+	lspGen          uint64
+	menuGen         uint64
 	anchor          int
 	wordStart       int
 	triggered       bool
@@ -62,6 +68,9 @@ func (w *Workbench) clearTabCompletionState(t *docTab) {
 	}
 	w.cancelTabCompletion(t)
 	t.comp.meta = nil
+	t.comp.rendered = nil
+	t.comp.scrolled = nil
+	t.comp.buffer = nil
 	t.comp.source = ""
 	t.comp.hasSnippetStamp = false
 	t.comp.snippetLib = nil
@@ -126,18 +135,20 @@ func editorWordRuneFunc(lang *editor.Language) func(rune) bool {
 }
 
 type completionMetaKey struct {
-	label  string
-	detail string
-	kind   editor.CompletionKind
+	label   string
+	detail  string
+	kind    editor.CompletionKind
+	snippet *editor.Snippet
 }
 
 func completionMetaKeyFor(it editor.Completion) completionMetaKey {
-	return completionMetaKey{label: it.Label, detail: it.Detail, kind: it.Kind}
+	return completionMetaKey{label: it.Label, detail: it.Detail, kind: it.Kind, snippet: it.Snippet}
 }
 
 type completionMeta struct {
 	kind   completion.Kind
 	source completion.Source
+	edit   *completionEdit
 }
 
 func resolveCompletionKind(it editor.Completion, meta map[completionMetaKey]completionMeta) completion.Kind {
@@ -145,10 +156,6 @@ func resolveCompletionKind(it editor.Completion, meta map[completionMetaKey]comp
 		return m.kind
 	}
 	return completionKindFromEditor(it.Kind)
-}
-
-type completionIdentity struct {
-	label, filterText string
 }
 
 // shouldTriggerCompletion reports whether an automatic (non-explicit)
@@ -184,7 +191,8 @@ func (w *Workbench) requestCompletion(t *docTab, req editor.CompletionRequest) {
 	}
 	w.syncTabDocument(t)
 
-	snap := t.st.Buffer.Snapshot()
+	buffer := t.st.Buffer
+	snap := buffer.Snapshot()
 	text := snap.String()
 	ver := snap.Version()
 	if ver != req.Version {
@@ -299,7 +307,7 @@ func (w *Workbench) requestCompletion(t *docTab, req editor.CompletionRequest) {
 				builtinSnippets != w.set.EditorBuiltinSnippets {
 				return
 			}
-			if t.st.Buffer.Version() != req.Version {
+			if t.st.Buffer != buffer || t.path != path || buffer.Version() != req.Version {
 				return
 			}
 			sel := t.st.Selection()
@@ -307,6 +315,11 @@ func (w *Workbench) requestCompletion(t *docTab, req editor.CompletionRequest) {
 				return
 			}
 			t.comp.meta = meta
+			t.comp.rendered = nil
+			t.comp.scrolled = nil
+			t.comp.buffer = buffer
+			t.comp.lspGen = lspGen
+			t.comp.menuGen = gen
 			if usedLSP && serverName != "" {
 				t.comp.source = serverName
 			} else {
@@ -410,12 +423,7 @@ func mergeCompletions(lang, text string, req editor.CompletionRequest, lspRaw []
 	caret := max(wordStart, min(req.Offset, len(text)))
 
 	lspItems := make([]completion.Item, 0, len(lspRaw))
-	rawByIdentity := make(map[completionIdentity]lsp.CompletionItem, len(lspRaw))
-	for _, item := range lspRaw {
-		key := completionIdentity{item.Label, item.FilterText}
-		if _, exists := rawByIdentity[key]; !exists {
-			rawByIdentity[key] = item
-		}
+	for i, item := range lspRaw {
 		insert := item.InsertText
 		if insert == "" {
 			insert = item.Label
@@ -430,6 +438,8 @@ func mergeCompletions(lang, text string, req editor.CompletionRequest, lspRaw []
 			Snippet:       item.Snippet,
 			Source:        completion.FromLSP,
 			SortText:      item.SortText,
+			LSPIndex:      i,
+			EditKey:       completionEditKey(item.AdditionalTextEdits),
 		})
 	}
 
@@ -441,7 +451,7 @@ func mergeCompletions(lang, text string, req editor.CompletionRequest, lspRaw []
 	// Determine whether LSP items share a narrower/wider Replace.Start that
 	// cannot be normalized back to wordStart.
 	start := wordStart
-	if common, ok := commonLSPReplaceStart(merged, rawByIdentity, text, wordStart, caret); ok {
+	if common, ok := commonLSPReplaceStart(merged, lspRaw, text, wordStart, caret); ok {
 		start = common
 	}
 
@@ -452,9 +462,18 @@ func mergeCompletions(lang, text string, req editor.CompletionRequest, lspRaw []
 		if insert == "" && it.Source != completion.FromSnippet && it.Source != completion.FromUserSnippet {
 			insert = it.Label
 		}
+		var edit *completionEdit
 		if it.Source == completion.FromLSP {
-			raw := rawByIdentity[completionIdentity{it.Label, it.FilterText}]
-			if raw.Replace != nil {
+			raw := lspRaw[it.LSPIndex]
+			if len(raw.AdditionalTextEdits) > 0 {
+				edit = newCompletionEdit(raw, text, req)
+				if edit == nil {
+					continue
+				}
+				if raw.Replace != nil {
+					insert = raw.InsertText
+				}
+			} else if raw.Replace != nil {
 				insert = normalizeReplaceInsert(text, start, caret, *raw.Replace, insert, it.Snippet)
 			}
 			// clangd can send an empty call without a tab stop.
@@ -489,10 +508,16 @@ func mergeCompletions(lang, text string, req editor.CompletionRequest, lspRaw []
 				edItem.Insert = stripSnippetFallback(insert)
 			}
 		}
+		if edit != nil {
+			var ok bool
+			if edItem, ok = edit.prepare(edItem); !ok {
+				continue
+			}
+		}
 		edItems = append(edItems, edItem)
 		key := completionMetaKeyFor(edItem)
 		if _, exists := meta[key]; !exists {
-			meta[key] = completionMeta{kind: it.Kind, source: it.Source}
+			meta[key] = completionMeta{kind: it.Kind, source: it.Source, edit: edit}
 		}
 	}
 	return start, edItems, meta
@@ -500,14 +525,14 @@ func mergeCompletions(lang, text string, req editor.CompletionRequest, lspRaw []
 
 // commonLSPReplaceStart checks if LSP items require a replacement start before
 // wordStart that cannot be normalized by stripping a shared prefix.
-func commonLSPReplaceStart(merged []completion.Item, rawByIdentity map[completionIdentity]lsp.CompletionItem, text string, wordStart, caret int) (int, bool) {
+func commonLSPReplaceStart(merged []completion.Item, lspRaw []lsp.CompletionItem, text string, wordStart, caret int) (int, bool) {
 	chosen := -1
 	for _, it := range merged {
 		if it.Source != completion.FromLSP {
 			continue
 		}
-		raw := rawByIdentity[completionIdentity{it.Label, it.FilterText}]
-		if raw.Replace == nil {
+		raw := lspRaw[it.LSPIndex]
+		if raw.Replace == nil || len(raw.AdditionalTextEdits) > 0 {
 			continue
 		}
 		r := *raw.Replace
@@ -873,6 +898,9 @@ func (w *Workbench) renderCompletions(t *docTab, c *ui.Context, panel ui.Element
 	}
 	selected := m.Selected()
 	prefix := m.Prefix()
+	previous := t.comp.scrolled
+	t.comp.scrolled = t.comp.meta[completionMetaKeyFor(items[selected])].edit
+	t.comp.rendered, t.comp.selected = items, selected
 
 	panel.Row().AlignItems(ui.Start).Gap(theme.Space6).Children(func() {
 		// Left pane: completion list + footer.
@@ -888,7 +916,18 @@ func (w *Workbench) renderCompletions(t *docTab, c *ui.Context, panel ui.Element
 						break
 					}
 					kind := resolveCompletionKind(it, t.comp.meta)
-					row := m.Item(i).Row().Justify(ui.Start).Height(theme.CompletionRowHeight).Padding(0, theme.Space7).
+					var row ui.Element
+					if edit := t.comp.meta[completionMetaKeyFor(it)].edit; edit != nil {
+						// m.Item automatically inserts on click, bypassing additional edits.
+						row = ui.ButtonBase(c).Key(i).FocusRing(false).Role(ui.RoleListItem).Label(it.Label).
+							Selected(i == selected).OnClick(func() { w.acceptCompletionEdit(t, edit) })
+						if i == selected && edit != previous {
+							row.ScrollIntoView()
+						}
+					} else {
+						row = m.Item(i)
+					}
+					row.Row().Justify(ui.Start).Height(theme.CompletionRowHeight).Padding(0, theme.Space7).
 						Gap(theme.Space8).Radius(theme.RadiusS).AlignItems(ui.Center).Cursor(ui.CursorPointer).
 						Background(ui.Transparent)
 					if row.Hovered() {

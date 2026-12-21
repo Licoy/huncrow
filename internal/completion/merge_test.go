@@ -137,3 +137,17 @@ func itemLabels(items []Item) []string {
 	}
 	return labels
 }
+
+func TestMergeDistinctImportEdits(t *testing.T) {
+	first := Item{Label: "log", LSPIndex: 0, EditKey: "import log", SortText: "b", Source: FromLSP}
+	second := Item{Label: "log", LSPIndex: 1, EditKey: "import other/log", SortText: "a", Source: FromLSP}
+	word := Item{Label: "log", Source: FromWord}
+	server := []Item{first, second, first}
+	if got := Merge("lo", server, []Item{word}, 5); !slices.Equal(got, []Item{second, first}) {
+		t.Fatalf("imports = %+v", got)
+	}
+	local := Item{Label: "log", LSPIndex: 3, Source: FromLSP, SortText: "0"}
+	if got := Merge("lo", append(server, local), []Item{word}, 5); !slices.Equal(got, []Item{local, second, first}) {
+		t.Fatalf("existing symbol and imports = %+v", got)
+	}
+}

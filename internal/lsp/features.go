@@ -27,10 +27,11 @@ type protocolCompletion struct {
 	SortText      string          `json:"sortText"`
 	FilterText    string          `json:"filterText"`
 	TextEdit      *struct {
-		Range   *protocolRange `json:"range"`
-		Insert  *protocolRange `json:"insert"`
+		Range   *wireEditRange `json:"range"`
+		Insert  *wireEditRange `json:"insert"`
 		NewText *string        `json:"newText"`
 	} `json:"textEdit"`
+	AdditionalTextEdits []wireTextEdit `json:"additionalTextEdits"`
 }
 
 func decodeCompletion(raw json.RawMessage, text string, enc PosEncoding) ([]CompletionItem, error) {
@@ -84,10 +85,24 @@ func (item protocolCompletion) decode(text string, enc PosEncoding) (CompletionI
 		if span == nil || edit.NewText == nil {
 			return CompletionItem{}, fmt.Errorf("incomplete text edit")
 		}
-		replace := span.offsets(text, enc)
+		replace, ok := span.offsets(text, enc)
+		if !ok {
+			return CompletionItem{}, fmt.Errorf("invalid completion text edit range")
+		}
 		result.Replace = &replace
 		result.InsertText = *edit.NewText
 	}
+	edits, err := decodeWireTextEdits(item.AdditionalTextEdits, text, enc, "additional completion")
+	if err != nil {
+		return CompletionItem{}, err
+	}
+	for i, e := range edits {
+		// Unlike formatting, completion forbids even two inserts at the same offset.
+		if (i > 0 && e.Start == edits[i-1].Start) || (result.Replace != nil && result.Replace.OverlapsEdit(e)) {
+			return CompletionItem{}, fmt.Errorf("overlapping completion edits at byte %d", e.Start)
+		}
+	}
+	result.AdditionalTextEdits = edits
 	if len(item.Documentation) > 0 && !bytes.Equal(item.Documentation, []byte("null")) {
 		doc, _, err := decodeContent(item.Documentation, false)
 		if err != nil {

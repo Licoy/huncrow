@@ -103,3 +103,29 @@ func TestLSPDefinitionDecodesLocationAndLocationLink(t *testing.T) {
 		t.Fatal("accepted a non-file definition target")
 	}
 }
+
+func TestLSPCompletionAdditionalEdits(t *testing.T) {
+	const text = "😀\r\nbyt"
+	const main = `"textEdit":{"range":{"start":{"line":1,"character":0},"end":{"line":1,"character":3}},"newText":"bytes"}`
+	insert := func(line, char int) string {
+		pos := fmt.Sprintf(`{"line":%d,"character":%d}`, line, char)
+		return fmt.Sprintf(`{"range":{"start":%s,"end":%s},"newText":"import"}`, pos, pos)
+	}
+	decode := func(extras string) ([]CompletionItem, error) {
+		json := `[{"label":"bytes",` + main + `,"additionalTextEdits":[` + extras + `]}]`
+		return decodeCompletion([]byte(json), text, PositionUTF16)
+	}
+	got, err := decode(insert(0, 2) + "," + insert(0, 0))
+	want := []TextEdit{{Start: 0, End: 0, NewText: "import"}, {Start: 4, End: 4, NewText: "import"}}
+	if err != nil || len(got) != 1 || !reflect.DeepEqual(got[0].AdditionalTextEdits, want) {
+		t.Fatalf("edits = %+v error %v", got, err)
+	}
+	for _, invalid := range []string{
+		`{"newText":"import"}`, insert(0, 1), insert(0, -1),
+		insert(1, 1), insert(1, 0), insert(0, 2) + "," + insert(0, 2),
+	} {
+		if _, err := decode(invalid); err == nil {
+			t.Errorf("accepted invalid additional edits: %s", invalid)
+		}
+	}
+}

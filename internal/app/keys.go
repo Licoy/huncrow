@@ -584,6 +584,9 @@ func (w *Workbench) editorInputFor(t *docTab, ev ui.InputEvent) bool {
 	if v != nil && w.vimKeyDown(v, ev) {
 		return true
 	}
+	if t != nil && len(t.comp.rendered) > 0 && w.completionInput(t, ev) {
+		return true
+	}
 	return w.editorClipboardInput(t, ev)
 }
 

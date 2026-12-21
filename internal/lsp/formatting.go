@@ -114,12 +114,24 @@ type wirePosition struct {
 	Character *int `json:"character"`
 }
 
+type wireEditRange struct {
+	Start wirePosition `json:"start"`
+	End   wirePosition `json:"end"`
+}
+
+func (r wireEditRange) offsets(text string, enc PosEncoding) (Range, bool) {
+	from, to := r.Start, r.End
+	if from.Line == nil || from.Character == nil || to.Line == nil || to.Character == nil {
+		return Range{}, false
+	}
+	start, startOK := positionToOffset(text, Position{Line: *from.Line, Character: *from.Character}, enc)
+	end, endOK := positionToOffset(text, Position{Line: *to.Line, Character: *to.Character}, enc)
+	return Range{Start: start, End: end}, startOK && endOK && end >= start
+}
+
 type wireTextEdit struct {
-	Range struct {
-		Start wirePosition `json:"start"`
-		End   wirePosition `json:"end"`
-	} `json:"range"`
-	NewText *string `json:"newText"`
+	Range   wireEditRange `json:"range"`
+	NewText *string       `json:"newText"`
 }
 
 func decodeFormattingEdits(raw json.RawMessage, text string, enc PosEncoding) ([]TextEdit, error) {
@@ -141,16 +153,14 @@ func decodeWireTextEdits(wireEdits []wireTextEdit, text string, enc PosEncoding,
 
 	edits := make([]TextEdit, len(wireEdits))
 	for i, edit := range wireEdits {
-		from, to := edit.Range.Start, edit.Range.End
-		if edit.NewText == nil || from.Line == nil || from.Character == nil || to.Line == nil || to.Character == nil {
+		if edit.NewText == nil {
 			return nil, fmt.Errorf("lsp: incomplete %s edit %d", kind, i)
 		}
-		start, startOK := positionToOffset(text, Position{Line: *from.Line, Character: *from.Character}, enc)
-		end, endOK := positionToOffset(text, Position{Line: *to.Line, Character: *to.Character}, enc)
-		if !startOK || !endOK || end < start {
+		r, ok := edit.Range.offsets(text, enc)
+		if !ok {
 			return nil, fmt.Errorf("lsp: invalid range in %s edit %d", kind, i)
 		}
-		edits[i] = TextEdit{Start: start, End: end, NewText: *edit.NewText}
+		edits[i] = TextEdit{Start: r.Start, End: r.End, NewText: *edit.NewText}
 	}
 	slices.SortStableFunc(edits, func(a, b TextEdit) int { return cmp.Compare(a.Start, b.Start) })
 	// LSP allows same-start inserts before a single replacement at that position.

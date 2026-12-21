@@ -27,7 +27,8 @@ type itemKey struct {
 }
 
 // Merge returns up to n matching items. Snippets deduplicate by label and detail
-// among themselves. Other items deduplicate by label. Duplicates keep the item
+// among themselves. LSP items with distinct edits share a label, suppressing
+// local words and keywords with that label. Duplicates keep the item
 // from the highest-priority source, or the first item when sources have equal priority.
 // Matching tiers are case-sensitive prefix, case-insensitive prefix, and subsequence.
 // Items from lsp are returned with Source set to FromLSP. Both inputs are read-only.
@@ -37,6 +38,7 @@ func Merge(prefix string, lsp, builtin []Item, n int) []Item {
 	}
 	capacity := len(lsp) + len(builtin)
 	indices := make(map[itemKey]int, capacity)
+	withEdits := make(map[string]bool)
 	matches := make([]rankedItem, 0, capacity)
 	add := func(item Item) {
 		quality := MatchQuality(cmp.Or(item.FilterText, item.Label), prefix)
@@ -51,6 +53,11 @@ func Merge(prefix string, lsp, builtin []Item, n int) []Item {
 		if item.Source == FromSnippet || item.Source == FromUserSnippet {
 			key.detail = item.Detail
 			key.snippet = true
+		} else if item.Source == FromLSP && item.EditKey != "" {
+			key.detail = item.EditKey
+			withEdits[item.Label] = true
+		} else if item.Source != FromLSP && withEdits[item.Label] {
+			return
 		}
 		if i, ok := indices[key]; ok {
 			if sourcePriority(item.Source) > sourcePriority(matches[i].Source) {

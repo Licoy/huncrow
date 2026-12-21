@@ -56,4 +56,8 @@ type Item struct {
 	SortText string
 	// FilterText is matched instead of Label when set by a language server.
 	FilterText string
+	// LSPIndex locates the original item after filtering and ranking.
+	LSPIndex int
+	// EditKey distinguishes same-label suggestions with different imports.
+	EditKey string
 }

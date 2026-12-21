@@ -17,6 +17,11 @@ const (
 // Range is a half-open range of UTF-8 byte offsets in a document.
 type Range struct{ Start, End int }
 
+// OverlapsEdit checks completion conflicts, including coincident insertions.
+func (r Range) OverlapsEdit(e TextEdit) bool {
+	return r.Start == e.Start || r.Start < e.End && e.Start < r.End
+}
+
 type Diagnostic struct {
 	Range                 Range
 	Severity              Severity
@@ -42,6 +47,7 @@ type CompletionItem struct {
 	Snippet                      bool
 	Replace                      *Range
 	SortText, FilterText         string
+	AdditionalTextEdits          []TextEdit // Sorted, in the same snapshot as Replace.
 }
 
 type HoverResult struct {

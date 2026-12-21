@@ -158,3 +158,28 @@ func newGoplsSmoke(t *testing.T, source, target string) (*Manager, string) {
 	})
 	return m, root
 }
+
+func TestGoplsCompletionAutoImport(t *testing.T) {
+	const source = "package smoke\n\nfunc use() { _ = byt.NewReader(nil) }\n"
+	// Include bytes in the module's dependencies without importing it into
+	// source.go, so this also exercises a cold gopls index deterministically.
+	m, root := newGoplsSmoke(t, source, "package smoke\n\nimport \"bytes\"\n\nvar _ = bytes.NewReader\n")
+	path := filepath.Join(root, "source.go")
+	m.Open(path, "go", 1, source)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	start := strings.Index(source, "byt")
+	items, err := m.Completion(ctx, path, start+len("byt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range items {
+		if item.Label == "bytes" && item.Replace != nil && *item.Replace == (Range{start, start + len("byt")}) &&
+			slices.ContainsFunc(item.AdditionalTextEdits, func(e TextEdit) bool {
+				return e.End <= start && strings.Contains(e.NewText, `import "bytes"`)
+			}) {
+			return
+		}
+	}
+	t.Fatalf("missing bytes completion with import: %+v", items)
+}
