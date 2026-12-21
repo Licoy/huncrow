@@ -12,6 +12,7 @@ import (
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/keymap"
 	"github.com/Licoy/huncrow/internal/session"
+	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -28,6 +29,8 @@ func (h *projectPickerTestHost) openFolderInNewWindow(dir string) {
 func (h *projectPickerTestHost) folderOpenElsewhere(*Workbench, string) bool {
 	return false
 }
+
+func (h *projectPickerTestHost) isActive(*Workbench) bool { return true }
 
 func TestProjectPickerShortcutAndCommandPalette(t *testing.T) {
 	for _, tc := range []struct {
@@ -248,7 +251,8 @@ func TestProjectPickerSelectionActions(t *testing.T) {
 			w.folderLoad, w.openingWorkspace, host.opened)
 	}
 
-	// 2. Choosing another project via Enter opens it in the current window.
+	// 2. The current-window preference applies to Enter.
+	w.set.WorkbenchRecentProjectWindow = settings.RecentProjectWindowCurrent
 	tt.Key(ui.Ctrl, ui.KeyR)
 	tt.Type(filepath.Base(otherDir))
 	tt.Key(0, ui.KeyEnter)
@@ -277,6 +281,7 @@ func TestProjectPickerSelectionActions(t *testing.T) {
 			wb := newTestWorkbench(t, goos)
 			wb.host = h
 			wb.ws = ws2
+			wb.set.WorkbenchRecentProjectWindow = settings.RecentProjectWindowCurrent
 			wb.recentFolders = []session.RecentEntry{
 				{Path: splitDir},
 			}
@@ -324,6 +329,7 @@ func TestProjectPickerSelectionActions(t *testing.T) {
 	w4 := newTestWorkbench(t, "darwin")
 	w4.host = &projectPickerTestHost{}
 	w4.ws = ws4
+	w4.set.WorkbenchRecentProjectWindow = settings.RecentProjectWindowCurrent
 	w4.recentFolders = []session.RecentEntry{{Path: clickDir}}
 	tt4 := ui.NewTester(w4.View, 1100, 720)
 	tt4.Key(ui.Ctrl, ui.KeyR)

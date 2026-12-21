@@ -584,7 +584,7 @@ func (w *Workbench) loadRecent(autoOpen bool) {
 					w.openFolder(last.Path)
 				}
 			case !closed && len(entries) > 0 && !entries[0].Missing:
-				w.openRecentProject(entries[0], false)
+				w.openRecentInCurrentWindow(entries[0], false)
 			}
 		})
 	})
@@ -846,7 +846,7 @@ func (w *Workbench) recentMenuEntries(e session.RecentEntry) []menuEntry {
 			Icon:     icons.FolderOpen,
 			Label:    locales.ActionOpenInCurrentWindow(),
 			Disabled: unavailable,
-			Do:       func() { w.openRecentProject(e, true) },
+			Do:       func() { w.openRecentInCurrentWindow(e, true) },
 		},
 		{
 			Icon:     icons.NewWindow,
@@ -881,7 +881,18 @@ func (w *Workbench) recentMenuEntries(e session.RecentEntry) []menuEntry {
 	}
 }
 
+// openRecentProject applies the preference only to ordinary user selections.
+// Startup restoration and explicit window actions choose their own destination.
 func (w *Workbench) openRecentProject(e session.RecentEntry, inPopover bool) {
+	mode := w.set.WorkbenchRecentProjectWindow
+	if mode == settings.RecentProjectWindowNew || mode == settings.RecentProjectWindowAuto && w.ws != nil {
+		w.openRecentInNewWindow(e)
+		return
+	}
+	w.openRecentInCurrentWindow(e, inPopover)
+}
+
+func (w *Workbench) openRecentInCurrentWindow(e session.RecentEntry, inPopover bool) {
 	if e.Missing {
 		w.toast(locales.RecentMissingToast())
 		return
@@ -889,13 +900,14 @@ func (w *Workbench) openRecentProject(e session.RecentEntry, inPopover bool) {
 	if inPopover {
 		w.projects.open = false
 	}
-	if w.ws == nil || !sameFolder(w.ws.ID(), e.Path) {
-		if folders := e.Folders(); len(folders) > 0 {
-			w.openMultiRootPaths(folders)
-			return
-		}
-		w.openFolder(e.Path)
+	if w.hasFolder(e.Path) {
+		return
 	}
+	if folders := e.Folders(); len(folders) > 0 {
+		w.openMultiRootPaths(folders)
+		return
+	}
+	w.openFolder(e.Path)
 }
 
 func (w *Workbench) openRecentInNewWindow(e session.RecentEntry) {
@@ -905,6 +917,9 @@ func (w *Workbench) openRecentInNewWindow(e session.RecentEntry) {
 	}
 	if w.host != nil {
 		w.projects.open = false
+		if w.hasFolder(e.Path) {
+			return
+		}
 		if folders := e.Folders(); len(folders) > 1 {
 			if mh, ok := w.host.(multiRootWindowHost); ok {
 				mh.openMultiRootInNewWindow(folders)

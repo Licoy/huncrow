@@ -137,6 +137,24 @@ func TestSaveWorkbenchLeftPanelStartupRoundTrip(t *testing.T) {
 	assertLoadedSettings(t, path, settings, nil)
 }
 
+func TestSaveRecentProjectWindowRoundTrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.jsonc")
+	s := Defaults()
+	for _, step := range []struct {
+		mode string
+		want string
+	}{
+		{RecentProjectWindowAuto, "{}\n"},
+		{RecentProjectWindowCurrent, "{\n  \"workbench.recentProjectWindow\": \"current\"\n}\n"},
+		{RecentProjectWindowNew, "{\n  \"workbench.recentProjectWindow\": \"new\"\n}\n"},
+		{RecentProjectWindowAuto, "{\n}\n"},
+	} {
+		s.WorkbenchRecentProjectWindow = step.mode
+		saveAndCheck(t, path, s, step.want)
+		assertLoadedSettings(t, path, s, nil)
+	}
+}
+
 func TestSaveWorkbenchZoomAndFontRoundTrip(t *testing.T) {
 	const source = `// Workbench settings
 {
@@ -408,9 +426,10 @@ func TestSaveValidatesValuesBeforeWriting(t *testing.T) {
 			s.LSPServers["go"] = LSPServer{InitializationOptions: []byte(`{`)}
 		},
 
-		"git.repositoryScanMaxDepth": func(s *Settings) { s.GitRepositoryScanMaxDepth = 9 },
-		"ai.panelSide":               func(s *Settings) { s.AIPanelSide = "bottom" },
-		"workbench.leftPanelStartup": func(s *Settings) { s.WorkbenchLeftPanelStartup = "hidden" },
+		"git.repositoryScanMaxDepth":    func(s *Settings) { s.GitRepositoryScanMaxDepth = 9 },
+		"ai.panelSide":                  func(s *Settings) { s.AIPanelSide = "bottom" },
+		"workbench.leftPanelStartup":    func(s *Settings) { s.WorkbenchLeftPanelStartup = "hidden" },
+		"workbench.recentProjectWindow": func(s *Settings) { s.WorkbenchRecentProjectWindow = "popup" },
 	}
 	for key, change := range tests {
 		t.Run(key, func(t *testing.T) {

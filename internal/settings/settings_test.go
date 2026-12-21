@@ -13,7 +13,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 	want := []string{
 		`workbench.locale=""`, `workbench.theme="system"`, `workbench.colorTheme="huncrow"`,
 		`workbench.colorCustomizations={}`, `workbench.tabsWrap=false`, `workbench.enablePreview=true`, `workbench.railIconSize="small"`,
-		`workbench.leftPanelStartup="remember"`,
+		`workbench.leftPanelStartup="remember"`, `workbench.recentProjectWindow="auto"`,
 		`workbench.zoom=100`, `workbench.fontFamily=""`, `workbench.keymap="vscode"`,
 		`editor.fontSize=13`, `editor.fontFamily=""`, `editor.tabSize=4`, `editor.insertSpaces=true`,
 		`editor.detectIndentation=true`, `editor.wordWrap=false`, `editor.vimMode=false`,
@@ -46,10 +46,12 @@ func TestDefaultsAndKeys(t *testing.T) {
 		`remote.ssh.daemonIdleTimeout=30`, `remote.ssh.hostAuth={}`,
 	}
 	enums := map[string][]string{
-		"workbench.theme":              {"system", "light", "dark"},
-		"workbench.railIconSize":       {"small", "medium", "large"},
-		"workbench.leftPanelStartup":   {"remember", "open", "closed"},
-		"workbench.keymap":             {"vscode", "jetbrains"},
+		"workbench.theme":               {"system", "light", "dark"},
+		"workbench.railIconSize":        {"small", "medium", "large"},
+		"workbench.leftPanelStartup":    {"remember", "open", "closed"},
+		"workbench.recentProjectWindow": {"auto", "current", "new"},
+		"workbench.keymap":              {"vscode", "jetbrains"},
+
 		"editor.selectionMode":         {"line", "column"},
 		"editor.renderWhitespace":      {"selection", "none", "all", "trailing", "boundary"},
 		"editor.cursorShape":           {"bar", "block", "underline"},
@@ -395,6 +397,7 @@ func TestLoadInvalidValues(t *testing.T) {
   "files.autoSave": "always",
   "files.insertFinalNewline": "on",
   "editor.minimap": "yes",
+  "workbench.recentProjectWindow": "popup",
   "git.autofetch": true,
   "lsp.enabled": false
 }`)
@@ -412,6 +415,7 @@ func TestLoadInvalidValues(t *testing.T) {
 		"editor.tabSize", "workbench.locale", "files.autoSaveDelay", "editor.fontSize", "terminal.fontSize",
 		"editor.insertSpaces", "files.exclude", "search.exclude", "lsp.servers", "lsp.servers", "workbench.theme",
 		"files.encoding", "files.eol", "files.autoSave", "files.insertFinalNewline", "editor.minimap",
+		"workbench.recentProjectWindow",
 	}
 	if len(warnings) != len(keys) {
 		t.Fatalf("warnings = %v, want %d", warnings, len(keys))

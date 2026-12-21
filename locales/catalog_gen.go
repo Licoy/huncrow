@@ -42840,6 +42840,86 @@ func (msgs Messages) SettingWorkbenchLeftPanelStartupClosed() string {
 	return Catalog.Format(msgs.locale, "settingWorkbenchLeftPanelStartupClosed", nil)
 }
 
+// SettingWorkbenchRecentProjectWindow says "Open Recent Projects"
+// in the language the app shows.
+//
+// Name for workbench.recentProjectWindow.
+func SettingWorkbenchRecentProjectWindow() string {
+	return In(i18n.Locale()).SettingWorkbenchRecentProjectWindow()
+}
+
+// SettingWorkbenchRecentProjectWindow says "Open Recent Projects"
+// in the language of msgs.
+//
+// Name for workbench.recentProjectWindow.
+func (msgs Messages) SettingWorkbenchRecentProjectWindow() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchRecentProjectWindow", nil)
+}
+
+// SettingWorkbenchRecentProjectWindowHint says "Auto opens a recent project in a new window if this window already has a project open. Otherwise, it uses this window…"
+// in the language the app shows.
+//
+// Description for workbench.recentProjectWindow.
+func SettingWorkbenchRecentProjectWindowHint() string {
+	return In(i18n.Locale()).SettingWorkbenchRecentProjectWindowHint()
+}
+
+// SettingWorkbenchRecentProjectWindowHint says "Auto opens a recent project in a new window if this window already has a project open. Otherwise, it uses this window…"
+// in the language of msgs.
+//
+// Description for workbench.recentProjectWindow.
+func (msgs Messages) SettingWorkbenchRecentProjectWindowHint() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchRecentProjectWindowHint", nil)
+}
+
+// SettingWorkbenchRecentProjectWindowAuto says "Auto"
+// in the language the app shows.
+//
+// Automatic window selection option for workbench.recentProjectWindow.
+func SettingWorkbenchRecentProjectWindowAuto() string {
+	return In(i18n.Locale()).SettingWorkbenchRecentProjectWindowAuto()
+}
+
+// SettingWorkbenchRecentProjectWindowAuto says "Auto"
+// in the language of msgs.
+//
+// Automatic window selection option for workbench.recentProjectWindow.
+func (msgs Messages) SettingWorkbenchRecentProjectWindowAuto() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchRecentProjectWindowAuto", nil)
+}
+
+// SettingWorkbenchRecentProjectWindowCurrent says "Always in Current Window"
+// in the language the app shows.
+//
+// Current window option for workbench.recentProjectWindow.
+func SettingWorkbenchRecentProjectWindowCurrent() string {
+	return In(i18n.Locale()).SettingWorkbenchRecentProjectWindowCurrent()
+}
+
+// SettingWorkbenchRecentProjectWindowCurrent says "Always in Current Window"
+// in the language of msgs.
+//
+// Current window option for workbench.recentProjectWindow.
+func (msgs Messages) SettingWorkbenchRecentProjectWindowCurrent() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchRecentProjectWindowCurrent", nil)
+}
+
+// SettingWorkbenchRecentProjectWindowNew says "Always in New Window"
+// in the language the app shows.
+//
+// New window option for workbench.recentProjectWindow.
+func SettingWorkbenchRecentProjectWindowNew() string {
+	return In(i18n.Locale()).SettingWorkbenchRecentProjectWindowNew()
+}
+
+// SettingWorkbenchRecentProjectWindowNew says "Always in New Window"
+// in the language of msgs.
+//
+// New window option for workbench.recentProjectWindow.
+func (msgs Messages) SettingWorkbenchRecentProjectWindowNew() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchRecentProjectWindowNew", nil)
+}
+
 // ActionPythonRunFile says "Run Python File"
 // in the language the app shows.
 //

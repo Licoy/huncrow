@@ -37,6 +37,13 @@ const (
 	LeftPanelStartupClosed   = "closed"
 )
 
+// Window choices for opening a recent project.
+const (
+	RecentProjectWindowAuto    = "auto"
+	RecentProjectWindowCurrent = "current"
+	RecentProjectWindowNew     = "new"
+)
+
 // Workbench UI zoom bounds and input step, in percent (100 is 100%).
 const (
 	MinWorkbenchZoom     = 75
@@ -199,7 +206,8 @@ type Settings struct {
 	RemoteSSHDaemonIdleTimeout int // Minutes; zero exits immediately on disconnect.
 	RemoteSSHHostAuth          map[string]RemoteSSHHostAuth
 
-	WorkbenchLeftPanelStartup string
+	WorkbenchLeftPanelStartup    string
+	WorkbenchRecentProjectWindow string
 }
 
 // Defaults returns a fresh snapshot with the application's default settings.
@@ -275,7 +283,8 @@ func Defaults() Settings {
 		RemoteSSHDaemonIdleTimeout: DefaultRemoteSSHDaemonIdleTimeout,
 		RemoteSSHHostAuth:          map[string]RemoteSSHHostAuth{},
 
-		WorkbenchLeftPanelStartup: LeftPanelStartupRemember,
+		WorkbenchLeftPanelStartup:    LeftPanelStartupRemember,
+		WorkbenchRecentProjectWindow: RecentProjectWindowAuto,
 	}
 }
 

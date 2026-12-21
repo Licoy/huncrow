@@ -57,6 +57,7 @@ var fields = [...]settingField{
 	field("workbench.enablePreview", func(s *Settings) *bool { return &s.WorkbenchEnablePreview }, nil),
 	enumField("workbench.railIconSize", func(s *Settings) *string { return &s.WorkbenchRailIconSize }, RailIconSizeSmall, RailIconSizeMedium, RailIconSizeLarge),
 	enumField("workbench.leftPanelStartup", func(s *Settings) *string { return &s.WorkbenchLeftPanelStartup }, LeftPanelStartupRemember, LeftPanelStartupOpen, LeftPanelStartupClosed),
+	enumField("workbench.recentProjectWindow", func(s *Settings) *string { return &s.WorkbenchRecentProjectWindow }, RecentProjectWindowAuto, RecentProjectWindowCurrent, RecentProjectWindowNew),
 	field("workbench.zoom", func(s *Settings) *int { return &s.WorkbenchZoom }, intRange(MinWorkbenchZoom, MaxWorkbenchZoom)),
 	field("workbench.fontFamily", func(s *Settings) *string { return &s.WorkbenchFontFamily }, nil),
 	enumField("workbench.keymap", func(s *Settings) *string { return &s.WorkbenchKeymap }, "vscode", "jetbrains"),

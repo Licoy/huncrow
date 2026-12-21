@@ -54,16 +54,14 @@ const (
 	catCount
 )
 
-// categoryOf is the category of a setting's key, by its first part. The
-// workbench's settings are its appearance, but for the language and what the
-// left panel shows at startup, which are general; so is any other key.
+// categoryOf groups settings by prefix, with exceptions for individual keys.
 func categoryOf(key string) settingsCategory {
 	switch key {
 	case "workbench.keymap":
 		return catKeys
 	case "network.proxy":
 		return catProxy
-	case "workbench.locale", "workbench.leftPanelStartup":
+	case "workbench.locale", "workbench.leftPanelStartup", "workbench.recentProjectWindow":
 		return catGeneral
 	}
 	switch strings.SplitN(key, ".", 2)[0] {
@@ -168,6 +166,7 @@ var settingTexts = map[string][2]func() string{
 	"workbench.enablePreview":       {locales.SettingWorkbenchEnablePreview, locales.SettingWorkbenchEnablePreviewHint},
 	"workbench.railIconSize":        {locales.SettingWorkbenchRailIconSize, locales.SettingWorkbenchRailIconSizeHint},
 	"workbench.leftPanelStartup":    {locales.SettingWorkbenchLeftPanelStartup, locales.SettingWorkbenchLeftPanelStartupHint},
+	"workbench.recentProjectWindow": {locales.SettingWorkbenchRecentProjectWindow, locales.SettingWorkbenchRecentProjectWindowHint},
 	"workbench.zoom":                {locales.SettingWorkbenchZoom, locales.SettingWorkbenchZoomHint},
 	"workbench.fontFamily":          {locales.SettingWorkbenchFontFamily, locales.SettingWorkbenchFontFamilyHint},
 	"editor.fontSize":               {locales.SettingEditorFontSize, locales.SettingEditorFontSizeHint},
@@ -283,6 +282,12 @@ func enumLabel(key, value string) string {
 		return locales.SettingWorkbenchLeftPanelStartupOpen()
 	case "workbench.leftPanelStartup=" + settings.LeftPanelStartupClosed:
 		return locales.SettingWorkbenchLeftPanelStartupClosed()
+	case "workbench.recentProjectWindow=" + settings.RecentProjectWindowAuto:
+		return locales.SettingWorkbenchRecentProjectWindowAuto()
+	case "workbench.recentProjectWindow=" + settings.RecentProjectWindowCurrent:
+		return locales.SettingWorkbenchRecentProjectWindowCurrent()
+	case "workbench.recentProjectWindow=" + settings.RecentProjectWindowNew:
+		return locales.SettingWorkbenchRecentProjectWindowNew()
 	case "files.eol=auto":
 		return locales.SettingValueAuto()
 	case "files.eol=lf":
@@ -925,7 +930,7 @@ func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.K
 	case "git.commitMessagePrompt":
 		w.gitCommitPromptControl(c.Key("ctl"), p)
 		return
-	case "git.updateMethod", "git.submoduleUpdate", "ai.panelSide":
+	case "workbench.recentProjectWindow", "git.updateMethod", "git.submoduleUpdate", "ai.panelSide":
 		enumSelect(c.Key("ctl"), p, k, stringSetting(s, k.Key), false)
 		return
 	case "workbench.theme":
@@ -1447,6 +1452,8 @@ func stringSetting(s *settings.Settings, key string) *string {
 		return &s.WorkbenchRailIconSize
 	case "workbench.leftPanelStartup":
 		return &s.WorkbenchLeftPanelStartup
+	case "workbench.recentProjectWindow":
+		return &s.WorkbenchRecentProjectWindow
 	case "workbench.fontFamily":
 		return &s.WorkbenchFontFamily
 	case "editor.fontFamily":
