@@ -2455,6 +2455,10 @@
   "@gitGraphResize": {
     "description": "Accessible label for the splitter resizing the Git history section."
   },
+  "gitCommitDetails": "Commit Details",
+  "@gitCommitDetails": {
+    "description": "Icon button on a commit row of the Git graph and the title of the popover it opens, which shows the hash, author, date, full message, and file count."
+  },
   "gitCommitLoading": "Loading commit details…",
   "@gitCommitLoading": {
     "description": "Status text while loading details and changed files of a selected commit."

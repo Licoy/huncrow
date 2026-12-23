@@ -38,7 +38,7 @@ const (
 	graphRowCommit gitGraphRowKind = iota
 	graphRowDetailLoading
 	graphRowDetailError
-	graphRowDetailMeta
+	graphRowDetailEmpty
 	graphRowDetailFile
 	graphRowLoadMore
 )
@@ -257,7 +257,9 @@ type gitState struct {
 	detailErr     string
 	detailGen     uint64
 	details       map[string]gitx.CommitDetail
+	commitInfo    gitCommitInfo
 	graphRows     []gitGraphRow
+	graphShown    []gitGraphRow // the rows that the graph's selection counts in
 
 	// Graph section collapse and split state.
 	graphCollapsed bool
@@ -1151,9 +1153,7 @@ func (w *Workbench) toggleCommitExpand(hash string) {
 			return
 		}
 	}
-	rs := g.repoState
-	repo, gen, ctx := rs.repo, rs.gen, rs.ctx
-	if repo == nil || ctx == nil {
+	if g.repoState.repo == nil || g.repoState.ctx == nil {
 		w.rebuildGraphRows()
 		return
 	}
@@ -1161,35 +1161,50 @@ func (w *Workbench) toggleCommitExpand(hash string) {
 	g.detailGen++
 	dGen := g.detailGen
 	w.rebuildGraphRows()
+	w.readCommitDetail(hash, func(err error) {
+		g := &w.git
+		if dGen != g.detailGen || g.expandedHash != hash {
+			return
+		}
+		g.detailLoading = false
+		if err != nil {
+			if errors.Is(err, context.Canceled) {
+				return
+			}
+			g.detailErr = shortMessage(err)
+			w.rebuildGraphRows()
+			return
+		}
+		g.detailErr = ""
+		w.rebuildGraphRows()
+	})
+}
+
+// readCommitDetail reads the commit's detail into details in the background,
+// then calls done while the repository is still the current one.
+func (w *Workbench) readCommitDetail(hash string, done func(error)) {
+	rs := w.git.repoState
+	repo, gen, ctx := rs.repo, rs.gen, rs.ctx
+	if repo == nil || ctx == nil {
+		return
+	}
 	go func() {
 		detail, err := repo.CommitDetails(ctx, hash)
 		w.updateCurrentRepo(rs, gen, func() {
 			g := &w.git
-			if dGen != g.detailGen || g.expandedHash != hash {
-				return
-			}
-			g.detailLoading = false
-			if err != nil {
-				if errors.Is(err, context.Canceled) {
-					return
+			if err == nil {
+				if g.details == nil {
+					g.details = make(map[string]gitx.CommitDetail)
 				}
-				g.detailErr = shortMessage(err)
-				w.rebuildGraphRows()
-				return
+				g.details[hash] = detail
 			}
-			if g.details == nil {
-				g.details = make(map[string]gitx.CommitDetail)
-			}
-			g.details[hash] = detail
-			g.detailErr = ""
-			w.rebuildGraphRows()
+			done(err)
 		})
 	}()
 }
 
 // rebuildGraphRows builds the flattened row slice for the Git history list,
-// interleaving expanded commit metadata and changed files right beneath the
-// expanded commit row.
+// interleaving the changed files right beneath the expanded commit row.
 func (w *Workbench) rebuildGraphRows() {
 	g := &w.git
 	rows := make([]gitGraphRow, 0, len(g.history)+1)
@@ -1207,7 +1222,9 @@ func (w *Workbench) rebuildGraphRows() {
 				rows = append(rows, gitGraphRow{kind: graphRowDetailError, commitIdx: i, hash: c.Hash})
 			case g.details != nil:
 				if d, ok := g.details[c.Hash]; ok {
-					rows = append(rows, gitGraphRow{kind: graphRowDetailMeta, commitIdx: i, hash: c.Hash})
+					if len(d.Files) == 0 {
+						rows = append(rows, gitGraphRow{kind: graphRowDetailEmpty, commitIdx: i, hash: c.Hash})
+					}
 					for _, f := range d.Files {
 						rows = append(rows, gitGraphRow{
 							kind:      graphRowDetailFile,

@@ -526,6 +526,7 @@
   "gitGraphLoadMore": "加载更多提交",
   "gitGraphLoadingMore": "正在加载更多…",
   "gitGraphResize": "调整提交历史高度",
+  "gitCommitDetails": "提交详情",
   "gitCommitLoading": "正在读取提交详情…",
   "gitCommitFilesCount": "{count} 个文件已更改",
   "gitCommitNoFiles": "没有文件更改",

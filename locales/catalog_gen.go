@@ -7660,6 +7660,24 @@ func (msgs Messages) GitGraphResize() string {
 	return Catalog.Format(msgs.locale, "gitGraphResize", nil)
 }
 
+// GitCommitDetails says "Commit Details"
+// in the language the app shows.
+//
+// Icon button on a commit row of the Git graph and the title of the popover
+// it opens, which shows the hash, author, date, full message, and file
+// count.
+func GitCommitDetails() string { return In(i18n.Locale()).GitCommitDetails() }
+
+// GitCommitDetails says "Commit Details"
+// in the language of msgs.
+//
+// Icon button on a commit row of the Git graph and the title of the popover
+// it opens, which shows the hash, author, date, full message, and file
+// count.
+func (msgs Messages) GitCommitDetails() string {
+	return Catalog.Format(msgs.locale, "gitCommitDetails", nil)
+}
+
 // GitCommitLoading says "Loading commit details…"
 // in the language the app shows.
 //
