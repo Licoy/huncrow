@@ -8,10 +8,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+
 	"github.com/Licoy/huncrow/internal/completion"
 	"github.com/Licoy/huncrow/internal/lsp"
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/workspace"
+	"github.com/Licoy/huncrow/locales"
 )
 
 func TestSameFileDefinition(t *testing.T) {
@@ -196,5 +200,42 @@ func TestJumpToLocationOutsideWorkspaceOpensLibraryFile(t *testing.T) {
 	w.jumpToLocation(lsp.Location{Path: library})
 	if n := len(w.tabs); n != 2 || w.activeTab() != lib {
 		t.Fatalf("jumping to an open library file left %d tabs, active %p, want 2 with %p", n, w.activeTab(), lib)
+	}
+}
+
+func TestLookupFeedbackShowsInEditor(t *testing.T) {
+	const diagnostic = "unused package"
+	for _, diagnosed := range []bool{false, true} {
+		w := New(Options{SkipOnboarding: true})
+		t.Cleanup(w.shutdown)
+		w.updateFn = func(func()) {}
+		tab := makeEditorTab(1, filepath.Join(t.TempDir(), "main.go"), "package main\n")
+		w.attachEditorLSP(tab)
+		if diagnosed {
+			tab.st.SetDiagnostics(tab.st.Buffer.Version(), []editor.Diagnostic{{Start: 0, End: 7, Message: diagnostic}})
+		}
+		w.tabs, w.active = []*docTab{tab}, tab.id
+		tt := ui.NewTester(w.View, 900, 600)
+
+		w.findUsages(tab, tab.st.Cursor())
+		tt.Frame()
+		tt.Frame()
+		if !tt.HasText(locales.LspNoUsages()) || tt.HasText(diagnostic) {
+			t.Fatalf("diagnosed=%t: want only feedback %q shown, texts = %q", diagnosed, locales.LspNoUsages(), tt.Texts())
+		}
+		// The feedback starts on the real clock, a little after the Tester's.
+		tt.Advance(definitionResultTTL + time.Second)
+		if tt.HasText(locales.LspNoUsages()) || tt.HasText(diagnostic) {
+			t.Fatalf("diagnosed=%t: a card outlived the feedback, texts = %q", diagnosed, tt.Texts())
+		}
+
+		// A hover asked for afterwards shows as usual.
+		w.requestHover(tab, editor.HoverRequest{Version: tab.st.Buffer.Version()})
+		tab.st.ShowHover(0, 7, "", nil)
+		tt.Frame()
+		tt.Frame()
+		if tt.HasText(diagnostic) != diagnosed {
+			t.Fatalf("diagnosed=%t: diagnostic shown on hover = %t", diagnosed, !diagnosed)
+		}
 	}
 }

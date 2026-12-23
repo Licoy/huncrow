@@ -537,7 +537,9 @@ func (w *Workbench) syncDefinitionFeedback(c *ui.Context) {
 		pos := t.st.Buffer.Pos(off)
 		start, end := identRange(t.st.Buffer.Line(pos.Line), pos.Col)
 		t.hover.def = true
-		t.st.ShowHover(off-pos.Col+start, off-pos.Col+end, "", nil)
+		// A hover with neither text nor content is never built, so give it
+		// empty content.
+		t.st.ShowHover(off-pos.Col+start, off-pos.Col+end, "", func(*ui.Context) {})
 	}
 	if wait, ok := d.nextWakeup(now); ok {
 		c.After(wait)

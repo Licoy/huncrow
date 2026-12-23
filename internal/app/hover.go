@@ -45,6 +45,9 @@ func (w *Workbench) hoverFocusWithin(c *ui.Context) bool {
 
 // requestHover handles editor.State.OnHover for t.
 func (w *Workbench) requestHover(t *docTab, req editor.HoverRequest) {
+	if t != nil && !w.lsp.def.showPopover() {
+		t.hover.def = false
+	}
 	if !lspEligible(t) {
 		return
 	}
@@ -103,8 +106,12 @@ func (w *Workbench) renderHover(t *docTab, c *ui.Context, panel ui.Element, h *e
 		return
 	}
 	p := theme.Of(c)
-	if d := &w.lsp.def; t.hover.def && d.tab == t && d.showPopover() {
-		w.renderDefFeedback(c, p, panel)
+	if t.hover.def {
+		// The card ends with the feedback, rather than turning into a hover
+		// nobody asked for.
+		if d := &w.lsp.def; d.tab == t && d.showPopover() {
+			w.renderDefFeedback(c, p, panel)
+		}
 		return
 	}
 	diags := h.Diagnostics()
