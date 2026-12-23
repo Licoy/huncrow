@@ -69,6 +69,7 @@ var actionNames = map[string]func() string{
 	"nav.forward":               locales.ActionNavForward,
 	"editor.suggest":            locales.ActionEditorSuggest,
 	"editor.definition":         locales.ActionEditorDefinition,
+	"editor.implementation":     locales.ActionEditorImplementation,
 	"editor.references":         locales.ActionEditorReferences,
 	actionNextProblem:           locales.ActionEditorNextProblem,
 	actionPreviousProblem:       locales.ActionEditorPreviousProblem,

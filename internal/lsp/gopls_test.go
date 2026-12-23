@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Licoy/huncrow/internal/shellenv"
+	"github.com/Licoy/huncrow/internal/workspace"
 )
 
 func TestGoplsSmoke(t *testing.T) {
@@ -114,6 +115,77 @@ func use( ){
 	formatted.WriteString(result.Text[cursor:])
 	if got := formatted.String(); got != want {
 		t.Fatalf("gopls formatted text = %q, want %q", got, want)
+	}
+}
+
+func TestGoplsImplementation(t *testing.T) {
+	const source = `package smoke
+
+import (
+	"bytes"
+	"io"
+)
+
+type Shape interface{ Area() int }
+
+func use(s Shape, w io.Writer) {
+	_ = s.Area()
+	_, _ = w.Write(nil)
+	_ = bytes.NewReader
+}
+`
+	const target = `package smoke
+
+type Square struct{}
+
+func (Square) Area() int { return 1 }
+
+type Circle struct{}
+
+func (*Circle) Area() int { return 2 }
+`
+	m, root := newGoplsSmoke(t, source, target)
+	ws, err := workspace.Open(root, workspace.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ws.Close() })
+	m.SetWorkspaceFiles(ws)
+	path := filepath.Join(root, "source.go")
+	targetPath := filepath.Join(root, "target.go")
+	m.Open(path, "go", 1, source)
+	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+	defer cancel()
+
+	square, circle := strings.Index(target, "Area"), strings.LastIndex(target, "Area")
+	want := []Location{
+		{Path: targetPath, Range: Range{square, square + len("Area")}},
+		{Path: targetPath, Range: Range{circle, circle + len("Area")}},
+	}
+	for name, offset := range map[string]int{
+		"interface method": strings.Index(source, "Area"),
+		"call":             strings.LastIndex(source, "Area"),
+	} {
+		got, err := m.Implementation(ctx, path, offset)
+		slices.SortFunc(got, func(a, b Location) int { return a.Range.Start - b.Range.Start })
+		if err != nil || !slices.Equal(got, want) {
+			t.Fatalf("%s: implementations = %+v, %v, want %+v", name, got, err, want)
+		}
+	}
+
+	// The concrete type leads back to its interface, as gopls decides.
+	m.Open(targetPath, "go", 1, target)
+	got, err := m.Implementation(ctx, targetPath, strings.Index(target, "Square"))
+	shape := strings.Index(source, "Shape")
+	if err != nil || !slices.Equal(got, []Location{{Path: path, Range: Range{shape, shape + len("Shape")}}}) {
+		t.Fatalf("implementations of a concrete type = %+v, %v, want Shape", got, err)
+	}
+
+	got, err = m.Implementation(ctx, path, strings.Index(source, "Write(nil)"))
+	if err != nil || !slices.ContainsFunc(got, func(l Location) bool {
+		return !ws.Contains(l.Path) && filepath.Base(filepath.Dir(l.Path)) == "bytes" && filepath.Base(l.Path) == "buffer.go"
+	}) {
+		t.Fatalf("implementations of io.Writer.Write = %+v, %v, want bytes.Buffer from the standard library", got, err)
 	}
 }
 

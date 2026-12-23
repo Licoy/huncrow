@@ -24,6 +24,7 @@ import (
 const (
 	definitionTimeout      = 10 * time.Second
 	referencesTimeout      = 30 * time.Second
+	implementationTimeout  = 30 * time.Second
 	definitionPendingDelay = 300 * time.Millisecond
 	definitionResultTTL    = 2 * time.Second
 )
@@ -40,8 +41,51 @@ const (
 	defError
 )
 
-// defState is a UI-independent state machine tracking go-to-definition timing,
-// generation, and result feedback.
+// lookupKind is what a symbol lookup asks the language server for.
+type lookupKind int
+
+const (
+	lookupDefinition lookupKind = iota
+	lookupUsages
+	lookupImplementation
+)
+
+// lookupText holds the user-facing wording of one kind of symbol lookup.
+type lookupText struct {
+	pending, timeout, empty func() string
+	noServer                func() string // no language server takes the request
+	unsupported             func() string // nil reports it as any other error
+	emptyBusy               func(server, title string) string
+	failed                  func(err string) string
+	title                   func(count int) string
+}
+
+var lookupTexts = [...]lookupText{
+	lookupDefinition: {
+		pending: locales.LspDefinitionPending, timeout: locales.LspDefinitionTimeout,
+		empty: locales.LspNoDefinition, noServer: locales.LspNoDefinition,
+		emptyBusy: locales.LspNoDefinitionBusy, failed: locales.LspDefinitionFailed,
+		title: locales.LspDefinitionsTitle,
+	},
+	lookupUsages: {
+		pending: locales.LspUsagesPending, timeout: locales.LspUsagesTimeout,
+		empty: locales.LspNoUsages, noServer: locales.LspNoUsages,
+		emptyBusy: locales.LspNoUsagesBusy, failed: locales.LspUsagesFailed,
+		title: locales.LspUsagesTitle,
+	},
+	lookupImplementation: {
+		pending: locales.LspImplementationPending, timeout: locales.LspImplementationTimeout,
+		empty: locales.LspNoImplementation, noServer: locales.LspImplementationNoServer,
+		unsupported: locales.LspImplementationUnsupported,
+		emptyBusy:   locales.LspNoImplementationBusy, failed: locales.LspImplementationFailed,
+		title: locales.LspImplementationsTitle,
+	},
+}
+
+func (k lookupKind) text() *lookupText { return &lookupTexts[k] }
+
+// defState is a UI-independent state machine tracking the timing, generation,
+// and result feedback of a symbol lookup.
 type defState struct {
 	gen        uint64
 	phase      defPhase
@@ -53,16 +97,15 @@ type defState struct {
 	bufVersion uint64
 	message    string
 	tooltip    string
-	// usages selects the find-usages wording over the definition wording.
-	usages bool
+	kind       lookupKind
 	// shown is the phase last shown in the editor's hover card.
 	shown defPhase
 }
 
-func (s *defState) begin(now time.Time, tab *docTab, offset, cursorPos int, bufVersion uint64, usages bool) uint64 {
+func (s *defState) begin(now time.Time, tab *docTab, offset, cursorPos int, bufVersion uint64, kind lookupKind) uint64 {
 	s.gen++
 	s.phase = defWaiting
-	s.usages = usages
+	s.kind = kind
 	s.shown = defIdle
 	s.startedAt = now
 	s.expireAt = time.Time{}
@@ -75,10 +118,10 @@ func (s *defState) begin(now time.Time, tab *docTab, offset, cursorPos int, bufV
 	return s.gen
 }
 
-func (s *defState) showNoServer(now time.Time, tab *docTab, offset, cursorPos int, bufVersion uint64, usages bool) {
+func (s *defState) showNoServer(now time.Time, tab *docTab, offset, cursorPos int, bufVersion uint64, kind lookupKind) {
 	s.gen++
 	s.phase = defEmpty
-	s.usages = usages
+	s.kind = kind
 	s.shown = defIdle
 	s.startedAt = time.Time{}
 	s.expireAt = now.Add(definitionResultTTL)
@@ -86,7 +129,7 @@ func (s *defState) showNoServer(now time.Time, tab *docTab, offset, cursorPos in
 	s.offset = offset
 	s.cursorPos = cursorPos
 	s.bufVersion = bufVersion
-	s.message = s.emptyMessage()
+	s.message = kind.text().noServer()
 	s.tooltip = ""
 }
 
@@ -96,27 +139,17 @@ func (s *defState) switchToUsages(gen uint64) {
 	if gen != s.gen || !s.inFlight() {
 		return
 	}
-	s.usages = true
+	s.kind = lookupUsages
 	if s.phase == defPending {
-		s.message = locales.LspUsagesPending()
+		s.message = s.kind.text().pending()
 	}
-}
-
-func (s *defState) emptyMessage() string {
-	if s.usages {
-		return locales.LspNoUsages()
-	}
-	return locales.LspNoDefinition()
 }
 
 func (s *defState) tick(now time.Time) bool {
 	switch {
 	case s.phase == defWaiting && !now.Before(s.startedAt.Add(definitionPendingDelay)):
 		s.phase = defPending
-		s.message = locales.LspDefinitionPending()
-		if s.usages {
-			s.message = locales.LspUsagesPending()
-		}
+		s.message = s.kind.text().pending()
 		return true
 	case s.isResult() && !s.expireAt.IsZero() && !now.Before(s.expireAt):
 		s.clear()
@@ -155,14 +188,20 @@ func (s *defState) finishEmpty(gen uint64, now time.Time, serverName string, pro
 	s.tooltip = ""
 	if serverName != "" && len(progress) > 0 {
 		if title := singleLineText(progress[len(progress)-1].Title); title != "" {
-			s.message = locales.LspNoDefinitionBusy(serverName, title)
-			if s.usages {
-				s.message = locales.LspNoUsagesBusy(serverName, title)
-			}
+			s.message = s.kind.text().emptyBusy(serverName, title)
 			return true
 		}
 	}
-	s.message = s.emptyMessage()
+	s.message = s.kind.text().empty()
+	return true
+}
+
+// finishUnsupported reports that the server does not offer this lookup.
+func (s *defState) finishUnsupported(gen uint64, now time.Time) bool {
+	if !s.finishEmpty(gen, now, "", nil) {
+		return false
+	}
+	s.message = s.kind.text().unsupported()
 	return true
 }
 
@@ -173,10 +212,7 @@ func (s *defState) finishTimeout(gen uint64, now time.Time) bool {
 	s.phase = defTimeout
 	s.startedAt = time.Time{}
 	s.expireAt = now.Add(definitionResultTTL)
-	s.message = locales.LspDefinitionTimeout()
-	if s.usages {
-		s.message = locales.LspUsagesTimeout()
-	}
+	s.message = s.kind.text().timeout()
 	s.tooltip = ""
 	return true
 }
@@ -189,10 +225,7 @@ func (s *defState) finishError(gen uint64, now time.Time, errMsg string) bool {
 	s.startedAt = time.Time{}
 	s.expireAt = now.Add(definitionResultTTL)
 	full := strings.TrimSpace(errMsg)
-	s.message = locales.LspDefinitionFailed(singleLineText(full))
-	if s.usages {
-		s.message = locales.LspUsagesFailed(singleLineText(full))
-	}
+	s.message = s.kind.text().failed(singleLineText(full))
 	s.tooltip = full
 	return true
 }
@@ -216,7 +249,7 @@ func (s *defState) clear() {
 	s.tab = nil
 	s.message = ""
 	s.tooltip = ""
-	s.usages = false
+	s.kind = lookupDefinition
 }
 
 func (s *defState) inFlight() bool {
@@ -249,14 +282,14 @@ type defTarget struct {
 	preview string
 }
 
-// defPicker holds state for the multi-definition selection popover.
+// defPicker holds state for the popover choosing between several locations
+// of a symbol lookup.
 type defPicker struct {
-	open bool
-	// usages lists the symbol's usages rather than its definitions.
-	usages bool
-	items  []defTarget
-	sel    int
-	list   ui.ListState
+	open  bool
+	kind  lookupKind
+	items []defTarget
+	sel   int
+	list  ui.ListState
 }
 
 func (w *Workbench) cancelDefinition() {
@@ -278,12 +311,12 @@ func (w *Workbench) lspStatusForTab(t *docTab) (lsp.ServerStatus, bool) {
 // declaration, where the definition is the symbol itself, it lists the
 // symbol's usages instead.
 func (w *Workbench) goToDefinition(t *docTab, offset int) {
-	w.lookupSymbol(t, offset, false)
+	w.lookupSymbol(t, offset, lookupDefinition)
 }
 
 // findUsages lists the usages of the symbol at offset in t.
 func (w *Workbench) findUsages(t *docTab, offset int) {
-	w.lookupSymbol(t, offset, true)
+	w.lookupSymbol(t, offset, lookupUsages)
 }
 
 func (w *Workbench) findUsagesInActiveTab() {
@@ -292,7 +325,19 @@ func (w *Workbench) findUsagesInActiveTab() {
 	}
 }
 
-func (w *Workbench) lookupSymbol(t *docTab, offset int, usagesOnly bool) {
+// goToImplementation goes to the implementation of the symbol at offset in t,
+// or lists them when there are several.
+func (w *Workbench) goToImplementation(t *docTab, offset int) {
+	w.lookupSymbol(t, offset, lookupImplementation)
+}
+
+func (w *Workbench) goToImplementationInActiveTab() {
+	if t := w.activeTab(); t != nil && t.st != nil {
+		w.goToImplementation(t, t.st.Cursor())
+	}
+}
+
+func (w *Workbench) lookupSymbol(t *docTab, offset int, kind lookupKind) {
 	if !lspEligible(t) {
 		return
 	}
@@ -301,8 +346,8 @@ func (w *Workbench) lookupSymbol(t *docTab, offset int, usagesOnly bool) {
 	w.lsp.defPicker.open = false
 
 	if !w.canRequestDefinition(t) {
-		if usagesOnly {
-			w.lsp.def.showNoServer(time.Now(), t, offset, t.st.Cursor(), t.st.Buffer.Version(), true)
+		if kind != lookupDefinition {
+			w.lsp.def.showNoServer(time.Now(), t, offset, t.st.Cursor(), t.st.Buffer.Version(), kind)
 			return
 		}
 		w.goToSameFileDefinition(t, offset)
@@ -311,7 +356,7 @@ func (w *Workbench) lookupSymbol(t *docTab, offset int, usagesOnly bool) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	w.lsp.defCancel = cancel
-	gen := w.lsp.def.begin(time.Now(), t, offset, t.st.Cursor(), t.st.Buffer.Version(), usagesOnly)
+	gen := w.lsp.def.begin(time.Now(), t, offset, t.st.Cursor(), t.st.Buffer.Version(), kind)
 	lspGen := w.lsp.gen
 	mgr := w.lsp.mgr
 	path := t.path
@@ -330,7 +375,7 @@ func (w *Workbench) lookupSymbol(t *docTab, offset int, usagesOnly bool) {
 
 	go func() {
 		defer cancel()
-		res := lookupLocations(ctx, mgr, style, path, offset, usagesOnly, func() {
+		res := lookupLocations(ctx, mgr, style, path, offset, kind, func() {
 			w.update(func() { w.lsp.def.switchToUsages(gen) })
 		})
 		if res.canceled {
@@ -341,78 +386,95 @@ func (w *Workbench) lookupSymbol(t *docTab, offset int, usagesOnly bool) {
 			targets = buildDefTargets(res.locs, openTexts, loadOpts, ws)
 		}
 
-		w.update(func() {
-			if lspGen != w.lsp.gen || gen != w.lsp.def.gen || !w.hasTab(t) {
-				return
-			}
-			w.lsp.defCancel = nil
-			d := &w.lsp.def
-			d.usages = res.usages
-			doneAt := time.Now()
-			if res.timedOut {
-				d.finishTimeout(gen, doneAt)
-				return
-			}
-			if res.err != nil {
-				d.finishError(gen, doneAt, res.err.Error())
-				return
-			}
-			if len(res.locs) == 0 {
-				var serverName string
-				var progress []lsp.Progress
-				if st, ok := w.lspStatusForTab(t); ok && st.State == lsp.Ready {
-					serverName = st.Name
-					progress = st.Progress
-				}
-				d.finishEmpty(gen, doneAt, serverName, progress)
-				return
-			}
-			if !d.finishFound(gen) {
-				return
-			}
-			if len(res.locs) == 1 {
-				w.jumpToLocation(res.locs[0])
-				return
-			}
-			w.lsp.defPicker.open = true
-			w.lsp.defPicker.usages = res.usages
-			w.lsp.defPicker.items = targets
-			w.lsp.defPicker.sel = 0
-			w.lsp.defPicker.list.ScrollIntoView(0)
-		})
+		w.update(func() { w.finishLookup(t, lspGen, gen, res, targets) })
 	}()
+}
+
+// finishLookup applies the outcome of the lookup gen started in t: it jumps to
+// a single location, lists several from targets, or says why there is none.
+// Results of a superseded lookup are dropped.
+func (w *Workbench) finishLookup(t *docTab, lspGen, gen uint64, res lookupResult, targets []defTarget) {
+	if lspGen != w.lsp.gen || gen != w.lsp.def.gen || !w.hasTab(t) {
+		return
+	}
+	w.lsp.defCancel = nil
+	d := &w.lsp.def
+	d.kind = res.kind
+	doneAt := time.Now()
+	if res.timedOut {
+		d.finishTimeout(gen, doneAt)
+		return
+	}
+	if res.err != nil {
+		if errors.Is(res.err, lsp.ErrUnsupported) && res.kind.text().unsupported != nil {
+			d.finishUnsupported(gen, doneAt)
+			return
+		}
+		d.finishError(gen, doneAt, res.err.Error())
+		return
+	}
+	if len(res.locs) == 0 {
+		var serverName string
+		var progress []lsp.Progress
+		if st, ok := w.lspStatusForTab(t); ok && st.State == lsp.Ready {
+			serverName = st.Name
+			progress = st.Progress
+		}
+		d.finishEmpty(gen, doneAt, serverName, progress)
+		return
+	}
+	if !d.finishFound(gen) {
+		return
+	}
+	if len(res.locs) == 1 {
+		w.jumpToLocation(res.locs[0])
+		return
+	}
+	w.lsp.defPicker.open = true
+	w.lsp.defPicker.kind = res.kind
+	w.lsp.defPicker.items = targets
+	w.lsp.defPicker.sel = 0
+	w.lsp.defPicker.list.ScrollIntoView(0)
 }
 
 // symbolLocator is the part of the LSP manager a symbol lookup needs.
 type symbolLocator interface {
 	Definition(ctx context.Context, path string, offset int) ([]lsp.Location, error)
 	References(ctx context.Context, path string, offset int) ([]lsp.Location, error)
+	Implementation(ctx context.Context, path string, offset int) ([]lsp.Location, error)
 }
 
-// lookupResult is the outcome of a definition or usages lookup.
+// lookupResult is the outcome of a symbol lookup.
 type lookupResult struct {
 	locs     []lsp.Location
-	usages   bool // locs are usages rather than definitions
+	kind     lookupKind // what locs are, usages after a definition lookup fell back
 	err      error
 	timedOut bool
 	canceled bool
 }
 
-// lookupLocations asks for definitions, or only for usages when usagesOnly.
+// lookupLocations asks for the locations kind names.
 // A definition lookup that lands on the symbol itself, or finds nothing,
 // falls back to usages; onUsages runs when it does. If the server cannot list
 // usages, or lists none where no definition was found either, the definition
 // result stands.
-func lookupLocations(ctx context.Context, l symbolLocator, style fsutil.PathStyle, path string, offset int, usagesOnly bool, onUsages func()) lookupResult {
+func lookupLocations(ctx context.Context, l symbolLocator, style fsutil.PathStyle, path string, offset int, kind lookupKind, onUsages func()) lookupResult {
 	references := func() lookupResult {
 		res := lookupCall(ctx, style, referencesTimeout, func(ctx context.Context) ([]lsp.Location, error) {
 			return l.References(ctx, path, offset)
 		})
-		res.usages = true
+		res.kind = lookupUsages
 		return res
 	}
-	if usagesOnly {
+	switch kind {
+	case lookupUsages:
 		return references()
+	case lookupImplementation:
+		res := lookupCall(ctx, style, implementationTimeout, func(ctx context.Context) ([]lsp.Location, error) {
+			return l.Implementation(ctx, path, offset)
+		})
+		res.kind = lookupImplementation
+		return res
 	}
 	def := lookupCall(ctx, style, definitionTimeout, func(ctx context.Context) ([]lsp.Location, error) {
 		return l.Definition(ctx, path, offset)
@@ -493,7 +555,7 @@ func (w *Workbench) goToSameFileDefinition(t *docTab, offset int) {
 				return
 			}
 			if !ok {
-				w.lsp.def.showNoServer(time.Now(), t, offset, cursor, snap.Version(), false)
+				w.lsp.def.showNoServer(time.Now(), t, offset, cursor, snap.Version(), lookupDefinition)
 				return
 			}
 			w.nav.Visit(w.place())
@@ -744,7 +806,7 @@ func definitionNonCodeLen(text string) int {
 	return len(text)
 }
 
-// renderDefFeedback draws the go-to-definition pending or result feedback into
+// renderDefFeedback draws the pending or result feedback of a lookup into
 // the editor's hover panel, styled as the hover card.
 func (w *Workbench) renderDefFeedback(c *ui.Context, p *theme.Palette, panel ui.Element) {
 	d := &w.lsp.def
@@ -910,8 +972,8 @@ func applyByteRange(st *editor.State, r lsp.Range) {
 	}
 }
 
-// defPickerView renders the anchored multi-definition chooser popover when
-// Definition returns more than one location.
+// defPickerView renders the anchored chooser popover when a symbol lookup
+// returns more than one location.
 func (w *Workbench) defPickerView(c *ui.Context, p *theme.Palette, anchor ui.Element) {
 	dp := &w.lsp.defPicker
 	if !dp.open || len(dp.items) == 0 {
@@ -920,10 +982,7 @@ func (w *Workbench) defPickerView(c *ui.Context, p *theme.Palette, anchor ui.Ele
 	if dp.sel < 0 || dp.sel >= len(dp.items) {
 		dp.sel = 0
 	}
-	title := locales.LspDefinitionsTitle(len(dp.items))
-	if dp.usages {
-		title = locales.LspUsagesTitle(len(dp.items))
-	}
+	title := dp.kind.text().title(len(dp.items))
 
 	ui.Overlay(c, func() {
 		panel := ui.Column(c.Key("lsp-def-picker")).

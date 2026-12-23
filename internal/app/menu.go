@@ -729,6 +729,11 @@ func (w *Workbench) nativeGoMenuItems() []*mygo.MenuItem {
 			Click:       w.menuClick(func() { w.run("editor.definition") }),
 		},
 		{
+			Label:       locales.ActionEditorImplementation(),
+			Accelerator: w.nativeMenuAccel("editor.implementation"),
+			Click:       w.menuClick(func() { w.run("editor.implementation") }),
+		},
+		{
 			Label:       locales.ActionEditorReferences(),
 			Accelerator: w.nativeMenuAccel("editor.references"),
 			Click:       w.menuClick(func() { w.run("editor.references") }),
@@ -1315,6 +1320,11 @@ func (w *Workbench) appGoMenuEntries() []menuEntry {
 			Label:    locales.ActionEditorDefinition(),
 			Shortcut: w.shortcut("editor.definition").Text,
 			Do:       func() { w.run("editor.definition") },
+		},
+		{
+			Label:    locales.ActionEditorImplementation(),
+			Shortcut: w.shortcut("editor.implementation").Text,
+			Do:       func() { w.run("editor.implementation") },
 		},
 		{
 			Label:    locales.ActionEditorReferences(),

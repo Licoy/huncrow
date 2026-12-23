@@ -369,6 +369,8 @@ func lspProbeFeatureLabel(id string) string {
 		return locales.LspFeatureHover()
 	case "definition":
 		return locales.LspFeatureDefinition()
+	case "implementation":
+		return locales.LspFeatureImplementation()
 	case "references":
 		return locales.LspFeatureReferences()
 	case "rename":

@@ -27,6 +27,7 @@ type initializeResult struct {
 		CodeActionProvider              json.RawMessage `json:"codeActionProvider"`
 		RenameProvider                  json.RawMessage `json:"renameProvider"`
 		ReferencesProvider              json.RawMessage `json:"referencesProvider"`
+		ImplementationProvider          json.RawMessage `json:"implementationProvider"`
 	} `json:"capabilities"`
 	ServerInfo serverInfo `json:"serverInfo"`
 }
@@ -143,6 +144,7 @@ func initializeParamsForRuntimeWithFolders(rt Runtime, root string, folders []Wo
 				}},
 				"hover":           map[string]any{"contentFormat": []string{"markdown", "plaintext"}},
 				"definition":      map[string]any{"linkSupport": true},
+				"implementation":  map[string]any{"dynamicRegistration": false, "linkSupport": true},
 				"rename":          map[string]any{"prepareSupport": true, "prepareSupportDefaultBehavior": 1},
 				"references":      map[string]any{"dynamicRegistration": false},
 				"formatting":      map[string]any{"dynamicRegistration": false},
@@ -255,6 +257,7 @@ func (m *Manager) activate(ctx context.Context, s *server, session *serverSessio
 		return err
 	}
 	session.references = providerEnabled(result.Capabilities.ReferencesProvider)
+	session.implementation = providerEnabled(result.Capabilities.ImplementationProvider)
 	session.diagnosticProvider, session.diagnosticIdentifier, session.diagnosticInterFile, err = decodeDiagnosticProvider(result.Capabilities.DiagnosticProvider)
 	if err != nil {
 		return err

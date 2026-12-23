@@ -34,7 +34,7 @@ func TestProbeHandshake(t *testing.T) {
 			"codeActionProvider": true, "signatureHelpProvider": {},
 			"documentSymbolProvider": true, "semanticTokensProvider": {},
 			"inlayHintProvider": {}, "diagnosticProvider": {},
-			"declarationProvider": true
+			"declarationProvider": true, "implementationProvider": {}
 		}`),
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -44,7 +44,7 @@ func TestProbeHandshake(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"codeAction", "completion", "definition", "diagnostics", "documentSymbol", "formatting", "hover", "references", "rename"}
+	want := []string{"codeAction", "completion", "definition", "diagnostics", "documentSymbol", "formatting", "hover", "implementation", "references", "rename"}
 	if got.Executable != spec.Command[0] || got.ServerName != "test" || got.Version != "1.2.3" ||
 		got.Elapsed <= 0 || !slices.Equal(got.Features, want) {
 		t.Fatalf("Probe result = %+v, want features %v", got, want)
@@ -169,6 +169,7 @@ func TestProbeFeaturesOmitUnadvertised(t *testing.T) {
 		"completionProvider":     json.RawMessage("null"),
 		"definitionProvider":     json.RawMessage("false"),
 		"hoverProvider":          json.RawMessage("true"),
+		"implementationProvider": json.RawMessage("false"),
 		"referencesProvider":     json.RawMessage("true"),
 		"renameProvider":         json.RawMessage("{}"),
 		"signatureHelpProvider":  json.RawMessage("{}"),

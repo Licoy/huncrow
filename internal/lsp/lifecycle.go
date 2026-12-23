@@ -33,6 +33,7 @@ type serverSession struct {
 	rename               bool
 	prepareRename        bool
 	references           bool
+	implementation       bool
 	diagnosticProvider   bool
 	diagnosticIdentifier string
 	diagnosticInterFile  bool

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -231,22 +232,43 @@ func (m *Manager) References(ctx context.Context, path string, offset int) ([]Lo
 	if err != nil {
 		return nil, err
 	}
+	return decodeReferences(ctx, raw, enc, m.uriPath, cachedTexts(ctx, source, text, m.targetTextContext))
+}
+
+const implementationMethod = "textDocument/implementation"
+
+// Implementation requests the implementations of the symbol at a byte offset
+// in an open document, without duplicates. It returns ErrUnsupported when the
+// server does not advertise implementationProvider. Locations may lie outside
+// the workspace, as those of Definition; ones in files that cannot be read as
+// text are skipped, as in References.
+func (m *Manager) Implementation(ctx context.Context, path string, offset int) ([]Location, error) {
+	source := m.documentPath(path)
+	raw, text, enc, err := m.documentRequest(ctx, source, implementationMethod, documentRequestOptions{position: &offset})
+	if err != nil {
+		return nil, err
+	}
+	return decodeImplementation(ctx, raw, enc, m.uriPath, cachedTexts(ctx, source, text, m.locationText))
+}
+
+// cachedTexts wraps read to read each file once, as one response often holds
+// many locations per file. The requested document at source has text.
+func cachedTexts(ctx context.Context, source, text string, read func(context.Context, string) (string, error)) func(string) (string, error) {
 	type loaded struct {
 		text string
 		err  error
 	}
-	// One response often holds many locations per file; read each file once.
 	texts := map[string]loaded{source: {text: text}}
-	return decodeReferences(ctx, raw, enc, m.uriPath, func(target string) (string, error) {
+	return func(target string) (string, error) {
 		if got, ok := texts[target]; ok {
 			return got.text, got.err
 		}
-		got, err := m.targetTextContext(ctx, target)
+		got, err := read(ctx, target)
 		if ctx.Err() == nil {
 			texts[target] = loaded{got, err}
 		}
 		return got, err
-	})
+	}
 }
 
 func decodeReferences(ctx context.Context, raw json.RawMessage, enc PosEncoding, parseURI func(string) (string, error), textForPath func(string) (string, error)) ([]Location, error) {
@@ -254,6 +276,29 @@ func decodeReferences(ctx context.Context, raw json.RawMessage, enc PosEncoding,
 	if err := json.Unmarshal(raw, &items); err != nil {
 		return nil, err
 	}
+	return readableLocations(ctx, items, enc, parseURI, textForPath)
+}
+
+func decodeImplementation(ctx context.Context, raw json.RawMessage, enc PosEncoding, parseURI func(string) (string, error), textForPath func(string) (string, error)) ([]Location, error) {
+	items, err := decodeProtocolLocations(raw)
+	if err != nil {
+		return nil, err
+	}
+	locations, err := readableLocations(ctx, items, enc, parseURI, textForPath)
+	if err != nil {
+		return nil, err
+	}
+	seen := make(map[Location]bool, len(locations))
+	return slices.DeleteFunc(locations, func(location Location) bool {
+		dup := seen[location]
+		seen[location] = true
+		return dup
+	}), nil
+}
+
+// readableLocations resolves items, skipping those in files that cannot be
+// read as text.
+func readableLocations(ctx context.Context, items []protocolLocation, enc PosEncoding, parseURI func(string) (string, error), textForPath func(string) (string, error)) ([]Location, error) {
 	locations := make([]Location, 0, len(items))
 	for _, item := range items {
 		if err := ctx.Err(); err != nil {
@@ -278,24 +323,31 @@ type protocolLocation struct {
 	TargetSelectionRange *protocolRange `json:"targetSelectionRange"`
 }
 
-func decodeDefinition(ctx context.Context, raw json.RawMessage, enc PosEncoding, textForPath func(string) (string, error)) ([]Location, error) {
-	return decodeDefinitionWith(ctx, raw, enc, uriPath, textForPath)
-}
-
-func decodeDefinitionWith(ctx context.Context, raw json.RawMessage, enc PosEncoding, parseURI func(string) (string, error), textForPath func(string) (string, error)) ([]Location, error) {
+// decodeProtocolLocations accepts a Location, Location[], LocationLink[] or null.
+func decodeProtocolLocations(raw json.RawMessage) ([]protocolLocation, error) {
 	raw = bytes.TrimSpace(raw)
-	var items []protocolLocation
 	if len(raw) > 0 && raw[0] == '{' {
 		var item protocolLocation
 		if err := json.Unmarshal(raw, &item); err != nil {
 			return nil, err
 		}
-		items = []protocolLocation{item}
-	} else if err := json.Unmarshal(raw, &items); err != nil {
+		return []protocolLocation{item}, nil
+	}
+	var items []protocolLocation
+	if err := json.Unmarshal(raw, &items); err != nil {
 		return nil, err
 	}
-	if items == nil {
-		return nil, nil
+	return items, nil
+}
+
+func decodeDefinition(ctx context.Context, raw json.RawMessage, enc PosEncoding, textForPath func(string) (string, error)) ([]Location, error) {
+	return decodeDefinitionWith(ctx, raw, enc, uriPath, textForPath)
+}
+
+func decodeDefinitionWith(ctx context.Context, raw json.RawMessage, enc PosEncoding, parseURI func(string) (string, error), textForPath func(string) (string, error)) ([]Location, error) {
+	items, err := decodeProtocolLocations(raw)
+	if items == nil || err != nil {
+		return nil, err
 	}
 	locations := make([]Location, 0, len(items))
 	for _, item := range items {

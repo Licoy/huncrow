@@ -446,11 +446,15 @@ func TestEditorContextMenuQuickFixEntry(t *testing.T) {
 
 	entries := w.editorContextMenuEntries(tab)
 	defIdx := slices.IndexFunc(entries, func(e menuEntry) bool { return e.Label == locales.ActionEditorDefinition() })
+	implIdx := slices.IndexFunc(entries, func(e menuEntry) bool { return e.Label == locales.ActionEditorImplementation() })
 	refIdx := slices.IndexFunc(entries, func(e menuEntry) bool { return e.Label == locales.ActionEditorReferences() })
 	qfIdx := slices.IndexFunc(entries, func(e menuEntry) bool { return e.Label == locales.ActionEditorQuickFix() })
 	orgIdx := slices.IndexFunc(entries, func(e menuEntry) bool { return e.Label == locales.ActionEditorOrganizeImports() })
-	if defIdx < 0 || refIdx != defIdx+1 || qfIdx != refIdx+1 {
-		t.Fatalf("expected Go to Definition, Find Usages, Quick Fix in order; defIdx=%d refIdx=%d qfIdx=%d", defIdx, refIdx, qfIdx)
+	if defIdx < 0 || implIdx != defIdx+1 || refIdx != implIdx+1 || qfIdx != refIdx+1 {
+		t.Fatalf("expected Go to Definition, Go to Implementation, Find Usages, Quick Fix in order; defIdx=%d implIdx=%d refIdx=%d qfIdx=%d", defIdx, implIdx, refIdx, qfIdx)
+	}
+	if got := entries[implIdx].Shortcut; got != w.shortcut("editor.implementation").Text || got == "" {
+		t.Fatalf("Go to Implementation shortcut = %q, want %q", got, w.shortcut("editor.implementation").Text)
 	}
 	if entries[refIdx].Shortcut != w.shortcut("editor.references").Text || entries[refIdx].Shortcut == "" {
 		t.Fatalf("Find Usages shortcut = %q, want %q", entries[refIdx].Shortcut, w.shortcut("editor.references").Text)

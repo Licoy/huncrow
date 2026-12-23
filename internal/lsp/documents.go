@@ -305,6 +305,8 @@ func (s *serverSession) supportsDocumentRequest(method string) bool {
 		return s.rangeFormatting
 	case referencesMethod:
 		return s.references
+	case implementationMethod:
+		return s.implementation
 	default:
 		return true
 	}
