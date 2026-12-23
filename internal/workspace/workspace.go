@@ -22,6 +22,15 @@ var (
 	ErrExists           error = existsError{}
 	ErrIntoSelf               = errors.New("workspace: cannot move or copy a directory into itself")
 	ErrWatchLimit             = errors.New("workspace: too many entries to watch")
+	// ErrTargetChanged indicates that an entry to replace is not the one found
+	// when the copy was planned.
+	ErrTargetChanged = errors.New("workspace: the entry to replace changed")
+	// ErrReplaceBlocked indicates that an entry cannot be replaced, as it holds
+	// the source or a workspace folder, or is a remote directory.
+	ErrReplaceBlocked = errors.New("workspace: the entry cannot be replaced")
+	// ErrOldInTrash indicates that a copy failed after the entry it replaces
+	// moved to the trash.
+	ErrOldInTrash = errors.New("workspace: the replaced entry is in the trash")
 )
 
 type existsError struct{}

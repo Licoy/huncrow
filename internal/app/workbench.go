@@ -366,6 +366,7 @@ type Workbench struct {
 	// ask is a dialog asking to confirm an action, or telling of a
 	// failure.
 	ask         *askRequest
+	copyAsk     *copyAsk
 	form        *formDialog
 	keyRecorder *keyRecorderDialog
 
@@ -669,6 +670,7 @@ func (w *Workbench) View(c *ui.Context) {
 	w.gitConflictDialogView(c, p)
 	w.confirmDialog(c, p)
 	w.askDialog(c, p)
+	w.copyConflictDialog(c, p)
 	w.markdownLightboxView(c, p)
 	w.keyRecorderView(c, p)
 	w.gitRecoveryView(c, p)

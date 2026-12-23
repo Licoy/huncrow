@@ -1885,41 +1885,27 @@ func (w *Workbench) pasteTreeInto(dir string) {
 			changing = append(changing, dst)
 		}
 	}
-	finish := w.beginFileChange(changing)
-	if finish == nil {
-		return
+	plan := w.ws.PlanImport
+	if remote {
+		plan = w.ws.PlanCopy
 	}
-	ws, gen, ctx := w.ws, w.wsGen, w.workspaceOpContext()
-	go func() {
-		var copied []string
-		var err error
-		if remote {
-			copied, err = ws.CopyContext(ctx, srcs, dir)
-		} else {
-			copied, err = ws.ImportContext(ctx, srcs, dir)
+	w.copyInto(srcs, dir, changing, plan, func(copied []string, err error) {
+		if err != nil {
+			w.toast(locales.CopyFailed(opError(err)))
 		}
-		w.update(func() {
-			defer finish()
-			if gen != w.wsGen || w.shutDown {
-				return
+		if len(copied) > 0 && w.ws != nil && (w.ws.IsMultiRoot() || !w.ws.IsRoot(dir)) {
+			w.tree.state.Open.Add(dir)
+		}
+		w.listDir(dir)
+		if len(copied) > 0 {
+			w.tree.reveal = copied[len(copied)-1]
+			if len(copied) > 1 {
+				w.tree.revealExtra = slices.Clone(copied[:len(copied)-1])
+			} else {
+				w.tree.revealExtra = nil
 			}
-			if err != nil {
-				w.toast(locales.CopyFailed(opError(err)))
-			}
-			if len(copied) > 0 && w.ws != nil && (w.ws.IsMultiRoot() || !w.ws.IsRoot(dir)) {
-				w.tree.state.Open.Add(dir)
-			}
-			w.listDir(dir)
-			if len(copied) > 0 {
-				w.tree.reveal = copied[len(copied)-1]
-				if len(copied) > 1 {
-					w.tree.revealExtra = slices.Clone(copied[:len(copied)-1])
-				} else {
-					w.tree.revealExtra = nil
-				}
-			}
-		})
-	}()
+		}
+	})
 }
 
 func (w *Workbench) trashSelected() {
@@ -2058,48 +2044,45 @@ func (w *Workbench) dropOn(paths treeDrag, dir string, copying bool) {
 	for _, src := range srcs {
 		targets = append(targets, style.Join(dir, style.Base(src)))
 	}
-	if !copying {
-		targets = append(targets, srcs...)
+	openDir := func() {
+		if w.ws != nil && (w.ws.IsMultiRoot() || !w.ws.IsRoot(dir)) {
+			w.tree.state.Open.Add(dir)
+		}
+		w.listDir(dir)
 	}
-	finish := w.beginFileChange(targets)
+	if copying {
+		w.copyInto(srcs, dir, targets, w.ws.PlanCopy, func(_ []string, err error) {
+			if err != nil {
+				w.toast(locales.CopyFailed(opError(err)))
+			}
+			openDir()
+		})
+		return
+	}
+	finish := w.beginFileChange(append(targets, srcs...))
 	if finish == nil {
 		return
 	}
-	ws, gen, ctx := w.ws, w.wsGen, w.workspaceOpContext()
+	ws, gen := w.ws, w.wsGen
 	go func() {
-		var err error
-		if copying {
-			_, err = ws.CopyContext(ctx, srcs, dir)
-		} else {
-			_, err = ws.Move(srcs, dir)
-		}
+		_, err := ws.Move(srcs, dir)
 		w.update(func() {
 			defer finish()
 			if gen != w.wsGen || w.shutDown {
 				return
 			}
 			if err != nil {
-				if copying {
-					w.toast(locales.CopyFailed(opError(err)))
-				} else {
-					w.toast(locales.MoveFailed(opError(err)))
-				}
-			}
-			if !copying && err == nil {
+				w.toast(locales.MoveFailed(opError(err)))
+			} else {
 				for _, src := range srcs {
 					w.moved(src, style.Join(dir, style.Base(src)))
 				}
 			}
 			for _, src := range srcs {
-				if !copying {
-					w.tree.forgetWithStyle(style, src)
-					w.listDir(style.Dir(src))
-				}
+				w.tree.forgetWithStyle(style, src)
+				w.listDir(style.Dir(src))
 			}
-			if w.ws != nil && (w.ws.IsMultiRoot() || !w.ws.IsRoot(dir)) {
-				w.tree.state.Open.Add(dir)
-			}
-			w.listDir(dir)
+			openDir()
 		})
 	}()
 }

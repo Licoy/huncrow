@@ -628,12 +628,19 @@ func (w *Workbench) followExternalRename(old, new string) {
 // opError is the message of an error of a file operation.
 func opError(err error) string {
 	switch {
+	// These two can hold ErrExists as their cause.
+	case errors.Is(err, workspace.ErrOldInTrash):
+		return locales.ErrorOldInTrash()
+	case errors.Is(err, workspace.ErrTargetChanged):
+		return locales.ErrorTargetChanged()
 	case errors.Is(err, workspace.ErrExists):
 		return locales.ErrorExists()
 	case errors.Is(err, workspace.ErrOutsideWorkspace):
 		return locales.ErrorOutsideWorkspace()
 	case errors.Is(err, workspace.ErrIntoSelf):
 		return locales.ErrorIntoSelf()
+	case errors.Is(err, workspace.ErrReplaceBlocked):
+		return locales.ErrorReplaceBlocked()
 	}
 	return err.Error()
 }

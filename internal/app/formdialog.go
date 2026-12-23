@@ -210,19 +210,25 @@ func (d *formDialog) field(c *ui.Context, p *theme.Palette, key, label string, v
 }
 
 func (d *formDialog) check(c *ui.Context, p *theme.Palette, label string, value *bool, disabled bool) ui.Element {
-	box := ui.CheckboxBase(c, value).Row().Gap(theme.Space8).Height(theme.ButtonHeight).Label(label)
-	setButtonDisabled(box, disabled || d.running)
+	box := dialogCheck(c, p, label, value, disabled || d.running)
 	if !d.modSubmit && !d.noEnterSubmit && !d.danger && d.submit != nil {
 		box.OnShortcut(0, ui.KeyEnter, d.trySubmit)
 	}
+	return box
+}
+
+// dialogCheck is a check box with its label, as dialogs show them.
+func dialogCheck(c *ui.Context, p *theme.Palette, label string, value *bool, disabled bool) ui.Element {
+	box := ui.CheckboxBase(c, value).Row().Gap(theme.Space8).Height(theme.ButtonHeight).Label(label)
+	setButtonDisabled(box, disabled)
 	box.Children(func() {
 		color := p.Text
-		if disabled || d.running {
+		if disabled {
 			color = p.Text3
 		}
 		mark := ui.Box(c).Size(theme.CheckSize, theme.CheckSize).Center().Radius(theme.RadiusS).
 			Background(p.Base).Border(theme.Hairline, p.Line)
-		if box.Hovered() && !disabled && !d.running {
+		if box.Hovered() && !disabled {
 			mark.Background(p.Hover)
 		}
 		if *value {

@@ -31,6 +31,7 @@ func newFileTreeTester(t *testing.T, w *Workbench) (*ui.Tester, <-chan func()) {
 		p := theme.Apply(c, theme.ModeLight)
 		w.filesView(c, p)
 		w.contextMenuView(c, p)
+		w.copyConflictDialog(c, p)
 	}, 320, 480)
 	tt.Frame()
 	return tt, updates
@@ -480,6 +481,10 @@ func TestFileTreePasteFilesFromOtherApps(t *testing.T) {
 		t.Fatal("canPasteTree = false with files on the clipboard")
 	}
 	w.pasteTreeInto(destDir)
+	drainFileTreeUpdates(t, updates, tt, func() bool { return w.copyAsk != nil }, "question about note.txt")
+	if err := tt.Click(locales.CopyConflictKeepBoth()); err != nil {
+		t.Fatal(err)
+	}
 	drainFileTreeUpdates(t, updates, tt, func() bool {
 		_, err := os.Stat(filepath.Join(destDir, "folder", "child.txt"))
 		return err == nil && len(w.tree.changing) == 0

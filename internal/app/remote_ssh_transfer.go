@@ -2,10 +2,11 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
-	"time"
+	"strings"
 
 	"github.com/egoist/mygo"
 
@@ -102,9 +103,12 @@ func (w *Workbench) uploadDroppedLocalPaths(paths []string, remoteDir string) {
 	}()
 }
 
-// uploadLocalFilesToRemoteDir reads each local file through the logic-layer
-// workspace reader and writes it into remoteDir via w.ws.WriteFile, reporting
-// explicit size/I/O errors via toast and outputRemote without silent fallback.
+// errUploadTooLarge is the failure of a file over remoteTransferMaxBytes.
+var errUploadTooLarge = errors.New("file exceeds the upload size limit")
+
+// uploadLocalFilesToRemoteDir uploads local files into remoteDir through the
+// workspace, asking first about names taken there, and reports explicit
+// size/I/O errors via toast and outputRemote without silent fallback.
 func (w *Workbench) uploadLocalFilesToRemoteDir(localPaths []string, remoteDir string) {
 	if w.shutDown || w.ws == nil || !w.ws.IsRemote() || len(localPaths) == 0 {
 		return
@@ -117,71 +121,94 @@ func (w *Workbench) uploadLocalFilesToRemoteDir(localPaths []string, remoteDir s
 	} else {
 		remoteDir = posix.Clean(remoteDir)
 	}
-	ctx := w.wsCtx
-	if ctx == nil {
-		ctx = w.ctx
-	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	maxBytes := remoteTransferMaxBytes
+	ctx := w.workspaceOpContext()
 	paths := slices.Clone(localPaths)
+	maxBytes := remoteTransferMaxBytes
+	run := func(plan *workspace.CopyPlan, choices []workspace.ConflictChoice) {
+		uploaded, failed := plan.Upload(ctx, choices, func(ctx context.Context, path string) ([]byte, error) {
+			data, tooLarge, err := readLocalFileForUpload(ctx, path, maxBytes)
+			if err == nil && tooLarge {
+				err = errUploadTooLarge
+			}
+			return data, err
+		})
+		var errMsgs []string
+		for _, f := range failed {
+			base := filepath.Base(f.Source)
+			if errors.Is(f.Err, errUploadTooLarge) {
+				errMsgs = append(errMsgs, locales.RemoteUploadTooLarge(base, formatTransferSizeLimit(maxBytes)))
+			} else {
+				errMsgs = append(errMsgs, locales.RemoteUploadFailed(base, uploadErrorText(f.Err)))
+			}
+		}
+		w.updateLive(func() { w.uploadFinished(ws, wsGen, remoteDir, uploaded, errMsgs) })
+	}
 
 	go func() {
-		var uploadedPaths []string
-		var errMsgs []string
-
-		for _, localPath := range paths {
-			if ctx.Err() != nil {
-				break
-			}
-			base := filepath.Base(localPath)
-			data, tooLarge, err := readLocalFileForUpload(ctx, localPath, maxBytes)
-			if err != nil {
-				errMsgs = append(errMsgs, locales.RemoteUploadFailed(base, err.Error()))
-				continue
-			}
-			if tooLarge {
-				errMsgs = append(errMsgs, locales.RemoteUploadTooLarge(base, formatTransferSizeLimit(maxBytes)))
-				continue
-			}
-			target := posix.Join(remoteDir, base)
-			expect := workspace.FileStamp{ModTime: time.Now().UTC()}
-			if _, err := ws.WriteFile(ctx, target, data, &expect, workspace.WriteFileOptions{Force: true}); err != nil {
-				errMsgs = append(errMsgs, locales.RemoteUploadFailed(base, remoteSSHErrorText(err)))
-				continue
-			}
-			uploadedPaths = append(uploadedPaths, target)
+		plan, err := ws.PlanUpload(ctx, paths, remoteDir)
+		if err == nil && len(plan.Conflicts) == 0 {
+			run(plan, nil)
+			return
 		}
-
 		w.updateLive(func() {
-			for _, msg := range errMsgs {
+			if wsGen != w.wsGen || w.ws != ws {
+				return
+			}
+			if err != nil {
+				msg := locales.RemoteUploadFailed(uploadNames(paths), uploadErrorText(err))
 				w.logf(outputRemote, true, msg)
+				w.toast(msg)
+				return
 			}
-			uploaded := len(uploadedPaths)
-			if uploaded > 0 {
-				successMsg := locales.RemoteUploadSuccess(uploaded, remoteDir)
-				w.logf(outputRemote, false, successMsg)
-				if wsGen == w.wsGen && w.ws == ws {
-					w.listDir(remoteDir)
-					if !posix.Equal(remoteDir, ws.Root()) {
-						w.tree.state.Open.Add(remoteDir)
-					}
-					w.tree.reveal = uploadedPaths[uploaded-1]
-					for _, target := range uploadedPaths {
-						if t := w.tabForPath(target); t != nil {
-							w.check(t)
-						}
-					}
-				}
-			}
-			if len(errMsgs) > 0 {
-				w.toast(errMsgs[0])
-			} else if uploaded > 0 {
-				w.toast(locales.RemoteUploadSuccess(uploaded, remoteDir))
-			}
+			w.askCopyConflicts(plan, remoteDir, func(choices []workspace.ConflictChoice) {
+				go run(plan, choices)
+			})
 		})
 	}()
+}
+
+func uploadNames(paths []string) string {
+	names := make([]string, len(paths))
+	for i, path := range paths {
+		names[i] = filepath.Base(path)
+	}
+	return strings.Join(names, ", ")
+}
+
+func uploadErrorText(err error) string {
+	if errors.Is(err, workspace.ErrTargetChanged) || errors.Is(err, workspace.ErrReplaceBlocked) {
+		return opError(err)
+	}
+	return remoteSSHErrorText(err)
+}
+
+// uploadFinished shows how an upload into remoteDir of ws went.
+func (w *Workbench) uploadFinished(ws *workspace.Workspace, wsGen uint64, remoteDir string, uploadedPaths, errMsgs []string) {
+	for _, msg := range errMsgs {
+		w.logf(outputRemote, true, msg)
+	}
+	uploaded := len(uploadedPaths)
+	if uploaded > 0 {
+		successMsg := locales.RemoteUploadSuccess(uploaded, remoteDir)
+		w.logf(outputRemote, false, successMsg)
+		if wsGen == w.wsGen && w.ws == ws {
+			w.listDir(remoteDir)
+			if !fsutil.POSIXStyle().Equal(remoteDir, ws.Root()) {
+				w.tree.state.Open.Add(remoteDir)
+			}
+			w.tree.reveal = uploadedPaths[uploaded-1]
+			for _, target := range uploadedPaths {
+				if t := w.tabForPath(target); t != nil {
+					w.check(t)
+				}
+			}
+		}
+	}
+	if len(errMsgs) > 0 {
+		w.toast(errMsgs[0])
+	} else if uploaded > 0 {
+		w.toast(locales.RemoteUploadSuccess(uploaded, remoteDir))
+	}
 }
 
 func readLocalFileForUpload(ctx context.Context, localPath string, maxBytes int64) ([]byte, bool, error) {
