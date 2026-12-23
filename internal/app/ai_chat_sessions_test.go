@@ -76,12 +76,12 @@ func openFakeChat(w *Workbench, agentID, id string) *aiChatSession {
 	chat := newAIChatSession(agents.Agent{ID: agentID, Name: agentID, Status: agents.Ready})
 	chat.info = agents.ChatInfo{ID: agents.ChatID(id), AgentID: agentID, SessionID: "session-" + id}
 	chat.status = aiChatReady
+	chat.svc = w.aiService()
 	w.ai.chat = chat
 	return chat
 }
 
-// startFakeTurn sends text and returns the turn once the agent has it. q runs
-// the UI step that follows preparing a prompt with references, if any.
+// startFakeTurn sends text and returns the turn once the agent has it.
 func startFakeTurn(t *testing.T, w *Workbench, f *aiTurnFake, text string) *aiFakeTurn {
 	t.Helper()
 	if !w.aiSend(text) {

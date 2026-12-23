@@ -43,6 +43,9 @@ func (w *Workbench) aiComposer(c *ui.Context, p *theme.Palette, chat *aiChatSess
 		// Active permission approval card right above the composer box.
 		w.aiApprovalCard(c, p, chat)
 
+		// Messages waiting for the running turn.
+		w.aiQueueStrip(c, p, chat)
+
 		// Unified rounded composer box.
 		w.aiComposerBox(c, p, chat, optModel, composerFit(panelWidth))
 	})
@@ -53,7 +56,7 @@ func (w *Workbench) aiComposerBox(c *ui.Context, p *theme.Palette, chat *aiChatS
 	connecting := chat != nil && chat.status == aiChatConnecting
 	ready := chat != nil && chat.status == aiChatReady
 	interactive := ready || running
-	canSend := ready && (strings.TrimSpace(w.ai.draft) != "" || len(w.ai.refs) > 0)
+	canSend := interactive && (strings.TrimSpace(w.ai.draft) != "" || len(w.ai.refs) > 0)
 
 	var commands []acp.Command
 	if chat != nil && chat.transcript != nil {
@@ -201,10 +204,15 @@ func (w *Workbench) aiComposerBox(c *ui.Context, p *theme.Palette, chat *aiChatS
 					Danger: true,
 					Round:  true,
 				}.Build(c.Key("ai-stop")).OnClick(w.aiCancel)
-			} else {
+			}
+			if !connecting && (!running || canSend) {
+				label := locales.AiSendButton()
+				if running {
+					label = locales.AiQueueAdd()
+				}
 				IconButton{
 					Icon:     icons.Send,
-					Label:    locales.AiSendButton(),
+					Label:    label,
 					Keys:     w.shortcut("ai.send"),
 					Primary:  true,
 					Round:    true,

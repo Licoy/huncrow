@@ -126,10 +126,13 @@ func (w *Workbench) closeAIChat(chat *aiChatSession) {
 		if p := chat.preparing; p != nil {
 			w.aiRestorePromptToDraft(p.text, p.refs)
 		}
+		for _, p := range chat.queue {
+			w.aiRestorePromptToDraft(p.text, p.refs)
+		}
 	} else {
 		w.ai.background = slices.DeleteFunc(w.ai.background, func(c *aiChatSession) bool { return c == chat })
 	}
-	chat.pending = nil
+	chat.pending, chat.queue = nil, nil
 	if chat.cancel != nil {
 		chat.cancel()
 	}

@@ -85,6 +85,16 @@ type aiChatSession struct {
 	draft string
 	refs  []agents.Ref
 
+	// queue holds the messages to send after the running turn; see
+	// ai_chat_queue.go. sendNext is the one the running turn is being stopped
+	// for. stopped and turnDenied tell how that turn is ending.
+	queue        []aiPendingPrompt
+	queuePaused  bool
+	sendNext     uint64
+	lastPromptID uint64
+	stopped      bool
+	turnDenied   bool
+
 	promptCancel        context.CancelFunc
 	preparing           *aiPendingPrompt
 	info                agents.ChatInfo
@@ -139,6 +149,7 @@ func (c *aiChatSession) running() bool {
 func (c *aiChatSession) beginPrompt(parent context.Context) context.Context {
 	c.resetWorkingTracking()
 	c.status = aiChatRunning
+	c.sendNext, c.stopped, c.turnDenied = 0, false, false
 	c.transcript.Begin()
 	c.autoScroll = true
 	c.wantScrollBottom = true

@@ -672,6 +672,9 @@ func (w *Workbench) aiBackgroundRow(c *ui.Context, p *theme.Palette, chat *aiCha
 	}
 	activity := chat.activity()
 	detail := chat.agent.Name + " · " + activity.label()
+	if queue := aiQueueLabel(chat); queue != "" {
+		detail += " · " + queue
+	}
 
 	row := ui.Row(c).FillWidth().Height(theme.AIBackgroundRowHeight).
 		Padding(0, theme.Space4, 0, 0).Gap(theme.Space2).Radius(theme.RadiusS).AlignItems(ui.Center)

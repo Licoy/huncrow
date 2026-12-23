@@ -29962,6 +29962,140 @@ func (msgs Messages) AiStopButton() string {
 	return Catalog.Format(msgs.locale, "aiStopButton", nil)
 }
 
+// AiQueueAdd says "Add to Queue"
+// in the language the app shows.
+//
+// Label of the AI chat send button while a response is running: the message
+// waits its turn.
+func AiQueueAdd() string { return In(i18n.Locale()).AiQueueAdd() }
+
+// AiQueueAdd says "Add to Queue"
+// in the language of msgs.
+//
+// Label of the AI chat send button while a response is running: the message
+// waits its turn.
+func (msgs Messages) AiQueueAdd() string {
+	return Catalog.Format(msgs.locale, "aiQueueAdd", nil)
+}
+
+// AiQueueWaiting says "{count, plural, one {# queued message} other {# queued messages}}"
+// in the language the app shows.
+//
+// Heading of the messages waiting to be sent after the running AI response.
+func AiQueueWaiting(count int) string { return In(i18n.Locale()).AiQueueWaiting(count) }
+
+// AiQueueWaiting says "{count, plural, one {# queued message} other {# queued messages}}"
+// in the language of msgs.
+//
+// Heading of the messages waiting to be sent after the running AI response.
+func (msgs Messages) AiQueueWaiting(count int) string {
+	return Catalog.Format(msgs.locale, "aiQueueWaiting", map[string]any{"count": count})
+}
+
+// AiQueuePaused says "{count, plural, one {Queue paused, # unsent message} other {Queue paused, # unsent messages}}"
+// in the language the app shows.
+//
+// Heading of the queued AI chat messages once the queue stopped sending on
+// its own.
+func AiQueuePaused(count int) string { return In(i18n.Locale()).AiQueuePaused(count) }
+
+// AiQueuePaused says "{count, plural, one {Queue paused, # unsent message} other {Queue paused, # unsent messages}}"
+// in the language of msgs.
+//
+// Heading of the queued AI chat messages once the queue stopped sending on
+// its own.
+func (msgs Messages) AiQueuePaused(count int) string {
+	return Catalog.Format(msgs.locale, "aiQueuePaused", map[string]any{"count": count})
+}
+
+// AiQueueResume says "Resume Sending"
+// in the language the app shows.
+//
+// Button label that lets a paused queue of AI chat messages go on.
+func AiQueueResume() string { return In(i18n.Locale()).AiQueueResume() }
+
+// AiQueueResume says "Resume Sending"
+// in the language of msgs.
+//
+// Button label that lets a paused queue of AI chat messages go on.
+func (msgs Messages) AiQueueResume() string {
+	return Catalog.Format(msgs.locale, "aiQueueResume", nil)
+}
+
+// AiQueueClear says "Clear Queue"
+// in the language the app shows.
+//
+// Button label that drops every queued AI chat message.
+func AiQueueClear() string { return In(i18n.Locale()).AiQueueClear() }
+
+// AiQueueClear says "Clear Queue"
+// in the language of msgs.
+//
+// Button label that drops every queued AI chat message.
+func (msgs Messages) AiQueueClear() string {
+	return Catalog.Format(msgs.locale, "aiQueueClear", nil)
+}
+
+// AiQueueSendNow says "Send Now"
+// in the language the app shows.
+//
+// Button label that sends one queued AI chat message ahead of the others.
+func AiQueueSendNow() string { return In(i18n.Locale()).AiQueueSendNow() }
+
+// AiQueueSendNow says "Send Now"
+// in the language of msgs.
+//
+// Button label that sends one queued AI chat message ahead of the others.
+func (msgs Messages) AiQueueSendNow() string {
+	return Catalog.Format(msgs.locale, "aiQueueSendNow", nil)
+}
+
+// AiQueueSendNowHint says "Stop the current response and send this now"
+// in the language the app shows.
+//
+// Tooltip of the button that sends a queued AI chat message now, while a
+// response is running.
+func AiQueueSendNowHint() string { return In(i18n.Locale()).AiQueueSendNowHint() }
+
+// AiQueueSendNowHint says "Stop the current response and send this now"
+// in the language of msgs.
+//
+// Tooltip of the button that sends a queued AI chat message now, while a
+// response is running.
+func (msgs Messages) AiQueueSendNowHint() string {
+	return Catalog.Format(msgs.locale, "aiQueueSendNowHint", nil)
+}
+
+// AiQueueEdit says "Move Back to Input"
+// in the language the app shows.
+//
+// Button label that takes a queued AI chat message back into the input to
+// edit it.
+func AiQueueEdit() string { return In(i18n.Locale()).AiQueueEdit() }
+
+// AiQueueEdit says "Move Back to Input"
+// in the language of msgs.
+//
+// Button label that takes a queued AI chat message back into the input to
+// edit it.
+func (msgs Messages) AiQueueEdit() string {
+	return Catalog.Format(msgs.locale, "aiQueueEdit", nil)
+}
+
+// AiQueueRemove says "Remove from Queue"
+// in the language the app shows.
+//
+// Button label that drops one queued AI chat message.
+func AiQueueRemove() string { return In(i18n.Locale()).AiQueueRemove() }
+
+// AiQueueRemove says "Remove from Queue"
+// in the language of msgs.
+//
+// Button label that drops one queued AI chat message.
+func (msgs Messages) AiQueueRemove() string {
+	return Catalog.Format(msgs.locale, "aiQueueRemove", nil)
+}
+
 // AiOptionModel says "Model"
 // in the language the app shows.
 //
@@ -31962,24 +32096,6 @@ func AiPromptReviewChanges() string { return In(i18n.Locale()).AiPromptReviewCha
 // the Git changes AI submenu.
 func (msgs Messages) AiPromptReviewChanges() string {
 	return Catalog.Format(msgs.locale, "aiPromptReviewChanges", nil)
-}
-
-// AiBusyQueuedToDraft says "Agent is replying. Added to the input draft."
-// in the language the app shows.
-//
-// Toast shown when an AI context action cannot send immediately because a
-// reply is already running, so the prompt and references are placed in the
-// composer draft.
-func AiBusyQueuedToDraft() string { return In(i18n.Locale()).AiBusyQueuedToDraft() }
-
-// AiBusyQueuedToDraft says "Agent is replying. Added to the input draft."
-// in the language of msgs.
-//
-// Toast shown when an AI context action cannot send immediately because a
-// reply is already running, so the prompt and references are placed in the
-// composer draft.
-func (msgs Messages) AiBusyQueuedToDraft() string {
-	return Catalog.Format(msgs.locale, "aiBusyQueuedToDraft", nil)
 }
 
 // AiContextDisabled says "AI Assistant is disabled in Settings."

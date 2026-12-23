@@ -16,11 +16,16 @@ import (
 	"github.com/Licoy/huncrow/locales"
 )
 
-// aiPendingPrompt stores a preset prompt and its references queued while the
-// AI panel is opening or connecting.
+// aiPendingPrompt is a prompt that has not reached the agent: kept while the AI
+// panel is opening or connecting, queued behind a running turn, or being
+// prepared. refs are those the user attached.
 type aiPendingPrompt struct {
 	text string
 	refs []agents.Ref
+
+	id       uint64      // in the conversation's queue, 0 when never queued
+	implicit *agents.Ref // editor context when the user sent it
+	buffers  map[string]string
 }
 
 type aiContextAction int
@@ -352,8 +357,8 @@ func (w *Workbench) aiRunGitChangesAction(action aiContextAction, items []gitCha
 }
 
 // aiEnqueueOrSend sends prompt with refs immediately when the active chat is
-// ready, queues it in pendingSend while connecting or opening, or places it
-// into the composer draft when a response is already running.
+// ready, queues it behind a running response, or keeps it in pendingSend while
+// connecting or opening.
 func (w *Workbench) aiEnqueueOrSend(prompt string, refs []agents.Ref) {
 	if !w.aiCanConnect() {
 		return
@@ -361,13 +366,10 @@ func (w *Workbench) aiEnqueueOrSend(prompt string, refs []agents.Ref) {
 	refs = dedupAIRefs(nil, refs...)
 	w.aiOpen = true
 	chat := w.ai.chat
-	if chat != nil && chat.status == aiChatReady && chat.info.ID != "" {
-		w.aiSendWithRefs(prompt, refs, false)
-		return
-	}
-	if chat != nil && chat.status == aiChatRunning {
-		w.aiRestorePromptToDraft(prompt, refs)
-		w.toast(locales.AiBusyQueuedToDraft())
+	if chat != nil && (chat.status == aiChatReady || chat.running()) && chat.info.ID != "" {
+		if !w.aiSendWithRefs(prompt, refs, false) {
+			w.aiRestorePromptToDraft(prompt, refs)
+		}
 		return
 	}
 	if chat != nil && chat.status == aiChatAuthRequired {

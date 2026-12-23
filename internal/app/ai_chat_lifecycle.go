@@ -325,11 +325,13 @@ func (w *Workbench) aiReconnect() {
 		w.aiNewChat()
 		return
 	}
-	if !chat.info.Agent.AgentCapabilities.LoadSession || chat.info.SessionID == "" {
-		w.aiStartChat(chat.agent)
-		return
-	}
-	w.aiStartResume(chat.agent, chat.info.SessionID, chat.firstPrompt)
+	w.aiKeepQueue(func() {
+		if !chat.info.Agent.AgentCapabilities.LoadSession || chat.info.SessionID == "" {
+			w.aiStartChat(chat.agent)
+			return
+		}
+		w.aiStartResume(chat.agent, chat.info.SessionID, chat.firstPrompt)
+	})
 }
 
 func (w *Workbench) aiFinishOpen(chat *aiChatSession, info agents.ChatInfo, err error) {
@@ -389,7 +391,7 @@ func (w *Workbench) aiRetryCurrent() {
 			w.ai.service.ResetAgent(chat.agent.ID)
 			w.aiAgentStopped(chat.agent.ID, nil)
 		}
-		w.aiStartChat(chat.agent)
+		w.aiKeepQueue(func() { w.aiStartChat(chat.agent) })
 		return
 	}
 	w.aiNewChat()
@@ -420,7 +422,7 @@ func (w *Workbench) aiAuthenticate(methodID string) {
 				chat.authErrMsg = locales.AiAuthFailed(err.Error())
 				return
 			}
-			w.aiStartChat(agent)
+			w.aiKeepQueue(func() { w.aiStartChat(agent) })
 		})
 	}()
 }
@@ -487,38 +489,38 @@ func (w *Workbench) aiFocusInput() {
 }
 
 // aiSend sends the current draft text and attached references to the active
-// conversation. Returns true if a send was started (so callers clear draft).
+// conversation, or queues them behind its running turn. Returns true if it took
+// them (so callers clear draft).
 func (w *Workbench) aiSend(text string) bool {
 	return w.aiSendWithRefs(text, w.ai.refs, true)
 }
 
-// aiSendWithRefs sends text along with refs to the active ready conversation.
-// When clearComposer is true, the composer draft and reference chips are cleared.
+// aiSendWithRefs sends text along with refs to the active conversation, or
+// queues them while it is replying. When clearComposer is true, the composer draft and reference chips are cleared.
 func (w *Workbench) aiSendWithRefs(text string, refs []agents.Ref, clearComposer bool) bool {
 	chat := w.ai.chat
-	if chat == nil || chat.status != aiChatReady || chat.info.ID == "" || chat.isProvider() && !w.aiProviderChatAvailable() {
+	if chat == nil || chat.status != aiChatReady && !chat.running() || chat.info.ID == "" ||
+		chat.isProvider() && !w.aiProviderChatAvailable() {
 		return false
 	}
-	trimmed := strings.TrimSpace(text)
-	if trimmed == "" && len(refs) == 0 {
+	if strings.TrimSpace(text) == "" && len(refs) == 0 {
 		return false
 	}
-	explicitRefs := slices.Clone(refs)
-	allRefs := explicitRefs
+	prompt := aiPendingPrompt{text: text, refs: slices.Clone(refs)}
 	if clearComposer {
-		if imp, ok := w.aiSendImplicitRef(chat, explicitRefs); ok {
-			allRefs = append(allRefs, imp)
+		if imp, ok := w.aiSendImplicitRef(chat, prompt.refs); ok {
+			prompt.implicit = &imp
 		}
 	}
 	// Snapshot open buffers for explicit file references on the main thread
 	// before leaving for the background goroutine that invokes agents.Blocks.
 	// Implicit RefFile references only carry path and cursor line, so no buffer
 	// read is needed.
-	snapshots := make(map[string]string, len(allRefs))
-	for _, ref := range allRefs {
+	prompt.buffers = make(map[string]string, len(prompt.refs))
+	for _, ref := range prompt.refs {
 		if !chat.isProvider() && ref.Kind == agents.RefFile && !ref.Implicit && ref.Path != "" {
 			if t := w.aiFindOpenTextTab(ref.Path); t != nil {
-				snapshots[ref.Path] = t.st.Buffer.String()
+				prompt.buffers[ref.Path] = t.st.Buffer.String()
 			}
 		}
 	}
@@ -527,8 +529,27 @@ func (w *Workbench) aiSendWithRefs(text string, refs []agents.Ref, clearComposer
 		w.ai.refs = nil
 		w.aiCloseCompletion()
 	}
+	if chat.running() {
+		chat.enqueue(prompt)
+		return true
+	}
+	w.aiStartPrompt(chat, prompt)
+	return true
+}
+
+// aiStartPrompt begins a turn of chat, which must be ready, with prompt.
+func (w *Workbench) aiStartPrompt(chat *aiChatSession, prompt aiPendingPrompt) {
+	if chat.isProvider() && !w.aiProviderChatAvailable() {
+		w.aiReturnUnsent(chat, prompt)
+		chat.pauseQueue()
+		return
+	}
+	text, allRefs := prompt.text, slices.Clone(prompt.refs)
+	if prompt.implicit != nil {
+		allRefs = append(allRefs, *prompt.implicit)
+	}
 	if chat.firstPrompt == "" {
-		chat.firstPrompt = aiFirstPromptSummary(trimmed, explicitRefs, w.aiRootPath())
+		chat.firstPrompt = aiFirstPromptSummary(text, prompt.refs, w.aiRootPath())
 	}
 	caps := chat.info.Agent.AgentCapabilities.PromptCapabilities
 	ctx := chat.beginPrompt(w.aiChatContext(chat))
@@ -537,22 +558,22 @@ func (w *Workbench) aiSendWithRefs(text string, refs []agents.Ref, clearComposer
 		blocks := []acp.ContentBlock{acp.TextBlock(text)}
 		chat.transcript.AddUser(blocks)
 		w.aiRunPrompt(ctx, chat, blocks)
-		return true
+		return
 	}
 
-	chat.preparing = &aiPendingPrompt{text: text, refs: explicitRefs}
+	chat.preparing = &prompt
 	var remoteFS agents.RemoteFS
 	if w.ws != nil && w.ws.IsRemote() && w.remote.session != nil && w.remote.wsBackend != nil {
 		_, _, remoteFS = w.remote.session.ACPRuntime(w.remote.wsBackend.HandleID(), w.remote.wsBackend)
 	}
 	go func() {
 		readFile := agents.ReadPreferring(func(path string) (string, bool) {
-			content, ok := snapshots[path]
+			content, ok := prompt.buffers[path]
 			return content, ok
 		})
 		if remoteFS != nil {
 			readFile = func(path string) (string, error) {
-				if content, ok := snapshots[path]; ok {
+				if content, ok := prompt.buffers[path]; ok {
 					return content, nil
 				}
 				return remoteFS.ReadTextFile(ctx, path)
@@ -560,7 +581,7 @@ func (w *Workbench) aiSendWithRefs(text string, refs []agents.Ref, clearComposer
 		}
 		refBlocks, err := agents.Blocks(allRefs, caps, readFile)
 		blocks := make([]acp.ContentBlock, 0, len(refBlocks)+1)
-		if trimmed != "" {
+		if strings.TrimSpace(text) != "" {
 			blocks = append(blocks, acp.TextBlock(text))
 		}
 		blocks = append(blocks, refBlocks...)
@@ -572,9 +593,9 @@ func (w *Workbench) aiSendWithRefs(text string, refs []agents.Ref, clearComposer
 				return
 			}
 			if err != nil {
-				unsent := *chat.preparing
 				chat.endPrompt("", err)
-				w.aiRestoreToChat(chat, unsent)
+				w.aiReturnUnsent(chat, prompt)
+				chat.pauseQueue()
 				w.toast(locales.AiAttachFailed(err.Error()))
 				return
 			}
@@ -584,7 +605,6 @@ func (w *Workbench) aiSendWithRefs(text string, refs []agents.Ref, clearComposer
 			w.aiRunPrompt(ctx, chat, blocks)
 		})
 	}()
-	return true
 }
 
 func (w *Workbench) aiPromptCaller(chat *aiChatSession) func(context.Context, agents.ChatID, []acp.ContentBlock) (acp.StopReason, error) {
@@ -604,7 +624,9 @@ func (w *Workbench) aiRunPrompt(ctx context.Context, chat *aiChatSession, blocks
 		}
 		w.updateLive(func() {
 			if w.ai.live(chat) {
+				completed := err == nil && stop == acp.StopEndTurn && !chat.turnDenied
 				w.aiFinishPrompt(chat, blocks, stop, err)
+				w.aiAdvanceQueue(chat, completed)
 			}
 		})
 	}()
@@ -680,14 +702,16 @@ func (w *Workbench) aiCancel() {
 	w.aiStopChat(chat)
 }
 
-// aiStopChat stops chat's turn, wherever chat is.
+// aiStopChat stops chat's turn, wherever chat is, and pauses its queue.
 func (w *Workbench) aiStopChat(chat *aiChatSession) {
 	if !chat.running() || chat.info.ID == "" {
 		return
 	}
 	if unsent, ok := w.aiInterrupt(chat); ok {
-		w.aiRestoreToChat(chat, unsent)
+		w.aiReturnUnsent(chat, unsent)
 	}
+	chat.pauseQueue()
+	chat.stopped = true
 }
 
 // aiInterrupt cancels chat's running turn, which goes on until the agent
@@ -890,6 +914,18 @@ func (w *Workbench) aiAttachResolvedPaths(dirs, files []string) {
 	}
 }
 
+// rejects reports whether optionID turns the permission request down.
+func (c *aiChatSession) rejects(id agents.PermissionID, optionID string) bool {
+	for _, tool := range aiPendingPermissions(c.transcript) {
+		if tool.Permission == nil || tool.Permission.ID != id {
+			continue
+		}
+		_, reject := aiPartitionPermissionOptions(tool.Permission.Options)
+		return slices.ContainsFunc(reject, func(o acp.PermissionOption) bool { return o.OptionID == optionID })
+	}
+	return false
+}
+
 // aiRespondPermission resolves a pending permission request.
 func (w *Workbench) aiRespondPermission(id agents.PermissionID, optionID string) {
 	chat := w.ai.chat
@@ -900,6 +936,9 @@ func (w *Workbench) aiRespondPermission(id agents.PermissionID, optionID string)
 		chat.permResponding = make(map[agents.PermissionID]bool)
 	}
 	chat.permResponding[id] = true
+	if chat.rejects(id, optionID) {
+		chat.turnDenied = true
+	}
 	chat.svc.RespondPermission(id, acp.PermissionOutcome{OptionID: optionID})
 }
 
@@ -938,11 +977,13 @@ func (w *Workbench) aiAgentStopped(agentID string, err error) {
 		if chat.agent.ID != agentID || chat.status != aiChatReady && chat.status != aiChatRunning {
 			continue
 		}
-		if unsent := chat.preparing; unsent != nil {
-			defer w.aiRestoreToChat(chat, *unsent)
-		}
+		unsent := chat.preparing
 		chat.endPrompt("", err)
 		chat.status = aiChatDisconnected
+		if unsent != nil {
+			w.aiReturnUnsent(chat, *unsent)
+		}
+		chat.pauseQueue()
 		if err != nil {
 			chat.errMsg = err.Error()
 		}

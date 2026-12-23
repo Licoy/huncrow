@@ -371,26 +371,24 @@ func TestAIPendingSendQueueLifecycle(t *testing.T) {
 		}
 	})
 
-	// 4. While Running: does not interrupt, places into draft + refs, and toasts user.
-	t.Run("RunningQueuesToDraftWithToast", func(t *testing.T) {
+	// 4. While Running: does not interrupt, and waits in the conversation's queue.
+	t.Run("RunningAddsToQueue", func(t *testing.T) {
 		w := newTrustedWB(t)
 		chat := newAIChatSession(agentA)
 		chat.status = aiChatRunning
 		chat.info = agents.ChatInfo{ID: "chat-run", AgentID: agentA.ID, SessionID: "sess-run"}
 		w.ai.chat = chat
+		w.ai.draft = "typing"
 
 		w.aiEnqueueOrSend("Explain while busy.", []agents.Ref{refA})
-		if chat.status != aiChatRunning {
-			t.Fatalf("running chat must not be interrupted: status=%v", chat.status)
+		if chat.status != aiChatRunning || w.ai.pendingSend != nil {
+			t.Fatalf("running chat must not be interrupted: status=%v pending=%+v", chat.status, w.ai.pendingSend)
 		}
-		if w.ai.pendingSend != nil {
-			t.Fatalf("Running should put into draft, not pendingSend: %+v", w.ai.pendingSend)
+		if len(chat.queue) != 1 || chat.queue[0].text != "Explain while busy." || len(chat.queue[0].refs) != 1 || chat.queue[0].refs[0].Path != refA.Path {
+			t.Fatalf("queue = %+v", chat.queue)
 		}
-		if w.ai.draft != "Explain while busy." || len(w.ai.refs) != 1 || w.ai.refs[0].Path != refA.Path {
-			t.Fatalf("draft/refs while running: draft=%q refs=%+v", w.ai.draft, w.ai.refs)
-		}
-		if len(w.toasts) == 0 || w.toasts[len(w.toasts)-1].Title != locales.AiBusyQueuedToDraft() {
-			t.Fatalf("expected busy toast, got %+v", w.toasts)
+		if w.ai.draft != "typing" || len(w.ai.refs) != 0 {
+			t.Fatalf("the draft being typed must stay: draft=%q refs=%+v", w.ai.draft, w.ai.refs)
 		}
 	})
 }
