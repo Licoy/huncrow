@@ -6,9 +6,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui/editor"
 
+	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -175,6 +177,88 @@ func TestDiscardActiveFile(t *testing.T) {
 			t.Fatalf("disk conflict: disabled=%t reason=%q", disabled, reason)
 		}
 	})
+}
+
+func TestDiscardHintOfLocalRepo(t *testing.T) {
+	w, updates, root, _, sync := discardFileWorkbench(t, map[string]string{"a.txt": "one\n"})
+	path := filepath.Join(root, "a.txt")
+	writeDiscardFile(t, path, "two\n")
+	sync()
+	tab := openDiscardFile(t, w, updates, path)
+	for _, unsaved := range []bool{false, true} {
+		if unsaved {
+			tab.st.Buffer.Edit(editor.Edit{Text: "unsaved "})
+		}
+		w.run(actionGitDiscardFile)
+		if w.ask == nil || w.ask.body != locales.GitDiscardHint() {
+			t.Fatalf("unsaved=%t: ask = %+v, want the local hint", unsaved, w.ask)
+		}
+		w.ask = nil
+	}
+}
+
+// The remote hints promise what a discard does on the host: no undo, the
+// staged text kept, untracked files deleted and unsaved text lost.
+func TestDiscardHintOfRemoteRepo(t *testing.T) {
+	base := t.TempDir()
+	if r, err := filepath.EvalSymlinks(base); err == nil {
+		base = r
+	}
+	dir := filepath.Join(base, "proj")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runTestGit(t, dir, "init")
+	runTestGit(t, dir, "config", "user.name", "Huncrow Test")
+	runTestGit(t, dir, "config", "user.email", "test@huncrow.local")
+	path, untracked := filepath.Join(dir, "a.txt"), filepath.Join(dir, "new.txt")
+	writeDiscardFile(t, path, "one\n")
+	runTestGit(t, dir, "add", "a.txt")
+	runTestGit(t, dir, "commit", "-m", "initial")
+	writeDiscardFile(t, path, "staged\n")
+	runTestGit(t, dir, "add", "a.txt")
+	writeDiscardFile(t, untracked, "new\n")
+
+	w, drain := openPhase2RemoteWorkbench(t, filepath.Join(base, "userdata"), "discardbox", dir, nil)
+	trustRemoteWorkbenchViaUI(t, w, drain)
+	waitRemoteUntil(t, drain, 10*time.Second, func() bool {
+		return w.gitReady && w.git.repo != nil && w.git.repo.IsRemote() && len(w.git.status.Files) == 2 && !w.git.busy
+	}, "remote repository status")
+	tab := w.openFile(fsutil.POSIXStyle().Join(w.ws.Root(), "a.txt"), false)
+	waitRemoteUntil(t, drain, 5*time.Second, func() bool { return tab.kind == kindText && tab.st != nil }, "remote file")
+
+	w.askDiscard([]string{"a.txt", "new.txt"})
+	if w.ask == nil || w.ask.body != locales.GitDiscardRemoteHint() {
+		t.Fatalf("saved file: ask = %+v, want the remote hint", w.ask)
+	}
+	tab.st.Buffer.Edit(editor.Edit{Text: "unsaved "})
+	w.askDiscard([]string{"new.txt"})
+	if w.ask.body != locales.GitDiscardRemoteHint() {
+		t.Fatalf("unsaved changes of another file: body = %q", w.ask.body)
+	}
+	w.askDiscard([]string{"a.txt", "new.txt"})
+	if w.ask.body != locales.GitDiscardRemoteUnsavedHint() {
+		t.Fatalf("unsaved file: body = %q, want the unsaved remote hint", w.ask.body)
+	}
+
+	do := w.ask.do
+	w.toasts, w.ask = nil, nil
+	do()
+	waitRemoteUntil(t, drain, 10*time.Second, func() bool {
+		return len(w.toasts) > 0 && !w.git.busy && tab.st.Buffer.String() == "one\n"
+	}, "remote discard")
+	if toast := w.toasts[len(w.toasts)-1]; toast.Action != "" {
+		t.Fatalf("a remote discard offers %q", toast.Action)
+	}
+	if raw, err := os.ReadFile(path); err != nil || string(raw) != "one\n" {
+		t.Fatalf("remote file = %q, %v", raw, err)
+	}
+	if _, err := os.Stat(untracked); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("untracked remote file is still there: %v", err)
+	}
+	if staged := runTestGit(t, dir, "show", ":a.txt"); strings.TrimSpace(staged) != "staged" {
+		t.Fatalf("staged text = %q, want it kept", staged)
+	}
 }
 
 func TestDiscardActiveFileAvailability(t *testing.T) {

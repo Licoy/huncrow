@@ -8070,18 +8070,52 @@ func (msgs Messages) GitDiscardMany(count int) string {
 	return Catalog.Format(msgs.locale, "gitDiscardMany", map[string]any{"count": count})
 }
 
-// GitDiscardHint says "Tracked files go back to their last commit, and new files move to the trash. You can undo it for a few seconds."
+// GitDiscardHint says "Tracked files go back to their last commit, which you can undo for a few seconds. Untracked files move to the trash. …"
 // in the language the app shows.
 //
-// The hint of the dialog confirming a discard.
+// The hint of the dialog confirming a discard. The undo covers tracked
+// files only.
 func GitDiscardHint() string { return In(i18n.Locale()).GitDiscardHint() }
 
-// GitDiscardHint says "Tracked files go back to their last commit, and new files move to the trash. You can undo it for a few seconds."
+// GitDiscardHint says "Tracked files go back to their last commit, which you can undo for a few seconds. Untracked files move to the trash. …"
 // in the language of msgs.
 //
-// The hint of the dialog confirming a discard.
+// The hint of the dialog confirming a discard. The undo covers tracked
+// files only.
 func (msgs Messages) GitDiscardHint() string {
 	return Catalog.Format(msgs.locale, "gitDiscardHint", nil)
+}
+
+// GitDiscardRemoteHint says "Tracked files go back to their last commit, and untracked files are permanently deleted. Staged changes stay staged. …"
+// in the language the app shows.
+//
+// The hint of the dialog confirming a discard in a repository on a remote
+// host, which keeps no backup and has no trash.
+func GitDiscardRemoteHint() string { return In(i18n.Locale()).GitDiscardRemoteHint() }
+
+// GitDiscardRemoteHint says "Tracked files go back to their last commit, and untracked files are permanently deleted. Staged changes stay staged. …"
+// in the language of msgs.
+//
+// The hint of the dialog confirming a discard in a repository on a remote
+// host, which keeps no backup and has no trash.
+func (msgs Messages) GitDiscardRemoteHint() string {
+	return Catalog.Format(msgs.locale, "gitDiscardRemoteHint", nil)
+}
+
+// GitDiscardRemoteUnsavedHint says "Tracked files go back to their last commit, and untracked files are permanently deleted. Unsaved changes in the edito…"
+// in the language the app shows.
+//
+// Replaces gitDiscardRemoteHint when a file to discard also has unsaved
+// changes in the editor.
+func GitDiscardRemoteUnsavedHint() string { return In(i18n.Locale()).GitDiscardRemoteUnsavedHint() }
+
+// GitDiscardRemoteUnsavedHint says "Tracked files go back to their last commit, and untracked files are permanently deleted. Unsaved changes in the edito…"
+// in the language of msgs.
+//
+// Replaces gitDiscardRemoteHint when a file to discard also has unsaved
+// changes in the editor.
+func (msgs Messages) GitDiscardRemoteUnsavedHint() string {
+	return Catalog.Format(msgs.locale, "gitDiscardRemoteUnsavedHint", nil)
 }
 
 // GitDiscardConfirm says "Discard"

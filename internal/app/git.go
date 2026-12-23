@@ -1520,6 +1520,7 @@ func (w *Workbench) askDiscardItems(items []gitChangeItem) {
 	var targets []target
 	total := 0
 	var onlyPath string
+	remote, unsaved := false, false
 	for _, grp := range groups {
 		rs := grp.repo
 		if rs == nil || rs.repo == nil || rs.busy {
@@ -1539,16 +1540,27 @@ func (w *Workbench) askDiscardItems(items []gitChangeItem) {
 		}
 		total += len(paths)
 		targets = append(targets, target{rs: rs, gen: rs.gen, name: rs.displayName(), paths: paths})
+		if rs.repo.IsRemote() {
+			remote = true
+			unsaved = unsaved || len(w.unsavedTabs(rs, paths)) > 0
+		}
 	}
 	if total == 0 {
 		return
+	}
+	hint := locales.GitDiscardHint()
+	switch {
+	case unsaved:
+		hint = locales.GitDiscardRemoteUnsavedHint()
+	case remote:
+		hint = locales.GitDiscardRemoteHint()
 	}
 	title := locales.GitDiscardMany(total)
 	if total == 1 {
 		title = locales.GitDiscardOne(w.pathStyle().Base(onlyPath))
 	}
 	w.ask = &askRequest{
-		title: title, body: locales.GitDiscardHint(), confirm: locales.GitDiscardConfirm(), danger: true,
+		title: title, body: hint, confirm: locales.GitDiscardConfirm(), danger: true,
 		do: func() {
 			var batch []gitRepoDiscard
 			for _, t := range targets {
@@ -1561,19 +1573,27 @@ func (w *Workbench) askDiscardItems(items []gitChangeItem) {
 	}
 }
 
+// unsavedTabs returns the open tabs of files whose text is not on disk yet.
+func (w *Workbench) unsavedTabs(rs *repoState, files []string) []*docTab {
+	var tabs []*docTab
+	for _, f := range files {
+		t := w.tabFor(rs.absPath(f))
+		if t != nil && t.kind == kindText && (t.dirty() || t.force || w.savingTab(t) != nil) {
+			tabs = append(tabs, t)
+		}
+	}
+	return tabs
+}
+
 // saveAndDiscard saves the unsaved changes of the targets' open files before
 // discarding them, so that the backup holds what the editor showed and the
-// editor follows the restored files instead of reporting a conflict. Nothing
-// is discarded when a save fails.
+// editor follows the restored files instead of reporting a conflict. Remote
+// repositories have no backup, which askDiscardItems warns about. Nothing is
+// discarded when a save fails.
 func (w *Workbench) saveAndDiscard(targets []gitRepoDiscard) {
 	var unsaved []*docTab
 	for _, target := range targets {
-		for _, f := range target.paths {
-			t := w.tabFor(target.rs.absPath(f))
-			if t != nil && t.kind == kindText && (t.dirty() || t.force || w.savingTab(t) != nil) {
-				unsaved = append(unsaved, t)
-			}
-		}
+		unsaved = append(unsaved, w.unsavedTabs(target.rs, target.paths)...)
 	}
 	if len(unsaved) == 0 {
 		w.discardMultiRepo(targets)

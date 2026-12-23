@@ -2631,9 +2631,17 @@
       }
     }
   },
-  "gitDiscardHint": "Tracked files go back to their last commit, and new files move to the trash. You can undo it for a few seconds.",
+  "gitDiscardHint": "Tracked files go back to their last commit, which you can undo for a few seconds. Untracked files move to the trash. Staged changes stay staged.",
   "@gitDiscardHint": {
-    "description": "The hint of the dialog confirming a discard."
+    "description": "The hint of the dialog confirming a discard. The undo covers tracked files only."
+  },
+  "gitDiscardRemoteHint": "Tracked files go back to their last commit, and untracked files are permanently deleted. Staged changes stay staged. This cannot be undone.",
+  "@gitDiscardRemoteHint": {
+    "description": "The hint of the dialog confirming a discard in a repository on a remote host, which keeps no backup and has no trash."
+  },
+  "gitDiscardRemoteUnsavedHint": "Tracked files go back to their last commit, and untracked files are permanently deleted. Unsaved changes in the editor are lost too. Staged changes stay staged. This cannot be undone.",
+  "@gitDiscardRemoteUnsavedHint": {
+    "description": "Replaces gitDiscardRemoteHint when a file to discard also has unsaved changes in the editor."
   },
   "gitDiscardConfirm": "Discard",
   "@gitDiscardConfirm": {
