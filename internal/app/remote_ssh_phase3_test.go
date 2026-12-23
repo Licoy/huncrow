@@ -670,6 +670,36 @@ func TestRemoteSSHPhase3FileUploadAndDownload(t *testing.T) {
 		t.Fatalf("expected explicit skipped-folder log in outputRemote, got %+v", w.output.entries[outputRemote])
 	}
 
+	// A name taken there is asked about: replacing writes the new contents,
+	// and keeping both writes beside it.
+	for _, tc := range []struct {
+		body, button, name, want string
+	}{
+		{"second", locales.CopyConflictSkip(), "upload-a.txt", "uploaded via picker\n"},
+		{"third", locales.CopyConflictReplace(), "upload-a.txt", "third"},
+		{"fourth", locales.CopyConflictKeepBoth(), "upload-a copy.txt", "fourth"},
+	} {
+		if err := os.WriteFile(uploadA, []byte(tc.body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		w.toasts = nil
+		w.uploadDroppedLocalPaths([]string{uploadA}, remoteSub)
+		waitRemoteUntil(t, drain, 5*time.Second, func() bool { return w.copyAsk != nil }, "question about upload-a.txt")
+		tt := ui.NewTester(func(c *ui.Context) { w.copyConflictDialog(c, theme.Apply(c, theme.ModeLight)) }, 720, 480)
+		tt.Frame()
+		if err := tt.Click(tc.button); err != nil {
+			t.Fatal(err)
+		}
+		if tc.button != locales.CopyConflictSkip() {
+			waitRemoteUntil(t, drain, 5*time.Second, func() bool {
+				return hasToastContaining(w, locales.RemoteUploadSuccess(1, remoteSub))
+			}, "upload after "+tc.button)
+		}
+		if got, err := os.ReadFile(filepath.Join(subDir, tc.name)); err != nil || string(got) != tc.want {
+			t.Fatalf("after %s, %s = (%q, %v), want %q", tc.button, tc.name, got, err, tc.want)
+		}
+	}
+
 	// 4. Size limit exceeded produces explicit error toast + log without writing file.
 	prevMax := remoteTransferMaxBytes
 	remoteTransferMaxBytes = 8

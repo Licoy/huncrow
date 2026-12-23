@@ -217,11 +217,14 @@ func TestAIContextSubmenusAndDisabledStates(t *testing.T) {
 		if aiEntry.Icon != icons.AI {
 			t.Errorf("%s: AI submenu icon mismatch", name)
 		}
-		if idx == 0 || !entries[idx-1].Sep {
-			t.Errorf("%s: expected separator before AI submenu", name)
-		}
-		if idx+1 < len(entries) && !entries[idx+1].Sep {
-			t.Errorf("%s: expected separator after AI submenu", name)
+		// The file tree's menus group the submenu with those of Git and Open In.
+		if group := name == "treeRow" || name == "treeRoot" || name == "aiDisabled"; !group {
+			if idx == 0 || !entries[idx-1].Sep {
+				t.Errorf("%s: expected separator before AI submenu", name)
+			}
+			if idx+1 < len(entries) && !entries[idx+1].Sep {
+				t.Errorf("%s: expected separator after AI submenu", name)
+			}
 		}
 		if len(aiEntry.Sub) != 4 {
 			t.Fatalf("%s: submenu len = %d, want 4", name, len(aiEntry.Sub))

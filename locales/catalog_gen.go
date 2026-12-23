@@ -1792,6 +1792,36 @@ func (msgs Messages) ActionCopyRelativePath() string {
 	return Catalog.Format(msgs.locale, "actionCopyRelativePath", nil)
 }
 
+// MenuPathAbsolute says "Absolute Path"
+// in the language the app shows.
+//
+// The item of the file tree's Copy Path submenu copying the absolute path.
+func MenuPathAbsolute() string { return In(i18n.Locale()).MenuPathAbsolute() }
+
+// MenuPathAbsolute says "Absolute Path"
+// in the language of msgs.
+//
+// The item of the file tree's Copy Path submenu copying the absolute path.
+func (msgs Messages) MenuPathAbsolute() string {
+	return Catalog.Format(msgs.locale, "menuPathAbsolute", nil)
+}
+
+// MenuPathRelative says "Relative Path"
+// in the language the app shows.
+//
+// The item of the file tree's Copy Path submenu copying the path relative
+// to the folder open.
+func MenuPathRelative() string { return In(i18n.Locale()).MenuPathRelative() }
+
+// MenuPathRelative says "Relative Path"
+// in the language of msgs.
+//
+// The item of the file tree's Copy Path submenu copying the path relative
+// to the folder open.
+func (msgs Messages) MenuPathRelative() string {
+	return Catalog.Format(msgs.locale, "menuPathRelative", nil)
+}
+
 // ActionRevealFinder says "Reveal in Finder"
 // in the language the app shows.
 //
@@ -1832,6 +1862,22 @@ func ActionRevealFileManager() string { return In(i18n.Locale()).ActionRevealFil
 // The menu item showing a file in the file manager, on Linux.
 func (msgs Messages) ActionRevealFileManager() string {
 	return Catalog.Format(msgs.locale, "actionRevealFileManager", nil)
+}
+
+// MenuOpenIn says "Open In"
+// in the language the app shows.
+//
+// The file tree's submenu opening an entry outside the editor: in the
+// system's file manager or a terminal.
+func MenuOpenIn() string { return In(i18n.Locale()).MenuOpenIn() }
+
+// MenuOpenIn says "Open In"
+// in the language of msgs.
+//
+// The file tree's submenu opening an entry outside the editor: in the
+// system's file manager or a terminal.
+func (msgs Messages) MenuOpenIn() string {
+	return Catalog.Format(msgs.locale, "menuOpenIn", nil)
 }
 
 // ActionRevealInFiles says "Reveal in Files View"
@@ -1946,6 +1992,188 @@ func (msgs Messages) CopyFailed(error string) string {
 	return Catalog.Format(msgs.locale, "copyFailed", map[string]any{"error": error})
 }
 
+// CopyConflictTitle says "“{name}” already exists in “{folder}”"
+// in the language the app shows.
+//
+// The title of the dialog asking what to do about a name taken in the
+// folder copied into.
+func CopyConflictTitle(name string, folder string) string {
+	return In(i18n.Locale()).CopyConflictTitle(name, folder)
+}
+
+// CopyConflictTitle says "“{name}” already exists in “{folder}”"
+// in the language of msgs.
+//
+// The title of the dialog asking what to do about a name taken in the
+// folder copied into.
+func (msgs Messages) CopyConflictTitle(name string, folder string) string {
+	return Catalog.Format(msgs.locale, "copyConflictTitle", map[string]any{"name": name, "folder": folder})
+}
+
+// CopyConflictPosition says "Conflict {index} of {count}"
+// in the language the app shows.
+//
+// Which of the names taken the dialog asks about.
+func CopyConflictPosition(index int, count int) string {
+	return In(i18n.Locale()).CopyConflictPosition(index, count)
+}
+
+// CopyConflictPosition says "Conflict {index} of {count}"
+// in the language of msgs.
+//
+// Which of the names taken the dialog asks about.
+func (msgs Messages) CopyConflictPosition(index int, count int) string {
+	return Catalog.Format(msgs.locale, "copyConflictPosition", map[string]any{"index": index, "count": count})
+}
+
+// CopyConflictHint says "Replacing moves the existing item to the system trash, then puts the copy in its place."
+// in the language the app shows.
+//
+// What replacing a file does, in the dialog about a name taken.
+func CopyConflictHint() string { return In(i18n.Locale()).CopyConflictHint() }
+
+// CopyConflictHint says "Replacing moves the existing item to the system trash, then puts the copy in its place."
+// in the language of msgs.
+//
+// What replacing a file does, in the dialog about a name taken.
+func (msgs Messages) CopyConflictHint() string {
+	return Catalog.Format(msgs.locale, "copyConflictHint", nil)
+}
+
+// CopyConflictFolderHint says "Replacing swaps the whole item and does not merge folder contents. The existing item moves to the system trash."
+// in the language the app shows.
+//
+// What replacing does when a folder is replaced or replaces something, in
+// the dialog about a name taken.
+func CopyConflictFolderHint() string { return In(i18n.Locale()).CopyConflictFolderHint() }
+
+// CopyConflictFolderHint says "Replacing swaps the whole item and does not merge folder contents. The existing item moves to the system trash."
+// in the language of msgs.
+//
+// What replacing does when a folder is replaced or replaces something, in
+// the dialog about a name taken.
+func (msgs Messages) CopyConflictFolderHint() string {
+	return Catalog.Format(msgs.locale, "copyConflictFolderHint", nil)
+}
+
+// CopyConflictRemoteHint says "Replacing overwrites the file on the remote host. It can't be restored."
+// in the language the app shows.
+//
+// What replacing a file on a remote host does, in the dialog about a name
+// taken.
+func CopyConflictRemoteHint() string { return In(i18n.Locale()).CopyConflictRemoteHint() }
+
+// CopyConflictRemoteHint says "Replacing overwrites the file on the remote host. It can't be restored."
+// in the language of msgs.
+//
+// What replacing a file on a remote host does, in the dialog about a name
+// taken.
+func (msgs Messages) CopyConflictRemoteHint() string {
+	return Catalog.Format(msgs.locale, "copyConflictRemoteHint", nil)
+}
+
+// CopyConflictBlocked says "This item can't be replaced because it is or contains an item being copied, or contains a folder open in the workspace."
+// in the language the app shows.
+//
+// Why the dialog about a name taken does not offer to replace the item.
+func CopyConflictBlocked() string { return In(i18n.Locale()).CopyConflictBlocked() }
+
+// CopyConflictBlocked says "This item can't be replaced because it is or contains an item being copied, or contains a folder open in the workspace."
+// in the language of msgs.
+//
+// Why the dialog about a name taken does not offer to replace the item.
+func (msgs Messages) CopyConflictBlocked() string {
+	return Catalog.Format(msgs.locale, "copyConflictBlocked", nil)
+}
+
+// CopyConflictRemoteBlocked says "This item can't be replaced because it is a folder or can't be read."
+// in the language the app shows.
+//
+// Why the dialog about a name taken on a remote host does not offer to
+// replace the item.
+func CopyConflictRemoteBlocked() string { return In(i18n.Locale()).CopyConflictRemoteBlocked() }
+
+// CopyConflictRemoteBlocked says "This item can't be replaced because it is a folder or can't be read."
+// in the language of msgs.
+//
+// Why the dialog about a name taken on a remote host does not offer to
+// replace the item.
+func (msgs Messages) CopyConflictRemoteBlocked() string {
+	return Catalog.Format(msgs.locale, "copyConflictRemoteBlocked", nil)
+}
+
+// CopyConflictUnsaved says "It has unsaved changes. If you replace it, the editor keeps them and asks which version to use."
+// in the language the app shows.
+//
+// Warns in the dialog about a name taken that the item is open with unsaved
+// changes.
+func CopyConflictUnsaved() string { return In(i18n.Locale()).CopyConflictUnsaved() }
+
+// CopyConflictUnsaved says "It has unsaved changes. If you replace it, the editor keeps them and asks which version to use."
+// in the language of msgs.
+//
+// Warns in the dialog about a name taken that the item is open with unsaved
+// changes.
+func (msgs Messages) CopyConflictUnsaved() string {
+	return Catalog.Format(msgs.locale, "copyConflictUnsaved", nil)
+}
+
+// CopyConflictApplyRest says "{count, plural, one {Apply to the other conflict} other {Apply to the other # conflicts}}"
+// in the language the app shows.
+//
+// The check box using the choice for the other names taken too.
+func CopyConflictApplyRest(count int) string { return In(i18n.Locale()).CopyConflictApplyRest(count) }
+
+// CopyConflictApplyRest says "{count, plural, one {Apply to the other conflict} other {Apply to the other # conflicts}}"
+// in the language of msgs.
+//
+// The check box using the choice for the other names taken too.
+func (msgs Messages) CopyConflictApplyRest(count int) string {
+	return Catalog.Format(msgs.locale, "copyConflictApplyRest", map[string]any{"count": count})
+}
+
+// CopyConflictReplace says "Replace"
+// in the language the app shows.
+//
+// The button replacing the existing item with the copy.
+func CopyConflictReplace() string { return In(i18n.Locale()).CopyConflictReplace() }
+
+// CopyConflictReplace says "Replace"
+// in the language of msgs.
+//
+// The button replacing the existing item with the copy.
+func (msgs Messages) CopyConflictReplace() string {
+	return Catalog.Format(msgs.locale, "copyConflictReplace", nil)
+}
+
+// CopyConflictKeepBoth says "Keep Both"
+// in the language the app shows.
+//
+// The button copying under a free name beside the existing item.
+func CopyConflictKeepBoth() string { return In(i18n.Locale()).CopyConflictKeepBoth() }
+
+// CopyConflictKeepBoth says "Keep Both"
+// in the language of msgs.
+//
+// The button copying under a free name beside the existing item.
+func (msgs Messages) CopyConflictKeepBoth() string {
+	return Catalog.Format(msgs.locale, "copyConflictKeepBoth", nil)
+}
+
+// CopyConflictSkip says "Skip"
+// in the language the app shows.
+//
+// The button leaving out the item whose name is taken.
+func CopyConflictSkip() string { return In(i18n.Locale()).CopyConflictSkip() }
+
+// CopyConflictSkip says "Skip"
+// in the language of msgs.
+//
+// The button leaving out the item whose name is taken.
+func (msgs Messages) CopyConflictSkip() string {
+	return Catalog.Format(msgs.locale, "copyConflictSkip", nil)
+}
+
 // ErrorExists says "a file or folder of that name already exists"
 // in the language the app shows.
 //
@@ -1986,6 +2214,52 @@ func ErrorIntoSelf() string { return In(i18n.Locale()).ErrorIntoSelf() }
 // Why moving failed: a folder dropped into itself.
 func (msgs Messages) ErrorIntoSelf() string {
 	return Catalog.Format(msgs.locale, "errorIntoSelf", nil)
+}
+
+// ErrorTargetChanged says "the existing item changed in the meantime and was not replaced"
+// in the language the app shows.
+//
+// Why a copied item did not replace an existing one: that one changed or
+// went away after the user chose to replace it.
+func ErrorTargetChanged() string { return In(i18n.Locale()).ErrorTargetChanged() }
+
+// ErrorTargetChanged says "the existing item changed in the meantime and was not replaced"
+// in the language of msgs.
+//
+// Why a copied item did not replace an existing one: that one changed or
+// went away after the user chose to replace it.
+func (msgs Messages) ErrorTargetChanged() string {
+	return Catalog.Format(msgs.locale, "errorTargetChanged", nil)
+}
+
+// ErrorReplaceBlocked says "the existing item can't be replaced"
+// in the language the app shows.
+//
+// Why a copied item cannot replace an existing one.
+func ErrorReplaceBlocked() string { return In(i18n.Locale()).ErrorReplaceBlocked() }
+
+// ErrorReplaceBlocked says "the existing item can't be replaced"
+// in the language of msgs.
+//
+// Why a copied item cannot replace an existing one.
+func (msgs Messages) ErrorReplaceBlocked() string {
+	return Catalog.Format(msgs.locale, "errorReplaceBlocked", nil)
+}
+
+// ErrorOldInTrash says "the replaced item is in the system trash, but the copy couldn't take its place"
+// in the language the app shows.
+//
+// Why replacing an item failed after the old one had moved to the system
+// trash.
+func ErrorOldInTrash() string { return In(i18n.Locale()).ErrorOldInTrash() }
+
+// ErrorOldInTrash says "the replaced item is in the system trash, but the copy couldn't take its place"
+// in the language of msgs.
+//
+// Why replacing an item failed after the old one had moved to the system
+// trash.
+func (msgs Messages) ErrorOldInTrash() string {
+	return Catalog.Format(msgs.locale, "errorOldInTrash", nil)
 }
 
 // ActionCloseTab says "Close"

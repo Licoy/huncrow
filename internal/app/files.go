@@ -109,6 +109,9 @@ type fileTree struct {
 	// doubled tells that a row was double-clicked in this frame, which
 	// the outline reports as Enter is.
 	doubled bool
+	// repeatPress is the folder pressed by the third or a later of several
+	// quick clicks, until the press ends.
+	repeatPress string
 }
 
 // forgetAll empties the tree for another folder. Its outline state is
@@ -123,6 +126,7 @@ func (t *fileTree) forgetAll() {
 	t.reveal, t.revealExtra = "", nil
 	t.focusOutline = false
 	t.spring, t.springSeen, t.doubled = "", false, false
+	t.repeatPress = ""
 	t.springAt = time.Time{}
 }
 
@@ -474,6 +478,7 @@ func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
 		return style.Base(item)
 	}
 	t.state.List.DragRows = func(rows []int) any {
+		t.repeatPress = "" // the press drags, and clicks nothing
 		var d treeDrag
 		for _, r := range rows {
 			if it := t.state.Item(r); it != newItemKey && !w.ws.IsRoot(it) {
@@ -512,6 +517,7 @@ func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
 		themed.ObserveInput(func(ev ui.InputEvent) {
 			switch ev.Kind {
 			case ui.InputPointerDown:
+				t.repeatPress = ""
 				if ev.Button == 0 {
 					if ev.Mods&ui.Shift != 0 {
 						if t.anchorOverride != "" {
@@ -888,28 +894,60 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 			w.uploadDroppedLocalPaths(paths, dir)
 		}
 	}
+	itemPath := path
+	menu := func() []menuEntry {
+		w.prepareTreeContextSelection(itemPath)
+		return w.liveTreeRowMenu(itemPath)
+	}
+	if e.IsDir {
+		w.folderRowInput(row, path, menu)
+		return
+	}
 	switch {
 	case row.RowDoubleClicked() && c.Modifiers()&(ui.Cmd|ui.Shift) == 0:
 		t.doubled = true
-		if !e.IsDir {
-			w.openFile(path, false)
-		}
+		w.openFile(path, false)
 	case row.RowClicked():
-		if e.IsDir {
-			if open {
-				t.state.Open.Remove(path)
-			} else {
-				t.state.Open.Add(path)
-			}
-		} else {
-			w.openFile(path, true)
-		}
+		w.openFile(path, true)
 	}
-	itemPath := path
-	w.contextMenu(row, func() []menuEntry {
-		w.prepareTreeContextSelection(itemPath)
-		return w.liveTreeRowMenu(itemPath)
+	w.contextMenu(row, menu)
+}
+
+// folderRowInput has the clicks of a folder's row open and close it, and
+// attaches its context menu. Every quick click counts but the second, so
+// that a double click leaves the folder as one click does. The list reports
+// no click after a double click (RowClicked), so those are taken from the
+// pointer: from the count of the press to its release on the same row.
+func (w *Workbench) folderRowInput(row ui.Element, path string, menu func() []menuEntry) {
+	t := &w.tree
+	if row.RowDoubleClicked() {
+		t.doubled = true
+	}
+	if row.RowClicked() {
+		t.toggleDir(path)
+	}
+	w.contextMenuWith(row, func(ev ui.InputEvent) {
+		if ev.Clicks > 2 && ev.Mods == 0 {
+			t.repeatPress = path
+		}
+	}, menu)
+	row.ObserveInput(func(ev ui.InputEvent) {
+		if ev.Kind != ui.InputPointerUp || ev.Button != 0 || t.repeatPress != path {
+			return
+		}
+		t.repeatPress = ""
+		if !ev.Canceled {
+			t.toggleDir(path)
+		}
 	})
+}
+
+func (t *fileTree) toggleDir(path string) {
+	if t.state.Open.Has(path) {
+		t.state.Open.Remove(path)
+	} else {
+		t.state.Open.Add(path)
+	}
 }
 
 type treeRowStyle struct {
@@ -1036,15 +1074,8 @@ func (w *Workbench) treeMultiRootRow(c *ui.Context, p *theme.Palette, root strin
 			}
 		}
 	}
-	if row.RowClicked() {
-		if open {
-			t.state.Open.Remove(root)
-		} else {
-			t.state.Open.Add(root)
-		}
-	}
 	itemRoot := root
-	w.contextMenu(row, func() []menuEntry {
+	w.folderRowInput(row, root, func() []menuEntry {
 		w.prepareTreeContextSelection(itemRoot)
 		return w.liveTreeRowMenu(itemRoot)
 	})
@@ -1063,8 +1094,8 @@ func (w *Workbench) treeRowMenuEntries(path string) []menuEntry {
 	pasteDir := w.resolvePasteDir(path)
 	entries := []menuEntry{
 		w.treeGitMenu(path, w.isDir(path)),
-		{Sep: true},
 		w.aiTreeRowMenuEntry(path),
+		w.treeOpenInMenu(path),
 		{Sep: true},
 		{
 			Icon:  icons.NewFile,
@@ -1092,7 +1123,7 @@ func (w *Workbench) treeRowMenuEntries(path string) []menuEntry {
 			})
 		}
 	}
-	entries = append(entries,
+	return append(entries,
 		menuEntry{Sep: true},
 		menuEntry{
 			Icon:     icons.Copy,
@@ -1108,6 +1139,7 @@ func (w *Workbench) treeRowMenuEntries(path string) []menuEntry {
 			Disabled: !w.canPasteTree() || pasteDir == "",
 			Do:       func() { w.pasteTreeInto(pasteDir) },
 		},
+		w.treeCopyPathMenu(targets),
 		menuEntry{Sep: true},
 		menuEntry{
 			Icon:     icons.Edit,
@@ -1123,32 +1155,7 @@ func (w *Workbench) treeRowMenuEntries(path string) []menuEntry {
 			Danger:   true,
 			Do:       func() { w.trashPaths(targets) },
 		},
-		menuEntry{Sep: true},
-		menuEntry{
-			Icon:  icons.Copy,
-			Label: w.copyPathLabel(),
-			Do:    func() { w.copyTreePathText(targets, false) },
-		},
-		menuEntry{
-			Icon:  icons.Copy,
-			Label: locales.ActionCopyRelativePath(),
-			Do:    func() { w.copyTreePathText(targets, true) },
-		},
-		menuEntry{Sep: true},
 	)
-	if !w.isRemote() {
-		entries = append(entries, menuEntry{
-			Icon:  icons.FolderOpen,
-			Label: w.revealLabel(),
-			Do:    func() { mygo.Shell.ShowItemInFolder(path) },
-		})
-	}
-	entries = append(entries, menuEntry{
-		Icon:  icons.Terminal,
-		Label: w.openInTerminalLabel(),
-		Do:    func() { w.openPathInTerminal(path) },
-	})
-	return entries
 }
 
 // treeRootMenuEntries builds the context menu for the workspace root row and
@@ -1156,8 +1163,8 @@ func (w *Workbench) treeRowMenuEntries(path string) []menuEntry {
 func (w *Workbench) treeRootMenuEntries(root string) []menuEntry {
 	entries := []menuEntry{
 		w.treeGitMenu(root, true),
-		{Sep: true},
 		w.aiTreeRootMenuEntry(root),
+		w.treeOpenInMenu(root),
 		{Sep: true},
 		{
 			Icon:  icons.NewFile,
@@ -1186,61 +1193,28 @@ func (w *Workbench) treeRootMenuEntries(root string) []menuEntry {
 			Disabled: !w.canPasteTree(),
 			Do:       func() { w.pasteTreeInto(root) },
 		},
-		menuEntry{Sep: true},
-		menuEntry{
-			Icon:  icons.Copy,
-			Label: w.copyPathLabel(),
-			Do:    func() { w.services.WriteClipboard(root) },
-		},
-		menuEntry{
-			Icon:  icons.Copy,
-			Label: locales.ActionCopyRelativePath(),
-			Do:    func() { w.services.WriteClipboard(w.relPath(root)) },
-		},
-		menuEntry{Sep: true},
-	)
-	if !w.isRemote() {
-		entries = append(entries, menuEntry{
-			Icon:  icons.FolderOpen,
-			Label: w.revealLabel(),
-			Do:    func() { mygo.Shell.ShowItemInFolder(root) },
-		})
-	}
-	entries = append(entries,
-		menuEntry{
-			Icon:  icons.Terminal,
-			Label: w.openInTerminalLabel(),
-			Do:    func() { w.openPathInTerminal(root) },
-		},
+		w.treeCopyPathMenu([]string{root}),
 		menuEntry{Sep: true},
 	)
 	if !w.isRemote() && !w.isMultiRoot() {
-		entries = append(entries,
-			menuEntry{
-				Icon:  icons.NewFolder,
-				Label: locales.ActionWorkspaceAddFolder(),
-				Do:    w.chooseAddFolders,
-			},
-			menuEntry{Sep: true},
-		)
+		entries = append(entries, menuEntry{
+			Icon:  icons.NewFolder,
+			Label: locales.ActionWorkspaceAddFolder(),
+			Do:    w.chooseAddFolders,
+		})
 	}
-	entries = append(entries,
-		menuEntry{
-			Icon:  icons.CollapseAll,
-			Label: locales.ActionCollapseAll(),
-			Do:    w.collapseAll,
-		},
-	)
-	return entries
+	return append(entries, menuEntry{
+		Icon:  icons.CollapseAll,
+		Label: locales.ActionCollapseAll(),
+		Do:    w.collapseAll,
+	})
 }
 
 // treeMultiRootMenuEntries builds the context menu for one root folder row in
 // a multi-root workspace.
 func (w *Workbench) treeMultiRootMenuEntries(root string) []menuEntry {
-	entries := w.treeRootMenuEntries(root)
 	canRemove := w.ws != nil && len(w.ws.Folders()) > 1
-	entries = append(entries,
-		menuEntry{Sep: true},
+	return append(w.treeRootMenuEntries(root),
 		menuEntry{
 			Icon:  icons.NewFolder,
 			Label: locales.ActionWorkspaceAddFolder(),
@@ -1253,7 +1227,42 @@ func (w *Workbench) treeMultiRootMenuEntries(root string) []menuEntry {
 			Do:       func() { w.removeFolderFromWorkspace(root) },
 		},
 	)
-	return entries
+}
+
+// treeOpenInMenu is the submenu opening path in the system's file manager or
+// a terminal, or its only item where there is but one, as on a remote host.
+func (w *Workbench) treeOpenInMenu(path string) menuEntry {
+	terminal := menuEntry{
+		Icon:  icons.Terminal,
+		Label: w.openInTerminalLabel(),
+		Do:    func() { w.openPathInTerminal(path) },
+	}
+	if w.isRemote() {
+		return terminal
+	}
+	return menuEntry{Icon: icons.ExternalLink, Label: locales.MenuOpenIn(), Sub: []menuEntry{
+		{
+			Icon:  icons.FolderOpen,
+			Label: w.revealLabel(),
+			Do:    func() { mygo.Shell.ShowItemInFolder(path) },
+		},
+		terminal,
+	}}
+}
+
+// treeCopyPathMenu is the submenu copying the absolute or relative paths of
+// targets as text.
+func (w *Workbench) treeCopyPathMenu(targets []string) menuEntry {
+	return menuEntry{Icon: icons.Copy, Label: w.copyPathLabel(), Sub: []menuEntry{
+		{
+			Label: locales.MenuPathAbsolute(),
+			Do:    func() { w.copyTreePathText(targets, false) },
+		},
+		{
+			Label: locales.MenuPathRelative(),
+			Do:    func() { w.copyTreePathText(targets, true) },
+		},
+	}}
 }
 
 func (w *Workbench) copyPathLabel() string {
@@ -1326,11 +1335,7 @@ func (w *Workbench) openSelected() {
 	case w.tree.info[path].Outside:
 		w.toast(locales.WorkspacePathOutside())
 	case w.isDir(path):
-		if w.tree.state.Open.Has(path) {
-			w.tree.state.Open.Remove(path)
-		} else {
-			w.tree.state.Open.Add(path)
-		}
+		w.tree.toggleDir(path)
 	default:
 		w.openFile(path, false)
 	}
@@ -1880,41 +1885,27 @@ func (w *Workbench) pasteTreeInto(dir string) {
 			changing = append(changing, dst)
 		}
 	}
-	finish := w.beginFileChange(changing)
-	if finish == nil {
-		return
+	plan := w.ws.PlanImport
+	if remote {
+		plan = w.ws.PlanCopy
 	}
-	ws, gen, ctx := w.ws, w.wsGen, w.workspaceOpContext()
-	go func() {
-		var copied []string
-		var err error
-		if remote {
-			copied, err = ws.CopyContext(ctx, srcs, dir)
-		} else {
-			copied, err = ws.ImportContext(ctx, srcs, dir)
+	w.copyInto(srcs, dir, changing, plan, func(copied []string, err error) {
+		if err != nil {
+			w.toast(locales.CopyFailed(opError(err)))
 		}
-		w.update(func() {
-			defer finish()
-			if gen != w.wsGen || w.shutDown {
-				return
+		if len(copied) > 0 && w.ws != nil && (w.ws.IsMultiRoot() || !w.ws.IsRoot(dir)) {
+			w.tree.state.Open.Add(dir)
+		}
+		w.listDir(dir)
+		if len(copied) > 0 {
+			w.tree.reveal = copied[len(copied)-1]
+			if len(copied) > 1 {
+				w.tree.revealExtra = slices.Clone(copied[:len(copied)-1])
+			} else {
+				w.tree.revealExtra = nil
 			}
-			if err != nil {
-				w.toast(locales.CopyFailed(opError(err)))
-			}
-			if len(copied) > 0 && w.ws != nil && (w.ws.IsMultiRoot() || !w.ws.IsRoot(dir)) {
-				w.tree.state.Open.Add(dir)
-			}
-			w.listDir(dir)
-			if len(copied) > 0 {
-				w.tree.reveal = copied[len(copied)-1]
-				if len(copied) > 1 {
-					w.tree.revealExtra = slices.Clone(copied[:len(copied)-1])
-				} else {
-					w.tree.revealExtra = nil
-				}
-			}
-		})
-	}()
+		}
+	})
 }
 
 func (w *Workbench) trashSelected() {
@@ -2053,48 +2044,45 @@ func (w *Workbench) dropOn(paths treeDrag, dir string, copying bool) {
 	for _, src := range srcs {
 		targets = append(targets, style.Join(dir, style.Base(src)))
 	}
-	if !copying {
-		targets = append(targets, srcs...)
+	openDir := func() {
+		if w.ws != nil && (w.ws.IsMultiRoot() || !w.ws.IsRoot(dir)) {
+			w.tree.state.Open.Add(dir)
+		}
+		w.listDir(dir)
 	}
-	finish := w.beginFileChange(targets)
+	if copying {
+		w.copyInto(srcs, dir, targets, w.ws.PlanCopy, func(_ []string, err error) {
+			if err != nil {
+				w.toast(locales.CopyFailed(opError(err)))
+			}
+			openDir()
+		})
+		return
+	}
+	finish := w.beginFileChange(append(targets, srcs...))
 	if finish == nil {
 		return
 	}
-	ws, gen, ctx := w.ws, w.wsGen, w.workspaceOpContext()
+	ws, gen := w.ws, w.wsGen
 	go func() {
-		var err error
-		if copying {
-			_, err = ws.CopyContext(ctx, srcs, dir)
-		} else {
-			_, err = ws.Move(srcs, dir)
-		}
+		_, err := ws.Move(srcs, dir)
 		w.update(func() {
 			defer finish()
 			if gen != w.wsGen || w.shutDown {
 				return
 			}
 			if err != nil {
-				if copying {
-					w.toast(locales.CopyFailed(opError(err)))
-				} else {
-					w.toast(locales.MoveFailed(opError(err)))
-				}
-			}
-			if !copying && err == nil {
+				w.toast(locales.MoveFailed(opError(err)))
+			} else {
 				for _, src := range srcs {
 					w.moved(src, style.Join(dir, style.Base(src)))
 				}
 			}
 			for _, src := range srcs {
-				if !copying {
-					w.tree.forgetWithStyle(style, src)
-					w.listDir(style.Dir(src))
-				}
+				w.tree.forgetWithStyle(style, src)
+				w.listDir(style.Dir(src))
 			}
-			if w.ws != nil && (w.ws.IsMultiRoot() || !w.ws.IsRoot(dir)) {
-				w.tree.state.Open.Add(dir)
-			}
-			w.listDir(dir)
+			openDir()
 		})
 	}()
 }

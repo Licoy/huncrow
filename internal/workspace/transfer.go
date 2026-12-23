@@ -237,15 +237,7 @@ func (w *localBackend) Import(ctx context.Context, srcs []string, dstDir string)
 // importOne copies the local entry at src into dst and returns its canonical
 // path relative to the workspace root. A link at src is copied as a link.
 func importOne(ctx context.Context, dst place, src string) (string, error) {
-	if !filepath.IsAbs(src) {
-		return "", fmt.Errorf("source path must be absolute: %w", fs.ErrInvalid)
-	}
-	src = filepath.Clean(src)
-	parent, name := filepath.Dir(src), filepath.Base(src)
-	if parent == src {
-		return "", fmt.Errorf("cannot import a volume root: %w", fs.ErrInvalid)
-	}
-	files, err := os.OpenRoot(parent)
+	files, name, err := openImportSource(src)
 	if err != nil {
 		return "", err
 	}
@@ -262,6 +254,21 @@ func importOne(ctx context.Context, dst place, src string) (string, error) {
 		return "", err
 	}
 	return filepath.Join(dst.target, filepath.Base(target)), nil
+}
+
+// openImportSource opens the directory holding the local entry at src, an
+// absolute path, and returns the entry's name in it.
+func openImportSource(src string) (*os.Root, string, error) {
+	if !filepath.IsAbs(src) {
+		return nil, "", fmt.Errorf("source path must be absolute: %w", fs.ErrInvalid)
+	}
+	src = filepath.Clean(src)
+	parent := filepath.Dir(src)
+	if parent == src {
+		return nil, "", fmt.Errorf("cannot import a volume root: %w", fs.ErrInvalid)
+	}
+	files, err := os.OpenRoot(parent)
+	return files, filepath.Base(src), err
 }
 
 func (w *localBackend) transfer(ctx context.Context, srcs []string, dstDir string, copyFiles bool) ([]string, error) {
