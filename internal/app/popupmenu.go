@@ -273,7 +273,7 @@ func (w *Workbench) contextMenu(el ui.Element, build func() []menuEntry) {
 // invokes onLeftDown on primary pointer presses directly hitting el.
 // Committed bounds are read synchronously during the build pass so no
 // ui.Element or *ui.Context is retained by the input callback.
-func (w *Workbench) contextMenuWith(el ui.Element, onLeftDown func(), build func() []menuEntry) {
+func (w *Workbench) contextMenuWith(el ui.Element, onLeftDown func(ui.InputEvent), build func() []menuEntry) {
 	bounds := el.Bounds()
 	isDarwin := w.goos == "darwin"
 	el.HandleInput(func(ev ui.InputEvent) bool {
@@ -283,7 +283,7 @@ func (w *Workbench) contextMenuWith(el ui.Element, onLeftDown func(), build func
 				return true
 			}
 			if ev.Button == 0 && onLeftDown != nil {
-				onLeftDown()
+				onLeftDown(ev)
 			}
 		}
 		if ev.Kind == ui.InputKeyDown && (ev.Key == ui.KeyContextMenu || (ev.Key == ui.KeyF10 && ev.Mods == ui.Shift)) {

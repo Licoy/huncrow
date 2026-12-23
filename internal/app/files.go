@@ -109,6 +109,9 @@ type fileTree struct {
 	// doubled tells that a row was double-clicked in this frame, which
 	// the outline reports as Enter is.
 	doubled bool
+	// repeatPress is the folder pressed by the third or a later of several
+	// quick clicks, until the press ends.
+	repeatPress string
 }
 
 // forgetAll empties the tree for another folder. Its outline state is
@@ -123,6 +126,7 @@ func (t *fileTree) forgetAll() {
 	t.reveal, t.revealExtra = "", nil
 	t.focusOutline = false
 	t.spring, t.springSeen, t.doubled = "", false, false
+	t.repeatPress = ""
 	t.springAt = time.Time{}
 }
 
@@ -474,6 +478,7 @@ func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
 		return style.Base(item)
 	}
 	t.state.List.DragRows = func(rows []int) any {
+		t.repeatPress = "" // the press drags, and clicks nothing
 		var d treeDrag
 		for _, r := range rows {
 			if it := t.state.Item(r); it != newItemKey && !w.ws.IsRoot(it) {
@@ -512,6 +517,7 @@ func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
 		themed.ObserveInput(func(ev ui.InputEvent) {
 			switch ev.Kind {
 			case ui.InputPointerDown:
+				t.repeatPress = ""
 				if ev.Button == 0 {
 					if ev.Mods&ui.Shift != 0 {
 						if t.anchorOverride != "" {
@@ -888,28 +894,60 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 			w.uploadDroppedLocalPaths(paths, dir)
 		}
 	}
+	itemPath := path
+	menu := func() []menuEntry {
+		w.prepareTreeContextSelection(itemPath)
+		return w.liveTreeRowMenu(itemPath)
+	}
+	if e.IsDir {
+		w.folderRowInput(row, path, menu)
+		return
+	}
 	switch {
 	case row.RowDoubleClicked() && c.Modifiers()&(ui.Cmd|ui.Shift) == 0:
 		t.doubled = true
-		if !e.IsDir {
-			w.openFile(path, false)
-		}
+		w.openFile(path, false)
 	case row.RowClicked():
-		if e.IsDir {
-			if open {
-				t.state.Open.Remove(path)
-			} else {
-				t.state.Open.Add(path)
-			}
-		} else {
-			w.openFile(path, true)
-		}
+		w.openFile(path, true)
 	}
-	itemPath := path
-	w.contextMenu(row, func() []menuEntry {
-		w.prepareTreeContextSelection(itemPath)
-		return w.liveTreeRowMenu(itemPath)
+	w.contextMenu(row, menu)
+}
+
+// folderRowInput has the clicks of a folder's row open and close it, and
+// attaches its context menu. Every quick click counts but the second, so
+// that a double click leaves the folder as one click does. The list reports
+// no click after a double click (RowClicked), so those are taken from the
+// pointer: from the count of the press to its release on the same row.
+func (w *Workbench) folderRowInput(row ui.Element, path string, menu func() []menuEntry) {
+	t := &w.tree
+	if row.RowDoubleClicked() {
+		t.doubled = true
+	}
+	if row.RowClicked() {
+		t.toggleDir(path)
+	}
+	w.contextMenuWith(row, func(ev ui.InputEvent) {
+		if ev.Clicks > 2 && ev.Mods == 0 {
+			t.repeatPress = path
+		}
+	}, menu)
+	row.ObserveInput(func(ev ui.InputEvent) {
+		if ev.Kind != ui.InputPointerUp || ev.Button != 0 || t.repeatPress != path {
+			return
+		}
+		t.repeatPress = ""
+		if !ev.Canceled {
+			t.toggleDir(path)
+		}
 	})
+}
+
+func (t *fileTree) toggleDir(path string) {
+	if t.state.Open.Has(path) {
+		t.state.Open.Remove(path)
+	} else {
+		t.state.Open.Add(path)
+	}
 }
 
 type treeRowStyle struct {
@@ -1036,15 +1074,8 @@ func (w *Workbench) treeMultiRootRow(c *ui.Context, p *theme.Palette, root strin
 			}
 		}
 	}
-	if row.RowClicked() {
-		if open {
-			t.state.Open.Remove(root)
-		} else {
-			t.state.Open.Add(root)
-		}
-	}
 	itemRoot := root
-	w.contextMenu(row, func() []menuEntry {
+	w.folderRowInput(row, root, func() []menuEntry {
 		w.prepareTreeContextSelection(itemRoot)
 		return w.liveTreeRowMenu(itemRoot)
 	})
@@ -1326,11 +1357,7 @@ func (w *Workbench) openSelected() {
 	case w.tree.info[path].Outside:
 		w.toast(locales.WorkspacePathOutside())
 	case w.isDir(path):
-		if w.tree.state.Open.Has(path) {
-			w.tree.state.Open.Remove(path)
-		} else {
-			w.tree.state.Open.Add(path)
-		}
+		w.tree.toggleDir(path)
 	default:
 		w.openFile(path, false)
 	}
