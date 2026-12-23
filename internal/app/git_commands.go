@@ -55,6 +55,70 @@ func (w *Workbench) rollbackGit() {
 	w.gitCaretChange(w.revertGutterChange)
 }
 
+// discardFileItem returns the change git.discardFile discards for t, or why
+// it has none.
+func (w *Workbench) discardFileItem(t *docTab) (item gitChangeItem, reason string) {
+	if t == nil {
+		return item, locales.GitFileUnavailable()
+	}
+	rs := w.git.repoFor(t.file())
+	switch t.kind {
+	case kindRevision, kindSelectionHistory:
+		return item, locales.GitDiscardFileReadOnly()
+	case kindDiff:
+		if t.diff.mode != diffWorking {
+			return item, locales.GitDiscardFileReadOnly()
+		}
+		if t.diff.repo != nil {
+			rs, _ = w.diffRepo(t.diff)
+		}
+	}
+	file := t.file()
+	if file == "" {
+		return item, locales.GitFileUnavailable()
+	}
+	if rs == nil {
+		return item, locales.GitFileOutsideRepo()
+	}
+	rel, ok := rs.relPath(w.git.discovery.Repos, file)
+	if !ok || rel == "." {
+		return item, locales.GitFileOutsideRepo()
+	}
+	f := rs.byRel[rel]
+	source := w.tabFor(file)
+	switch {
+	case !rs.loaded:
+		return item, locales.GitLoading()
+	case f.Conflict || t.kind == kindMerge:
+		return item, locales.GitCommitConflicted()
+	case rs.writeBlocked():
+		return item, locales.GitOperationInProgress()
+	case source != nil && source.dirty() && source.conflict:
+		return item, locales.BannerChangedOnDisk()
+	case f.Path != "":
+		return gitChangeItem{repo: rs, file: f}, ""
+	case source == nil || !source.dirty():
+		return item, locales.GitNoChanges()
+	}
+	// Only the editor has changes yet. Discarding an ignored or untracked
+	// file would delete it, so the file must be known to be tracked.
+	id := w.blameIdentity(source)
+	w.checkEditorTracking(source, id)
+	if reason := gitFileTrackingReason(true, id, source.gitTracking); reason != "" {
+		return item, reason
+	}
+	return gitChangeItem{repo: rs, file: gitx.FileStatus{Path: rel, Index: '.', Worktree: '.'}}, ""
+}
+
+func (w *Workbench) discardActiveFile() {
+	item, reason := w.discardFileItem(w.activeTab())
+	if reason != "" {
+		w.toast(reason)
+		return
+	}
+	w.askDiscardItems([]gitChangeItem{item})
+}
+
 func (w *Workbench) showGitDiffCommand() {
 	if items := w.selectedGitChangeItems(); w.git.changesFocused && len(items) != 0 {
 		w.showGitChangeItemDiffs(items)
@@ -200,6 +264,9 @@ func (w *Workbench) gitActionDisabled(action string) (disabled bool, reason stri
 		if reason == "" && action != "git.selectionHistory" && len(w.editorHostingLinks(t, target)) == 0 {
 			reason = locales.GitHostingUnavailable()
 		}
+		return reason != "", reason
+	case actionGitDiscardFile:
+		_, reason = w.discardFileItem(w.activeTab())
 		return reason != "", reason
 	case "git.showLog":
 		return len(g.openRepoStates()) == 0 && g.repo == nil, ""

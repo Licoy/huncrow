@@ -17246,6 +17246,38 @@ func (msgs Messages) GitRollbackMenu() string {
 	return Catalog.Format(msgs.locale, "gitRollbackMenu", nil)
 }
 
+// GitDiscardFile says "Discard Changes in Current File"
+// in the language the app shows.
+//
+// Command and editor Git submenu item that discards every change in the
+// active file after a confirmation.
+func GitDiscardFile() string { return In(i18n.Locale()).GitDiscardFile() }
+
+// GitDiscardFile says "Discard Changes in Current File"
+// in the language of msgs.
+//
+// Command and editor Git submenu item that discards every change in the
+// active file after a confirmation.
+func (msgs Messages) GitDiscardFile() string {
+	return Catalog.Format(msgs.locale, "gitDiscardFile", nil)
+}
+
+// GitDiscardFileReadOnly says "This tab shows a read-only version of the file."
+// in the language the app shows.
+//
+// Why Discard Changes in Current File is unavailable in a tab showing a
+// historical, staged, or otherwise read-only version.
+func GitDiscardFileReadOnly() string { return In(i18n.Locale()).GitDiscardFileReadOnly() }
+
+// GitDiscardFileReadOnly says "This tab shows a read-only version of the file."
+// in the language of msgs.
+//
+// Why Discard Changes in Current File is unavailable in a tab showing a
+// historical, staged, or otherwise read-only version.
+func (msgs Messages) GitDiscardFileReadOnly() string {
+	return Catalog.Format(msgs.locale, "gitDiscardFileReadOnly", nil)
+}
+
 // GitCommitMenu says "Commit…"
 // in the language the app shows.
 //

@@ -5330,6 +5330,14 @@
   "@gitRollbackMenu": {
     "description": "Git interface label or message for rollback."
   },
+  "gitDiscardFile": "Discard Changes in Current File",
+  "@gitDiscardFile": {
+    "description": "Command and editor Git submenu item that discards every change in the active file after a confirmation."
+  },
+  "gitDiscardFileReadOnly": "This tab shows a read-only version of the file.",
+  "@gitDiscardFileReadOnly": {
+    "description": "Why Discard Changes in Current File is unavailable in a tab showing a historical, staged, or otherwise read-only version."
+  },
   "gitCommitMenu": "Commit…",
   "@gitCommitMenu": {
     "description": "Git interface label or message for commit."

@@ -23,6 +23,7 @@ const (
 	actionToggleColumnSelection = "editor.toggleColumnSelection"
 	actionToggleVimMode         = "editor.toggleVimMode"
 	actionDiffEditSource        = "diff.editSource"
+	actionGitDiscardFile        = "git.discardFile"
 	actionTreeRefresh           = "tree.refresh"
 	actionTreeCopy              = "tree.copy"
 	actionTreePaste             = "tree.paste"
@@ -131,6 +132,7 @@ func (w *Workbench) commands() map[string]func() {
 		"git.push":                func() { w.openPushForm("", false) },
 		"git.update":              func() { w.updateGit(false) },
 		"git.rollback":            w.rollbackGit,
+		actionGitDiscardFile:      w.discardActiveFile,
 		"git.nextChange":          func() { w.navigateGitChange(editor.NextHunk) },
 		"git.prevChange":          func() { w.navigateGitChange(editor.PreviousHunk) },
 		"git.stageHunk":           func() { w.gitCaretChange(w.stageGutterChange) },

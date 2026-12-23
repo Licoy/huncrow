@@ -187,6 +187,10 @@ func (w *Workbench) gitFileEditEntries(t *docTab, target gitFileTarget) []menuEn
 	if revert == "" && (t.st.ReadOnly || t.st.DiffBase == nil) {
 		revert = locales.GitNoUnstagedLines()
 	}
+	discard, discardReason := w.discardFileItem(t)
+	discardEntry := w.gitFileMenuItem(actionGitDiscardFile, locales.GitDiscardFile(), icons.Discard, discardReason,
+		func() { w.askDiscardItems([]gitChangeItem{discard}) })
+	discardEntry.Danger = true
 	return []menuEntry{
 		{Icon: icons.Discard, Label: locales.GitRollbackMenu(), Danger: true, Disabled: revert != "", Note: revert,
 			Shortcut: w.shortcut("git.rollback").Text, Do: func() {
@@ -196,6 +200,7 @@ func (w *Workbench) gitFileEditEntries(t *docTab, target gitFileTarget) []menuEn
 					}
 				})
 			}},
+		discardEntry,
 		{Icon: icons.Add, Label: locales.GitStageWholeFile(), Disabled: stage != "", Note: stage,
 			Do: func() { w.stageDiffFileFor(rs, t.path) }},
 	}

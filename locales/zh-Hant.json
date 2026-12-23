@@ -1182,6 +1182,8 @@
   "gitIgnoreFile": "依檔案",
   "gitIgnoreExtension": "依副檔名",
   "gitRollbackMenu": "復原…",
+  "gitDiscardFile": "捨棄目前檔案的變更",
+  "gitDiscardFileReadOnly": "此分頁顯示的是檔案的唯讀版本",
   "gitCommitMenu": "提交…",
   "gitPushMenu": "推送…",
   "gitUpdateMenu": "更新專案…",

@@ -1533,21 +1533,77 @@ func (w *Workbench) askDiscardItems(items []gitChangeItem) {
 	w.ask = &askRequest{
 		title: title, body: locales.GitDiscardHint(), confirm: locales.GitDiscardConfirm(), danger: true,
 		do: func() {
-			if len(targets) == 1 {
-				t := targets[0]
-				if w.git.repoValid(t.rs, t.gen) {
-					w.discardFor(t.rs, t.paths)
-				}
-				return
-			}
 			var batch []gitRepoDiscard
 			for _, t := range targets {
 				if w.git.repoValid(t.rs, t.gen) && !t.rs.busy {
 					batch = append(batch, gitRepoDiscard{rs: t.rs, name: t.name, paths: t.paths})
 				}
 			}
-			w.discardMultiRepo(batch)
+			w.saveAndDiscard(batch)
 		}, open: true,
+	}
+}
+
+// saveAndDiscard saves the unsaved changes of the targets' open files before
+// discarding them, so that the backup holds what the editor showed and the
+// editor follows the restored files instead of reporting a conflict. Nothing
+// is discarded when a save fails.
+func (w *Workbench) saveAndDiscard(targets []gitRepoDiscard) {
+	var unsaved []*docTab
+	for _, target := range targets {
+		for _, f := range target.paths {
+			t := w.tabFor(target.rs.absPath(f))
+			if t != nil && t.kind == kindText && (t.dirty() || t.force || w.savingTab(t) != nil) {
+				unsaved = append(unsaved, t)
+			}
+		}
+	}
+	if len(unsaved) == 0 {
+		w.discardMultiRepo(targets)
+		return
+	}
+	gens := make([]uint64, len(targets))
+	for i, target := range targets {
+		gens[i], target.rs.busy = target.rs.gen, true
+	}
+	remaining, failed := len(unsaved), false
+	for _, t := range unsaved {
+		// A forced write skips formatting, which the backup must not contain.
+		w.saveTabAfter(t, true, func(saved bool) {
+			failed = failed || !saved
+			remaining--
+			if remaining > 0 {
+				return
+			}
+			var valid []gitRepoDiscard
+			for i, target := range targets {
+				if w.git.repoValid(target.rs, gens[i]) {
+					target.rs.busy = false
+					valid = append(valid, target)
+				}
+			}
+			if failed {
+				w.toast(locales.GitSaveBeforeLinesFailed())
+				return
+			}
+			w.discardMultiRepo(valid)
+		})
+	}
+}
+
+// checkDiscarded reloads the open tabs of files from disk. A discard brings a
+// deleted file back, which leaves nothing to ask about in an unedited tab.
+func (w *Workbench) checkDiscarded(rs *repoState, files []string, discarded bool) {
+	for _, f := range files {
+		t := w.tabFor(rs.absPath(f))
+		if t == nil {
+			continue
+		}
+		if discarded && !t.dirty() && !t.isPlaybackMedia() {
+			w.clearTabConflictAndForce(t)
+			w.markDiskDeleted(t, false)
+		}
+		w.check(t)
 	}
 }
 
@@ -1596,11 +1652,7 @@ func (w *Workbench) discardMultiRepo(targets []gitRepoDiscard) {
 					if err == nil {
 						w.bumpCommitAIScope()
 					}
-					for _, f := range paths {
-						if tab := w.tabFor(rs.absPath(f)); tab != nil {
-							w.check(tab)
-						}
-					}
+					w.checkDiscarded(rs, paths, err == nil)
 					w.applyStatus(rs, res)
 				}
 				if err != nil && !errors.Is(err, context.Canceled) {
@@ -1653,11 +1705,7 @@ func (w *Workbench) discardFor(rs *repoState, files []string) {
 		return err
 	}, func(err error) {
 		rs.busy = false
-		for _, f := range files {
-			if t := w.tabFor(rs.absPath(f)); t != nil {
-				w.check(t)
-			}
-		}
+		w.checkDiscarded(rs, files, err == nil)
 		if err != nil {
 			if !undo.Empty() {
 				w.logf(outputGit, true, locales.OutputGitCommandFailed("discard", gitMessage(err)))
