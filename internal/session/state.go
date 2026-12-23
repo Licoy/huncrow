@@ -119,6 +119,8 @@ type GitBlame struct {
 	HideAuthor       bool `json:"hideAuthor,omitempty"`
 	HideDate         bool `json:"hideDate,omitempty"`
 	ShowHash         bool `json:"showHash,omitempty"`
+	// EveryLine repeats the annotation on each line of a commit's run.
+	EveryLine bool `json:"everyLine,omitempty"`
 }
 
 // GitLog stores the Git log filters and splitter ratios for one workspace.

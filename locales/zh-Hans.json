@@ -1603,6 +1603,7 @@
   "gitBlameShowAuthor": "显示作者",
   "gitBlameShowDate": "显示日期",
   "gitBlameShowHash": "显示哈希",
+  "gitBlameEveryLine": "每行都显示",
   "gitRevisionTitle": "{name}（{hash}）",
   "gitFileHistory": "显示历史",
   "gitHistoryMenu": "Git 历史",

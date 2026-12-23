@@ -23230,6 +23230,22 @@ func (msgs Messages) GitBlameShowHash() string {
 	return Catalog.Format(msgs.locale, "gitBlameShowHash", nil)
 }
 
+// GitBlameEveryLine says "Show on Every Line"
+// in the language the app shows.
+//
+// Git blame menu toggle that repeats the annotation on every line instead
+// of only the first of consecutive lines from one commit.
+func GitBlameEveryLine() string { return In(i18n.Locale()).GitBlameEveryLine() }
+
+// GitBlameEveryLine says "Show on Every Line"
+// in the language of msgs.
+//
+// Git blame menu toggle that repeats the annotation on every line instead
+// of only the first of consecutive lines from one commit.
+func (msgs Messages) GitBlameEveryLine() string {
+	return Catalog.Format(msgs.locale, "gitBlameEveryLine", nil)
+}
+
 // GitRevisionTitle says "{name} at {hash}"
 // in the language the app shows.
 //

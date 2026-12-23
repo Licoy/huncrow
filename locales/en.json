@@ -6198,6 +6198,8 @@
   "@gitBlameShowDate": {"description": "Git editor and history wording for git blame show date."},
   "gitBlameShowHash": "Show Hash",
   "@gitBlameShowHash": {"description": "Git editor and history wording for git blame show hash."},
+  "gitBlameEveryLine": "Show on Every Line",
+  "@gitBlameEveryLine": {"description": "Git blame menu toggle that repeats the annotation on every line instead of only the first of consecutive lines from one commit."},
   "gitRevisionTitle": "{name} at {hash}",
   "@gitRevisionTitle": {"description": "Git editor and history wording for git revision title.", "placeholders": {"name": {"type": "String"}, "hash": {"type": "String"}}},
   "gitFileHistory": "Show History",
