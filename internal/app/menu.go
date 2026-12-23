@@ -249,6 +249,11 @@ func (w *Workbench) nativeRecentMenuItems() []*mygo.MenuItem {
 // setRecentFolders stores the recent folders list and refreshes the native
 // menus that show it.
 func (w *Workbench) setRecentFolders(entries []session.RecentEntry) {
+	if w.projects.open && w.projects.atTop() {
+		// The list follows its rows by path, so one sorted above the row
+		// in view would come in out of sight.
+		w.projects.showTop()
+	}
 	w.recentFolders = entries
 	w.rebuildAppMenu()
 	w.syncDockMenu()

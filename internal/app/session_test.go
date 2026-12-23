@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -160,6 +161,103 @@ func recentPopoverTester(w *Workbench) *ui.Tester {
 		w.contextMenuView(c, p)
 		w.finishProjectPanel(c, hadContextMenu)
 	}, 750, 500)
+}
+
+func TestProjectPopoverOpensAtTop(t *testing.T) {
+	var entries []session.RecentEntry
+	for i := range 40 {
+		entries = append(entries, session.RecentEntry{Path: filepath.FromSlash(fmt.Sprintf("/recent/project-%02d", i))})
+	}
+	// newest is the list as the background refresh returns it, with
+	// another project sorted first.
+	newest := slices.Concat(entries[30:31], entries[:30], entries[31:])
+	setup := func(t *testing.T) (*Workbench, *ui.Tester) {
+		w := New(Options{})
+		t.Cleanup(w.shutdown)
+		w.recentFolders = entries
+		tt := recentPopoverTester(w)
+		w.projects.open = false
+		tt.Frame()
+		w.toggleProjects()
+		tt.Frame()
+		return w, tt
+	}
+	wantTop := func(t *testing.T, w *Workbench) {
+		t.Helper()
+		if first, _ := w.projects.list.Visible(); first != 0 || w.projects.scroll.Y != 0 || w.projects.selected != 0 {
+			t.Fatalf("first visible = %d, scrolled = %.1f, selected = %d; want the top", first, w.projects.scroll.Y, w.projects.selected)
+		}
+	}
+	reopen := func(w *Workbench, tt *ui.Tester) {
+		w.toggleProjects()
+		tt.Frame()
+		w.toggleProjects()
+		tt.Frame()
+	}
+
+	t.Run("reopened after scrolling", func(t *testing.T) {
+		w, tt := setup(t)
+		r, ok := tt.Find("project-01")
+		if !ok {
+			t.Fatal("missing recent project")
+		}
+		tt.Scroll(r.X+r.W/2, r.Y+r.H/2, 0, 400)
+		if w.projects.scroll.Y == 0 {
+			t.Fatal("the list did not scroll")
+		}
+		reopen(w, tt)
+		wantTop(t, w)
+	})
+	t.Run("reopened after selecting", func(t *testing.T) {
+		w, tt := setup(t)
+		tt.Key(0, ui.KeyEnd)
+		if w.projects.selected != len(entries)-1 {
+			t.Fatalf("selected = %d after End", w.projects.selected)
+		}
+		reopen(w, tt)
+		wantTop(t, w)
+	})
+	t.Run("refresh of an untouched list", func(t *testing.T) {
+		w, tt := setup(t)
+		w.setRecentFolders(newest)
+		tt.Frame()
+		wantTop(t, w)
+	})
+	t.Run("refresh before the first frame", func(t *testing.T) {
+		w, tt := setup(t)
+		tt.Key(0, ui.KeyEnd)
+		w.toggleProjects()
+		tt.Frame()
+		w.toggleProjects()
+		w.setRecentFolders(newest)
+		tt.Frame()
+		wantTop(t, w)
+	})
+	t.Run("refresh after scrolling", func(t *testing.T) {
+		w, tt := setup(t)
+		r, _ := tt.Find("project-01")
+		// Less than a row, so the first one still shows.
+		tt.Scroll(r.X+r.W/2, r.Y+r.H/2, 0, 6)
+		before := w.projects.scroll.Y
+		if before == 0 {
+			t.Fatal("the list did not scroll")
+		}
+		w.setRecentFolders(newest)
+		tt.Frame()
+		if w.projects.scroll.Y < before {
+			t.Fatalf("scrolled back from %.1f to %.1f", before, w.projects.scroll.Y)
+		}
+	})
+	t.Run("refresh after selecting", func(t *testing.T) {
+		w, tt := setup(t)
+		tt.Key(0, ui.KeyDown)
+		tt.Key(0, ui.KeyDown)
+		w.setRecentFolders(newest)
+		tt.Frame()
+		if got := w.recentFolders[w.projects.selected].Path; got != entries[2].Path {
+			t.Fatalf("selected %q, want the project chosen, %q", got, entries[2].Path)
+		}
+	})
 }
 
 func TestRecentProjectContextMenuOverPopover(t *testing.T) {

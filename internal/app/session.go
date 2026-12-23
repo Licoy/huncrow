@@ -27,8 +27,21 @@ type projectPicker struct {
 	open        bool
 	selected    int
 	list        ui.ListState
+	scroll      ui.ScrollState
 	panelHandle ui.Handle
 }
+
+// showTop selects the first project and scrolls the list to it, whichever
+// project was selected or in view before.
+func (pr *projectPicker) showTop() {
+	pr.selected = 0
+	pr.list.Choose(0)
+	pr.list.ScrollTo(0, ui.Start)
+}
+
+// atTop reports whether the list still is as showTop left it: the user
+// neither scrolled it nor selected another project.
+func (pr *projectPicker) atTop() bool { return pr.selected == 0 && pr.scroll.Y <= 0 }
 
 func (w *Workbench) stateDir() string { return stateDirFor(w.opts) }
 
@@ -717,7 +730,8 @@ func (w *Workbench) toggleProjects() {
 	w.projects.open = !w.projects.open
 	if w.projects.open {
 		w.repoPicker.open = false
-		w.projects.selected = 0
+		w.projects.scroll = ui.ScrollState{}
+		w.projects.showTop()
 		w.loadRecent(false)
 	}
 }
@@ -938,7 +952,7 @@ func (w *Workbench) projectRecentList(c *ui.Context, p *theme.Palette, entries [
 	// Not listTheme: its MinHeight(0) collapses this wrapper to nothing in
 	// the popover's auto-height column, drawing the actions over the rows.
 	ui.Themed(c, theme.Tree(c.Theme(), p)).AlignItems(ui.Stretch).Children(func() {
-		list := ui.List(c.Key("project-recent-list"), &pr.list, len(entries)).
+		list := ui.List(c.Key("project-recent-list"), &pr.list, len(entries)).TrackScroll(&pr.scroll).
 			MaxHeight(theme.ProjectListMax).AutoFocus().
 			Padding(theme.Space4, theme.ScrollbarGutter, theme.Space4, theme.Space4).Label(locales.WelcomeRecent())
 		// The list itself has focus during arrow-key navigation. Focused
