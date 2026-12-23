@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Licoy/huncrow/internal/search"
+	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -73,6 +74,36 @@ func tapShift(tt *ui.Tester, code ui.KeyCode, hold time.Duration) {
 		tt.Advance(hold)
 	}
 	tt.CodeUp(0, code)
+}
+
+// TestOmnibarEntryBesidePanel presses the part of the entry that shows
+// beside the panel, which stays in the middle of the window where the menu
+// bar moves the entry aside.
+func TestOmnibarEntryBesidePanel(t *testing.T) {
+	w := newTestWorkbench(t, "windows")
+	tt := ui.NewTester(w.View, int(theme.TitleBarMenuMinWidth), 720)
+	entry, ok := tt.Find(locales.OmnibarPlaceholder())
+	if !ok {
+		t.Fatal("missing omnibar entry")
+	}
+	w.openOmni(prefixHelp)
+	tt.Frame()
+	x, y := entry.X+entry.W-theme.Space5, entry.Y+entry.H/2
+	if panel, ok := tt.AccessByRole(ui.RoleDialog, locales.OmnibarPlaceholder()); !ok || x <= panel.Bounds.X+panel.Bounds.W {
+		t.Fatalf("the entry at %.0f should show beside the panel, %+v", x, panel.Bounds)
+	}
+	tt.Press(x, y)
+	if !w.omni.open {
+		t.Fatal("pressing the entry closed the omnibar")
+	}
+	tt.Release(x, y)
+	if !w.omni.open || w.omni.text != "" || !tt.Focused(locales.OmnibarPlaceholder()) {
+		t.Fatalf("clicking the entry: open=%v text=%q; want the omnibar anew", w.omni.open, w.omni.text)
+	}
+	tt.ClickAt(entry.X+entry.W+theme.Space24, y)
+	if w.omni.open {
+		t.Fatal("clicking the title bar should close the omnibar")
+	}
 }
 
 func TestCommandPOpensOmnibarAcrossContexts(t *testing.T) {

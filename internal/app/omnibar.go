@@ -910,7 +910,8 @@ func fuzzy(query, text string) ([]int, int, bool) {
 func foldRune(r rune) rune { return []rune(strings.ToLower(string(r)))[0] }
 
 // omniPanel is the omnibar open over its entry: the input, the rows and
-// the keys that choose them.
+// the keys that choose them. It is built in the title bar, and stays in the
+// middle of the window where the entry had to move aside.
 func (w *Workbench) omniPanel(c *ui.Context, p *theme.Palette, entry ui.Element) {
 	o := &w.omni
 	if !o.open {
@@ -922,8 +923,9 @@ func (w *Workbench) omniPanel(c *ui.Context, p *theme.Palette, entry ui.Element)
 	if winW > theme.Space24 {
 		panelW = min(panelW, winW-theme.Space24)
 	}
+	middle := ui.Box(c).Attach(ui.AnchorCenter, ui.AnchorCenter).Size(0, theme.OmniHeight)
 	ui.Overlay(c, func() {
-		panel := ui.Column(c.Key("omni-panel")).AttachTo(entry, ui.AnchorTop, ui.AnchorTop).
+		panel := ui.Column(c.Key("omni-panel")).AttachTo(middle, ui.AnchorTop, ui.AnchorTop).
 			Width(panelW).AlignItems(ui.Stretch).Background(p.Elev).Border(theme.Hairline, p.Line).
 			Radius(theme.RadiusXL).Clip().Role(ui.RoleDialog).Label(w.omniPlaceholder())
 		theme.ShadowPopover.On(panel, p)
@@ -933,7 +935,8 @@ func (w *Workbench) omniPanel(c *ui.Context, p *theme.Palette, entry ui.Element)
 			w.omniList(c, p)
 			w.omniFooter(c, p)
 		})
-		if panel.PressedOutside() || panel.OverlayShortcut(0, ui.KeyEscape) {
+		// The entry may show beside the panel: it opens the omnibar anew.
+		if panel.PressedOutside() && !entry.PressedInside() || panel.OverlayShortcut(0, ui.KeyEscape) {
 			w.closeOmni()
 		}
 	})

@@ -432,11 +432,17 @@ const (
 
 	SwitcherHeight float32 = 26
 	SwitcherIcon   float32 = 14
-	OmniWidth      float32 = 420
-	OmniHeight     float32 = 26
-	// TitleBarEndWidth balances the title bar's start so the omnibar sits
-	// in the middle of the window.
-	TitleBarEndWidth float32 = 236
+	// SwitcherNameMin is how much of a long project or branch name still
+	// shows where the title bar is short of room.
+	SwitcherNameMin float32 = 80
+	// The omnibar's entry is OmniWidth wide, and gives up room to the title
+	// bar's other items down to OmniMinWidth.
+	OmniWidth    float32 = 420
+	OmniMinWidth float32 = 96
+	OmniHeight   float32 = 26
+	// TitleBarMenuMinWidth is the narrowest window on Windows and Linux
+	// whose title bar shows the menu bar as text buttons.
+	TitleBarMenuMinWidth float32 = 1136
 
 	TabHeight      float32 = 28
 	TabCloseSize   float32 = 18
