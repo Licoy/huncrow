@@ -191,21 +191,20 @@ func TestAIUsageFormatting(t *testing.T) {
 	}
 }
 
-func TestAIPendingBufferAdoptAndStaleGeneration(t *testing.T) {
+func TestAIPendingBufferAdoptAndStaleOpen(t *testing.T) {
 	var st aiChatState
-	gen1 := st.nextGen()
 	st.chat = newAIChatSession(agents.Agent{ID: "agy", Name: "Antigravity"})
 
 	// Early updates arrive before Open returns ChatInfo, including an unrelated
 	// orphaned chat ID that must be discarded on adoption.
-	st.bufferEventUpdate("chat-1", acp.UpdateAvailableCommands{
+	st.applyEventUpdate("chat-1", acp.UpdateAvailableCommands{
 		Commands: []acp.Command{{Name: "plan", Description: "Make a plan"}},
 	})
-	st.bufferEventUpdate("chat-1", acp.UpdateMessageChunk{
+	st.applyEventUpdate("chat-1", acp.UpdateMessageChunk{
 		Role:    "agent",
 		Content: acp.TextBlock("replayed hello"),
 	})
-	st.bufferEventPermission(agents.EventPermission{
+	st.applyEventPermission(agents.EventPermission{
 		Chat: "chat-1",
 		ID:   "perm-early",
 		Request: acp.PermissionRequest{
@@ -213,20 +212,21 @@ func TestAIPendingBufferAdoptAndStaleGeneration(t *testing.T) {
 			Options:  []acp.PermissionOption{{OptionID: "deny", Name: "Deny", Kind: "reject_once"}},
 		},
 	})
-	st.bufferEventUpdate("chat-orphan", acp.UpdateMessageChunk{
+	st.applyEventUpdate("chat-orphan", acp.UpdateMessageChunk{
 		Role:    "agent",
 		Content: acp.TextBlock("should be dropped"),
 	})
 
-	// Simulate stale open result from an older generation (gen1 - 1).
-	if stale := st.applyOpenResult(gen1-1, agents.ChatInfo{ID: "chat-stale"}, nil); !stale {
-		t.Fatal("expected old generation result to be rejected as stale")
+	// The open result of a conversation closed meanwhile changes nothing.
+	closed := newAIChatSession(st.chat.agent)
+	if stale := st.applyOpenResult(closed, agents.ChatInfo{ID: "chat-stale"}, nil); !stale {
+		t.Fatal("expected a closed conversation's result to be rejected as stale")
 	}
 	if st.chat.status != aiChatConnecting {
 		t.Fatalf("stale open result mutated chat status to %v", st.chat.status)
 	}
 
-	// Valid generation adopts chat-1's buffered events and populates Options from ChatInfo.
+	// The live conversation adopts chat-1's buffered events and populates Options from ChatInfo.
 	info := agents.ChatInfo{
 		ID:        "chat-1",
 		AgentID:   "agy",
@@ -235,14 +235,14 @@ func TestAIPendingBufferAdoptAndStaleGeneration(t *testing.T) {
 			{ID: "model", Category: "model", Type: "select", CurrentValue: "m1"},
 		},
 	}
-	if stale := st.applyOpenResult(gen1, info, nil); stale {
-		t.Fatal("expected current generation open result to succeed")
+	if stale := st.applyOpenResult(st.chat, info, nil); stale {
+		t.Fatal("expected the live conversation's open result to succeed")
 	}
 	if st.chat.status != aiChatReady || st.chat.info.ID != "chat-1" {
 		t.Fatalf("after adopt: status=%v id=%q", st.chat.status, st.chat.info.ID)
 	}
-	if len(st.pending) != 0 {
-		t.Fatalf("expected pending map cleared after adopt, got %d entries", len(st.pending))
+	if len(st.chat.pending) != 0 {
+		t.Fatalf("expected pending map cleared after adopt, got %d entries", len(st.chat.pending))
 	}
 	if len(st.chat.transcript.Commands) != 1 || st.chat.transcript.Commands[0].Name != "plan" {
 		t.Fatalf("adopted commands = %+v", st.chat.transcript.Commands)
@@ -263,18 +263,17 @@ func TestAIPendingBufferAdoptAndStaleGeneration(t *testing.T) {
 		t.Fatalf("pendingPermissionCount after clear = %d, want 0", st.pendingPermissionCount())
 	}
 
-	// When a newer generation starts, an even newer UpdateConfigOptions in pending
-	// takes precedence over ChatInfo.Options.
-	gen2 := st.nextGen()
+	// In the next conversation, a newer UpdateConfigOptions in pending takes
+	// precedence over ChatInfo.Options.
 	st.chat = newAIChatSession(agents.Agent{ID: "agy", Name: "Antigravity"})
-	st.bufferEventUpdate("chat-2", acp.UpdateConfigOptions{
+	st.applyEventUpdate("chat-2", acp.UpdateConfigOptions{
 		Options: []acp.ConfigOption{{ID: "model", Category: "model", Type: "select", CurrentValue: "newer"}},
 	})
-	if stale := st.applyOpenResult(gen2, agents.ChatInfo{
+	if stale := st.applyOpenResult(st.chat, agents.ChatInfo{
 		ID:      "chat-2",
 		Options: []acp.ConfigOption{{ID: "model", Category: "model", Type: "select", CurrentValue: "older"}},
 	}, nil); stale {
-		t.Fatal("expected gen2 open result to succeed")
+		t.Fatal("expected the next open result to succeed")
 	}
 	if got := aiOptionCurrentValue(st.chat.transcript.Options[0]); got != "newer" {
 		t.Fatalf("config_option_update should win over initial ChatInfo.Options: got %q, want newer", got)
@@ -873,11 +872,10 @@ func TestAIAgentOptionDefaultsDecisionOnNewSession(t *testing.T) {
 	w.set.AIAgents["agy"] = settings.AIAgent{Command: []string{"agy"}, Options: map[string]string{"model": "m2"}}
 
 	// Resumed session: applyDefaults=false -> SetOption is NOT called.
-	gen1 := w.ai.nextGen()
 	resumed := newAIChatSession(agents.Agent{ID: "agy", Name: "Antigravity"})
 	resumed.applyDefaults = false
 	w.ai.chat = resumed
-	w.aiFinishOpen(gen1, nil, resumed.agent, agents.ChatInfo{ID: "c-resume", AgentID: "agy", Options: sessionOpts}, nil)
+	w.aiFinishOpen(resumed, agents.ChatInfo{ID: "c-resume", AgentID: "agy", Options: sessionOpts}, nil)
 	if got := aiOptionCurrentValue(resumed.transcript.Options[0]); got != "m1" {
 		t.Fatalf("resumed session model = %q, want m1 unchanged", got)
 	}
@@ -888,11 +886,10 @@ func TestAIAgentOptionDefaultsDecisionOnNewSession(t *testing.T) {
 	}
 
 	// New session: applyDefaults=true -> SetOption IS called and applied optimistically.
-	gen2 := w.ai.nextGen()
 	fresh := newAIChatSession(agents.Agent{ID: "agy", Name: "Antigravity"})
 	fresh.applyDefaults = true
 	w.ai.chat = fresh
-	w.aiFinishOpen(gen2, nil, fresh.agent, agents.ChatInfo{ID: "c-new", AgentID: "agy", Options: sessionOpts}, nil)
+	w.aiFinishOpen(fresh, agents.ChatInfo{ID: "c-new", AgentID: "agy", Options: sessionOpts}, nil)
 	if got := aiOptionCurrentValue(fresh.transcript.Options[0]); got != "m2" {
 		t.Fatalf("new session optimistic model = %q, want m2", got)
 	}

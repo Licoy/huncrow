@@ -185,7 +185,7 @@ func (w *Workbench) aiComposerBox(c *ui.Context, p *theme.Palette, chat *aiChatS
 				agentID = chat.agent.ID
 			}
 			if chat.isProvider() {
-				w.aiModelChip(c, p, agentID, acp.ConfigOption{CurrentValue: chat.agent.Provider.Model}, ready, fit)
+				w.aiModelChip(c, p, agentID, acp.ConfigOption{CurrentValue: chat.agent.Provider.Model}, interactive, fit)
 			} else if optModel.Model != nil {
 				w.aiModelChip(c, p, agentID, *optModel.Model, interactive, fit)
 			}

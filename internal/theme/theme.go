@@ -381,6 +381,8 @@ const (
 	AIHistoryWidth          float32 = 320
 	AIHistoryMaxHeight      float32 = 340
 	AIHistoryRowHeight      float32 = 34
+	AIBackgroundRowHeight   float32 = 42
+	AIBackgroundMaxHeight   float32 = 176
 
 	BottomPanelHeight float32 = 200
 	BottomPanelMin    float32 = 100

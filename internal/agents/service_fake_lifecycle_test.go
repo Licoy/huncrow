@@ -22,6 +22,7 @@ func init() {
 	serviceFakeScenarios["lifecycle"] = fakeServiceLifecycle
 	serviceFakeScenarios["replay"] = fakeServiceReplay
 	serviceFakeScenarios["sessions"] = fakeServiceSessions
+	serviceFakeScenarios["background-updates"] = fakeServiceBackgroundUpdates
 }
 
 func fakeServiceLifecycle(w *serviceFakeWire) error {
@@ -156,6 +157,36 @@ func fakeServiceSessions(w *serviceFakeWire) error {
 		if err := w.reply(id, result); err != nil {
 			return err
 		}
+	}
+	return w.expectClose()
+}
+
+// fakeServiceBackgroundUpdates reports on a session it already has while opening
+// another, whose response waits for the client to have received that report.
+func fakeServiceBackgroundUpdates(w *serviceFakeWire) error {
+	if err := w.initialize(nil); err != nil {
+		return err
+	}
+	id, err := w.request("session/new", nil)
+	if err != nil {
+		return err
+	}
+	if err := w.reply(id, map[string]any{"sessionId": "first"}); err != nil {
+		return err
+	}
+	if id, err = w.request("session/new", nil); err != nil {
+		return err
+	}
+	for _, u := range [][2]string{{"second", "early 1"}, {"first", "busy 1"}, {"second", "early 2"}, {"first", "busy 2"}} {
+		if err := w.update(u[0], map[string]any{"sessionUpdate": "agent_message_chunk", "content": acp.TextBlock(u[1])}); err != nil {
+			return err
+		}
+	}
+	if msg, err := w.read(); err != nil || msg.Method != "session/cancel" {
+		return fmt.Errorf("expected the client's cancel, got %q: %v", msg.Method, err)
+	}
+	if err := w.reply(id, map[string]any{"sessionId": "second"}); err != nil {
+		return err
 	}
 	return w.expectClose()
 }

@@ -16,7 +16,7 @@ import (
 
 // aiCanStartNewChat reports whether the "New Chat" action is currently enabled.
 func (w *Workbench) aiCanStartNewChat() bool {
-	if !w.aiCanConnect() || w.ai.chat.isProvider() && w.ai.chat.running() {
+	if !w.aiCanConnect() {
 		return false
 	}
 	return len(aiReadyAgents(w.aiChatAgents())) > 0
@@ -125,6 +125,7 @@ func (w *Workbench) aiChatBody(c *ui.Context, p *theme.Palette, width float32) {
 	if w.ws.IsRemote() && w.remoteAuthority() != "" {
 		w.aiRemoteNoticeBar(c, p, w.remoteAuthority())
 	}
+	w.aiBackgroundWaitingBar(c, p)
 
 	allAgents := w.aiChatAgents()
 	if w.aiChatAgentsLoading() {
@@ -356,7 +357,7 @@ func (w *Workbench) aiMessagesArea(c *ui.Context, p *theme.Palette, chat *aiChat
 			w.aiEmptyChat(c, p, chat)
 			return
 		}
-		ui.Scroll(c.Key("ai-messages-scroll")).TrackScroll(&chat.scroll).
+		ui.Scroll(c.Key("ai-messages-scroll-"+strconv.FormatUint(chat.mermaidScopeID(), 10))).TrackScroll(&chat.scroll).
 			Fill().Padding(0, theme.Space2, 0, 0).Children(func() {
 			ui.Column(c).WidthPercent(100).Padding(theme.Space12, theme.Space12, theme.Space14, theme.Space12).Gap(theme.Space12).
 				AlignItems(ui.Stretch).Children(func() {

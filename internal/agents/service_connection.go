@@ -307,13 +307,15 @@ func (c *serviceConn) SessionUpdate(n acp.SessionNotification) {
 	c.deliverUpdates()
 }
 
-// deliverUpdates may pause on an unknown ID while session/new is in flight.
-// Once the response identifies the session, it can route its early updates and
-// drain the remainder in order. Unknown IDs without an opening chat are ignored.
+// deliverUpdates holds updates with an unknown ID while session/new is in
+// flight, so that its response can route the early ones of the new session.
+// Those of other sessions go on, in order. Unknown IDs without an opening chat
+// are ignored.
 func (c *serviceConn) deliverUpdates() {
 	s := c.service
-	for len(c.updates) != 0 {
-		n := c.updates[0]
+	updates := c.updates
+	c.updates = nil
+	for _, n := range updates {
 		s.mu.Lock()
 		chat := c.routes[n.SessionID]
 		if s.closed || c.ctx.Err() != nil {
@@ -323,18 +325,16 @@ func (c *serviceConn) deliverUpdates() {
 		}
 		if chat == nil && c.pendingNew != 0 {
 			s.mu.Unlock()
-			return
+			c.updates = append(c.updates, n)
+			continue
 		}
 		if chat != nil {
 			chat.updateOptions(n.Update)
 			chat.recordToolUpdate(n.Update)
 		}
 		s.mu.Unlock()
-		c.updates[0] = acp.SessionNotification{}
-		c.updates = c.updates[1:]
 		if chat != nil {
 			s.emit(EventUpdate{Chat: chat.id, Update: n.Update})
 		}
 	}
-	c.updates = nil
 }

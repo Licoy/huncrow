@@ -407,12 +407,18 @@ func (w *Workbench) aiRestorePromptToDraft(text string, refs []agents.Ref) {
 	if len(refs) > 0 {
 		w.ai.refs = dedupAIRefs(w.ai.refs, refs...)
 	}
-	if text != "" {
-		if strings.TrimSpace(w.ai.draft) == "" {
-			w.ai.draft = text
-		} else {
-			w.ai.draft = w.ai.draft + "\n" + text
-		}
-	}
+	w.ai.draft = aiJoinDraft(w.ai.draft, text)
 	w.ai.focusInput = true
+}
+
+// aiJoinDraft adds text on a line of its own below what draft holds.
+func aiJoinDraft(draft, text string) string {
+	switch {
+	case text == "":
+		return draft
+	case strings.TrimSpace(draft) == "":
+		return text
+	default:
+		return draft + "\n" + text
+	}
 }

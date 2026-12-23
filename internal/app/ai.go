@@ -116,14 +116,19 @@ func (w *Workbench) aiPanel(c *ui.Context, p *theme.Palette, width float32) {
 					Keys:     w.shortcut("ai.newChat"),
 					Disabled: !w.aiCanStartNewChat(),
 				}.Build(c.Key("ai-new-chat")).OnClick(w.aiNewChat)
-				if !w.ai.chat.isProvider() {
-					histBtn := IconButton{
+				if n := len(w.ai.background); n > 0 || !w.ai.chat.isProvider() {
+					history := IconButton{
 						Icon:     icons.History,
 						Label:    locales.AiHistory(),
 						Keys:     w.shortcut("ai.history"),
 						On:       w.ai.history.open,
 						Disabled: !w.aiCanOpenHistory(),
-					}.Build(c.Key("ai-history")).Bind(&w.ai.history.triggerHandle)
+					}
+					if n > 0 {
+						history.Badge = badgeCount(n)
+						history.Description = locales.AiBackgroundCount(n)
+					}
+					histBtn := history.Build(c.Key("ai-history")).Bind(&w.ai.history.triggerHandle)
 					histBtn.OnClick(w.aiToggleHistory)
 					w.aiHistoryPopover(c, p, histBtn)
 				}

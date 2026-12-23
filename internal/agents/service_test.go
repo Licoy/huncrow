@@ -106,6 +106,29 @@ func TestServiceDeliversEarlyUpdatesAndResumeReplay(t *testing.T) {
 	}
 }
 
+func TestServiceUpdatesOtherChatsWhileOpening(t *testing.T) {
+	ctx := newServiceTestContext(t)
+	host := newServiceTestHost(t)
+	s := newTestService(t, host)
+	agent := serviceFakeAgent(t, "background-updates")
+	ws := Workspace{Root: t.TempDir()}
+	first := openServiceChat(t, ctx, s, agent, ws)
+	opened := make(chan ChatInfo, 1)
+	go func() {
+		info, err := s.Open(ctx, agent, ws)
+		if err != nil {
+			t.Errorf("open the second chat: %v", err)
+		}
+		opened <- info
+	}()
+	checkServiceChunks(t, host, first.ID, [][2]string{{"agent", "busy 1"}, {"agent", "busy 2"}})
+	if err := s.Cancel(first.ID); err != nil {
+		t.Fatal(err)
+	}
+	second := <-opened
+	checkServiceChunks(t, host, second.ID, [][2]string{{"agent", "early 1"}, {"agent", "early 2"}})
+}
+
 func checkServiceChunks(t *testing.T, host *serviceTestHost, chat ChatID, chunks [][2]string) {
 	t.Helper()
 	for _, want := range chunks {

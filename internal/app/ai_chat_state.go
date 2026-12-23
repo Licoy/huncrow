@@ -26,7 +26,7 @@ import (
 	"github.com/Licoy/huncrow/locales"
 )
 
-// aiChatStatus is the lifecycle state of the active AI conversation.
+// aiChatStatus is the lifecycle state of an AI conversation.
 type aiChatStatus int
 
 const (
@@ -67,9 +67,24 @@ type aiOptionUpdate struct {
 // the timeline displays the "Working…" spinner again.
 const aiWorkingQuietDelay = 800 * time.Millisecond
 
-// aiChatSession holds the UI state for the single active conversation in a window.
+// aiChatSession holds everything about one conversation of a window, whether it
+// is showing in the panel or running in the background. A session is live while
+// aiChatState owns it; the result of any request made for it is dropped once it
+// is not, so nothing one conversation asked for reaches another.
 type aiChatSession struct {
-	agent               agents.Agent
+	agent agents.Agent
+	// svc is the service the conversation was opened on, and ctx, which ends
+	// when the conversation closes, bounds each of its requests.
+	svc    *agents.Service
+	ctx    context.Context
+	cancel context.CancelFunc
+	// pending buffers updates and permissions that arrive before Open/Resume
+	// delivers ChatInfo to the UI thread.
+	pending map[agents.ChatID]*agents.Transcript
+	// draft and refs keep the composer's content while in the background.
+	draft string
+	refs  []agents.Ref
+
 	promptCancel        context.CancelFunc
 	preparing           *aiPendingPrompt
 	info                agents.ChatInfo
@@ -119,17 +134,14 @@ func (c *aiChatSession) running() bool {
 	return c != nil && c.status == aiChatRunning
 }
 
-// Direct chat has no ACP cancel notification. Create the turn context before
-// preparing references so Stop works even before Service.Prompt is entered.
+// beginPrompt starts a turn and returns its context, which exists before the
+// references are prepared so that Stop works before Service.Prompt is entered.
 func (c *aiChatSession) beginPrompt(parent context.Context) context.Context {
 	c.resetWorkingTracking()
 	c.status = aiChatRunning
 	c.transcript.Begin()
 	c.autoScroll = true
 	c.wantScrollBottom = true
-	if !c.isProvider() {
-		return parent
-	}
 	ctx, cancel := context.WithCancel(parent)
 	c.promptCancel = cancel
 	return ctx
@@ -352,13 +364,13 @@ type aiChatState struct {
 	serviceRemoteSession *remotessh.Session
 	serviceRemoteHandle  string
 	serviceRemoteBackend *remotessh.WorkspaceBackend
-	chat                 *aiChatSession
-	gen                  uint64
-	selectedAgentID      string
-
-	// pending buffers updates and permissions that arrive before Open/Resume
-	// delivers ChatInfo to the UI thread.
-	pending map[agents.ChatID]*agents.Transcript
+	// chat is the conversation showing in the panel. background holds those left
+	// while running, oldest first, until they are shown again or closed.
+	chat            *aiChatSession
+	background      []*aiChatSession
+	selectedAgentID string
+	// closing holds the sessions being taken off their agent, until closed.
+	closing map[aiSessionKey]chan struct{}
 
 	// pendingSend queues a preset prompt from a context action while the panel
 	// is opening or connecting.
@@ -394,18 +406,13 @@ type aiChatState struct {
 	hostDone   chan struct{}
 	hostClosed bool
 
-	// opCtx/opCancel bound in-flight Open/Resume/Prompt/SetOption/Authenticate calls.
+	// opCtx/opCancel bound the history queries made for the showing conversation.
 	opCtx    context.Context
 	opCancel context.CancelFunc
 
 	// setOptionFn and promptFn override Service calls in unit tests.
 	setOptionFn func(ctx context.Context, id agents.ChatID, optionID, value string) ([]acp.ConfigOption, error)
 	promptFn    func(ctx context.Context, id agents.ChatID, blocks []acp.ContentBlock) (acp.StopReason, error)
-}
-
-func (s *aiChatState) nextGen() uint64 {
-	s.gen++
-	return s.gen
 }
 
 func (s *aiChatState) ensureOpContext(parent context.Context) context.Context {
@@ -428,72 +435,70 @@ func (s *aiChatState) resetOpContext(parent context.Context) {
 	}
 }
 
-// aiBufferEventUpdate applies an EventUpdate to the active chat if it matches,
-// or buffers it by ChatID while a connection is pending.
-func (s *aiChatState) bufferEventUpdate(chatID agents.ChatID, update acp.Update) (matchedActive bool, titleChanged bool) {
-	if s.chat != nil && s.chat.info.ID != "" && s.chat.info.ID == chatID {
-		prevTitle := s.chat.transcript.Title
-		s.chat.transcript.Apply(update)
-		return true, s.chat.transcript.Title != prevTitle
+// applyEventUpdate applies an EventUpdate to the conversation it belongs to, or
+// buffers it by ChatID while the showing one is connecting. It returns the
+// conversation, nil when none matched yet.
+func (s *aiChatState) applyEventUpdate(chatID agents.ChatID, update acp.Update) (chat *aiChatSession, titleChanged bool) {
+	if chat = s.find(chatID); chat != nil {
+		prevTitle := chat.transcript.Title
+		chat.transcript.Apply(update)
+		return chat, chat.transcript.Title != prevTitle
 	}
-	if s.chat != nil && s.chat.status == aiChatConnecting {
-		if s.pending == nil {
-			s.pending = make(map[agents.ChatID]*agents.Transcript)
-		}
-		tr := s.pending[chatID]
-		if tr == nil {
-			tr = &agents.Transcript{}
-			s.pending[chatID] = tr
-		}
+	if tr := s.pendingTranscript(chatID); tr != nil {
 		tr.Apply(update)
 	}
-	return false, false
+	return nil, false
 }
 
-// bufferEventPermission attaches a permission request to the active chat or
-// buffers it into pending while connecting.
-func (s *aiChatState) bufferEventPermission(ev agents.EventPermission) (matchedActive bool) {
-	if s.chat != nil && s.chat.info.ID != "" && s.chat.info.ID == ev.Chat {
-		s.chat.transcript.SetPermission(ev)
-		return true
+// applyEventPermission attaches a permission request to its conversation or
+// buffers it while connecting, as applyEventUpdate does.
+func (s *aiChatState) applyEventPermission(ev agents.EventPermission) *aiChatSession {
+	if chat := s.find(ev.Chat); chat != nil {
+		chat.transcript.SetPermission(ev)
+		return chat
 	}
-	if s.chat != nil && s.chat.status == aiChatConnecting {
-		if s.pending == nil {
-			s.pending = make(map[agents.ChatID]*agents.Transcript)
-		}
-		tr := s.pending[ev.Chat]
-		if tr == nil {
-			tr = &agents.Transcript{}
-			s.pending[ev.Chat] = tr
-		}
+	if tr := s.pendingTranscript(ev.Chat); tr != nil {
 		tr.SetPermission(ev)
 	}
-	return false
+	return nil
 }
 
-// clearEventPermission dismisses a resolved permission across the active chat
-// and any pending transcripts.
-func (s *aiChatState) clearEventPermission(id agents.PermissionID) {
-	if s.chat != nil && s.chat.transcript != nil {
-		s.chat.transcript.ClearPermission(id)
-		delete(s.chat.permResponding, id)
-		delete(s.chat.permFocused, id)
-		delete(s.chat.permHandles, id)
+// pendingTranscript returns the buffer for a chat not known yet, or nil unless
+// a conversation is connecting. Only the showing one ever is.
+func (s *aiChatState) pendingTranscript(chatID agents.ChatID) *agents.Transcript {
+	if s.chat == nil || s.chat.status != aiChatConnecting {
+		return nil
 	}
-	for _, tr := range s.pending {
-		tr.ClearPermission(id)
+	if s.chat.pending == nil {
+		s.chat.pending = make(map[agents.ChatID]*agents.Transcript)
+	}
+	tr := s.chat.pending[chatID]
+	if tr == nil {
+		tr = &agents.Transcript{}
+		s.chat.pending[chatID] = tr
+	}
+	return tr
+}
+
+// clearEventPermission dismisses a resolved permission wherever it is.
+func (s *aiChatState) clearEventPermission(id agents.PermissionID) {
+	for _, chat := range s.sessions() {
+		chat.transcript.ClearPermission(id)
+		delete(chat.permResponding, id)
+		delete(chat.permFocused, id)
+		delete(chat.permHandles, id)
+		for _, tr := range chat.pending {
+			tr.ClearPermission(id)
+		}
 	}
 }
 
 // adoptPendingTranscript retrieves and adopts any early buffered events for
 // info.ID, discards orphaned pending entries, and seeds Options from info when
 // no newer config_option_update has already populated them.
-func (s *aiChatState) adoptPendingTranscript(info agents.ChatInfo) *agents.Transcript {
-	var tr *agents.Transcript
-	if s.pending != nil {
-		tr = s.pending[info.ID]
-		clear(s.pending)
-	}
+func (c *aiChatSession) adoptPendingTranscript(info agents.ChatInfo) *agents.Transcript {
+	tr := c.pending[info.ID]
+	c.pending = nil
 	if tr == nil {
 		tr = &agents.Transcript{}
 	}
@@ -503,42 +508,35 @@ func (s *aiChatState) adoptPendingTranscript(info agents.ChatInfo) *agents.Trans
 	return tr
 }
 
-// applyOpenResult reconciles an asynchronous Open/Resume response against the
-// current generation. It returns stale=true if the caller must discard/close
-// the opened chat.
-func (s *aiChatState) applyOpenResult(gen uint64, info agents.ChatInfo, err error) (stale bool) {
-	if gen != s.gen || s.chat == nil {
-		if info.ID != "" && s.pending != nil {
-			delete(s.pending, info.ID)
-		}
+// applyOpenResult reconciles an asynchronous Open/Resume response with chat. It
+// returns stale=true if chat closed meanwhile, so the caller must close the
+// agent session it opened.
+func (s *aiChatState) applyOpenResult(chat *aiChatSession, info agents.ChatInfo, err error) (stale bool) {
+	if !s.live(chat) {
 		return true
 	}
 	if err != nil {
-		clear(s.pending)
+		chat.pending = nil
 		return false
 	}
-	s.chat.info = info
-	s.chat.transcript = s.adoptPendingTranscript(info)
-	s.chat.status = aiChatReady
-	s.chat.errMsg = ""
-	s.chat.authErr = nil
-	s.chat.authBusy = false
-	s.chat.authErrMsg = ""
-	s.chat.autoScroll = true
-	s.chat.wantScrollBottom = true
+	chat.info = info
+	chat.transcript = chat.adoptPendingTranscript(info)
+	chat.status = aiChatReady
+	chat.errMsg = ""
+	chat.authErr = nil
+	chat.authBusy = false
+	chat.authErrMsg = ""
+	chat.autoScroll = true
+	chat.wantScrollBottom = true
 	return false
 }
 
-// pendingPermissionCount counts unresolved permission requests in the active chat.
+// pendingPermissionCount counts the unresolved permission requests of every
+// conversation, background ones included.
 func (s *aiChatState) pendingPermissionCount() int {
-	if s.chat == nil || s.chat.transcript == nil {
-		return 0
-	}
 	n := 0
-	for _, entry := range s.chat.transcript.Entries {
-		if entry.Tool != nil && entry.Tool.Permission != nil {
-			n++
-		}
+	for _, chat := range s.sessions() {
+		n += len(aiPendingPermissions(chat.transcript))
 	}
 	return n
 }

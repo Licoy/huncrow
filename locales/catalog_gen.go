@@ -32222,6 +32222,86 @@ func (msgs Messages) AiHistoryRemoveFailed(error string) string {
 	return Catalog.Format(msgs.locale, "aiHistoryRemoveFailed", map[string]any{"error": error})
 }
 
+// AiBackgroundChats says "Background Conversations"
+// in the language the app shows.
+//
+// Heading above the conversations still running in the background, in the
+// AI history popover.
+func AiBackgroundChats() string { return In(i18n.Locale()).AiBackgroundChats() }
+
+// AiBackgroundChats says "Background Conversations"
+// in the language of msgs.
+//
+// Heading above the conversations still running in the background, in the
+// AI history popover.
+func (msgs Messages) AiBackgroundChats() string {
+	return Catalog.Format(msgs.locale, "aiBackgroundChats", nil)
+}
+
+// AiBackgroundCount says "{count, plural, one {# background conversation} other {# background conversations}}"
+// in the language the app shows.
+//
+// Accessible description of the badge counting background conversations on
+// the AI history button.
+func AiBackgroundCount(count int) string { return In(i18n.Locale()).AiBackgroundCount(count) }
+
+// AiBackgroundCount says "{count, plural, one {# background conversation} other {# background conversations}}"
+// in the language of msgs.
+//
+// Accessible description of the badge counting background conversations on
+// the AI history button.
+func (msgs Messages) AiBackgroundCount(count int) string {
+	return Catalog.Format(msgs.locale, "aiBackgroundCount", map[string]any{"count": count})
+}
+
+// AiBackgroundStop says "Stop This Conversation"
+// in the language the app shows.
+//
+// Button label that stops the running reply of a background AI
+// conversation.
+func AiBackgroundStop() string { return In(i18n.Locale()).AiBackgroundStop() }
+
+// AiBackgroundStop says "Stop This Conversation"
+// in the language of msgs.
+//
+// Button label that stops the running reply of a background AI
+// conversation.
+func (msgs Messages) AiBackgroundStop() string {
+	return Catalog.Format(msgs.locale, "aiBackgroundStop", nil)
+}
+
+// AiBackgroundClose says "Close This Conversation"
+// in the language the app shows.
+//
+// Button label that ends a background AI conversation and removes it from
+// the list.
+func AiBackgroundClose() string { return In(i18n.Locale()).AiBackgroundClose() }
+
+// AiBackgroundClose says "Close This Conversation"
+// in the language of msgs.
+//
+// Button label that ends a background AI conversation and removes it from
+// the list.
+func (msgs Messages) AiBackgroundClose() string {
+	return Catalog.Format(msgs.locale, "aiBackgroundClose", nil)
+}
+
+// AiBackgroundWaiting says "“{title}” is waiting for confirmation"
+// in the language the app shows.
+//
+// Bar in the AI panel, opening a background conversation that waits for the
+// user to approve an action.
+func AiBackgroundWaiting(title string) string { return In(i18n.Locale()).AiBackgroundWaiting(title) }
+
+// AiBackgroundWaiting says "“{title}” is waiting for confirmation"
+// in the language of msgs.
+//
+// Bar in the AI panel, opening a background conversation that waits for the
+// user to approve an action.
+func (msgs Messages) AiBackgroundWaiting(title string) string {
+	return Catalog.Format(msgs.locale, "aiBackgroundWaiting", map[string]any{"title": title})
+}
+
 // AiEmptyChatTitle says "Chat with {agent}"
 // in the language the app shows.
 //

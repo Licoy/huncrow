@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -77,7 +78,7 @@ type aiHistoryState struct {
 	agent         agents.Agent
 	canResume     bool
 	items         []aiHistoryItem
-	hi            int
+	hi            int // over the background conversations, then items
 	kbNav         bool
 	list          ui.ListState
 	panelHandle   ui.Handle
@@ -251,7 +252,7 @@ func (w *Workbench) aiCanOpenHistory() bool {
 		return false
 	}
 	_, ok := w.aiHistoryTargetAgent()
-	return ok
+	return ok || len(w.ai.background) > 0
 }
 
 func (w *Workbench) aiToggleHistory() {
@@ -286,18 +287,22 @@ func (w *Workbench) aiOpenHistory() {
 		return
 	}
 	agent, ok := w.aiHistoryTargetAgent()
-	if !ok {
+	if !ok && len(w.ai.background) == 0 {
 		return
 	}
 	ws, hasWS := w.aiWorkspace()
 	if !hasWS {
 		return
 	}
+	if !ok {
+		// Direct chat keeps no history: list the background conversations only.
+		agent = agents.Agent{}
+	}
 	w.closePopupMenu()
 	h := &w.ai.history
 	h.open = true
 	h.justOpened = true
-	h.loading = true
+	h.loading = ok
 	h.errMsg = ""
 	h.items = nil
 	h.agent = agent
@@ -305,6 +310,9 @@ func (w *Workbench) aiOpenHistory() {
 	h.kbNav = false
 	h.list.ScrollTo(0, ui.Start)
 	gen := h.nextGen()
+	if !ok {
+		return
+	}
 
 	hasInfo := w.ai.chat != nil && w.ai.chat.info.ID != "" && w.ai.chat.agent.ID == agent.ID
 	tryAgentList := !hasInfo || w.ai.chat.info.Agent.AgentCapabilities.SessionCapabilities.List != nil
@@ -473,9 +481,6 @@ func (w *Workbench) aiRemoveHistoryItem(item aiHistoryItem) {
 	w.ai.recent.items = slices.DeleteFunc(w.ai.recent.items, func(it aiHistoryItem) bool {
 		return it.AgentID == item.AgentID && it.SessionID == item.SessionID
 	})
-	if h.hi >= len(h.items) {
-		h.hi = len(h.items) - 1
-	}
 	go func() {
 		idx, err := w.aiChatIndex()
 		if err != nil && idx == nil {
@@ -509,6 +514,13 @@ func (w *Workbench) aiHistoryPopover(c *ui.Context, p *theme.Palette, trigger ui
 	}
 	justOpened := h.justOpened
 	now := time.Now()
+	background := w.ai.background
+	items := w.aiHistoryItems()
+	selectable := len(background)
+	if h.canResume {
+		selectable += len(items)
+	}
+	h.hi = min(h.hi, selectable-1)
 
 	ui.Overlay(c, func() {
 		panel := ui.Column(c.Key("ai-history-panel")).Bind(&h.panelHandle).
@@ -520,6 +532,12 @@ func (w *Workbench) aiHistoryPopover(c *ui.Context, p *theme.Palette, trigger ui
 		theme.ShadowPopover.On(panel, p)
 
 		panel.Children(func() {
+			if len(background) > 0 {
+				w.aiBackgroundList(c, p, background)
+			}
+			if h.agent.ID == "" {
+				return
+			}
 			// Header bar inside popover.
 			ui.Row(c).Height(theme.MenuHeaderHeight+theme.Space4).Padding(0, theme.Space10).Gap(theme.Space6).
 				AlignItems(ui.Center).BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Shrink(0).Children(func() {
@@ -551,21 +569,20 @@ func (w *Workbench) aiHistoryPopover(c *ui.Context, p *theme.Palette, trigger ui
 						OnClick(w.aiOpenHistory)
 				})
 
-			case len(h.items) == 0:
+			case len(items) == 0:
 				ui.Row(c.Key("ai-history-empty")).Height(theme.AIHistoryRowHeight+theme.Space8).
 					Padding(0, theme.Space10).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, locales.AiHistoryEmpty()).FontSize(theme.FontSmall).TextColor(p.Text3).SingleLine()
 				})
 
 			default:
-				items := h.items
 				canResume := h.canResume
 				listH := min(float32(len(items))*theme.AIHistoryRowHeight+theme.Space8, theme.AIHistoryMaxHeight)
 				ui.List(c.Key("ai-history-list"), &h.list, len(items)).
 					Height(listH).
 					Padding(theme.Space4, theme.ScrollbarGutter, theme.Space4, theme.Space4).
 					Label(locales.AiHistory()).Rows(func(row ui.ListRow) {
-					w.aiHistoryRow(row.Context, p, items[row.Index], row.Index, canResume, now)
+					w.aiHistoryRow(row.Context, p, items[row.Index], len(background)+row.Index, canResume, now)
 				})
 			}
 		})
@@ -575,26 +592,34 @@ func (w *Workbench) aiHistoryPopover(c *ui.Context, p *theme.Palette, trigger ui
 		}
 
 		// Keyboard navigation inside the history popover.
-		if !h.loading && h.errMsg == "" && len(h.items) > 0 && h.canResume && !w.menu.ctx {
+		if selectable > 0 && !w.menu.ctx {
+			reveal := func() {
+				if h.hi >= len(background) {
+					h.list.ScrollIntoView(h.hi - len(background))
+				}
+			}
 			switch {
 			case panel.Shortcut(0, ui.KeyDown):
 				h.kbNav = true
-				h.hi = (h.hi + 1) % len(h.items)
-				h.list.ScrollIntoView(h.hi)
+				h.hi = (h.hi + 1) % selectable
+				reveal()
 				c.Invalidate()
 			case panel.Shortcut(0, ui.KeyUp):
 				h.kbNav = true
 				if h.hi <= 0 {
-					h.hi = len(h.items) - 1
+					h.hi = selectable - 1
 				} else {
 					h.hi--
 				}
-				h.list.ScrollIntoView(h.hi)
+				reveal()
 				c.Invalidate()
 			case panel.Shortcut(0, ui.KeyEnter):
-				if h.hi >= 0 && h.hi < len(h.items) {
-					it := h.items[h.hi]
+				switch {
+				case h.hi >= len(background):
+					it := items[h.hi-len(background)]
 					w.aiResumeSession(h.agent, it.SessionID, it.Title)
+				case h.hi >= 0:
+					w.aiShowChat(background[h.hi])
 				}
 			}
 		}
@@ -603,6 +628,124 @@ func (w *Workbench) aiHistoryPopover(c *ui.Context, p *theme.Palette, trigger ui
 			w.aiCloseHistory()
 		}
 	})
+}
+
+// aiHistoryItems returns the listed history without the conversations still in
+// the background, which have a list of their own.
+func (w *Workbench) aiHistoryItems() []aiHistoryItem {
+	h := &w.ai.history
+	if len(w.ai.background) == 0 {
+		return h.items
+	}
+	return slices.DeleteFunc(slices.Clone(h.items), func(it aiHistoryItem) bool {
+		return w.ai.findBackground(it.AgentID, it.SessionID) != nil
+	})
+}
+
+// aiBackgroundList renders the background conversations atop the history
+// popover, each with its state and ways to return to it, stop it or close it.
+func (w *Workbench) aiBackgroundList(c *ui.Context, p *theme.Palette, chats []*aiChatSession) {
+	ui.Row(c.Key("ai-background-head")).Height(theme.MenuHeaderHeight+theme.Space4).Padding(0, theme.Space10).Gap(theme.Space6).
+		AlignItems(ui.Center).BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Shrink(0).Children(func() {
+		ui.Icon(c, icons.AI).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
+		ui.Text(c, locales.AiBackgroundChats()).FontSize(theme.FontCaption).FontWeight(theme.WeightSemibold).
+			TextColor(p.Text2).SingleLine().MinWidth(0).Grow(1)
+	})
+	ui.Scroll(c.Key("ai-background-list")).MaxHeight(theme.AIBackgroundMaxHeight).
+		Padding(theme.Space4, theme.ScrollbarGutter, theme.Space4, theme.Space4).Children(func() {
+		ui.Column(c).WidthPercent(100).Shrink(0).AlignItems(ui.Stretch).Children(func() {
+			for i, chat := range chats {
+				w.aiBackgroundRow(c.Key("ai-background-"+strconv.FormatUint(chat.mermaidScopeID(), 10)), p, chat, i)
+			}
+		})
+	})
+	if w.ai.history.agent.ID != "" {
+		ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
+	}
+}
+
+func (w *Workbench) aiBackgroundRow(c *ui.Context, p *theme.Palette, chat *aiChatSession, idx int) {
+	h := &w.ai.history
+	title := chat.title()
+	if title == "" {
+		title = locales.AiHistoryUntitled()
+	}
+	activity := chat.activity()
+	detail := chat.agent.Name + " · " + activity.label()
+
+	row := ui.Row(c).FillWidth().Height(theme.AIBackgroundRowHeight).
+		Padding(0, theme.Space4, 0, 0).Gap(theme.Space2).Radius(theme.RadiusS).AlignItems(ui.Center)
+	if h.kbNav && h.hi == idx || !h.kbNav && row.Hovered() {
+		row.Background(p.Hover)
+	}
+	row.Children(func() {
+		ui.ButtonBase(c.Key("open")).Grow(1).MinWidth(0).Height(theme.AIBackgroundRowHeight).
+			Padding(0, theme.Space8).Gap(theme.Space8).Radius(theme.RadiusS).Justify(ui.Start).
+			Role(ui.RoleMenuItem).Label(title).Description(detail).Tooltip(title).
+			Background(ui.Transparent).Cursor(ui.CursorPointer).
+			OnClick(func() { w.aiShowChat(chat) }).
+			Children(func() {
+				detailColor := p.Text3
+				switch activity {
+				case aiActivityRunning:
+					ui.Spinner(c).Size(theme.AISpinnerSize, theme.AISpinnerSize).TextColor(p.AccentText).
+						Label(activity.label()).Shrink(0)
+				case aiActivityWaiting:
+					detailColor = p.Warning
+					ui.Icon(c, icons.ShieldAlert).FontSize(theme.IconSmall).TextColor(p.Warning).Shrink(0)
+				case aiActivityFailed:
+					detailColor = p.Deleted
+					ui.Icon(c, icons.Error).FontSize(theme.IconSmall).TextColor(p.Deleted).Shrink(0)
+				default:
+					ui.Icon(c, icons.Check).FontSize(theme.IconSmall).TextColor(p.Added).Shrink(0)
+				}
+				ui.Column(c).Grow(1).MinWidth(0).AlignItems(ui.Stretch).Children(func() {
+					ui.Text(c, title).FontSize(theme.FontUI).TextColor(p.Text).SingleLine()
+					ui.Text(c, detail).FontSize(theme.FontCaption).TextColor(detailColor).SingleLine()
+				})
+			})
+		if chat.running() {
+			IconButton{
+				Icon:  icons.Stop,
+				Label: locales.AiBackgroundStop(),
+				Size:  Compact,
+			}.Build(c.Key("stop")).OnClick(func() { w.aiStopChat(chat) })
+		}
+		IconButton{
+			Icon:  icons.Close,
+			Label: locales.AiBackgroundClose(),
+			Size:  Compact,
+		}.Build(c.Key("close")).OnClick(func() { w.aiCloseBackgroundChat(chat) })
+	})
+}
+
+// aiBackgroundWaitingBar points at a background conversation that cannot go on
+// without the user's approval.
+func (w *Workbench) aiBackgroundWaitingBar(c *ui.Context, p *theme.Palette) {
+	for _, chat := range w.ai.background {
+		if chat.activity() != aiActivityWaiting {
+			continue
+		}
+		title := chat.title()
+		if title == "" {
+			title = locales.AiHistoryUntitled()
+		}
+		text := locales.AiBackgroundWaiting(title)
+		bar := ui.ButtonBase(c.Key("ai-background-waiting")).Shrink(0).FillWidth().Justify(ui.Start).
+			Padding(theme.Space5, theme.Space10).Gap(theme.Space6).Label(text).Tooltip(text).
+			Background(p.Warning.Alpha(theme.AIBannerBgAlpha)).
+			BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Cursor(ui.CursorPointer).
+			OnClick(func() { w.aiShowChat(chat) })
+		if bar.Hovered() || bar.Pressed() {
+			bar.Background(p.Hover)
+		}
+		bar.Children(func() {
+			ui.Icon(c, icons.ShieldAlert).FontSize(theme.IconSmall).TextColor(p.Warning).Shrink(0)
+			ui.Text(c, text).FontSize(theme.FontSmall).TextColor(p.Text).SingleLine().MinWidth(0).Grow(1)
+			ui.Icon(c, icons.ArrowRight).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
+		})
+		return
+	}
 }
 
 func (w *Workbench) aiHistoryRow(c *ui.Context, p *theme.Palette, item aiHistoryItem, idx int, canResume bool, now time.Time) {

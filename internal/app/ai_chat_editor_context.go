@@ -188,10 +188,17 @@ func (w *Workbench) aiEditorContextSnapshot(chatID agents.ChatID) idemcp.Snapsho
 	if !w.set.AIIncludeEditorContext || !w.aiCanConnect() {
 		return idemcp.Snapshot{Available: false, Reason: idemcp.ReasonDisabledInSettings}
 	}
-	if w.ai.chat != nil && w.ai.chat.info.ID != "" && chatID != "" && w.ai.chat.info.ID != chatID {
-		return idemcp.Snapshot{Available: false, Reason: idemcp.ReasonInactiveChat}
+	// A conversation in the background still reads the editor, under its own
+	// choice to share it. One connecting does not know its ID yet.
+	chat := w.ai.chat
+	if chatID != "" {
+		if known := w.ai.find(chatID); known != nil {
+			chat = known
+		} else if chat != nil && chat.info.ID != "" {
+			return idemcp.Snapshot{Available: false, Reason: idemcp.ReasonInactiveChat}
+		}
 	}
-	if w.ai.chat != nil && w.ai.chat.excludeEditorContext {
+	if chat != nil && chat.excludeEditorContext {
 		return idemcp.Snapshot{Available: false, Reason: idemcp.ReasonDisabledForSession}
 	}
 
