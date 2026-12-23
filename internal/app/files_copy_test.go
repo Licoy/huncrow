@@ -508,11 +508,12 @@ func TestFileTreeRootMenuCopyTwoPathsAndPaste(t *testing.T) {
 	tt, updates := newFileTreeTester(t, w)
 
 	rootMenu := w.treeRootMenuEntries(root)
-	copyPathEntry, ok := findMenuEntry(rootMenu, locales.ActionCopyPath())
+	copyPathMenu, _ := findMenuEntry(rootMenu, locales.ActionCopyPath())
+	copyPathEntry, ok := findMenuEntry(copyPathMenu.Sub, locales.MenuPathAbsolute())
 	if !ok || copyPathEntry.Disabled {
 		t.Fatalf("root menu Copy Path = %+v (found=%v), want enabled", copyPathEntry, ok)
 	}
-	copyRelEntry, ok := findMenuEntry(rootMenu, locales.ActionCopyRelativePath())
+	copyRelEntry, ok := findMenuEntry(copyPathMenu.Sub, locales.MenuPathRelative())
 	if !ok || copyRelEntry.Disabled {
 		t.Fatalf("root menu Copy Relative Path = %+v (found=%v), want enabled", copyRelEntry, ok)
 	}
@@ -549,12 +550,13 @@ func TestFileTreeRootMenuCopyTwoPathsAndPaste(t *testing.T) {
 	// Multi-select Copy Path / Copy Relative Path writes newline-joined paths.
 	w.tree.selectVisible([]string{aPath, bPath}, bPath)
 	rowMenu := w.treeRowMenuEntries(aPath)
-	rowCopyAbs, _ := findMenuEntry(rowMenu, locales.ActionCopyPath())
+	rowCopyPath, _ := findMenuEntry(rowMenu, locales.ActionCopyPath())
+	rowCopyAbs, _ := findMenuEntry(rowCopyPath.Sub, locales.MenuPathAbsolute())
 	rowCopyAbs.Do()
 	if got, want := w.services.ReadClipboard(), aPath+"\n"+bPath; got != want {
 		t.Fatalf("multi Copy Path = %q, want %q", got, want)
 	}
-	rowCopyRel, _ := findMenuEntry(rowMenu, locales.ActionCopyRelativePath())
+	rowCopyRel, _ := findMenuEntry(rowCopyPath.Sub, locales.MenuPathRelative())
 	rowCopyRel.Do()
 	if got, want := w.services.ReadClipboard(), "a.txt\nb.txt"; got != want {
 		t.Fatalf("multi Copy Relative Path = %q, want %q", got, want)
@@ -653,11 +655,12 @@ func TestFileTreeCopyPasteAndRootPathsRemoteWorkspace(t *testing.T) {
 
 	// Remote root menu provides both Copy Remote Path and Copy Relative Path plus Paste.
 	rootMenu := w.treeRootMenuEntries(remoteRoot)
-	copyRemote, ok := findMenuEntry(rootMenu, locales.ActionCopyRemotePath())
+	copyPathMenu, _ := findMenuEntry(rootMenu, locales.ActionCopyRemotePath())
+	copyRemote, ok := findMenuEntry(copyPathMenu.Sub, locales.MenuPathAbsolute())
 	if !ok || copyRemote.Disabled {
 		t.Fatalf("remote root menu missing Copy Remote Path: %+v", rootMenu)
 	}
-	copyRel, ok := findMenuEntry(rootMenu, locales.ActionCopyRelativePath())
+	copyRel, ok := findMenuEntry(copyPathMenu.Sub, locales.MenuPathRelative())
 	if !ok || copyRel.Disabled {
 		t.Fatalf("remote root menu missing Copy Relative Path: %+v", rootMenu)
 	}
@@ -668,6 +671,13 @@ func TestFileTreeCopyPasteAndRootPathsRemoteWorkspace(t *testing.T) {
 	copyRel.Do()
 	if got := w.services.ReadClipboard(); got != "." {
 		t.Fatalf("remote root Copy Relative Path = %q, want %q", got, ".")
+	}
+	// A remote folder opens in a terminal alone, without a submenu.
+	if _, ok := findMenuEntry(rootMenu, locales.MenuOpenIn()); ok {
+		t.Fatal("remote root menu has a submenu of one item")
+	}
+	if term, ok := findMenuEntry(rootMenu, locales.ActionOpenInRemoteTerminal()); !ok || term.Do == nil {
+		t.Fatalf("remote root menu missing the terminal: %+v", rootMenu)
 	}
 
 	// Copy & paste remote file into remote directory via backend.Copy(ctx, ...).

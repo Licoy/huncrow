@@ -1792,6 +1792,36 @@ func (msgs Messages) ActionCopyRelativePath() string {
 	return Catalog.Format(msgs.locale, "actionCopyRelativePath", nil)
 }
 
+// MenuPathAbsolute says "Absolute Path"
+// in the language the app shows.
+//
+// The item of the file tree's Copy Path submenu copying the absolute path.
+func MenuPathAbsolute() string { return In(i18n.Locale()).MenuPathAbsolute() }
+
+// MenuPathAbsolute says "Absolute Path"
+// in the language of msgs.
+//
+// The item of the file tree's Copy Path submenu copying the absolute path.
+func (msgs Messages) MenuPathAbsolute() string {
+	return Catalog.Format(msgs.locale, "menuPathAbsolute", nil)
+}
+
+// MenuPathRelative says "Relative Path"
+// in the language the app shows.
+//
+// The item of the file tree's Copy Path submenu copying the path relative
+// to the folder open.
+func MenuPathRelative() string { return In(i18n.Locale()).MenuPathRelative() }
+
+// MenuPathRelative says "Relative Path"
+// in the language of msgs.
+//
+// The item of the file tree's Copy Path submenu copying the path relative
+// to the folder open.
+func (msgs Messages) MenuPathRelative() string {
+	return Catalog.Format(msgs.locale, "menuPathRelative", nil)
+}
+
 // ActionRevealFinder says "Reveal in Finder"
 // in the language the app shows.
 //
@@ -1832,6 +1862,22 @@ func ActionRevealFileManager() string { return In(i18n.Locale()).ActionRevealFil
 // The menu item showing a file in the file manager, on Linux.
 func (msgs Messages) ActionRevealFileManager() string {
 	return Catalog.Format(msgs.locale, "actionRevealFileManager", nil)
+}
+
+// MenuOpenIn says "Open In"
+// in the language the app shows.
+//
+// The file tree's submenu opening an entry outside the editor: in the
+// system's file manager or a terminal.
+func MenuOpenIn() string { return In(i18n.Locale()).MenuOpenIn() }
+
+// MenuOpenIn says "Open In"
+// in the language of msgs.
+//
+// The file tree's submenu opening an entry outside the editor: in the
+// system's file manager or a terminal.
+func (msgs Messages) MenuOpenIn() string {
+	return Catalog.Format(msgs.locale, "menuOpenIn", nil)
 }
 
 // ActionRevealInFiles says "Reveal in Files View"

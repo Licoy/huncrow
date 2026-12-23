@@ -480,6 +480,14 @@
   "@actionCopyRelativePath": {
     "description": "The menu item copying a file's path relative to the folder open."
   },
+  "menuPathAbsolute": "Absolute Path",
+  "@menuPathAbsolute": {
+    "description": "The item of the file tree's Copy Path submenu copying the absolute path."
+  },
+  "menuPathRelative": "Relative Path",
+  "@menuPathRelative": {
+    "description": "The item of the file tree's Copy Path submenu copying the path relative to the folder open."
+  },
   "actionRevealFinder": "Reveal in Finder",
   "@actionRevealFinder": {
     "description": "The menu item showing a file in Finder, on macOS."
@@ -491,6 +499,10 @@
   "actionRevealFileManager": "Open Containing Folder",
   "@actionRevealFileManager": {
     "description": "The menu item showing a file in the file manager, on Linux."
+  },
+  "menuOpenIn": "Open In",
+  "@menuOpenIn": {
+    "description": "The file tree's submenu opening an entry outside the editor: in the system's file manager or a terminal."
   },
   "actionRevealInFiles": "Reveal in Files View",
   "@actionRevealInFiles": {

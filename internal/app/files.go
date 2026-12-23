@@ -1094,8 +1094,8 @@ func (w *Workbench) treeRowMenuEntries(path string) []menuEntry {
 	pasteDir := w.resolvePasteDir(path)
 	entries := []menuEntry{
 		w.treeGitMenu(path, w.isDir(path)),
-		{Sep: true},
 		w.aiTreeRowMenuEntry(path),
+		w.treeOpenInMenu(path),
 		{Sep: true},
 		{
 			Icon:  icons.NewFile,
@@ -1123,7 +1123,7 @@ func (w *Workbench) treeRowMenuEntries(path string) []menuEntry {
 			})
 		}
 	}
-	entries = append(entries,
+	return append(entries,
 		menuEntry{Sep: true},
 		menuEntry{
 			Icon:     icons.Copy,
@@ -1139,6 +1139,7 @@ func (w *Workbench) treeRowMenuEntries(path string) []menuEntry {
 			Disabled: !w.canPasteTree() || pasteDir == "",
 			Do:       func() { w.pasteTreeInto(pasteDir) },
 		},
+		w.treeCopyPathMenu(targets),
 		menuEntry{Sep: true},
 		menuEntry{
 			Icon:     icons.Edit,
@@ -1154,32 +1155,7 @@ func (w *Workbench) treeRowMenuEntries(path string) []menuEntry {
 			Danger:   true,
 			Do:       func() { w.trashPaths(targets) },
 		},
-		menuEntry{Sep: true},
-		menuEntry{
-			Icon:  icons.Copy,
-			Label: w.copyPathLabel(),
-			Do:    func() { w.copyTreePathText(targets, false) },
-		},
-		menuEntry{
-			Icon:  icons.Copy,
-			Label: locales.ActionCopyRelativePath(),
-			Do:    func() { w.copyTreePathText(targets, true) },
-		},
-		menuEntry{Sep: true},
 	)
-	if !w.isRemote() {
-		entries = append(entries, menuEntry{
-			Icon:  icons.FolderOpen,
-			Label: w.revealLabel(),
-			Do:    func() { mygo.Shell.ShowItemInFolder(path) },
-		})
-	}
-	entries = append(entries, menuEntry{
-		Icon:  icons.Terminal,
-		Label: w.openInTerminalLabel(),
-		Do:    func() { w.openPathInTerminal(path) },
-	})
-	return entries
 }
 
 // treeRootMenuEntries builds the context menu for the workspace root row and
@@ -1187,8 +1163,8 @@ func (w *Workbench) treeRowMenuEntries(path string) []menuEntry {
 func (w *Workbench) treeRootMenuEntries(root string) []menuEntry {
 	entries := []menuEntry{
 		w.treeGitMenu(root, true),
-		{Sep: true},
 		w.aiTreeRootMenuEntry(root),
+		w.treeOpenInMenu(root),
 		{Sep: true},
 		{
 			Icon:  icons.NewFile,
@@ -1217,61 +1193,28 @@ func (w *Workbench) treeRootMenuEntries(root string) []menuEntry {
 			Disabled: !w.canPasteTree(),
 			Do:       func() { w.pasteTreeInto(root) },
 		},
-		menuEntry{Sep: true},
-		menuEntry{
-			Icon:  icons.Copy,
-			Label: w.copyPathLabel(),
-			Do:    func() { w.services.WriteClipboard(root) },
-		},
-		menuEntry{
-			Icon:  icons.Copy,
-			Label: locales.ActionCopyRelativePath(),
-			Do:    func() { w.services.WriteClipboard(w.relPath(root)) },
-		},
-		menuEntry{Sep: true},
-	)
-	if !w.isRemote() {
-		entries = append(entries, menuEntry{
-			Icon:  icons.FolderOpen,
-			Label: w.revealLabel(),
-			Do:    func() { mygo.Shell.ShowItemInFolder(root) },
-		})
-	}
-	entries = append(entries,
-		menuEntry{
-			Icon:  icons.Terminal,
-			Label: w.openInTerminalLabel(),
-			Do:    func() { w.openPathInTerminal(root) },
-		},
+		w.treeCopyPathMenu([]string{root}),
 		menuEntry{Sep: true},
 	)
 	if !w.isRemote() && !w.isMultiRoot() {
-		entries = append(entries,
-			menuEntry{
-				Icon:  icons.NewFolder,
-				Label: locales.ActionWorkspaceAddFolder(),
-				Do:    w.chooseAddFolders,
-			},
-			menuEntry{Sep: true},
-		)
+		entries = append(entries, menuEntry{
+			Icon:  icons.NewFolder,
+			Label: locales.ActionWorkspaceAddFolder(),
+			Do:    w.chooseAddFolders,
+		})
 	}
-	entries = append(entries,
-		menuEntry{
-			Icon:  icons.CollapseAll,
-			Label: locales.ActionCollapseAll(),
-			Do:    w.collapseAll,
-		},
-	)
-	return entries
+	return append(entries, menuEntry{
+		Icon:  icons.CollapseAll,
+		Label: locales.ActionCollapseAll(),
+		Do:    w.collapseAll,
+	})
 }
 
 // treeMultiRootMenuEntries builds the context menu for one root folder row in
 // a multi-root workspace.
 func (w *Workbench) treeMultiRootMenuEntries(root string) []menuEntry {
-	entries := w.treeRootMenuEntries(root)
 	canRemove := w.ws != nil && len(w.ws.Folders()) > 1
-	entries = append(entries,
-		menuEntry{Sep: true},
+	return append(w.treeRootMenuEntries(root),
 		menuEntry{
 			Icon:  icons.NewFolder,
 			Label: locales.ActionWorkspaceAddFolder(),
@@ -1284,7 +1227,42 @@ func (w *Workbench) treeMultiRootMenuEntries(root string) []menuEntry {
 			Do:       func() { w.removeFolderFromWorkspace(root) },
 		},
 	)
-	return entries
+}
+
+// treeOpenInMenu is the submenu opening path in the system's file manager or
+// a terminal, or its only item where there is but one, as on a remote host.
+func (w *Workbench) treeOpenInMenu(path string) menuEntry {
+	terminal := menuEntry{
+		Icon:  icons.Terminal,
+		Label: w.openInTerminalLabel(),
+		Do:    func() { w.openPathInTerminal(path) },
+	}
+	if w.isRemote() {
+		return terminal
+	}
+	return menuEntry{Icon: icons.ExternalLink, Label: locales.MenuOpenIn(), Sub: []menuEntry{
+		{
+			Icon:  icons.FolderOpen,
+			Label: w.revealLabel(),
+			Do:    func() { mygo.Shell.ShowItemInFolder(path) },
+		},
+		terminal,
+	}}
+}
+
+// treeCopyPathMenu is the submenu copying the absolute or relative paths of
+// targets as text.
+func (w *Workbench) treeCopyPathMenu(targets []string) menuEntry {
+	return menuEntry{Icon: icons.Copy, Label: w.copyPathLabel(), Sub: []menuEntry{
+		{
+			Label: locales.MenuPathAbsolute(),
+			Do:    func() { w.copyTreePathText(targets, false) },
+		},
+		{
+			Label: locales.MenuPathRelative(),
+			Do:    func() { w.copyTreePathText(targets, true) },
+		},
+	}}
 }
 
 func (w *Workbench) copyPathLabel() string {

@@ -11,6 +11,7 @@ import (
 
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/internal/workspace"
+	"github.com/Licoy/huncrow/locales"
 )
 
 // clickTreeRow clicks the row labeled label n times in quick succession and
@@ -209,5 +210,46 @@ func TestFileTreeQuickClicksToggleWorkspaceRoot(t *testing.T) {
 				t.Fatalf("quick clicks open = %v, want %v", got, want)
 			}
 		})
+	}
+}
+
+func TestFileTreeMenuFitsWithoutScrolling(t *testing.T) {
+	w := newTestWorkbench(t, "darwin")
+	root := attachTestWorkspace(t, w, map[string]string{"dir/a.txt": "a", "b.txt": "b"})
+	tt, _ := newFileTreeTester(t, w)
+	for name, entries := range map[string][]menuEntry{
+		"folder": w.treeRowMenuEntries(filepath.Join(root, "dir")),
+		"file":   w.treeRowMenuEntries(filepath.Join(root, "b.txt")),
+		"root":   w.treeRootMenuEntries(root),
+		"multi":  w.treeMultiRootMenuEntries(root),
+	} {
+		if h := menuContentHeight(entries); h > theme.MenuMaxHeight {
+			t.Errorf("%s menu is %v tall, over %v", name, h, theme.MenuMaxHeight)
+		}
+		openIn, ok := findMenuEntry(entries, locales.MenuOpenIn())
+		if !ok || len(openIn.Sub) != 2 {
+			t.Errorf("%s menu Open In = %+v, want the file manager and the terminal", name, openIn)
+		}
+	}
+
+	// The keys reach the items of the submenus, for all the entries chosen.
+	w.tree.selectVisible([]string{filepath.Join(root, "dir"), filepath.Join(root, "b.txt")}, filepath.Join(root, "b.txt"))
+	if err := tt.RightClick("b.txt"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	for i := 0; w.menu.entries[max(w.menu.hi, 0)].Label != locales.ActionCopyPath(); i++ {
+		if i > len(w.menu.entries) {
+			t.Fatal("the keys did not reach Copy Path")
+		}
+		tt.Key(0, ui.KeyDown)
+		tt.Frame()
+	}
+	for _, key := range []ui.Key{ui.KeyRight, ui.KeyDown, ui.KeyEnter} {
+		tt.Key(0, key)
+		tt.Frame()
+	}
+	if got := w.services.ReadClipboard(); got != "dir\nb.txt" {
+		t.Fatalf("Copy Path submenu wrote %q", got)
 	}
 }
