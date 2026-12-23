@@ -176,7 +176,7 @@ func (w *Workbench) aiChatBody(c *ui.Context, p *theme.Palette, width float32) {
 	}
 
 	// Scrollable conversation timeline occupying remaining height.
-	w.aiMessagesArea(c, p, chat)
+	w.aiMessagesArea(c, p, chat, width)
 
 	// Bottom stack: full-access/status banners, permission approval card, and composer.
 	w.aiComposer(c, p, chat, width)
@@ -340,7 +340,7 @@ func (w *Workbench) aiPlanSection(c *ui.Context, p *theme.Palette, chat *aiChatS
 // aiMessagesArea renders the scrollable transcript list, empty chat placeholder,
 // inline turn error banners, working spinner, auto-scroll tracking, and floating
 // "Scroll to Bottom" button.
-func (w *Workbench) aiMessagesArea(c *ui.Context, p *theme.Palette, chat *aiChatSession) {
+func (w *Workbench) aiMessagesArea(c *ui.Context, p *theme.Palette, chat *aiChatSession, width float32) {
 	tr := chat.transcript
 	hasEntries := tr != nil && len(tr.Entries) > 0
 	running := tr != nil && tr.Running
@@ -372,7 +372,7 @@ func (w *Workbench) aiMessagesArea(c *ui.Context, p *theme.Palette, chat *aiChat
 				if tr != nil {
 					lastIdx := len(tr.Entries) - 1
 					for i := range tr.Entries {
-						w.aiTranscriptEntry(c, p, chat, i, &tr.Entries[i], i == lastIdx && tr.Running)
+						w.aiTranscriptEntry(c, p, chat, i, &tr.Entries[i], width-theme.Space2-2*theme.Space12, i == lastIdx && tr.Running)
 						renderErrorsAt(i + 1)
 					}
 					for ei, errItem := range chat.turnErrors {

@@ -38,7 +38,8 @@ var aiStreamReveal = mygomd.Reveal{Unit: mygomd.AtOnce}
 
 // aiEntryMarkdownOpts returns cached markdown.Options for transcript entry idx,
 // updating its cached payload only when entry.Rev or streaming state changes.
-func (w *Workbench) aiEntryMarkdownOpts(p *theme.Palette, chat *aiChatSession, idx int, rev uint64, text string, streaming, muted bool) *mygomd.Options {
+// Tables are fitted into width.
+func (w *Workbench) aiEntryMarkdownOpts(p *theme.Palette, chat *aiChatSession, idx int, rev uint64, text string, width float32, streaming, muted bool) *mygomd.Options {
 	if chat.mdCache == nil {
 		chat.mdCache = make(map[int]*aiMarkdownEntryCache)
 	}
@@ -59,21 +60,22 @@ func (w *Workbench) aiEntryMarkdownOpts(p *theme.Palette, chat *aiChatSession, i
 	}
 	entry.opts.Theme = w.aiMarkdownTheme(p, muted)
 	entry.opts.OnLink = w.aiHandleMarkdownLink
+	entry.opts.Block = w.aiTableBlock(entry.opts.Theme, width)
 	entry.opts.Code = w.mermaidCodeBlocks(p, "ai:"+strconv.FormatUint(chat.mermaidScopeID(), 10)+":"+strconv.Itoa(idx))
 	return entry.opts
 }
 
-func (w *Workbench) aiTranscriptEntry(c *ui.Context, p *theme.Palette, chat *aiChatSession, idx int, entry *agents.Entry, streaming bool) {
+func (w *Workbench) aiTranscriptEntry(c *ui.Context, p *theme.Palette, chat *aiChatSession, idx int, entry *agents.Entry, width float32, streaming bool) {
 	switch entry.Kind {
 	case agents.EntryUser:
 		w.aiUserMessage(c, p, idx, entry)
 	case agents.EntryAgent:
-		w.aiAgentMessage(c, p, chat, idx, entry, streaming)
+		w.aiAgentMessage(c, p, chat, idx, entry, width, streaming)
 	case agents.EntryThought:
 		w.aiThoughtEntry(c, p, chat, idx, entry, streaming)
 	case agents.EntryTool:
 		if entry.Tool != nil {
-			w.aiToolCard(c, p, chat, idx, entry.Tool)
+			w.aiToolCard(c, p, chat, idx, entry.Tool, width)
 		}
 	}
 }
@@ -144,11 +146,11 @@ func aiBlockRefLabel(b acp.ContentBlock) (label, uri string, ok bool) {
 }
 
 // aiAgentMessage renders a streamed or completed agent reply with MyGo markdown.
-func (w *Workbench) aiAgentMessage(c *ui.Context, p *theme.Palette, chat *aiChatSession, idx int, entry *agents.Entry, streaming bool) {
+func (w *Workbench) aiAgentMessage(c *ui.Context, p *theme.Palette, chat *aiChatSession, idx int, entry *agents.Entry, width float32, streaming bool) {
 	if strings.TrimSpace(entry.Text) == "" {
 		return
 	}
-	opts := w.aiEntryMarkdownOpts(p, chat, idx, entry.Rev, entry.Text, streaming, false)
+	opts := w.aiEntryMarkdownOpts(p, chat, idx, entry.Rev, entry.Text, width-2*theme.Space2, streaming, false)
 	ui.Column(c.Key("ai-agent-"+strconv.Itoa(idx))).MinWidth(0).AlignItems(ui.Stretch).
 		Padding(0, theme.Space2).Children(func() {
 		key := c.Key("ai-agent-md-" + strconv.Itoa(idx))
@@ -214,7 +216,7 @@ func (w *Workbench) aiThoughtEntry(c *ui.Context, p *theme.Palette, chat *aiChat
 // aiToolCard renders a compact tool call card matching sshyard's toolCard:
 // Fill background, Line border, left collapse toggle, muted kind icon, bold
 // single-line title, and right-aligned colored status text.
-func (w *Workbench) aiToolCard(c *ui.Context, p *theme.Palette, chat *aiChatSession, idx int, tool *agents.ToolCall) {
+func (w *Workbench) aiToolCard(c *ui.Context, p *theme.Palette, chat *aiChatSession, idx int, tool *agents.ToolCall, width float32) {
 	toolKey := tool.ID
 	if toolKey == "" {
 		toolKey = "idx-" + strconv.Itoa(idx)
@@ -278,7 +280,7 @@ func (w *Workbench) aiToolCard(c *ui.Context, p *theme.Palette, chat *aiChatSess
 				}
 				for ci, item := range content {
 					scope := "ai-tool:" + strconv.FormatUint(chat.mermaidScopeID(), 10) + ":" + toolKey + ":" + strconv.Itoa(ci)
-					w.aiToolContentItemScoped(c.Key("content-"+strconv.Itoa(ci)), p, scope, item)
+					w.aiToolContentItemScoped(c.Key("content-"+strconv.Itoa(ci)), p, scope, item, width-2*(theme.Hairline+theme.Space8))
 				}
 				if hasRawFallback {
 					if cmd != "" {
@@ -352,18 +354,20 @@ func (w *Workbench) aiToolLocations(c *ui.Context, p *theme.Palette, locations [
 }
 
 func (w *Workbench) aiToolContentItem(c *ui.Context, p *theme.Palette, item acp.ToolCallContent) {
-	w.aiToolContentItemScoped(c, p, "ai-tool", item)
+	w.aiToolContentItemScoped(c, p, "ai-tool", item, theme.AIPanelWidth)
 }
 
-func (w *Workbench) aiToolContentItemScoped(c *ui.Context, p *theme.Palette, scope string, item acp.ToolCallContent) {
+func (w *Workbench) aiToolContentItemScoped(c *ui.Context, p *theme.Palette, scope string, item acp.ToolCallContent, width float32) {
 	switch item.Type {
 	case "content":
 		if item.Content == nil {
 			return
 		}
 		if item.Content.Type == "text" && strings.TrimSpace(item.Content.Text) != "" {
+			base := w.aiMarkdownTheme(p, false)
 			opts := &mygomd.Options{
-				Theme:  w.aiMarkdownTheme(p, false),
+				Theme:  base,
+				Block:  w.aiTableBlock(base, width-theme.ScrollbarGutter),
 				OnLink: w.aiHandleMarkdownLink,
 				Code:   w.mermaidCodeBlocks(p, scope),
 			}
