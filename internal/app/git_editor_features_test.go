@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/Licoy/huncrow/internal/document"
@@ -40,6 +41,10 @@ func TestGitBlameCellsAndOptions(t *testing.T) {
 	prefs := session.GitBlame{HideDate: true, HideAuthor: true, ShowHash: true, IgnoreWhitespace: true, DetectMoves: true}
 	if cells := buildBlameCells(data, prefs, now); cells[0].text != recent.Short || cells[1].text != "" {
 		t.Fatalf("hash-only cells = %+v", cells)
+	}
+	every := buildBlameCells(data, session.GitBlame{EveryLine: true}, now)
+	if every[1] != every[0] || every[5] != every[4] || every[0] != cells[0] || every[4] != cells[4] {
+		t.Fatalf("every-line cells = %+v", every)
 	}
 	tab := &docTab{st: &editor.State{Buffer: editor.NewBuffer("a")}}
 	id := blameIdentity{rev: "HEAD"}
@@ -296,5 +301,37 @@ func TestGitFileHistoryDisableStaleRows(t *testing.T) {
 	s.commits = []gitx.LogCommit{{Hash: previous.Hash, Path: "b.txt"}}
 	if s.fileHistoryCommit(previous) {
 		t.Fatal("identical commit IDs do not make the old file path valid for the new filter")
+	}
+}
+
+func TestGitBlameEveryLineToggleRefreshesColumn(t *testing.T) {
+	w := newTestWorkbench(t, "")
+	tab := &docTab{st: &editor.State{Buffer: editor.NewBuffer("a\nb\n")}}
+	tab.blame.ready = true
+	tab.blame.data = gitx.Blame{
+		Lines:   []gitx.BlameLine{{Line: 0, Commit: "a"}, {Line: 1, Commit: "a"}},
+		Commits: map[string]gitx.BlameCommit{"a": {Hash: "a", Short: "a", Author: "Sample", When: time.Now()}},
+	}
+	tt := ui.NewTester(func(c *ui.Context) { w.measureBlameColumn(c, &tab.blame) }, 400, 300)
+	cells := func() (first, second string) {
+		tt.Frame()
+		return tab.blame.presentation.cells[0].text, tab.blame.presentation.cells[1].text
+	}
+	key := newEditorBlameKey(tab, blameIdentity{}, w.git.blame)
+	if first, second := cells(); first == "" || second != "" {
+		t.Fatalf("default cells = %q, %q; want only the first line named", first, second)
+	}
+	for _, on := range []bool{true, false} {
+		entry, ok := findMenuEntry(w.blameMenu(tab, tab.blame.data.Lines[0]), locales.GitBlameEveryLine())
+		if !ok || entry.Checked == on {
+			t.Fatalf("menu entry found=%t checked=%t before switching to %t", ok, entry.Checked, on)
+		}
+		entry.Do()
+		if first, second := cells(); first == "" || (second == first) != on {
+			t.Fatalf("every line %t: cells = %q, %q", on, first, second)
+		}
+		if newEditorBlameKey(tab, blameIdentity{}, w.git.blame) != key {
+			t.Fatal("a display option must not read the blame again")
+		}
 	}
 }

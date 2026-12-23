@@ -216,8 +216,8 @@ func (r gitGraphRow) key() string {
 		return "l:" + r.hash
 	case graphRowDetailError:
 		return "e:" + r.hash
-	case graphRowDetailMeta:
-		return "m:" + r.hash
+	case graphRowDetailEmpty:
+		return "n:" + r.hash
 	case graphRowDetailFile:
 		return "f:" + r.hash + ":" + r.file.Path
 	default:
@@ -270,7 +270,15 @@ func graphAnchorRow(rows []gitGraphRow, key string, oldIndex int) int {
 func (w *Workbench) gitGraphList(c *ui.Context, p *theme.Palette) {
 	g := &w.git
 	rows := g.graphRows
+	g.hideScrolledCommitInfo()
 	selected := keyboardRows(&g.historyList)
+	// The selection stays on its row as others come and go above it.
+	if at := *selected; at >= 0 && at < len(g.graphShown) {
+		if key := g.graphShown[at].key(); at >= len(rows) || rows[at].key() != key {
+			*selected = graphAnchorRow(rows, key, at)
+		}
+	}
+	g.graphShown = rows
 	g.historyList.Key = func(i int) any { return rows[i].key() }
 	g.historyList.Label = func(i int) string {
 		r := rows[i]
@@ -311,8 +319,8 @@ func (w *Workbench) gitGraphRow(row ui.ListRow, p *theme.Palette, r gitGraphRow)
 		w.gitCommitLoadingRow(row, p)
 	case graphRowDetailError:
 		w.gitCommitErrorRow(row, p)
-	case graphRowDetailMeta:
-		w.gitCommitMetaRow(row, p, r.hash)
+	case graphRowDetailEmpty:
+		w.gitCommitEmptyRow(row, p)
 	case graphRowDetailFile:
 		w.gitCommitFileRow(row, p, r.hash, r.file)
 	case graphRowLoadMore:
@@ -386,6 +394,7 @@ func (w *Workbench) gitCommitRow(row ui.ListRow, p *theme.Palette, idx int) {
 					TextColor(refColor).SingleLine().MinWidth(0).Shrink(1)
 			})
 		}
+		w.gitCommitInfoButton(row, p, cm.Hash, hovered || expanded || row.Selected())
 	})
 	if e.RowClicked() {
 		w.toggleCommitExpand(cm.Hash)
@@ -411,43 +420,10 @@ func (w *Workbench) gitCommitErrorRow(row ui.ListRow, p *theme.Palette) {
 	})
 }
 
-func (w *Workbench) gitCommitMetaRow(row ui.ListRow, p *theme.Palette, hash string) {
+func (w *Workbench) gitCommitEmptyRow(row ui.ListRow, p *theme.Palette) {
 	c := row.Context
-	detail, ok := w.git.details[hash]
-	if !ok {
-		return
-	}
-	ui.Column(c).Margin(theme.Space2, theme.Space4, theme.Space4, theme.Space10).
-		Padding(theme.Space6, theme.Space8).Gap(theme.Space3).AlignItems(ui.Stretch).
-		Radius(theme.RadiusS).Background(p.Elev).Border(theme.Hairline, p.Line).Children(func() {
-		ui.Row(c).Gap(theme.Space6).Children(func() {
-			ui.Text(c, detail.Short).Font(theme.CodeFont).FontSize(theme.FontCaption).
-				FontWeight(theme.WeightSemibold).TextColor(p.AccentText).SingleLine().Shrink(0).
-				Tooltip(detail.Hash)
-			IconButton{Icon: icons.Copy, Label: locales.GitCopyHash()}.Build(c.Key("copy-hash")).
-				OnClick(func() {
-					w.services.WriteClipboard(detail.Hash)
-					w.toast(locales.GitHashCopied(detail.Short))
-				})
-			ui.Spacer(c)
-			ui.Text(c, relTime(detail.When, time.Now())).FontSize(theme.FontCaption).
-				TextColor(p.Text3).SingleLine().Shrink(0).
-				Tooltip(historyDisplayDate(detail.When))
-		})
-		authorTip := detail.Author
-		if detail.Email != "" {
-			authorTip = detail.Author + " <" + detail.Email + ">"
-		}
-		ui.Text(c, detail.Author).FontSize(theme.FontCaption).TextColor(p.Text2).
-			SingleLine().MinWidth(0).Shrink(1).Tooltip(authorTip)
-		if detail.Body != "" {
-			ui.Text(c, detail.Body).FontSize(theme.FontCaption).TextColor(p.Text2).MinWidth(0)
-		}
-		filesSummary := locales.GitCommitNoFiles()
-		if len(detail.Files) > 0 {
-			filesSummary = locales.GitCommitFilesCount(len(detail.Files))
-		}
-		ui.Text(c, filesSummary).FontSize(theme.FontCount).TextColor(p.Text3).SingleLine()
+	ui.Row(c).Padding(theme.Space4, theme.Space8, theme.Space4, theme.Space16).Children(func() {
+		ui.Text(c, locales.GitCommitNoFiles()).FontSize(theme.FontCaption).TextColor(p.Text3).SingleLine()
 	})
 }
 

@@ -677,6 +677,7 @@ func (w *Workbench) View(c *ui.Context) {
 	w.lspInstallDialogView(c, p)
 	w.remoteSSHDialogsView(c, p)
 	hadContextMenu := w.menu.ctx
+	w.git.endCommitInfoPass()
 	w.contextMenuView(c, p)
 	w.finishProjectPanel(c, hadContextMenu)
 	w.finishAIHistoryPanel(c, hadContextMenu)

@@ -299,7 +299,7 @@ func TestRebuildGraphRowsAndHelpers(t *testing.T) {
 		t.Fatalf("collapsed graphRows = %+v; want 2 commits + loadMore", g.graphRows)
 	}
 
-	// Expanding commit with cached detail inserts meta + file rows beneath it.
+	// Expanding a commit with cached detail inserts only its files beneath it.
 	g.expandedHash = "aaa111"
 	g.details = map[string]gitx.CommitDetail{
 		"aaa111": {
@@ -312,14 +312,18 @@ func TestRebuildGraphRowsAndHelpers(t *testing.T) {
 		},
 	}
 	w.rebuildGraphRows()
-	if len(g.graphRows) != 6 ||
+	if len(g.graphRows) != 5 ||
 		g.graphRows[0].kind != graphRowCommit ||
-		g.graphRows[1].kind != graphRowDetailMeta ||
+		g.graphRows[1].kind != graphRowDetailFile ||
 		g.graphRows[2].kind != graphRowDetailFile ||
-		g.graphRows[3].kind != graphRowDetailFile ||
-		g.graphRows[4].kind != graphRowCommit ||
-		g.graphRows[5].kind != graphRowLoadMore {
+		g.graphRows[3].kind != graphRowCommit ||
+		g.graphRows[4].kind != graphRowLoadMore {
 		t.Fatalf("expanded graphRows = %+v", g.graphRows)
+	}
+	g.details["aaa111"] = gitx.CommitDetail{Hash: "aaa111"}
+	w.rebuildGraphRows()
+	if len(g.graphRows) != 4 || g.graphRows[1].kind != graphRowDetailEmpty {
+		t.Fatalf("expanded commit without files = %+v", g.graphRows)
 	}
 
 	// primaryCommitRef prioritizes HEAD > local > tag > remote.

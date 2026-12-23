@@ -652,6 +652,9 @@ const (
 
 	GitCommitOptionsWidth float32 = 332
 	GitCommitHistoryWidth float32 = 440
+	GitCommitInfoWidth    float32 = 380
+	// GitCommitInfoBodyMax is the height a long commit message scrolls past.
+	GitCommitInfoBodyMax float32 = 260
 	// GitSectionMin is the smallest height each expanded Git change section
 	// keeps when Tracked and Untracked share the panel.
 	GitSectionMin  float32 = 76

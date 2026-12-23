@@ -19,13 +19,17 @@ func (w *Workbench) openCommitOptions() {
 
 func commitPopover(c *ui.Context, p *theme.Palette, anchor ui.Element, open *bool, label string, width float32, content func(ui.Element)) {
 	ui.PopoverBase(c, anchor, open, func(panel ui.Element) {
-		winW, _ := c.Size()
-		theme.ShadowPopover.On(panel, p).AttachTo(anchor, ui.AnchorTopEnd, ui.AnchorBottomEnd).
-			Width(min(width, winW-2*theme.Space8)).Margin(0, 0, theme.Space4, 0).
-			Column().Padding(theme.Space10).Gap(theme.Space6).AlignItems(ui.Stretch).
-			Radius(theme.RadiusL).Background(p.Elev).Border(theme.Hairline, p.Line).Label(label)
+		stylePopover(c, p, panel, label, width).AttachTo(anchor, ui.AnchorTopEnd, ui.AnchorBottomEnd).
+			Margin(0, 0, theme.Space4, 0)
 		panel.Children(func() { content(panel) })
 	})
+}
+
+func stylePopover(c *ui.Context, p *theme.Palette, panel ui.Element, label string, width float32) ui.Element {
+	winW, _ := c.Size()
+	return theme.ShadowPopover.On(panel, p).Width(min(width, winW-2*theme.Space8)).
+		Column().Padding(theme.Space10).Gap(theme.Space6).AlignItems(ui.Stretch).
+		Radius(theme.RadiusL).Background(p.Elev).Border(theme.Hairline, p.Line).Label(label)
 }
 
 func gitOverlayTooltip(c *ui.Context, p *theme.Palette, anchor ui.Element, label string) {

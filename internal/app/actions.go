@@ -124,6 +124,7 @@ var actionNames = map[string]func() string{
 	"git.push":                  func() string { return gitActionLabel(locales.GitPushMenu()) },
 	"git.update":                func() string { return gitActionLabel(locales.GitUpdateMenu()) },
 	"git.rollback":              func() string { return gitActionLabel(locales.GitRollback()) },
+	actionGitDiscardFile:        func() string { return gitActionLabel(locales.GitDiscardFile()) },
 	"git.nextChange":            func() string { return gitActionLabel(locales.GitNextChange()) },
 	"git.prevChange":            func() string { return gitActionLabel(locales.GitPrevChange()) },
 	"git.stageHunk":             func() string { return gitActionLabel(locales.GitStageHunk()) },

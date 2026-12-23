@@ -1468,6 +1468,7 @@ func (w *Workbench) clearActiveRepoViewState() {
 	g.detailGen++
 	g.expandedHash, g.detailLoading, g.detailErr = "", false, ""
 	g.details = nil
+	g.commitInfo = gitCommitInfo{gen: g.commitInfo.gen + 1}
 	g.graphSplitInit = false
 	w.branches = branchPicker{}
 }

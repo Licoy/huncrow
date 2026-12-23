@@ -38,7 +38,7 @@ const (
 	graphRowCommit gitGraphRowKind = iota
 	graphRowDetailLoading
 	graphRowDetailError
-	graphRowDetailMeta
+	graphRowDetailEmpty
 	graphRowDetailFile
 	graphRowLoadMore
 )
@@ -257,7 +257,9 @@ type gitState struct {
 	detailErr     string
 	detailGen     uint64
 	details       map[string]gitx.CommitDetail
+	commitInfo    gitCommitInfo
 	graphRows     []gitGraphRow
+	graphShown    []gitGraphRow // the rows that the graph's selection counts in
 
 	// Graph section collapse and split state.
 	graphCollapsed bool
@@ -1151,9 +1153,7 @@ func (w *Workbench) toggleCommitExpand(hash string) {
 			return
 		}
 	}
-	rs := g.repoState
-	repo, gen, ctx := rs.repo, rs.gen, rs.ctx
-	if repo == nil || ctx == nil {
+	if g.repoState.repo == nil || g.repoState.ctx == nil {
 		w.rebuildGraphRows()
 		return
 	}
@@ -1161,35 +1161,50 @@ func (w *Workbench) toggleCommitExpand(hash string) {
 	g.detailGen++
 	dGen := g.detailGen
 	w.rebuildGraphRows()
+	w.readCommitDetail(hash, func(err error) {
+		g := &w.git
+		if dGen != g.detailGen || g.expandedHash != hash {
+			return
+		}
+		g.detailLoading = false
+		if err != nil {
+			if errors.Is(err, context.Canceled) {
+				return
+			}
+			g.detailErr = shortMessage(err)
+			w.rebuildGraphRows()
+			return
+		}
+		g.detailErr = ""
+		w.rebuildGraphRows()
+	})
+}
+
+// readCommitDetail reads the commit's detail into details in the background,
+// then calls done while the repository is still the current one.
+func (w *Workbench) readCommitDetail(hash string, done func(error)) {
+	rs := w.git.repoState
+	repo, gen, ctx := rs.repo, rs.gen, rs.ctx
+	if repo == nil || ctx == nil {
+		return
+	}
 	go func() {
 		detail, err := repo.CommitDetails(ctx, hash)
 		w.updateCurrentRepo(rs, gen, func() {
 			g := &w.git
-			if dGen != g.detailGen || g.expandedHash != hash {
-				return
-			}
-			g.detailLoading = false
-			if err != nil {
-				if errors.Is(err, context.Canceled) {
-					return
+			if err == nil {
+				if g.details == nil {
+					g.details = make(map[string]gitx.CommitDetail)
 				}
-				g.detailErr = shortMessage(err)
-				w.rebuildGraphRows()
-				return
+				g.details[hash] = detail
 			}
-			if g.details == nil {
-				g.details = make(map[string]gitx.CommitDetail)
-			}
-			g.details[hash] = detail
-			g.detailErr = ""
-			w.rebuildGraphRows()
+			done(err)
 		})
 	}()
 }
 
 // rebuildGraphRows builds the flattened row slice for the Git history list,
-// interleaving expanded commit metadata and changed files right beneath the
-// expanded commit row.
+// interleaving the changed files right beneath the expanded commit row.
 func (w *Workbench) rebuildGraphRows() {
 	g := &w.git
 	rows := make([]gitGraphRow, 0, len(g.history)+1)
@@ -1207,7 +1222,9 @@ func (w *Workbench) rebuildGraphRows() {
 				rows = append(rows, gitGraphRow{kind: graphRowDetailError, commitIdx: i, hash: c.Hash})
 			case g.details != nil:
 				if d, ok := g.details[c.Hash]; ok {
-					rows = append(rows, gitGraphRow{kind: graphRowDetailMeta, commitIdx: i, hash: c.Hash})
+					if len(d.Files) == 0 {
+						rows = append(rows, gitGraphRow{kind: graphRowDetailEmpty, commitIdx: i, hash: c.Hash})
+					}
 					for _, f := range d.Files {
 						rows = append(rows, gitGraphRow{
 							kind:      graphRowDetailFile,
@@ -1503,6 +1520,7 @@ func (w *Workbench) askDiscardItems(items []gitChangeItem) {
 	var targets []target
 	total := 0
 	var onlyPath string
+	remote, unsaved := false, false
 	for _, grp := range groups {
 		rs := grp.repo
 		if rs == nil || rs.repo == nil || rs.busy {
@@ -1522,32 +1540,107 @@ func (w *Workbench) askDiscardItems(items []gitChangeItem) {
 		}
 		total += len(paths)
 		targets = append(targets, target{rs: rs, gen: rs.gen, name: rs.displayName(), paths: paths})
+		if rs.repo.IsRemote() {
+			remote = true
+			unsaved = unsaved || len(w.unsavedTabs(rs, paths)) > 0
+		}
 	}
 	if total == 0 {
 		return
+	}
+	hint := locales.GitDiscardHint()
+	switch {
+	case unsaved:
+		hint = locales.GitDiscardRemoteUnsavedHint()
+	case remote:
+		hint = locales.GitDiscardRemoteHint()
 	}
 	title := locales.GitDiscardMany(total)
 	if total == 1 {
 		title = locales.GitDiscardOne(w.pathStyle().Base(onlyPath))
 	}
 	w.ask = &askRequest{
-		title: title, body: locales.GitDiscardHint(), confirm: locales.GitDiscardConfirm(), danger: true,
+		title: title, body: hint, confirm: locales.GitDiscardConfirm(), danger: true,
 		do: func() {
-			if len(targets) == 1 {
-				t := targets[0]
-				if w.git.repoValid(t.rs, t.gen) {
-					w.discardFor(t.rs, t.paths)
-				}
-				return
-			}
 			var batch []gitRepoDiscard
 			for _, t := range targets {
 				if w.git.repoValid(t.rs, t.gen) && !t.rs.busy {
 					batch = append(batch, gitRepoDiscard{rs: t.rs, name: t.name, paths: t.paths})
 				}
 			}
-			w.discardMultiRepo(batch)
+			w.saveAndDiscard(batch)
 		}, open: true,
+	}
+}
+
+// unsavedTabs returns the open tabs of files whose text is not on disk yet.
+func (w *Workbench) unsavedTabs(rs *repoState, files []string) []*docTab {
+	var tabs []*docTab
+	for _, f := range files {
+		t := w.tabFor(rs.absPath(f))
+		if t != nil && t.kind == kindText && (t.dirty() || t.force || w.savingTab(t) != nil) {
+			tabs = append(tabs, t)
+		}
+	}
+	return tabs
+}
+
+// saveAndDiscard saves the unsaved changes of the targets' open files before
+// discarding them, so that the backup holds what the editor showed and the
+// editor follows the restored files instead of reporting a conflict. Remote
+// repositories have no backup, which askDiscardItems warns about. Nothing is
+// discarded when a save fails.
+func (w *Workbench) saveAndDiscard(targets []gitRepoDiscard) {
+	var unsaved []*docTab
+	for _, target := range targets {
+		unsaved = append(unsaved, w.unsavedTabs(target.rs, target.paths)...)
+	}
+	if len(unsaved) == 0 {
+		w.discardMultiRepo(targets)
+		return
+	}
+	gens := make([]uint64, len(targets))
+	for i, target := range targets {
+		gens[i], target.rs.busy = target.rs.gen, true
+	}
+	remaining, failed := len(unsaved), false
+	for _, t := range unsaved {
+		// A forced write skips formatting, which the backup must not contain.
+		w.saveTabAfter(t, true, func(saved bool) {
+			failed = failed || !saved
+			remaining--
+			if remaining > 0 {
+				return
+			}
+			var valid []gitRepoDiscard
+			for i, target := range targets {
+				if w.git.repoValid(target.rs, gens[i]) {
+					target.rs.busy = false
+					valid = append(valid, target)
+				}
+			}
+			if failed {
+				w.toast(locales.GitSaveBeforeLinesFailed())
+				return
+			}
+			w.discardMultiRepo(valid)
+		})
+	}
+}
+
+// checkDiscarded reloads the open tabs of files from disk. A discard brings a
+// deleted file back, which leaves nothing to ask about in an unedited tab.
+func (w *Workbench) checkDiscarded(rs *repoState, files []string, discarded bool) {
+	for _, f := range files {
+		t := w.tabFor(rs.absPath(f))
+		if t == nil {
+			continue
+		}
+		if discarded && !t.dirty() && !t.isPlaybackMedia() {
+			w.clearTabConflictAndForce(t)
+			w.markDiskDeleted(t, false)
+		}
+		w.check(t)
 	}
 }
 
@@ -1596,11 +1689,7 @@ func (w *Workbench) discardMultiRepo(targets []gitRepoDiscard) {
 					if err == nil {
 						w.bumpCommitAIScope()
 					}
-					for _, f := range paths {
-						if tab := w.tabFor(rs.absPath(f)); tab != nil {
-							w.check(tab)
-						}
-					}
+					w.checkDiscarded(rs, paths, err == nil)
 					w.applyStatus(rs, res)
 				}
 				if err != nil && !errors.Is(err, context.Canceled) {
@@ -1653,11 +1742,7 @@ func (w *Workbench) discardFor(rs *repoState, files []string) {
 		return err
 	}, func(err error) {
 		rs.busy = false
-		for _, f := range files {
-			if t := w.tabFor(rs.absPath(f)); t != nil {
-				w.check(t)
-			}
-		}
+		w.checkDiscarded(rs, files, err == nil)
 		if err != nil {
 			if !undo.Empty() {
 				w.logf(outputGit, true, locales.OutputGitCommandFailed("discard", gitMessage(err)))

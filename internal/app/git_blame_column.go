@@ -71,7 +71,7 @@ func buildBlameCells(data gitx.Blame, o session.GitBlame, now time.Time) map[int
 	for _, line := range data.Lines {
 		commit := data.Commits[line.Commit]
 		cell := blameCell{age: blameCommitAge(line, commit.When, now)}
-		if line.Line != previous.Line+1 || line.Commit != previous.Commit || line.Uncommitted != previous.Uncommitted {
+		if o.EveryLine || line.Line != previous.Line+1 || line.Commit != previous.Commit || line.Uncommitted != previous.Uncommitted {
 			cell.text = blameCellText(line, commit, o)
 		}
 		rows[line.Line] = cell
@@ -330,6 +330,7 @@ func (w *Workbench) blameMenu(t *docTab, line gitx.BlameLine) []menuEntry {
 		blameOption(locales.GitBlameShowAuthor(), &prefs.HideAuthor, true),
 		blameOption(locales.GitBlameShowDate(), &prefs.HideDate, true),
 		blameOption(locales.GitBlameShowHash(), &prefs.ShowHash, false),
+		blameOption(locales.GitBlameEveryLine(), &prefs.EveryLine, false),
 	)
 }
 

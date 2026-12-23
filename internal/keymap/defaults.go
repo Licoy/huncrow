@@ -100,6 +100,7 @@ var actionDefaults = [...]struct {
 	{"git.push", platformKeys{}, platformKeys{{"mod+shift+k"}, {"ctrl+shift+k"}}, "", false},
 	{"git.update", platformKeys{}, platformKeys{{"mod+t"}, {"ctrl+t"}}, "", false},
 	{"git.rollback", platformKeys{}, platformKeys{{"mod+alt+z"}, {"ctrl+alt+z"}}, "", false},
+	{"git.discardFile", platformKeys{}, platformKeys{}, "", false},
 	{"git.nextChange", platformKeys{{"alt+f5"}, {"alt+f5"}}, platformKeys{{"ctrl+alt+shift+down"}, {"ctrl+alt+shift+down"}}, "", false},
 	{"git.prevChange", platformKeys{{"shift+alt+f5"}, {"shift+alt+f5"}}, platformKeys{{"ctrl+alt+shift+up"}, {"ctrl+alt+shift+up"}}, "", false},
 	{"git.stageHunk", platformKeys{}, platformKeys{}, "", false},

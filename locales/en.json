@@ -2534,6 +2534,10 @@
   "@gitGraphResize": {
     "description": "Accessible label for the splitter resizing the Git history section."
   },
+  "gitCommitDetails": "Commit Details",
+  "@gitCommitDetails": {
+    "description": "Icon button on a commit row of the Git graph and the title of the popover it opens, which shows the hash, author, date, full message, and file count."
+  },
   "gitCommitLoading": "Loading commit details…",
   "@gitCommitLoading": {
     "description": "Status text while loading details and changed files of a selected commit."
@@ -2706,9 +2710,17 @@
       }
     }
   },
-  "gitDiscardHint": "Tracked files go back to their last commit, and new files move to the trash. You can undo it for a few seconds.",
+  "gitDiscardHint": "Tracked files go back to their last commit, which you can undo for a few seconds. Untracked files move to the trash. Staged changes stay staged.",
   "@gitDiscardHint": {
-    "description": "The hint of the dialog confirming a discard."
+    "description": "The hint of the dialog confirming a discard. The undo covers tracked files only."
+  },
+  "gitDiscardRemoteHint": "Tracked files go back to their last commit, and untracked files are permanently deleted. Staged changes stay staged. This cannot be undone.",
+  "@gitDiscardRemoteHint": {
+    "description": "The hint of the dialog confirming a discard in a repository on a remote host, which keeps no backup and has no trash."
+  },
+  "gitDiscardRemoteUnsavedHint": "Tracked files go back to their last commit, and untracked files are permanently deleted. Unsaved changes in the editor are lost too. Staged changes stay staged. This cannot be undone.",
+  "@gitDiscardRemoteUnsavedHint": {
+    "description": "Replaces gitDiscardRemoteHint when a file to discard also has unsaved changes in the editor."
   },
   "gitDiscardConfirm": "Discard",
   "@gitDiscardConfirm": {
@@ -5465,6 +5477,14 @@
   "@gitRollbackMenu": {
     "description": "Git interface label or message for rollback."
   },
+  "gitDiscardFile": "Discard Changes in Current File",
+  "@gitDiscardFile": {
+    "description": "Command and editor Git submenu item that discards every change in the active file after a confirmation."
+  },
+  "gitDiscardFileReadOnly": "This tab shows a read-only version of the file.",
+  "@gitDiscardFileReadOnly": {
+    "description": "Why Discard Changes in Current File is unavailable in a tab showing a historical, staged, or otherwise read-only version."
+  },
   "gitCommitMenu": "Commit…",
   "@gitCommitMenu": {
     "description": "Git interface label or message for commit."
@@ -6325,6 +6345,8 @@
   "@gitBlameShowDate": {"description": "Git editor and history wording for git blame show date."},
   "gitBlameShowHash": "Show Hash",
   "@gitBlameShowHash": {"description": "Git editor and history wording for git blame show hash."},
+  "gitBlameEveryLine": "Show on Every Line",
+  "@gitBlameEveryLine": {"description": "Git blame menu toggle that repeats the annotation on every line instead of only the first of consecutive lines from one commit."},
   "gitRevisionTitle": "{name} at {hash}",
   "@gitRevisionTitle": {"description": "Git editor and history wording for git revision title.", "placeholders": {"name": {"type": "String"}, "hash": {"type": "String"}}},
   "gitFileHistory": "Show History",

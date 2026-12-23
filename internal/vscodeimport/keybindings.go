@@ -43,6 +43,7 @@ var vscodeActions = map[string]string{
 	"editor.action.marker.nextInFiles":               "editor.nextProblem",
 	"editor.action.marker.prevInFiles":               "editor.previousProblem",
 	"git.commit":                                     "git.commit",
+	"git.clean":                                      "git.discardFile",
 	"workbench.action.openSettings":                  "settings.open",
 	"renameFile":                                     "tree.rename",
 	"deleteFile":                                     "tree.delete",
