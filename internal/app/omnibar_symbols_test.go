@@ -6,8 +6,11 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/Licoy/huncrow/internal/lsp"
 	"github.com/Licoy/huncrow/internal/outline"
+	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -352,5 +355,33 @@ func TestOmnibarSymbolStatesEnclosingAndJump(t *testing.T) {
 	}
 	if symHelp != locales.OmniHelpSymbols() || symHelp == "" {
 		t.Fatalf("help symbol item title = %q, want %q", symHelp, locales.OmniHelpSymbols())
+	}
+}
+
+func TestOmnibarSymbolRowTellsWholeSymbol(t *testing.T) {
+	const name, detail = "(*ViolationCenterServiceImpl).QueryViolationList", "func(ctx context.Context) error"
+	if got := symbolTooltip(name, ""); got != name {
+		t.Fatalf("tooltip without a detail = %q, want %q", got, name)
+	}
+	pos, _, ok := fuzzy("QueryViolation", name)
+	if !ok {
+		t.Fatal("the method's name should match")
+	}
+	w := newTestWorkbench(t, "darwin")
+	chosen := false
+	w.omni.open = true
+	w.omni.items = []omniItem{{
+		title: name, hl: pos, detail: detail, tooltip: symbolTooltip(name, detail),
+		hasKind: true, kind: outline.KindMethod, icon: outlineKindIcon(outline.KindMethod),
+		run: func(bool) { chosen = true },
+	}}
+	// Too narrow for the name: the row still tells, and opens, the symbol.
+	tt := ui.NewTester(func(c *ui.Context) { w.omniList(c, theme.Apply(c, theme.ModeLight)) }, 200, 100)
+	row, ok := tt.AccessByRole(ui.RoleButton, name)
+	if !ok || row.Description != name+"\n"+detail {
+		t.Fatalf("row = %+v, want it described by the whole name and detail", row)
+	}
+	if err := tt.Click(name); err != nil || !chosen {
+		t.Fatalf("click: err=%v chosen=%v", err, chosen)
 	}
 }

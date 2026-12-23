@@ -762,6 +762,7 @@ func (w *Workbench) symbolItems(query string) ([]omniItem, int) {
 			title:   sym.Name,
 			hl:      m.hl,
 			detail:  e.detail,
+			tooltip: symbolTooltip(sym.Name, e.detail),
 			icon:    outlineKindIcon(sym.Kind),
 			hasKind: true,
 			kind:    sym.Kind,
@@ -1086,20 +1087,20 @@ func (w *Workbench) omniList(c *ui.Context, p *theme.Palette) {
 					kbd(c, p, prefix)
 				})
 			}
-			titleShrink := float32(0)
-			if it.detail == "" || it.hasKind {
-				titleShrink = 1
-			}
-			ui.RichText(c, highlight(it.title, it.hl, p)...).TextColor(color).SingleLine().MinWidth(0).Shrink(titleShrink)
-			if it.detail != "" {
-				detailShrink := float32(1)
-				if it.hasKind {
-					detailShrink = 2
+			if it.hasKind {
+				symbolText(c, p, it.title, it.hl, it.detail, theme.FontSmall).TextColor(color)
+			} else {
+				titleShrink := float32(0)
+				if it.detail == "" {
+					titleShrink = 1
 				}
-				ui.RichText(c, highlight(it.detail, it.dhl, p)...).FontSize(theme.FontSmall).TextColor(p.Text3).
-					SingleLine().MinWidth(0).Shrink(detailShrink)
+				ui.RichText(c, highlight(it.title, it.hl, p)...).TextColor(color).SingleLine().MinWidth(0).Shrink(titleShrink)
+				if it.detail != "" {
+					ui.RichText(c, highlight(it.detail, it.dhl, p)...).FontSize(theme.FontSmall).TextColor(p.Text3).
+						SingleLine().MinWidth(0).Shrink(1)
+				}
+				ui.Spacer(c)
 			}
-			ui.Spacer(c)
 			if it.on {
 				ui.Text(c, locales.OmniCurrent()).FontSize(theme.FontSmall).TextColor(p.AccentText).SingleLine()
 			}
@@ -1111,6 +1112,32 @@ func (w *Workbench) omniList(c *ui.Context, p *theme.Palette) {
 			b.OnClick(func() { w.chooseOmni(idx, false) })
 		}
 	})
+}
+
+// symbolText fills a row with a symbol's name, the characters at the byte
+// offsets of hl in the accent, and its detail in what room the name leaves.
+// A name wider than the row is cut, a Go method's at the start, where its
+// receiver is. It returns the name.
+func symbolText(c *ui.Context, p *theme.Palette, name string, hl []int, detail string, detailSize float32) ui.Element {
+	var title ui.Element
+	ui.Row(c).Grow(1).Basis(0).MinWidth(0).Gap(theme.Space8).Clip().Children(func() {
+		title = ui.RichText(c, highlight(name, hl, p)...).SingleLine().MinWidth(0).MaxWidthPercent(100).Shrink(0)
+		if strings.HasPrefix(name, "(") {
+			title.TruncateStart()
+		}
+		if detail != "" {
+			ui.Text(c, detail).FontSize(detailSize).TextColor(p.Text3).SingleLine().MinWidth(0).Shrink(1)
+		}
+	})
+	return title
+}
+
+// symbolTooltip is a symbol's whole name and detail, which its row may cut.
+func symbolTooltip(name, detail string) string {
+	if detail == "" {
+		return name
+	}
+	return name + "\n" + detail
 }
 
 // highlight splits text into spans, those of the characters at the byte

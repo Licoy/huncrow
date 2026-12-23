@@ -1142,10 +1142,12 @@ func (w *Workbench) structureRow(c *ui.Context, p *theme.Palette, t *docTab, key
 		return
 	}
 	sym := node.sym
+	detail := singleLineText(sym.Detail)
 	selected := ps.selected >= 0 && ps.selected < ps.outline.Rows() && ps.outline.Item(ps.selected) == key
 	row := ui.Row(c).Grow(1).MinWidth(0).Height(theme.TreeRowHeight).Gap(theme.Space6).
 		Padding(0, theme.Space8, 0, theme.Space6).AlignItems(ui.Center).
-		FontSize(theme.FontBody).TextColor(p.Text).Cursor(ui.CursorPointer)
+		FontSize(theme.FontBody).TextColor(p.Text).Cursor(ui.CursorPointer).
+		Tooltip(symbolTooltip(sym.Name, detail))
 	iconColor := outlineKindColor(sym.Kind, p)
 	nameColor := p.Text
 	if selected {
@@ -1155,16 +1157,9 @@ func (w *Workbench) structureRow(c *ui.Context, p *theme.Palette, t *docTab, key
 	row.Children(func() {
 		ui.Icon(c, outlineKindIcon(sym.Kind)).FontSize(theme.CompletionIconSize).
 			TextColor(iconColor).Shrink(0)
-		name := ui.Text(c, sym.Name).SingleLine().MinWidth(0).TextColor(nameColor)
+		name := symbolText(c, p, sym.Name, nil, detail, theme.FontCaption).TextColor(nameColor)
 		if selected {
 			name.FontWeight(theme.WeightSemibold)
-		}
-		if detail := singleLineText(sym.Detail); detail != "" {
-			name.Shrink(1)
-			ui.Text(c, detail).FontSize(theme.FontCaption).TextColor(p.Text3).
-				SingleLine().MinWidth(0).Shrink(2)
-		} else {
-			name.Grow(1).Shrink(1)
 		}
 	})
 	switch {
