@@ -141,7 +141,7 @@
   "copyConflictHint": "覆盖会把已有的项目移到系统回收站，再放入复制的项目。",
   "copyConflictFolderHint": "覆盖会整体替换，不会合并文件夹中的内容。已有的项目会移到系统回收站。",
   "copyConflictRemoteHint": "覆盖会直接改写远程主机上的文件，原内容无法恢复。",
-  "copyConflictBlocked": "不能覆盖此项目，因为它包含正在复制的项目或工作区中打开的文件夹。",
+  "copyConflictBlocked": "不能覆盖此项目，因为它就是或包含这次要复制的项目，或者包含工作区中打开的文件夹。",
   "copyConflictRemoteBlocked": "不能覆盖此项目，因为它是文件夹或者无法读取。",
   "copyConflictUnsaved": "它在编辑器中有未保存的修改。覆盖后编辑器会保留这些修改，并询问使用哪个版本。",
   "copyConflictApplyRest": "应用到其余 {count} 项冲突",

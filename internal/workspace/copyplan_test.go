@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
@@ -322,6 +323,110 @@ func TestCopyPlanBlocked(t *testing.T) {
 	if got := workspaceNames(t, trash.dir); len(got) != 0 {
 		t.Fatalf("trash = %v", got)
 	}
+}
+
+// Replacing an entry must not change what another source of the plan names.
+func TestCopyPlanBlockedByOtherSource(t *testing.T) {
+	for name, test := range map[string]struct {
+		srcs   []string // In outside when they start with "out/", else in the workspace.
+		target string   // The entry that cannot be replaced.
+		link   string   // Where target leads, when it is a link.
+		want   map[string]string
+		err    error
+	}{
+		"source inside":       {srcs: []string{"out/foo", "foo/bar"}, target: "foo", want: map[string]string{"foo/bar": "OLD", "bar": "OLD"}},
+		"source inside first": {srcs: []string{"foo/bar", "out/foo"}, target: "foo", want: map[string]string{"foo/bar": "OLD", "bar": "OLD"}},
+		"source deeper":       {srcs: []string{"out/foo", "foo/sub/deep"}, target: "foo", want: map[string]string{"foo/sub/deep": "OLD", "deep": "OLD"}},
+		"folder itself":       {srcs: []string{"out/foo", "foo"}, target: "foo", want: map[string]string{"foo/bar": "OLD", "foo copy/bar": "OLD"}},
+		"file itself":         {srcs: []string{"out/file", "file"}, target: "file", want: map[string]string{"file": "OLD", "file copy": "OLD"}},
+		"behind a link":       {srcs: []string{"out/foo", "link/bar"}, target: "foo", want: map[string]string{"foo/bar": "OLD", "bar": "OLD"}},
+		"through the target":  {srcs: []string{"out/hop", "hop/bar"}, target: "hop", link: "foo", want: map[string]string{"hop/bar": "OLD", "bar": "OLD"}},
+		// Neither exists, and would once foo is replaced.
+		"source missing": {srcs: []string{"out/foo", "foo/new"}, target: "foo", want: map[string]string{"foo/bar": "OLD"}, err: fs.ErrNotExist},
+		"parent missing": {srcs: []string{"out/foo", "foo/more/new"}, target: "foo", want: map[string]string{"foo/bar": "OLD"}, err: fs.ErrNotExist},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w, trash, outside := replaceWorkspace(t)
+			for _, f := range []string{"foo/bar", "foo/sub/deep", "file", "hop/bar", "foo/new", "foo/more/new"} {
+				putWorkspaceFile(t, outside, f, "NEW")
+			}
+			for _, f := range []string{"foo/bar", "foo/sub/deep", "file"} {
+				putWorkspaceFile(t, w.Root(), f, "OLD")
+			}
+			if test.link != "" {
+				workspaceSymlink(t, test.link, filepath.Join(w.Root(), test.target))
+			}
+			if name == "behind a link" {
+				workspaceSymlink(t, "foo", filepath.Join(w.Root(), "link"))
+			}
+			srcs := make([]string, len(test.srcs))
+			for i, src := range test.srcs {
+				if rel, ok := strings.CutPrefix(src, "out/"); ok {
+					srcs[i] = filepath.Join(outside, rel)
+				} else {
+					srcs[i] = filepath.Join(w.Root(), src)
+				}
+			}
+			p := planImport(t, w, w.Root(), srcs...)
+			if len(p.Conflicts) != 1 || p.Conflicts[0].Target != filepath.Join(w.Root(), test.target) || !p.Conflicts[0].Blocked {
+				t.Errorf("conflicts = %+v, want %s blocked", p.Conflicts, test.target)
+			}
+			_, err := p.Run(t.Context(), []workspace.ConflictChoice{workspace.ConflictReplace})
+			workspaceExpect(t, err, workspace.ErrReplaceBlocked)
+			if test.err != nil {
+				workspaceExpect(t, err, test.err)
+			}
+			for name, body := range test.want {
+				workspaceFileContents(t, filepath.Join(w.Root(), name), body)
+			}
+			if got := workspaceNames(t, trash.dir); len(got) != 0 {
+				t.Fatalf("trash = %v", got)
+			}
+		})
+	}
+}
+
+// The target can come to hold a source after the plan was made.
+func TestCopyPlanBlockedByOtherSourceLater(t *testing.T) {
+	w, trash, outside := replaceWorkspace(t)
+	putWorkspaceFile(t, outside, "foo/bar", "NEW")
+	putWorkspaceFile(t, outside, "elsewhere/bar", "OLD")
+	putWorkspaceFile(t, w.Root(), "foo/bar", "OLD")
+	link := filepath.Join(outside, "link")
+	workspaceSymlink(t, "elsewhere", link)
+	p := planImport(t, w, w.Root(), filepath.Join(outside, "foo"), filepath.Join(link, "bar"))
+	if len(p.Conflicts) != 1 || p.Conflicts[0].Blocked {
+		t.Fatalf("conflicts = %+v, want one to replace", p.Conflicts)
+	}
+	workspaceRequire(t, os.Remove(link))
+	workspaceSymlink(t, filepath.Join(w.Root(), "foo"), link)
+	_, err := p.Run(t.Context(), []workspace.ConflictChoice{workspace.ConflictReplace})
+	workspaceExpect(t, err, workspace.ErrReplaceBlocked)
+	workspaceFileContents(t, filepath.Join(w.Root(), "foo", "bar"), "OLD")
+	workspaceFileContents(t, filepath.Join(w.Root(), "bar"), "OLD")
+	if got := workspaceNames(t, trash.dir); len(got) != 0 {
+		t.Fatalf("trash = %v", got)
+	}
+}
+
+// Sources that cannot be copied, and those beside the target, block nothing.
+func TestCopyPlanReplacesDespiteOtherSources(t *testing.T) {
+	w, trash, outside := replaceWorkspace(t)
+	putWorkspaceFile(t, outside, "foo/bar", "NEW")
+	putWorkspaceFile(t, w.Root(), "foo/bar", "OLD")
+	putWorkspaceFile(t, w.Root(), "food/x", "x")
+	p := planImport(t, w, w.Root(), filepath.Join(outside, "gone", "a"), filepath.Join(outside, "foo"),
+		filepath.Join(w.Root(), "gone"), filepath.Join(w.Root(), "food", "x"))
+	if len(p.Conflicts) != 1 || p.Conflicts[0].Blocked {
+		t.Fatalf("conflicts = %+v, want one to replace", p.Conflicts)
+	}
+	got, err := p.Run(t.Context(), []workspace.ConflictChoice{workspace.ConflictReplace})
+	workspaceExpect(t, err, fs.ErrNotExist)
+	if want := []string{filepath.Join(w.Root(), "foo"), filepath.Join(w.Root(), "x")}; !slices.Equal(got, want) {
+		t.Fatalf("Run = %v, want %v", got, want)
+	}
+	workspaceFileContents(t, filepath.Join(w.Root(), "foo", "bar"), "NEW")
+	workspaceFileContents(t, filepath.Join(trash.dir, "foo", "bar"), "OLD")
 }
 
 func TestCopyPlanMultiRoot(t *testing.T) {

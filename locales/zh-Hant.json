@@ -141,7 +141,7 @@
   "copyConflictHint": "覆寫會把已有的項目移至系統垃圾桶，再放入複製的項目。",
   "copyConflictFolderHint": "覆寫會整體取代，不會合併資料夾中的內容。已有的項目會移至系統垃圾桶。",
   "copyConflictRemoteHint": "覆寫會直接改寫遠端主機上的檔案，原內容無法復原。",
-  "copyConflictBlocked": "不能覆寫此項目，因為它包含正在複製的項目或工作區中開啟的資料夾。",
+  "copyConflictBlocked": "不能覆寫此項目，因為它就是或包含這次要複製的項目，或者包含工作區中開啟的資料夾。",
   "copyConflictRemoteBlocked": "不能覆寫此項目，因為它是資料夾或者無法讀取。",
   "copyConflictUnsaved": "它在編輯器中有未儲存的修改。覆寫後編輯器會保留這些修改，並詢問使用哪個版本。",
   "copyConflictApplyRest": "套用到其餘 {count} 項衝突",

@@ -2072,13 +2072,13 @@ func (msgs Messages) CopyConflictRemoteHint() string {
 	return Catalog.Format(msgs.locale, "copyConflictRemoteHint", nil)
 }
 
-// CopyConflictBlocked says "This item can't be replaced because it contains the item being copied or a folder open in the workspace."
+// CopyConflictBlocked says "This item can't be replaced because it is or contains an item being copied, or contains a folder open in the workspace."
 // in the language the app shows.
 //
 // Why the dialog about a name taken does not offer to replace the item.
 func CopyConflictBlocked() string { return In(i18n.Locale()).CopyConflictBlocked() }
 
-// CopyConflictBlocked says "This item can't be replaced because it contains the item being copied or a folder open in the workspace."
+// CopyConflictBlocked says "This item can't be replaced because it is or contains an item being copied, or contains a folder open in the workspace."
 // in the language of msgs.
 //
 // Why the dialog about a name taken does not offer to replace the item.

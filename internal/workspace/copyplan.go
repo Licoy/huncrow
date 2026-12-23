@@ -98,6 +98,13 @@ func (w *Workspace) planCopy(ctx context.Context, p *CopyPlan) (*CopyPlan, error
 			p.add(i, c)
 		}
 	}
+	if len(p.Conflicts) > 0 {
+		sources := p.sourceEntries(dst)
+		for i := range p.Conflicts {
+			c := &p.Conflicts[i]
+			c.Blocked = w.replaceBlocked(c.info, sources) != nil
+		}
+	}
 	return p, nil
 }
 
@@ -141,30 +148,86 @@ func (w *Workspace) findConflict(p *CopyPlan, dst place, src string) (CopyConfli
 	return CopyConflict{
 		Source: src, Target: filepath.Base(s.name),
 		SourceIsDir: info.IsDir(), TargetIsDir: target.IsDir(),
-		Blocked: w.replaceBlocked(target, s.path) != nil,
-		info:    target,
+		info: target,
 	}, true
 }
 
-// replaceBlocked reports ErrReplaceBlocked when target holds the entry at
-// source, or a workspace folder, which would go to the trash with it.
-func (w *Workspace) replaceBlocked(target fs.FileInfo, source string) error {
-	parent, err := filepath.EvalSymlinks(filepath.Dir(source))
-	if err != nil {
-		return err
+// replaceBlocked reports ErrReplaceBlocked when target is one of sources
+// (sourceEntries), or holds a workspace folder, which would go to the trash
+// with it.
+func (w *Workspace) replaceBlocked(target fs.FileInfo, sources []fs.FileInfo) error {
+	for _, info := range sources {
+		if os.SameFile(target, info) {
+			return ErrReplaceBlocked
+		}
 	}
-	dirs := []string{parent}
 	for _, f := range w.folders {
-		dirs = append(dirs, f.root)
-	}
-	for _, dir := range dirs {
-		if err := checkIntoSelfPath(target, dir); errors.Is(err, ErrIntoSelf) {
+		if err := checkIntoSelfPath(target, f.root); errors.Is(err, ErrIntoSelf) {
 			return ErrReplaceBlocked
 		} else if err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// sourceEntries returns the entries whose replacement in dst would change
+// what a source of the plan names: the directories and links leading to each
+// source, and the sources in dst themselves. It passes over what is missing,
+// as a source that is gone fails by itself.
+func (p *CopyPlan) sourceEntries(dst place) []fs.FileInfo {
+	var entries []fs.FileInfo
+	seen := make(map[string]bool)
+	addUp := func(path string) {
+		for ; !seen[path]; path = filepath.Dir(path) {
+			seen[path] = true
+			if info, err := os.Lstat(path); err == nil {
+				entries = append(entries, info)
+			}
+		}
+	}
+	to, toErr := dst.root.Stat(dst.name)
+	inDst := make(map[string]bool) // By the parent of a source.
+	for _, src := range p.srcs {
+		if !filepath.IsAbs(src) {
+			src = filepath.Join(p.ws.Root(), src)
+		}
+		parent := filepath.Dir(src)
+		in, known := inDst[parent]
+		if !known {
+			addUp(parent)
+			addUp(existingDir(parent))
+			if s, err := p.ws.openCopySource(src, p.imported); err == nil {
+				addUp(existingDir(filepath.Dir(s.path)))
+				_ = s.files.Close()
+			}
+			from, err := os.Stat(parent)
+			in = err == nil && toErr == nil && os.SameFile(from, to)
+			inDst[parent] = in
+		}
+		if in {
+			if info, err := os.Lstat(src); err == nil {
+				entries = append(entries, info)
+			}
+		}
+	}
+	return entries
+}
+
+// existingDir resolves the links of path, or of the nearest directory above
+// it that exists.
+func existingDir(path string) string {
+	for {
+		dir, err := filepath.EvalSymlinks(path)
+		if err == nil {
+			return dir
+		}
+		parent := filepath.Dir(path)
+		if parent == path {
+			return path
+		}
+		path = parent
+	}
 }
 
 // copySource is an entry to copy, name in the directory files.
@@ -282,7 +345,7 @@ func (p *CopyPlan) replace(ctx context.Context, c CopyConflict) (string, error) 
 		if err := sameTarget(dst.root, target, c.info); err != nil {
 			return err
 		}
-		return p.ws.replaceBlocked(c.info, src.path)
+		return p.ws.replaceBlocked(c.info, p.sourceEntries(dst))
 	}
 	if err := check(); err != nil {
 		return "", err
