@@ -32,6 +32,8 @@ type fakeConfig struct {
 	Capabilities                  json.RawMessage    `json:",omitempty"`
 	DocumentSymbols               json.RawMessage    `json:",omitempty"`
 	References                    json.RawMessage    `json:",omitempty"`
+	Implementation                json.RawMessage    `json:",omitempty"`
+	ImplementationError           *rpcError          `json:",omitempty"`
 	DocumentSymbolsGate           string             `json:",omitempty"`
 	Formatting                    json.RawMessage    `json:",omitempty"`
 	FormattingGate                string             `json:",omitempty"`
@@ -300,6 +302,7 @@ func (s *fakeServer) handle(method string, id, raw json.RawMessage) error {
 	const hover = "textDocument/hover"
 	const definition = "textDocument/definition"
 	const references = "textDocument/references"
+	const implementation = "textDocument/implementation"
 	const documentSymbols = "textDocument/documentSymbol"
 	const formatting = "textDocument/formatting"
 	const rangeFormatting = "textDocument/rangeFormatting"
@@ -307,7 +310,7 @@ func (s *fakeServer) handle(method string, id, raw json.RawMessage) error {
 	const codeActionResolve = "codeAction/resolve"
 	const executeCommand = "workspace/executeCommand"
 	const pullDiagnostic = "textDocument/diagnostic"
-	if slices.Contains([]string{completion, hover, definition, references, documentSymbols, formatting, rangeFormatting, codeAction, codeActionResolve, executeCommand}, method) {
+	if slices.Contains([]string{completion, hover, definition, references, implementation, documentSymbols, formatting, rangeFormatting, codeAction, codeActionResolve, executeCommand}, method) {
 		s.queries++
 		if s.queries == s.crashAt {
 			if s.config.ProxyDiagnostics {
@@ -343,6 +346,11 @@ func (s *fakeServer) handle(method string, id, raw json.RawMessage) error {
 		return s.respond(id, []map[string]any{{"uri": uri, "range": protocolRange{End: Position{Character: 1}}}})
 	case references:
 		return s.respond(id, s.config.References)
+	case implementation:
+		if s.config.ImplementationError != nil {
+			return s.send(map[string]any{"jsonrpc": "2.0", "id": id, "error": s.config.ImplementationError})
+		}
+		return s.respond(id, s.config.Implementation)
 	case documentSymbols:
 		if err := waitFakeGate(s.config.DocumentSymbolsGate); err != nil {
 			return err

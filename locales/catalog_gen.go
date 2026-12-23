@@ -3602,6 +3602,20 @@ func (msgs Messages) ActionEditorDefinition() string {
 	return Catalog.Format(msgs.locale, "actionEditorDefinition", nil)
 }
 
+// ActionEditorImplementation says "Go to Implementation"
+// in the language the app shows.
+//
+// The command going to the implementations of the symbol under the caret.
+func ActionEditorImplementation() string { return In(i18n.Locale()).ActionEditorImplementation() }
+
+// ActionEditorImplementation says "Go to Implementation"
+// in the language of msgs.
+//
+// The command going to the implementations of the symbol under the caret.
+func (msgs Messages) ActionEditorImplementation() string {
+	return Catalog.Format(msgs.locale, "actionEditorImplementation", nil)
+}
+
 // ActionEditorReferences says "Find Usages"
 // in the language the app shows.
 //
@@ -10210,6 +10224,20 @@ func (msgs Messages) LspFeatureDefinition() string {
 	return Catalog.Format(msgs.locale, "lspFeatureDefinition", nil)
 }
 
+// LspFeatureImplementation says "Go to Implementation"
+// in the language the app shows.
+//
+// Short label for LSP implementation capability.
+func LspFeatureImplementation() string { return In(i18n.Locale()).LspFeatureImplementation() }
+
+// LspFeatureImplementation says "Go to Implementation"
+// in the language of msgs.
+//
+// Short label for LSP implementation capability.
+func (msgs Messages) LspFeatureImplementation() string {
+	return Catalog.Format(msgs.locale, "lspFeatureImplementation", nil)
+}
+
 // LspFeatureReferences says "References"
 // in the language the app shows.
 //
@@ -11232,6 +11260,132 @@ func LspUsagesTitle(count int) string { return In(i18n.Locale()).LspUsagesTitle(
 // Header of the popover listing the usages of a symbol.
 func (msgs Messages) LspUsagesTitle(count int) string {
 	return Catalog.Format(msgs.locale, "lspUsagesTitle", map[string]any{"count": count})
+}
+
+// LspNoImplementation says "No implementations found"
+// in the language the app shows.
+//
+// Popover shown when go to implementation returns no target locations.
+func LspNoImplementation() string { return In(i18n.Locale()).LspNoImplementation() }
+
+// LspNoImplementation says "No implementations found"
+// in the language of msgs.
+//
+// Popover shown when go to implementation returns no target locations.
+func (msgs Messages) LspNoImplementation() string {
+	return Catalog.Format(msgs.locale, "lspNoImplementation", nil)
+}
+
+// LspNoImplementationBusy says "No implementations found: {server} is still {title}"
+// in the language the app shows.
+//
+// Popover shown when go to implementation returns no target locations while
+// the language server is still busy with progress.
+func LspNoImplementationBusy(server string, title string) string {
+	return In(i18n.Locale()).LspNoImplementationBusy(server, title)
+}
+
+// LspNoImplementationBusy says "No implementations found: {server} is still {title}"
+// in the language of msgs.
+//
+// Popover shown when go to implementation returns no target locations while
+// the language server is still busy with progress.
+func (msgs Messages) LspNoImplementationBusy(server string, title string) string {
+	return Catalog.Format(msgs.locale, "lspNoImplementationBusy", map[string]any{"server": server, "title": title})
+}
+
+// LspImplementationNoServer says "No language server is available to find implementations"
+// in the language the app shows.
+//
+// Popover shown when go to implementation runs in a file without a running
+// language server.
+func LspImplementationNoServer() string { return In(i18n.Locale()).LspImplementationNoServer() }
+
+// LspImplementationNoServer says "No language server is available to find implementations"
+// in the language of msgs.
+//
+// Popover shown when go to implementation runs in a file without a running
+// language server.
+func (msgs Messages) LspImplementationNoServer() string {
+	return Catalog.Format(msgs.locale, "lspImplementationNoServer", nil)
+}
+
+// LspImplementationUnsupported says "This language server does not support go to implementation"
+// in the language the app shows.
+//
+// Popover shown when the language server does not advertise
+// implementationProvider.
+func LspImplementationUnsupported() string { return In(i18n.Locale()).LspImplementationUnsupported() }
+
+// LspImplementationUnsupported says "This language server does not support go to implementation"
+// in the language of msgs.
+//
+// Popover shown when the language server does not advertise
+// implementationProvider.
+func (msgs Messages) LspImplementationUnsupported() string {
+	return Catalog.Format(msgs.locale, "lspImplementationUnsupported", nil)
+}
+
+// LspImplementationPending says "Finding implementations…"
+// in the language the app shows.
+//
+// Popover and status bar message shown while waiting for a go to
+// implementation response.
+func LspImplementationPending() string { return In(i18n.Locale()).LspImplementationPending() }
+
+// LspImplementationPending says "Finding implementations…"
+// in the language of msgs.
+//
+// Popover and status bar message shown while waiting for a go to
+// implementation response.
+func (msgs Messages) LspImplementationPending() string {
+	return Catalog.Format(msgs.locale, "lspImplementationPending", nil)
+}
+
+// LspImplementationTimeout says "Finding implementations timed out"
+// in the language the app shows.
+//
+// Popover shown when a go to implementation request times out.
+func LspImplementationTimeout() string { return In(i18n.Locale()).LspImplementationTimeout() }
+
+// LspImplementationTimeout says "Finding implementations timed out"
+// in the language of msgs.
+//
+// Popover shown when a go to implementation request times out.
+func (msgs Messages) LspImplementationTimeout() string {
+	return Catalog.Format(msgs.locale, "lspImplementationTimeout", nil)
+}
+
+// LspImplementationFailed says "Failed to find implementations: {err}"
+// in the language the app shows.
+//
+// Popover shown when a go to implementation request returns an error.
+func LspImplementationFailed(err string) string {
+	return In(i18n.Locale()).LspImplementationFailed(err)
+}
+
+// LspImplementationFailed says "Failed to find implementations: {err}"
+// in the language of msgs.
+//
+// Popover shown when a go to implementation request returns an error.
+func (msgs Messages) LspImplementationFailed(err string) string {
+	return Catalog.Format(msgs.locale, "lspImplementationFailed", map[string]any{"err": err})
+}
+
+// LspImplementationsTitle says "Implementations ({count})"
+// in the language the app shows.
+//
+// Header of the popover listing the implementations of a symbol.
+func LspImplementationsTitle(count int) string {
+	return In(i18n.Locale()).LspImplementationsTitle(count)
+}
+
+// LspImplementationsTitle says "Implementations ({count})"
+// in the language of msgs.
+//
+// Header of the popover listing the implementations of a symbol.
+func (msgs Messages) LspImplementationsTitle(count int) string {
+	return Catalog.Format(msgs.locale, "lspImplementationsTitle", map[string]any{"count": count})
 }
 
 // LspDefinitionPending says "Finding definition…"

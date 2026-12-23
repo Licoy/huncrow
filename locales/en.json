@@ -1106,6 +1106,10 @@
   "@actionEditorDefinition": {
     "description": "The command going to the definition of the symbol under the caret."
   },
+  "actionEditorImplementation": "Go to Implementation",
+  "@actionEditorImplementation": {
+    "description": "The command going to the implementations of the symbol under the caret."
+  },
   "actionEditorReferences": "Find Usages",
   "@actionEditorReferences": {
     "description": "The command listing the places that use the symbol under the caret."
@@ -3362,6 +3366,8 @@
   "@lspFeatureHover": {"description": "Short label for LSP hover capability."},
   "lspFeatureDefinition": "Go to Definition",
   "@lspFeatureDefinition": {"description": "Short label for LSP definition capability."},
+  "lspFeatureImplementation": "Go to Implementation",
+  "@lspFeatureImplementation": {"description": "Short label for LSP implementation capability."},
   "lspFeatureReferences": "References",
   "@lspFeatureReferences": {"description": "Short label for LSP references capability."},
   "lspFeatureRename": "Rename",
@@ -3583,6 +3589,60 @@
   "lspUsagesTitle": "Usages ({count})",
   "@lspUsagesTitle": {
     "description": "Header of the popover listing the usages of a symbol.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "lspNoImplementation": "No implementations found",
+  "@lspNoImplementation": {
+    "description": "Popover shown when go to implementation returns no target locations."
+  },
+  "lspNoImplementationBusy": "No implementations found: {server} is still {title}",
+  "@lspNoImplementationBusy": {
+    "description": "Popover shown when go to implementation returns no target locations while the language server is still busy with progress.",
+    "placeholders": {
+      "server": {
+        "type": "String",
+        "example": "gopls"
+      },
+      "title": {
+        "type": "String",
+        "example": "Loading packages"
+      }
+    }
+  },
+  "lspImplementationNoServer": "No language server is available to find implementations",
+  "@lspImplementationNoServer": {
+    "description": "Popover shown when go to implementation runs in a file without a running language server."
+  },
+  "lspImplementationUnsupported": "This language server does not support go to implementation",
+  "@lspImplementationUnsupported": {
+    "description": "Popover shown when the language server does not advertise implementationProvider."
+  },
+  "lspImplementationPending": "Finding implementations…",
+  "@lspImplementationPending": {
+    "description": "Popover and status bar message shown while waiting for a go to implementation response."
+  },
+  "lspImplementationTimeout": "Finding implementations timed out",
+  "@lspImplementationTimeout": {
+    "description": "Popover shown when a go to implementation request times out."
+  },
+  "lspImplementationFailed": "Failed to find implementations: {err}",
+  "@lspImplementationFailed": {
+    "description": "Popover shown when a go to implementation request returns an error.",
+    "placeholders": {
+      "err": {
+        "type": "String",
+        "example": "server unavailable"
+      }
+    }
+  },
+  "lspImplementationsTitle": "Implementations ({count})",
+  "@lspImplementationsTitle": {
+    "description": "Header of the popover listing the implementations of a symbol.",
     "placeholders": {
       "count": {
         "type": "int",

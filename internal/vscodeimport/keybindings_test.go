@@ -190,3 +190,19 @@ func TestMapKeybindingsRename(t *testing.T) {
 		t.Fatalf("got %+v, skipped %d, want %+v", got, skipped, want)
 	}
 }
+
+func TestMapKeybindingsImplementation(t *testing.T) {
+	raw := decodeImportBindings(t, `[
+        {"key":"ctrl+f12","command":"-editor.action.goToImplementation"},
+        {"key":"ctrl+alt+b","command":"editor.action.goToImplementation"},
+        {"key":"ctrl+alt+t","command":"editor.action.goToTypeDefinition"}
+    ]`)
+	got, skipped := mapKeybindings(raw, "linux")
+	want := []keymap.Binding{
+		{Action: "-editor.implementation", Keys: "ctrl+f12", When: "editorFocus"},
+		{Action: "editor.implementation", Keys: "ctrl+alt+b", When: "editorFocus"},
+	}
+	if skipped != 1 || !slices.Equal(got, want) {
+		t.Fatalf("got %+v, skipped %d, want %+v and the type definition skipped", got, skipped, want)
+	}
+}

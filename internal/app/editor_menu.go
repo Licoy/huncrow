@@ -47,6 +47,11 @@ func (w *Workbench) editorContextMenuEntries(t *docTab) []menuEntry {
 			Shortcut: w.shortcut("editor.definition").Text,
 			Do:       runCmd(editor.GoToDefinition),
 		}, menuEntry{
+			Icon:     icons.KindInterface,
+			Label:    locales.ActionEditorImplementation(),
+			Shortcut: w.shortcut("editor.implementation").Text,
+			Do:       func() { w.goToImplementation(t, st.Cursor()) },
+		}, menuEntry{
 			Icon:     icons.Search,
 			Label:    locales.ActionEditorReferences(),
 			Shortcut: w.shortcut("editor.references").Text,

@@ -100,6 +100,7 @@ func (w *Workbench) commands() map[string]func() {
 		"nav.forward":             w.goForward,
 		"editor.suggest":          func() { w.runEditor(editor.ShowCompletions) },
 		"editor.definition":       func() { w.runEditor(editor.GoToDefinition) },
+		"editor.implementation":   w.goToImplementationInActiveTab,
 		"editor.references":       w.findUsagesInActiveTab,
 		actionNextProblem:         func() { w.navigateProblem(1) },
 		actionPreviousProblem:     func() { w.navigateProblem(-1) },

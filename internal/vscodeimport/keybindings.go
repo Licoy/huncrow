@@ -36,6 +36,7 @@ var vscodeActions = map[string]string{
 	"workbench.action.navigateForward":               "nav.forward",
 	"editor.action.triggerSuggest":                   "editor.suggest",
 	"editor.action.revealDefinition":                 "editor.definition",
+	"editor.action.goToImplementation":               "editor.implementation",
 	"editor.action.rename":                           "editor.rename",
 	"editor.action.goToReferences":                   "editor.references",
 	"references-view.findReferences":                 "editor.references",
