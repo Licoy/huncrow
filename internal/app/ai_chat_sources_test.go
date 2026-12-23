@@ -294,7 +294,6 @@ func TestAIPendingSendQueueLifecycle(t *testing.T) {
 	// 1. Connecting -> queues pendingSend -> aiFinishOpen success auto-sends.
 	t.Run("AutoSendOnConnectSuccess", func(t *testing.T) {
 		w := newTrustedWB(t)
-		gen := w.ai.nextGen()
 		w.ai.chat = newAIChatSession(agentA)
 		w.ai.chat.status = aiChatConnecting
 
@@ -310,7 +309,7 @@ func TestAIPendingSendQueueLifecycle(t *testing.T) {
 		}
 
 		// Open succeeds -> pendingSend is cleared and sent (chat transitions to Running).
-		w.aiFinishOpen(gen, w.aiService(), agentA, agents.ChatInfo{ID: "chat-1", AgentID: agentA.ID, SessionID: "sess-1"}, nil)
+		w.aiFinishOpen(w.ai.chat, agents.ChatInfo{ID: "chat-1", AgentID: agentA.ID, SessionID: "sess-1"}, nil)
 		if w.ai.pendingSend != nil {
 			t.Fatalf("pendingSend should be nil after successful connect, got %+v", w.ai.pendingSend)
 		}
@@ -325,12 +324,11 @@ func TestAIPendingSendQueueLifecycle(t *testing.T) {
 	// 2. Connection failure restores pendingSend text and refs into composer draft.
 	t.Run("RestoreToDraftOnConnectFailure", func(t *testing.T) {
 		w := newTrustedWB(t)
-		gen := w.ai.nextGen()
 		w.ai.chat = newAIChatSession(agentA)
 		w.ai.chat.status = aiChatConnecting
 
 		w.aiEnqueueOrSend("Review this.", []agents.Ref{refA})
-		w.aiFinishOpen(gen, w.aiService(), agentA, agents.ChatInfo{}, errors.New("connection refused"))
+		w.aiFinishOpen(w.ai.chat, agents.ChatInfo{}, errors.New("connection refused"))
 
 		if w.ai.pendingSend != nil {
 			t.Fatalf("pendingSend should be cleared on failure, got %+v", w.ai.pendingSend)
@@ -376,26 +374,24 @@ func TestAIPendingSendQueueLifecycle(t *testing.T) {
 		}
 	})
 
-	// 4. While Running: does not interrupt, places into draft + refs, and toasts user.
-	t.Run("RunningQueuesToDraftWithToast", func(t *testing.T) {
+	// 4. While Running: does not interrupt, and waits in the conversation's queue.
+	t.Run("RunningAddsToQueue", func(t *testing.T) {
 		w := newTrustedWB(t)
 		chat := newAIChatSession(agentA)
 		chat.status = aiChatRunning
 		chat.info = agents.ChatInfo{ID: "chat-run", AgentID: agentA.ID, SessionID: "sess-run"}
 		w.ai.chat = chat
+		w.ai.draft = "typing"
 
 		w.aiEnqueueOrSend("Explain while busy.", []agents.Ref{refA})
-		if chat.status != aiChatRunning {
-			t.Fatalf("running chat must not be interrupted: status=%v", chat.status)
+		if chat.status != aiChatRunning || w.ai.pendingSend != nil {
+			t.Fatalf("running chat must not be interrupted: status=%v pending=%+v", chat.status, w.ai.pendingSend)
 		}
-		if w.ai.pendingSend != nil {
-			t.Fatalf("Running should put into draft, not pendingSend: %+v", w.ai.pendingSend)
+		if len(chat.queue) != 1 || chat.queue[0].text != "Explain while busy." || len(chat.queue[0].refs) != 1 || chat.queue[0].refs[0].Path != refA.Path {
+			t.Fatalf("queue = %+v", chat.queue)
 		}
-		if w.ai.draft != "Explain while busy." || len(w.ai.refs) != 1 || w.ai.refs[0].Path != refA.Path {
-			t.Fatalf("draft/refs while running: draft=%q refs=%+v", w.ai.draft, w.ai.refs)
-		}
-		if len(w.toasts) == 0 || w.toasts[len(w.toasts)-1].Title != locales.AiBusyQueuedToDraft() {
-			t.Fatalf("expected busy toast, got %+v", w.toasts)
+		if w.ai.draft != "typing" || len(w.ai.refs) != 0 {
+			t.Fatalf("the draft being typed must stay: draft=%q refs=%+v", w.ai.draft, w.ai.refs)
 		}
 	})
 }

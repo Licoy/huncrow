@@ -321,6 +321,7 @@ const (
 	AISelectorMaxWidth      float32 = 148
 	AIOptionMenuMaxHeight   float32 = 300
 	AIRefChipMaxWidth       float32 = 180
+	AITableMinColumn        float32 = 6 // ems
 	AIDiffMaxHeight         float32 = 220
 	AIToolOutputMaxHeight   float32 = 240
 	AIPlanListMaxHeight     float32 = 160
@@ -380,6 +381,10 @@ const (
 	AIHistoryWidth          float32 = 320
 	AIHistoryMaxHeight      float32 = 340
 	AIHistoryRowHeight      float32 = 34
+	AIBackgroundRowHeight   float32 = 42
+	AIBackgroundMaxHeight   float32 = 176
+	AIQueueRowHeight        float32 = 28
+	AIQueueMaxHeight        float32 = 112
 
 	BottomPanelHeight float32 = 200
 	BottomPanelMin    float32 = 100

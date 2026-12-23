@@ -82,14 +82,6 @@ func TestAIChatProviderModelAndSettings(t *testing.T) {
 		t.Fatal("expected the configured model and one distinct cached model")
 	}
 	current.Do()
-	chat.status = aiChatRunning
-	other.Do()
-	w.aiSelectAgent("agy")
-	w.aiNewChat()
-	if w.ai.chat != chat || w.aiCanStartNewChat() {
-		t.Fatal("a running API turn was interrupted")
-	}
-	chat.status = aiChatReady
 	w.ai.draft = "unsent"
 	other.Do()
 	q.runOne(t)

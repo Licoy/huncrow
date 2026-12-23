@@ -16,7 +16,7 @@ import (
 
 // aiCanStartNewChat reports whether the "New Chat" action is currently enabled.
 func (w *Workbench) aiCanStartNewChat() bool {
-	if !w.aiCanConnect() || w.ai.chat.isProvider() && w.ai.chat.running() {
+	if !w.aiCanConnect() {
 		return false
 	}
 	return len(aiReadyAgents(w.aiChatAgents())) > 0
@@ -125,6 +125,7 @@ func (w *Workbench) aiChatBody(c *ui.Context, p *theme.Palette, width float32) {
 	if w.ws.IsRemote() && w.remoteAuthority() != "" {
 		w.aiRemoteNoticeBar(c, p, w.remoteAuthority())
 	}
+	w.aiBackgroundWaitingBar(c, p)
 
 	allAgents := w.aiChatAgents()
 	if w.aiChatAgentsLoading() {
@@ -176,7 +177,7 @@ func (w *Workbench) aiChatBody(c *ui.Context, p *theme.Palette, width float32) {
 	}
 
 	// Scrollable conversation timeline occupying remaining height.
-	w.aiMessagesArea(c, p, chat)
+	w.aiMessagesArea(c, p, chat, width)
 
 	// Bottom stack: full-access/status banners, permission approval card, and composer.
 	w.aiComposer(c, p, chat, width)
@@ -340,7 +341,7 @@ func (w *Workbench) aiPlanSection(c *ui.Context, p *theme.Palette, chat *aiChatS
 // aiMessagesArea renders the scrollable transcript list, empty chat placeholder,
 // inline turn error banners, working spinner, auto-scroll tracking, and floating
 // "Scroll to Bottom" button.
-func (w *Workbench) aiMessagesArea(c *ui.Context, p *theme.Palette, chat *aiChatSession) {
+func (w *Workbench) aiMessagesArea(c *ui.Context, p *theme.Palette, chat *aiChatSession, width float32) {
 	tr := chat.transcript
 	hasEntries := tr != nil && len(tr.Entries) > 0
 	running := tr != nil && tr.Running
@@ -356,7 +357,7 @@ func (w *Workbench) aiMessagesArea(c *ui.Context, p *theme.Palette, chat *aiChat
 			w.aiEmptyChat(c, p, chat)
 			return
 		}
-		ui.Scroll(c.Key("ai-messages-scroll")).TrackScroll(&chat.scroll).
+		ui.Scroll(c.Key("ai-messages-scroll-"+strconv.FormatUint(chat.mermaidScopeID(), 10))).TrackScroll(&chat.scroll).
 			Fill().Padding(0, theme.Space2, 0, 0).Children(func() {
 			ui.Column(c).WidthPercent(100).Padding(theme.Space12, theme.Space12, theme.Space14, theme.Space12).Gap(theme.Space12).
 				AlignItems(ui.Stretch).Children(func() {
@@ -372,7 +373,7 @@ func (w *Workbench) aiMessagesArea(c *ui.Context, p *theme.Palette, chat *aiChat
 				if tr != nil {
 					lastIdx := len(tr.Entries) - 1
 					for i := range tr.Entries {
-						w.aiTranscriptEntry(c, p, chat, i, &tr.Entries[i], i == lastIdx && tr.Running)
+						w.aiTranscriptEntry(c, p, chat, i, &tr.Entries[i], width-theme.Space2-2*theme.Space12, i == lastIdx && tr.Running)
 						renderErrorsAt(i + 1)
 					}
 					for ei, errItem := range chat.turnErrors {

@@ -21,15 +21,11 @@ func (w *Workbench) aiProviderChatAvailable() bool {
 	return w.aiCanConnect() && w.trust.ctx.Err() == nil && !w.ws.IsRemote() && !w.ws.IsMultiRoot()
 }
 
-func (w *Workbench) aiSwitchBlocked(next agents.Agent) bool {
-	return w.ai.chat.running() && (w.ai.chat.isProvider() || next.ProviderID != "")
-}
-
 func (w *Workbench) aiChatAgentEntry(a agents.Agent, current, dark bool) menuEntry {
 	id := a.ID
 	entry := menuEntry{
 		Key: "ai-agent-" + id, Label: a.Name, Checked: current, Selected: current,
-		Disabled: w.aiSwitchBlocked(a), Do: func() { w.aiSelectAgent(id) },
+		Do: func() { w.aiSelectAgent(id) },
 	}
 	brand := aibrands.Agent(id)
 	if a.ProviderID != "" {
@@ -77,9 +73,9 @@ func (w *Workbench) aiProviderChatModelEntries(chat *aiChatSession, dark bool) [
 		selected := a.Provider.Model == model
 		entry := menuEntry{
 			Key: "provider-model-" + model, Label: model, Checked: selected, Selected: selected,
-			Disabled: chat.status != aiChatReady,
+			Disabled: chat.status != aiChatReady && !chat.running(),
 			Do: func() {
-				if w.ai.chat != chat || chat.status != aiChatReady || selected || !w.aiProviderChatAvailable() {
+				if w.ai.chat != chat || chat.status != aiChatReady && !chat.running() || selected || !w.aiProviderChatAvailable() {
 					return
 				}
 				next := a
@@ -97,24 +93,31 @@ func (w *Workbench) aiProviderChatModelEntries(chat *aiChatSession, dark bool) [
 	return entries
 }
 
-// Close only the conversation bound to the changed endpoint. Clear the
+// Close only the conversations bound to the changed endpoint. Clear the
 // pending auto-send before a newly detected agent can take over.
 func (w *Workbench) aiChatProviderChanged(id string, before settings.AIProvider) {
 	after, exists := w.set.AIProviders[id]
 	if !exists && w.ai.selectedAgentID == "provider:"+id {
 		w.ai.selectedAgentID = ""
 	}
-	chat := w.ai.chat
-	if !chat.isProvider() || chat.agent.ProviderID != id || exists && reflect.DeepEqual(before, after) {
+	if exists && reflect.DeepEqual(before, after) {
 		return
 	}
-	if p := chat.preparing; p != nil {
-		w.aiRestorePromptToDraft(p.text, p.refs)
+	closed := false
+	for _, chat := range w.ai.sessions() {
+		if chat.agent.ProviderID != id {
+			continue
+		}
+		if chat == w.ai.chat {
+			w.aiRestorePendingSendToDraft()
+			w.aiCloseCompletion()
+		}
+		w.closeAIChat(chat)
+		closed = true
 	}
-	w.aiRestorePendingSendToDraft()
-	w.aiCloseCompletion()
-	w.closeActiveAIChat()
-	w.toast(locales.AiChatProviderUpdated())
+	if closed {
+		w.toast(locales.AiChatProviderUpdated())
+	}
 }
 
 func aiChatProviderError(err error) string {
