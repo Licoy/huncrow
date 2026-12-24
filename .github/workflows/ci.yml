@@ -159,7 +159,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-26-intel, windows-latest]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -176,7 +176,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-latest, goos: darwin }
+          - { os: macos-26-intel, goos: darwin }
           - { os: ubuntu-latest, goos: linux }
           - { os: windows-latest, goos: windows }
     defaults:
