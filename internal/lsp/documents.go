@@ -272,6 +272,8 @@ type documentRequestOptions struct {
 	selection  *Range
 	// references adds the reference context that excludes the declaration.
 	references bool
+	// whole adds the range of the whole document.
+	whole bool
 }
 
 func (opts documentRequestOptions) params(uri, text string, enc PosEncoding) (map[string]any, error) {
@@ -284,6 +286,9 @@ func (opts documentRequestOptions) params(uri, text string, enc PosEncoding) (ma
 	}
 	if opts.references {
 		params["context"] = map[string]bool{"includeDeclaration": false}
+	}
+	if opts.whole {
+		params["range"] = protocolRange{End: OffsetToPosition(text, len(text), enc)}
 	}
 	if opts.selection != nil {
 		wire, err := formattingRange(text, *opts.selection, enc)
@@ -307,6 +312,10 @@ func (s *serverSession) supportsDocumentRequest(method string) bool {
 		return s.references
 	case implementationMethod:
 		return s.implementation
+	case semanticTokensFullMethod:
+		return s.semantic.full
+	case semanticTokensRangeMethod:
+		return s.semantic.ranged
 	default:
 		return true
 	}

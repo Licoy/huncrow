@@ -69,6 +69,11 @@ const marker = "中😀"; func Target() int { return 1 }
 	if err != nil || !slices.Equal(locations, []Location{want}) {
 		t.Fatalf("gopls definition got %+v with %v, want %+v", locations, err, want)
 	}
+	// gopls answers semantic token requests only once a setting turns them on.
+	tokens, text, err := m.SemanticTokens(ctx, path)
+	if err != nil || text != source || !slices.Contains(tokens, SemanticToken{Range: use, Kind: SemanticFunction}) {
+		t.Fatalf("gopls semantic tokens got %+v with %v, want Target as a function at %+v", tokens, err, use)
+	}
 	select {
 	case d := <-diagnostic:
 		if d.Range != prefix || d.Severity != 1 {

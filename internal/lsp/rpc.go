@@ -32,6 +32,7 @@ type rpcOptions struct {
 	onNotification      func(string, json.RawMessage)
 	configuration       func() map[string]any
 	onDiagnosticRefresh func()
+	onSemanticRefresh   func()
 	onApplyEdit         func(json.RawMessage) (bool, string)
 	redact              func(string) string
 	probe               bool
@@ -256,6 +257,10 @@ func (c *rpcClient) readLoop(r *bufio.Reader, options rpcOptions) {
 				if options.onDiagnosticRefresh != nil {
 					options.onDiagnosticRefresh()
 				}
+			case semanticTokensRefreshMethod:
+				if options.onSemanticRefresh != nil {
+					options.onSemanticRefresh()
+				}
 			}
 		case options.onNotification != nil:
 			options.onNotification(msg.Method, msg.Params)
@@ -292,7 +297,7 @@ func (c *rpcClient) replyTo(msg rpcMessage) error {
 			}
 			reply.Result = result
 		}
-	case "window/workDoneProgress/create", "client/registerCapability", "window/showMessageRequest", "workspace/diagnostic/refresh":
+	case "window/workDoneProgress/create", "client/registerCapability", "window/showMessageRequest", "workspace/diagnostic/refresh", semanticTokensRefreshMethod:
 		reply.Result = json.RawMessage("null")
 	default:
 		reply.Error = &rpcError{Code: -32601, Message: "Method not found"}

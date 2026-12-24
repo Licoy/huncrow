@@ -51,6 +51,7 @@ type Manager struct {
 	statusFn    func([]ServerStatus)
 	messageFn   func(ServerMessage)
 	applyEditFn func(string, WorkspaceEdit) (bool, string)
+	semanticFn  func([]string)
 	events      []func()
 	event       *sync.Cond
 

@@ -15390,6 +15390,38 @@ func (msgs Messages) SettingEditorScrollPastEndHint() string {
 	return Catalog.Format(msgs.locale, "settingEditorScrollPastEndHint", nil)
 }
 
+// SettingEditorSemanticHighlighting says "Semantic Highlighting"
+// in the language the app shows.
+//
+// Name of the editor.semanticHighlighting setting.
+func SettingEditorSemanticHighlighting() string {
+	return In(i18n.Locale()).SettingEditorSemanticHighlighting()
+}
+
+// SettingEditorSemanticHighlighting says "Semantic Highlighting"
+// in the language of msgs.
+//
+// Name of the editor.semanticHighlighting setting.
+func (msgs Messages) SettingEditorSemanticHighlighting() string {
+	return Catalog.Format(msgs.locale, "settingEditorSemanticHighlighting", nil)
+}
+
+// SettingEditorSemanticHighlightingHint says "Color types, functions, fields and variables by what the language server says they are."
+// in the language the app shows.
+//
+// Description of the editor.semanticHighlighting setting.
+func SettingEditorSemanticHighlightingHint() string {
+	return In(i18n.Locale()).SettingEditorSemanticHighlightingHint()
+}
+
+// SettingEditorSemanticHighlightingHint says "Color types, functions, fields and variables by what the language server says they are."
+// in the language of msgs.
+//
+// Description of the editor.semanticHighlighting setting.
+func (msgs Messages) SettingEditorSemanticHighlightingHint() string {
+	return Catalog.Format(msgs.locale, "settingEditorSemanticHighlightingHint", nil)
+}
+
 // SettingEditorMinimap says "Minimap"
 // in the language the app shows.
 //

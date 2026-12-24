@@ -129,9 +129,9 @@ func wrapUnnecessaryLanguage(base *editor.Language, mode theme.UnnecessaryTokenM
 	return &lang
 }
 
-// bufferBaseLanguage returns buf's underlying syntax language, unwrapping any
-// active unnecessary-code dimming overlay.
-func (w *Workbench) bufferBaseLanguage(buf *editor.Buffer) *editor.Language {
+// bufferSyntaxLanguage returns buf's language, semantic tokens included,
+// unwrapping any active unnecessary-code dimming overlay.
+func (w *Workbench) bufferSyntaxLanguage(buf *editor.Buffer) *editor.Language {
 	if buf == nil {
 		return nil
 	}
@@ -155,10 +155,10 @@ func (w *Workbench) bufferUnnecessaryMode(buf *editor.Buffer) theme.UnnecessaryT
 	return ov.mode
 }
 
-// setBufferBaseLanguage updates buf's underlying syntax language, preserving
-// active unnecessary-code dimming when ranges are valid for the current buffer
+// setBufferSyntaxLanguage updates buf's language, preserving active
+// unnecessary-code dimming when ranges are valid for the current buffer
 // version.
-func (w *Workbench) setBufferBaseLanguage(buf *editor.Buffer, base *editor.Language) {
+func (w *Workbench) setBufferSyntaxLanguage(buf *editor.Buffer, base *editor.Language) {
 	if buf == nil {
 		return
 	}
@@ -197,7 +197,7 @@ func (w *Workbench) setBufferUnnecessary(buf *editor.Buffer, ranges []editor.Ran
 		w.clearBufferUnnecessary(buf)
 		return
 	}
-	base := w.bufferBaseLanguage(buf)
+	base := w.bufferSyntaxLanguage(buf)
 	mode := unnecessaryTokenModeFor(base)
 	if ov := w.unnecessary[buf]; ov != nil && buf.Language() == ov.wrapped && ov.base == base && ov.mode == mode &&
 		ov.state != nil && ov.state.version == ver && slices.Equal(ov.state.ranges, norm) {

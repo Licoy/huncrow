@@ -185,6 +185,7 @@ var settingTexts = map[string][2]func() string{
 	"editor.indentGuides":           {locales.SettingEditorIndentGuides, locales.SettingEditorIndentGuidesHint},
 	"editor.scrollPastEnd":          {locales.SettingEditorScrollPastEnd, locales.SettingEditorScrollPastEndHint},
 	"editor.minimap":                {locales.SettingEditorMinimap, locales.SettingEditorMinimapHint},
+	"editor.semanticHighlighting":   {locales.SettingEditorSemanticHighlighting, locales.SettingEditorSemanticHighlightingHint},
 	"editor.vimMode":                {locales.SettingEditorVimMode, locales.SettingEditorVimModeHint},
 	"editor.diffOverview":           {locales.SettingEditorDiffOverview, locales.SettingEditorDiffOverviewHint},
 	"editor.mouseWheelZoom":         {locales.SettingEditorMouseWheelZoom, locales.SettingEditorMouseWheelZoomHint},
@@ -1409,6 +1410,8 @@ func boolSetting(s *settings.Settings, key string) *bool {
 		return &s.EditorScrollPastEnd
 	case "editor.minimap":
 		return &s.EditorMinimap
+	case "editor.semanticHighlighting":
+		return &s.EditorSemanticTokens
 	case "editor.vimMode":
 		return &s.EditorVimMode
 	case "editor.diffOverview":

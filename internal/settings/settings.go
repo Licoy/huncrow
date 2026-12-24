@@ -147,6 +147,7 @@ type Settings struct {
 	EditorCursorShape        string
 	EditorIndentGuides       bool
 	EditorScrollPastEnd      bool
+	EditorSemanticTokens     bool
 	EditorMinimap            bool
 	EditorDiffOverview       bool
 	EditorMouseWheelZoom     bool
@@ -240,6 +241,7 @@ func Defaults() Settings {
 		EditorCursorShape:        "bar",
 		EditorIndentGuides:       true,
 		EditorScrollPastEnd:      true,
+		EditorSemanticTokens:     true,
 		EditorMinimap:            true,
 		EditorDiffOverview:       true,
 		EditorMouseWheelZoom:     true,

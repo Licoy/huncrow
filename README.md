@@ -56,7 +56,7 @@ Huncrow is a fast, lightweight native code editor built in Go with [mygo](https:
 
 - **LSP & code intelligence**
   - Built-in Language Server Protocol client preconfigured for Go (`gopls`), TypeScript / JavaScript (`typescript-language-server`), Python (`pyright`), Rust (`rust-analyzer`) and C / C++ (`clangd`), plus custom servers in `settings.json`
-  - Autocomplete, hover documentation, go-to-definition with multi-definition picker, inline diagnostics and a clickable Problems panel
+  - Semantic highlighting, autocomplete, hover documentation, go-to-definition with multi-definition picker, inline diagnostics and a clickable Problems panel
   - Automatic server detection with install hints when a language server is not found
 
 - **Navigation & search**

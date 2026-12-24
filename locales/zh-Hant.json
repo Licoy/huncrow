@@ -1052,6 +1052,8 @@
   "settingEditorIndentGuidesHint": "在編輯器中顯示代表縮排層級的垂直參考線。",
   "settingEditorScrollPastEnd": "允許捲動超過末行",
   "settingEditorScrollPastEndHint": "允許編輯器檢視捲動超過檔案最後一行。",
+  "settingEditorSemanticHighlighting": "語意突顯",
+  "settingEditorSemanticHighlightingHint": "依語言伺服器的分析結果區分型別、函式、欄位和變數的顏色。",
   "settingEditorMinimap": "縮圖",
   "settingEditorMinimapHint": "在編輯器右側顯示程式碼縮圖，點擊或拖曳可捲動。",
   "settingEditorVimMode": "Vim 模式",

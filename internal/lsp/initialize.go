@@ -28,6 +28,7 @@ type initializeResult struct {
 		RenameProvider                  json.RawMessage `json:"renameProvider"`
 		ReferencesProvider              json.RawMessage `json:"referencesProvider"`
 		ImplementationProvider          json.RawMessage `json:"implementationProvider"`
+		SemanticTokensProvider          json.RawMessage `json:"semanticTokensProvider"`
 	} `json:"capabilities"`
 	ServerInfo serverInfo `json:"serverInfo"`
 }
@@ -118,6 +119,7 @@ func initializeParamsForRuntimeWithFolders(rt Runtime, root string, folders []Wo
 				"configuration":    true,
 				"workspaceFolders": true,
 				"diagnostics":      map[string]any{"refreshSupport": true},
+				"semanticTokens":   map[string]any{"refreshSupport": true},
 				"workspaceEdit":    map[string]any{"documentChanges": true},
 			},
 			"window": map[string]any{"workDoneProgress": true},
@@ -152,6 +154,17 @@ func initializeParamsForRuntimeWithFolders(rt Runtime, root string, folders []Wo
 				"documentSymbol": map[string]any{
 					"hierarchicalDocumentSymbolSupport": true,
 					"symbolKind":                        map[string]any{"valueSet": symbolKinds},
+				},
+				"semanticTokens": map[string]any{
+					"dynamicRegistration":     false,
+					"requests":                map[string]any{"full": true, "range": true},
+					"tokenTypes":              semanticTokenTypes,
+					"tokenModifiers":          semanticTokenModifiers,
+					"formats":                 []string{"relative"},
+					"overlappingTokenSupport": false,
+					"multilineTokenSupport":   false,
+					// The editor highlights strings, numbers and comments itself.
+					"augmentsSyntaxTokens": true,
 				},
 				"codeAction": map[string]any{
 					"dynamicRegistration": false,
@@ -266,6 +279,10 @@ func (m *Manager) activate(ctx context.Context, s *server, session *serverSessio
 	if err != nil {
 		return err
 	}
+	session.semantic, err = decodeSemanticProvider(result.Capabilities.SemanticTokensProvider)
+	if err != nil {
+		return err
+	}
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -280,7 +297,7 @@ func (m *Manager) activate(ctx context.Context, s *server, session *serverSessio
 		return nil
 	}
 	if s.settings != nil {
-		if err := session.notifyConfiguration(mergeConfiguration(m.configuration, s.settings)); err != nil {
+		if err := session.notifyConfiguration(s.effectiveConfiguration(m.configuration)); err != nil {
 			return err
 		}
 	}

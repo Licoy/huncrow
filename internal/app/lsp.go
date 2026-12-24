@@ -50,6 +50,9 @@ type lspState struct {
 	restartServers   []string
 	probed           map[string]lspProbedInfo
 	observedFormat   map[string]lsp.FormatSupport
+	// semanticRefresh counts, by language, the servers' requests to ask for
+	// semantic tokens again.
+	semanticRefresh map[string]uint64
 }
 
 type lspProbedInfo struct {
@@ -370,6 +373,13 @@ func (w *Workbench) startLSP() {
 			w.onDiagnostics(path, version, diags)
 		})
 	})
+	mgr.OnSemanticTokensRefresh(func(languages []string) {
+		w.update(func() {
+			if gen == w.lsp.gen {
+				w.refreshSemanticTokens(languages)
+			}
+		})
+	})
 	mgr.OnMessage(func(msg lsp.ServerMessage) {
 		w.update(func() {
 			if gen != w.lsp.gen {
@@ -429,6 +439,9 @@ func (w *Workbench) stopLSP() {
 	}
 	for buf := range w.unnecessary {
 		w.clearBufferUnnecessary(buf)
+	}
+	for buf := range w.semantic {
+		w.clearSemanticTokens(buf)
 	}
 	w.clearAllProblems()
 	w.invalidateLSPStructure()
@@ -623,6 +636,7 @@ func (w *Workbench) lspCloseTab(t *docTab) {
 	w.cancelTabRequests(t)
 	if t.st != nil {
 		w.clearBufferUnnecessary(t.st.Buffer)
+		w.clearSemanticTokens(t.st.Buffer)
 	}
 	if t.path != "" {
 		w.lsp.wordIdx.remove(t.path)

@@ -266,6 +266,7 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, p
 		if !keep || t.st == nil {
 			if t.st != nil && !w.hasSurvivingPeer(t, map[int]bool{t.id: true}) {
 				w.clearBufferUnnecessary(t.st.Buffer)
+				w.clearSemanticTokens(t.st.Buffer)
 			}
 			t.resetVim()
 			t.kind, t.st = kindFailed, nil
@@ -347,6 +348,7 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, p
 			}
 		}
 		w.clearBufferUnnecessary(st.Buffer)
+		w.forgetSemanticTokens(st.Buffer)
 		st.Buffer.Reset(doc.Text)
 		st.Buffer.SetLanguage(lang)
 		n := st.Buffer.Len()
@@ -986,6 +988,7 @@ func (w *Workbench) editorAreaFor(c *ui.Context, p *theme.Palette, gi int) {
 			}
 		}
 		w.syncTabDocument(t)
+		w.syncSemanticTokens(t)
 		if t.hasScroll && t.mdMode != mdModePreview {
 			t.st.SetScrollY(float64(t.goScroll))
 			t.hasScroll, t.goScroll = false, 0

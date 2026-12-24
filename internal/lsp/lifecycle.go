@@ -40,6 +40,7 @@ type serverSession struct {
 	codeAction           bool
 	codeActionResolve    bool
 	codeActionKinds      []string
+	semantic             semanticProvider
 	runtime              Runtime
 	redact               func(string) string
 
@@ -259,6 +260,7 @@ func (m *Manager) serve(s *server, run *serverRun, rt Runtime, conn ProcessConn,
 		onNotification:      func(method string, params json.RawMessage) { m.notification(s, session, method, params) },
 		configuration:       func() map[string]any { return m.configurationSnapshot(s) },
 		onDiagnosticRefresh: func() { m.refreshDiagnostics(s, session) },
+		onSemanticRefresh:   func() { m.refreshSemanticTokens(s, session) },
 		onApplyEdit:         func(params json.RawMessage) (bool, string) { return m.handleApplyEdit(s, session, params) },
 		redact:              p.redactDiagnostic,
 	})

@@ -4850,6 +4850,14 @@
   "@settingEditorScrollPastEndHint": {
     "description": "Description of the editor.scrollPastEnd setting."
   },
+  "settingEditorSemanticHighlighting": "Semantic Highlighting",
+  "@settingEditorSemanticHighlighting": {
+    "description": "Name of the editor.semanticHighlighting setting."
+  },
+  "settingEditorSemanticHighlightingHint": "Color types, functions, fields and variables by what the language server says they are.",
+  "@settingEditorSemanticHighlightingHint": {
+    "description": "Description of the editor.semanticHighlighting setting."
+  },
   "settingEditorMinimap": "Minimap",
   "@settingEditorMinimap": {
     "description": "Name of the editor.minimap setting."

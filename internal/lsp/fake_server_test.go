@@ -36,6 +36,8 @@ type fakeConfig struct {
 	ImplementationError           *rpcError          `json:",omitempty"`
 	DocumentSymbolsGate           string             `json:",omitempty"`
 	Formatting                    json.RawMessage    `json:",omitempty"`
+	SemanticTokens                json.RawMessage    `json:",omitempty"`
+	SemanticTokensError           *rpcError          `json:",omitempty"`
 	FormattingGate                string             `json:",omitempty"`
 	PullDiagnostics               []fakePullResponse `json:",omitempty"`
 	CodeActions                   json.RawMessage    `json:",omitempty"`
@@ -351,6 +353,11 @@ func (s *fakeServer) handle(method string, id, raw json.RawMessage) error {
 			return s.send(map[string]any{"jsonrpc": "2.0", "id": id, "error": s.config.ImplementationError})
 		}
 		return s.respond(id, s.config.Implementation)
+	case semanticTokensFullMethod, semanticTokensRangeMethod:
+		if s.config.SemanticTokensError != nil {
+			return s.send(map[string]any{"jsonrpc": "2.0", "id": id, "error": s.config.SemanticTokensError})
+		}
+		return s.respond(id, s.config.SemanticTokens)
 	case documentSymbols:
 		if err := waitFakeGate(s.config.DocumentSymbolsGate); err != nil {
 			return err

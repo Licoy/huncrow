@@ -13,6 +13,18 @@ import (
 
 const didChangeConfiguration = "workspace/didChangeConfiguration"
 
+// builtinConfiguration holds, by server name, the settings a server needs for
+// features the editor has and the server leaves off. The workspace's and the
+// user's settings override it.
+var builtinConfiguration = map[string]map[string]any{
+	"gopls": {"gopls": map[string]any{"semanticTokens": true}},
+}
+
+// effectiveConfiguration is the tree s sees under the workspace's global one.
+func (s *server) effectiveConfiguration(global map[string]any) map[string]any {
+	return mergeConfiguration(mergeConfiguration(builtinConfiguration[s.spec.Name], global), s.settings)
+}
+
 // SetConfiguration replaces the settings tree that answers
 // workspace/configuration. settings must be a JSON object such as
 // {"python":{"pythonPath":"/x/bin/python"}}; nil clears it. Running servers
@@ -36,7 +48,7 @@ func (m *Manager) SetConfiguration(settings json.RawMessage) error {
 		if s.session == nil {
 			continue
 		}
-		if err := s.session.notifyConfiguration(mergeConfiguration(object, s.settings)); err != nil {
+		if err := s.session.notifyConfiguration(s.effectiveConfiguration(object)); err != nil {
 			m.enqueueEvent(func() { m.report(fmt.Errorf("lsp: %s: %w", didChangeConfiguration, err)) })
 		}
 	}
@@ -52,7 +64,7 @@ func (m *Manager) configurationSnapshot(s *server) map[string]any {
 	m.mu.Lock()
 	object := m.configuration
 	m.mu.Unlock()
-	return mergeConfiguration(object, s.settings)
+	return s.effectiveConfiguration(object)
 }
 
 func decodeConfiguration(settings json.RawMessage) (map[string]any, error) {

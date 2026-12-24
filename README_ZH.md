@@ -56,7 +56,7 @@ Huncrow 是一款基于 Go 与 [mygo](https://github.com/egoist/mygo) 打造的�
 
 - **LSP 与语言智能**
   - 内置语言服务器协议客户端，开箱适配 Go（`gopls`）、TypeScript / JavaScript（`typescript-language-server`）、Python（`pyright`）、Rust（`rust-analyzer`）与 C / C++（`clangd`），并可在 `settings.json` 中配置自定义语言服务器
-  - 支持智能补全、悬停文档、跳转定义（含多定义选择器）、行内诊断波浪线与可点击的问题面板
+  - 支持语义高亮、智能补全、悬停文档、跳转定义（含多定义选择器）、行内诊断波浪线与可点击的问题面板
   - 自动检测本机语言服务器，缺失时提供一键复制的安装指引
 
 - **导航与搜索**

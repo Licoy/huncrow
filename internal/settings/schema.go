@@ -76,6 +76,7 @@ var fields = [...]settingField{
 	enumField("editor.cursorShape", func(s *Settings) *string { return &s.EditorCursorShape }, "bar", "block", "underline"),
 	field("editor.indentGuides", func(s *Settings) *bool { return &s.EditorIndentGuides }, nil),
 	field("editor.scrollPastEnd", func(s *Settings) *bool { return &s.EditorScrollPastEnd }, nil),
+	field("editor.semanticHighlighting", func(s *Settings) *bool { return &s.EditorSemanticTokens }, nil),
 	field("editor.minimap", func(s *Settings) *bool { return &s.EditorMinimap }, nil),
 	field("editor.diffOverview", func(s *Settings) *bool { return &s.EditorDiffOverview }, nil),
 	field("editor.mouseWheelZoom", func(s *Settings) *bool { return &s.EditorMouseWheelZoom }, nil),

@@ -19,7 +19,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 		`editor.detectIndentation=true`, `editor.wordWrap=false`, `editor.vimMode=false`,
 		`editor.lineNumbers=true`, `editor.selectionMode="line"`, `editor.wordWrapColumn=0`,
 		`editor.renderWhitespace="selection"`, `editor.cursorShape="bar"`, `editor.indentGuides=true`, `editor.scrollPastEnd=true`,
-		`editor.minimap=true`, `editor.diffOverview=true`, `editor.mouseWheelZoom=true`,
+		`editor.semanticHighlighting=true`, `editor.minimap=true`, `editor.diffOverview=true`, `editor.mouseWheelZoom=true`,
 		`editor.formatOnSave=false`, `editor.builtinSnippets=true`,
 		`markdown.openMode="edit"`, `markdown.openOutlineByDefault=false`,
 		`markdown.previewWidthMode="auto"`, `markdown.previewWidth=960`, `markdown.remoteImages="all"`,

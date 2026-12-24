@@ -30,6 +30,7 @@ func TestLoadInvalidEditorSettings(t *testing.T) {
 		{"editor.cursorShape", `"block"`, []string{`"beam"`, `[]`, `null`}},
 		{"editor.indentGuides", `false`, []string{`"false"`, `0`, `null`}},
 		{"editor.scrollPastEnd", `false`, []string{`"true"`, `1`, `null`}},
+		{"editor.semanticHighlighting", `false`, []string{`"configuredByTheme"`, `1`, `null`}},
 		{"editor.minimap", `false`, []string{`"yes"`, `1`, `null`}},
 		{"editor.diffOverview", `false`, []string{`"no"`, `0`, `null`}},
 		{"editor.mouseWheelZoom", `false`, []string{`"off"`, `1`, `null`}},
@@ -54,12 +55,14 @@ func TestLoadEditorSettingsExplicitTrue(t *testing.T) {
 	path := writeSettings(t, `{
   "editor.indentGuides": false,
   "editor.scrollPastEnd": false,
+  "editor.semanticHighlighting": false,
   "editor.minimap": false,
   "editor.diffOverview": false,
   "editor.mouseWheelZoom": false,
   "editor.builtinSnippets": false,
   "editor.indentGuides": true,
   "editor.scrollPastEnd": true,
+  "editor.semanticHighlighting": true,
   "editor.minimap": true,
   "editor.diffOverview": true,
   "editor.mouseWheelZoom": true,
@@ -82,6 +85,7 @@ func TestSaveEditorSettingsRoundTrip(t *testing.T) {
   "editor.cursorShape": "block",
   "editor.indentGuides": false,
   "editor.scrollPastEnd": false,
+  "editor.semanticHighlighting": false,
   "editor.minimap": false,
   "editor.diffOverview": false,
   "editor.mouseWheelZoom": false,
@@ -96,6 +100,7 @@ func TestSaveEditorSettingsRoundTrip(t *testing.T) {
 	settings.EditorCursorShape = "block"
 	settings.EditorIndentGuides = false
 	settings.EditorScrollPastEnd = false
+	settings.EditorSemanticTokens = false
 	settings.EditorMinimap = false
 	settings.EditorDiffOverview = false
 	settings.EditorMouseWheelZoom = false

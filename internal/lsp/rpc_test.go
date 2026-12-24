@@ -155,6 +155,7 @@ func TestRPCServerRequestDefaults(t *testing.T) {
 		{"window/workDoneProgress/create", `{"token":"test"}`, `null`, 0},
 		{"client/registerCapability", `{"registrations":[]}`, `null`, 0},
 		{"workspace/diagnostic/refresh", `null`, `null`, 0},
+		{"workspace/semanticTokens/refresh", `null`, `null`, 0},
 		{"workspace/unknown", `{}`, "", -32601},
 	}
 	for _, c := range cases {

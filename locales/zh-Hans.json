@@ -1052,6 +1052,8 @@
   "settingEditorIndentGuidesHint": "在编辑器中显示表示缩进层级的垂直参考线。",
   "settingEditorScrollPastEnd": "允许滚动超过末行",
   "settingEditorScrollPastEndHint": "允许编辑器视图滚动超过文件最后一行。",
+  "settingEditorSemanticHighlighting": "语义高亮",
+  "settingEditorSemanticHighlightingHint": "按语言服务器的分析结果区分类型、函数、字段和变量的颜色。",
   "settingEditorMinimap": "缩略图",
   "settingEditorMinimapHint": "在编辑器右侧显示代码缩略图，点击或拖拽可滚动。",
   "settingEditorVimMode": "Vim 模式",
