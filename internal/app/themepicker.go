@@ -41,7 +41,7 @@ func (w *Workbench) themePickerSection(c *ui.Context, p *theme.Palette) {
 		// Theme cards grid.
 		if len(filtered) == 0 {
 			ui.Column(c).Padding(theme.Space16).Gap(theme.Space4).Radius(theme.RadiusL).
-				Background(p.Chrome).Border(theme.Hairline, p.Line).AlignItems(ui.Start).Children(func() {
+				Background(p.InsetChrome()).Border(theme.Hairline, p.Line).AlignItems(ui.Start).Children(func() {
 				ui.Text(c, themeStrEmptyCustomTitle()).FontSize(theme.FontUI).FontWeight(theme.WeightSemibold).TextColor(p.Text)
 				ui.Text(c, themeStrEmptyCustomHint()).FontSize(theme.FontSmall).TextColor(p.Text2)
 			})
@@ -243,7 +243,7 @@ func themeBadge(c *ui.Context, p *theme.Palette, text string) {
 func (w *Workbench) themeImportCard(c *ui.Context, p *theme.Palette) {
 	noUserData := w.opts.UserData == ""
 	ui.Column(c).Padding(theme.Space14).Gap(theme.Space10).Radius(theme.RadiusL).
-		Background(p.Chrome).Border(theme.Hairline, p.Line).AlignItems(ui.Stretch).Children(func() {
+		Background(p.InsetChrome()).Border(theme.Hairline, p.Line).AlignItems(ui.Stretch).Children(func() {
 		ui.Column(c).Gap(theme.Space2).Children(func() {
 			ui.Text(c, themeStrImportTitle()).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).TextColor(p.Text)
 			ui.Text(c, themeStrImportHint()).FontSize(theme.FontSmall).TextColor(p.Text2)

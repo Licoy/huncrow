@@ -243,7 +243,7 @@ func (w *Workbench) gitLogTableHeader(c *ui.Context, p *theme.Palette) ui.Elemen
 	s := &w.git.log
 	head := ui.Row(c.Key("git-log-columns")).Height(theme.GitRowHeight).Shrink(0).Gap(theme.Space6).
 		AlignItems(ui.Stretch).Clip().
-		Padding(0, theme.ScrollbarGutter, 0, theme.Space6).Background(p.Chrome)
+		Padding(0, theme.ScrollbarGutter, 0, theme.Space6).Background(p.InsetChrome())
 	head.Children(func() {
 		if s.multi {
 			ui.Box(c).Width(theme.GitLogRepoBarWidth).Shrink(0).AlignSelf(ui.Center)

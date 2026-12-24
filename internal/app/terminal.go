@@ -270,6 +270,7 @@ func (w *Workbench) newTerminalCommand(dir, title string, command, env []string)
 		Font:             w.termFont(),
 		Theme:            initTheme,
 		DarkTheme:        initTheme,
+		Transparent:      true, // The panel fills it.
 		NoExitMessage:    true,
 		NoClipboardWrite: true,
 		OpenLink:         func(link string) bool { return w.openTerminalLink(s, link) },
@@ -539,6 +540,7 @@ func (w *Workbench) startTerminal(s *termSession, check func() error) {
 		Font:             w.termFont(),
 		Theme:            initTheme,
 		DarkTheme:        initTheme,
+		Transparent:      true, // The panel fills it.
 		ShellIntegration: true,
 		NoExitMessage:    true,
 		NoClipboardWrite: true,
@@ -745,6 +747,7 @@ func (w *Workbench) startRemoteTerminal(s *termSession, check func() error) {
 		Font:             w.termFont(),
 		Theme:            initTheme,
 		DarkTheme:        initTheme,
+		Transparent:      true, // The panel fills it.
 		NoExitMessage:    true,
 		NoClipboardWrite: true,
 		OpenLink:         func(link string) bool { return w.openTerminalLink(s, link) },
@@ -1755,7 +1758,7 @@ func (w *Workbench) terminalView(c *ui.Context, p *theme.Palette) {
 	}
 	if s.term == nil && w.term.viewFn == nil {
 		// Starting: the base the terminal will show on.
-		ui.Box(c.Key("term-" + strconv.Itoa(s.id))).Grow(1).MinHeight(0).Background(p.Base)
+		ui.Box(c.Key("term-" + strconv.Itoa(s.id))).Grow(1).MinHeight(0).Background(p.InsetFill())
 		return
 	}
 	label := w.term.displayLabel(s.id)
@@ -1765,7 +1768,7 @@ func (w *Workbench) terminalView(c *ui.Context, p *theme.Palette) {
 	if w.term.viewFn != nil {
 		el := w.term.viewFn(c, p, s, label)
 		if !el.Valid() {
-			ui.Box(c.Key("term-" + strconv.Itoa(s.id))).Grow(1).MinHeight(0).Background(p.Base)
+			ui.Box(c.Key("term-" + strconv.Itoa(s.id))).Grow(1).MinHeight(0).Background(p.InsetFill())
 			return
 		}
 		el.Bind(&s.view)

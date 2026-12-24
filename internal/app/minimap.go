@@ -335,7 +335,7 @@ func (w *Workbench) editorMinimapView(c *ui.Context, p *theme.Palette, t *docTab
 	box := ui.Box(c.Key("editor-minimap-" + strconv.Itoa(t.id))).
 		Bind(&tr.handle).
 		Width(theme.MinimapWidth).FillHeight().Shrink(0).
-		Background(p.Base).
+		Background(p.InsetFill()).
 		Cursor(ui.CursorPointer).KeepFocus().
 		Role(ui.RoleSlider).Label(locales.EditorMinimapLabel())
 

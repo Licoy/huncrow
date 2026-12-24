@@ -12,7 +12,10 @@ func TestDefaultsAndKeys(t *testing.T) {
 	keys := Keys()
 	want := []string{
 		`workbench.locale=""`, `workbench.theme="system"`, `workbench.fileIconTheme="material"`, `workbench.colorTheme="huncrow"`,
-		`workbench.colorCustomizations={}`, `workbench.tabsWrap=false`, `workbench.enablePreview=true`, `workbench.railIconSize="small"`,
+		`workbench.colorCustomizations={}`,
+		`workbench.background.image=""`, `workbench.background.fit="cover"`, `workbench.background.blur=0`,
+		`workbench.background.translucent=false`, `workbench.background.chromeOpacity=70`, `workbench.background.contentOpacity=80`,
+		`workbench.tabsWrap=false`, `workbench.enablePreview=true`, `workbench.railIconSize="small"`,
 		`workbench.leftPanelStartup="remember"`, `workbench.recentProjectWindow="auto"`,
 		`workbench.zoom=100`, `workbench.fontFamily=""`, `workbench.keymap="vscode"`,
 		`editor.fontSize=13`, `editor.fontFamily=""`, `editor.tabSize=4`, `editor.insertSpaces=true`,
@@ -46,6 +49,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 		`remote.ssh.daemonIdleTimeout=30`, `remote.ssh.hostAuth={}`,
 	}
 	enums := map[string][]string{
+		"workbench.background.fit":      {"cover", "contain"},
 		"workbench.theme":               {"system", "light", "dark"},
 		"workbench.fileIconTheme":       {"material", "catppuccin", "lucide"},
 		"workbench.railIconSize":        {"small", "medium", "large"},

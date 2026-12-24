@@ -617,7 +617,7 @@ func (w *Workbench) keymapProfilesSection(c *ui.Context, p *theme.Palette) {
 			})
 		})
 		if len(profiles) > 0 {
-			ui.Column(c.Key("custom-list")).AlignItems(ui.Stretch).Background(p.Base).
+			ui.Column(c.Key("custom-list")).AlignItems(ui.Stretch).Background(p.InsetFill()).
 				Border(theme.Hairline, p.Line).Radius(theme.RadiusM).Clip().Children(func() {
 				for i, prof := range profiles {
 					if i > 0 {

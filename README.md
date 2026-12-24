@@ -82,6 +82,7 @@ Huncrow is a fast, lightweight native code editor built in Go with [mygo](https:
 - **Themes & customization**
   - 17 built-in light and dark themes (Huncrow, GitHub, Catppuccin, Tokyo Night, One, Gruvbox, Solarized, Rosé Pine, Ayu, Everforest, Vitesse, Dracula, Nord, Monokai Pro, Kanagawa, Night Owl and Quiet Light) with automatic system appearance following
   - Import VS Code color themes from local `.json` / `.vsix` files, Open VSX, Visual Studio Marketplace or direct URLs, plus per-token color customizations
+  - Background image behind the whole window with adjustable fit, blur and opacity, plus a translucent window on macOS
   - Live-reloaded `settings.json` and customizable chorded `keybindings.json`
 
 - **Everyday use**

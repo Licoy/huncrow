@@ -16,7 +16,7 @@ func (w *Workbench) rail(c *ui.Context, p *theme.Palette) {
 	rs := w.railSize()
 	m := theme.RailMetricsFor(rs)
 	ui.Column(c).Width(m.Width).Shrink(0).AlignItems(ui.Center).Gap(m.Gap).Padding(m.PadY, 0).
-		Background(p.Chrome).BorderWidth(0, theme.Hairline, 0, 0).BorderColor(p.Line).
+		Background(p.FrameFill()).BorderWidth(0, theme.Hairline, 0, 0).BorderColor(p.Line).
 		Role(ui.RoleToolbar).Children(func() {
 		for _, v := range []struct {
 			view   leftView

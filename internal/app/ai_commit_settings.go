@@ -896,7 +896,7 @@ func (w *Workbench) aiCommitControl(c *ui.Context, p *theme.Palette) {
 		st.probeCache.pruneForAgents(w.aiAgents.agents)
 	}
 
-	ui.Column(c).AlignItems(ui.Stretch).Background(p.Base).Border(theme.Hairline, p.Line).
+	ui.Column(c).AlignItems(ui.Stretch).Background(p.InsetFill()).Border(theme.Hairline, p.Line).
 		Radius(theme.RadiusM).Children(func() {
 		w.aiCommitBackendRow(c.Key("row-backend"), p)
 		if eff.Backend == settings.AICommitBackendProvider {

@@ -1184,7 +1184,7 @@ func infoBanner(c *ui.Context, p *theme.Palette, info tabInfo) {
 
 func banner(c *ui.Context, p *theme.Palette, icon *ui.SVG, iconColor ui.Color, msg string, actions func()) {
 	ui.Row(c).Height(theme.BannerHeight).Shrink(0).Padding(0, theme.Space8, 0, theme.Space14).Gap(theme.Space8).
-		Background(p.Chrome).BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Role(ui.RoleAlert).
+		Background(p.InsetChrome()).BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Role(ui.RoleAlert).
 		Children(func() {
 			ui.Icon(c, icon).FontSize(theme.IconSize).TextColor(iconColor)
 			ui.Text(c, msg).FontSize(theme.FontUI).TextColor(p.Text).SingleLine().MinWidth(0).Shrink(1)
@@ -1207,6 +1207,7 @@ func (w *Workbench) pathBarFor(c *ui.Context, p *theme.Palette, gi int) {
 	gs := strconv.Itoa(gi)
 	t := w.activeTabIn(gi)
 	ui.Row(c).Height(theme.PathBarHeight).Shrink(0).Padding(0, theme.Space8, 0, theme.Space14).Gap(theme.Space3).
+		Background(p.CanvasFill()).
 		BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).FontSize(theme.FontSmall).TextColor(p.Text3).
 		Role(ui.RoleNavigation).Label(locales.PathBar()).Children(func() {
 		ui.Row(c).Grow(1).MinWidth(0).Gap(theme.Space3).Clip().Children(func() {

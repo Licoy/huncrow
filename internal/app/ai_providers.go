@@ -227,7 +227,7 @@ func (w *Workbench) aiProvidersHeaderActions(c *ui.Context) {
 
 func (w *Workbench) aiProvidersControl(c *ui.Context, p *theme.Palette) {
 	list := sortedAIProviders(w.set.AIProviders)
-	ui.Column(c).AlignItems(ui.Stretch).Background(p.Base).Border(theme.Hairline, p.Line).
+	ui.Column(c).AlignItems(ui.Stretch).Background(p.InsetFill()).Border(theme.Hairline, p.Line).
 		Radius(theme.RadiusM).Clip().Children(func() {
 		if len(list) == 0 {
 			ui.Row(c.Key("ai-providers-empty")).AlignItems(ui.Center).Gap(theme.Space12).

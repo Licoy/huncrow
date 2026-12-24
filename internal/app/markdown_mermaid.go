@@ -226,7 +226,7 @@ func (w *Workbench) mermaidCodeBlock(c *ui.Context, p *theme.Palette, scope stri
 
 	card := ui.Column(c.Key("mermaid-card")).
 		Direction(ui.LeftToRight).
-		Background(p.Chrome).
+		Background(p.InsetChrome()).
 		Border(theme.Hairline, p.Line).
 		Radius(theme.RadiusM).
 		AlignSelf(ui.Stretch).

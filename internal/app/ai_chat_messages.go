@@ -297,7 +297,7 @@ func (w *Workbench) aiToolCard(c *ui.Context, p *theme.Palette, chat *aiChatSess
 
 func aiMonospaceDetail(c *ui.Context, p *theme.Palette, text string, color ui.Color, size float32) {
 	ui.Box(c).FillWidth().Padding(theme.Space4, theme.Space8).Radius(theme.RadiusS).
-		Background(p.Base).Border(theme.Hairline, p.Line).Selectable().Children(func() {
+		Background(p.InsetFill()).Border(theme.Hairline, p.Line).Selectable().Children(func() {
 		ui.Text(c, text).Font(theme.CodeFont).FontSize(size).TextColor(color).MinWidth(0)
 	})
 }
@@ -338,10 +338,10 @@ func (w *Workbench) aiToolLocations(c *ui.Context, p *theme.Palette, locations [
 			}
 			btn := ui.ButtonBase(c.Key("loc-"+strconv.Itoa(i))).Height(theme.ChipHeight).
 				Padding(0, theme.Space6).Gap(theme.Space4).Radius(theme.RadiusS).
-				Background(p.Base).Border(theme.Hairline, p.Line).
+				Background(p.InsetFill()).Border(theme.Hairline, p.Line).
 				Cursor(ui.CursorPointer).Label(display).Tooltip(display)
 			if btn.Hovered() || btn.Pressed() {
-				btn.Background(p.Hover.Over(p.Base))
+				btn.Background(p.InsetHover())
 			}
 			btn.Children(func() {
 				ui.Icon(c, icons.OpenFile).FontSize(theme.PathIconSize).TextColor(p.Text3).Shrink(0)
@@ -379,10 +379,10 @@ func (w *Workbench) aiToolContentItemScoped(c *ui.Context, p *theme.Palette, sco
 			})
 		} else if label, uri, ok := aiBlockRefLabel(*item.Content); ok {
 			btn := ui.ButtonBase(c.Key("ref")).Height(theme.ChipHeight).Padding(0, theme.Space6).
-				Gap(theme.Space4).Radius(theme.RadiusS).Background(p.Base).Border(theme.Hairline, p.Line).
+				Gap(theme.Space4).Radius(theme.RadiusS).Background(p.InsetFill()).Border(theme.Hairline, p.Line).
 				Cursor(ui.CursorPointer).Label(label)
 			if btn.Hovered() || btn.Pressed() {
-				btn.Background(p.Hover.Over(p.Base))
+				btn.Background(p.InsetHover())
 			}
 			btn.Children(func() {
 				ui.Icon(c, icons.OpenFile).FontSize(theme.PathIconSize).TextColor(p.Text3).Shrink(0)
@@ -397,7 +397,7 @@ func (w *Workbench) aiToolContentItemScoped(c *ui.Context, p *theme.Palette, sco
 	case "terminal":
 		if item.TerminalID != "" {
 			ui.Row(c).Gap(theme.Space6).Padding(theme.Space4, theme.Space6).Radius(theme.RadiusS).
-				Background(p.Base).Border(theme.Hairline, p.Line).Children(func() {
+				Background(p.InsetFill()).Border(theme.Hairline, p.Line).Children(func() {
 				ui.Icon(c, icons.Session).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
 				ui.Text(c, locales.AiToolTerminalRef(item.TerminalID)).Font(theme.CodeFont).
 					FontSize(theme.FontCaption).TextColor(p.Text2).SingleLine().MinWidth(0).Shrink(1)
@@ -425,9 +425,9 @@ func (w *Workbench) aiToolDiffPreview(c *ui.Context, p *theme.Palette, item acp.
 	}
 
 	ui.Column(c.Key("diff")).MinWidth(0).AlignItems(ui.Stretch).Radius(theme.RadiusS).
-		Background(p.Base).Border(theme.Hairline, p.Line).Clip().Children(func() {
+		Background(p.InsetFill()).Border(theme.Hairline, p.Line).Clip().Children(func() {
 		ui.Row(c).Height(theme.GitRowHeight).Padding(0, theme.Space4, 0, theme.Space8).Gap(theme.Space6).
-			Background(p.Chrome).BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
+			Background(p.InsetChrome()).BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
 			ui.Icon(c, icons.Diff).FontSize(theme.PathIconSize).TextColor(p.Text3).Shrink(0)
 			ui.Text(c, displayPath).Font(theme.CodeFont).FontSize(theme.FontCaption).
 				TextColor(p.Text2).SingleLine().MinWidth(0).Grow(1).Tooltip(displayPath)
@@ -463,7 +463,7 @@ func (w *Workbench) aiToolDiffPreview(c *ui.Context, p *theme.Palette, item acp.
 						row.Background(p.DiffAddedTint())
 						prefix, fg = "+", p.Added
 					case '@':
-						row.Background(p.Chrome)
+						row.Background(p.InsetChrome())
 						prefix, fg = "", p.Text3
 					}
 					row.Children(func() {

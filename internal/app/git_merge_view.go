@@ -178,7 +178,7 @@ func (w *Workbench) mergeBlockGutter(c *ui.Context, p *theme.Palette, t *docTab,
 	m := t.merge
 	st := m.views[side]
 	scroll, viewport := float32(st.ScrollY()), float32(st.ViewportHeight())
-	ui.Column(c).Width(theme.MergeGutterWidth).Shrink(0).Background(p.Chrome).Clip().Children(func() {
+	ui.Column(c).Width(theme.MergeGutterWidth).Shrink(0).Background(p.InsetChrome()).Clip().Children(func() {
 		if viewport == 0 {
 			return
 		}

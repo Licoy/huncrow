@@ -21,7 +21,7 @@ import (
 // editor indicators (cursor, indentation, encoding, EOL, language) at the end.
 func (w *Workbench) statusBar(c *ui.Context, p *theme.Palette) {
 	ui.Row(c).Height(theme.StatusBarHeight).Shrink(0).Padding(0, theme.Space5).Gap(theme.Space1).
-		Background(p.Chrome).BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).
+		Background(p.FrameFill()).BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).
 		FontSize(theme.FontCaption).TextColor(p.Text2).Role(ui.RoleStatus).Children(func() {
 		w.statusRemote(c, p)
 		diag := statusButton(c.Key("status-diagnostics"), p,

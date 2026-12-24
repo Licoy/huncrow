@@ -2770,7 +2770,7 @@ func (w *Workbench) snippetsPageView(c *ui.Context, p *theme.Palette, t *docTab)
 	layout := computeSnippetsLayout(pageW)
 
 	ui.Row(c.Key("snippets-page-" + viewID)).Bind(&view.rootHandle).Grow(1).MinWidth(0).MinHeight(0).
-		AlignItems(ui.Stretch).Background(p.Base).Children(func() {
+		AlignItems(ui.Stretch).Background(p.InsetFill()).Children(func() {
 		if layout.singleCol {
 			showForm := view.narrowShowForm && pg.form.mode != snippetFormEmpty
 			if showForm {
@@ -2793,7 +2793,7 @@ func (w *Workbench) snippetsLeftPane(c *ui.Context, p *theme.Palette, view *snip
 	}
 	compactSeg := !layout.singleCol && layout.narrow || (layout.singleCol && pageW > 0 && pageW < theme.AIPanelWidth)
 
-	col := ui.Column(c).MinWidth(0).MinHeight(0).AlignItems(ui.Stretch).Background(p.Base)
+	col := ui.Column(c).MinWidth(0).MinHeight(0).AlignItems(ui.Stretch).Background(p.InsetFill())
 	if layout.singleCol {
 		col.Grow(1)
 	} else {
@@ -3297,7 +3297,7 @@ func (w *Workbench) snippetsRightPane(c *ui.Context, p *theme.Palette, view *sni
 			}
 			ui.Row(c.Key("narrow-header")).Shrink(0).MinHeight(theme.PanelHeadHeight).
 				Padding(theme.Space4, padX).Gap(theme.Space8).AlignItems(ui.Center).
-				BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Background(p.Base).Children(func() {
+				BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Background(p.InsetFill()).Children(func() {
 				IconButton{
 					Icon:  icons.ArrowLeft,
 					Label: locales.SnippetsBackToList(),
@@ -3730,7 +3730,7 @@ func (w *Workbench) snippetBodySection(c *ui.Context, p *theme.Palette, view *sn
 			border = p.Accent
 		}
 		ui.Column(c.Key("body-frame")).MinWidth(0).Height(edH).Radius(theme.RadiusM).
-			Background(p.Base).Border(theme.Hairline, border).AlignItems(ui.Stretch).Clip().Children(func() {
+			Background(p.InsetFill()).Border(theme.Hairline, border).AlignItems(ui.Stretch).Clip().Children(func() {
 			editor.View(c.Key("body-editor"), st).Bind(&view.bodyHandle).Grow(1).MinHeight(0).MinWidth(0)
 		})
 		if view.focusBodyPending && !readOnly {
@@ -3788,7 +3788,7 @@ func (w *Workbench) snippetsFooterBar(c *ui.Context, p *theme.Palette, view *sni
 	pg := &w.snippets.page
 	f := &pg.form
 	ui.Row(c).MinWidth(0).Padding(theme.Space10, padX).Gap(theme.Space8).AlignItems(ui.Center).Wrap().Shrink(0).
-		Background(p.Base).Children(func() {
+		Background(p.InsetFill()).Children(func() {
 		if readOnly {
 			ui.Spacer(c)
 			setButtonDisabled(

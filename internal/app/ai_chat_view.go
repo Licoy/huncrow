@@ -187,7 +187,7 @@ func (w *Workbench) aiRemoteNoticeBar(c *ui.Context, p *theme.Palette, host stri
 	notice := locales.AiRemoteACPNotice(host)
 	ui.Row(c.Key("ai-remote-notice")).Shrink(0).AlignItems(ui.Center).
 		Padding(theme.Space5, theme.Space10).Gap(theme.Space6).
-		Background(p.Chrome).BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).
+		Background(p.InsetChrome()).BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).
 		Tooltip(notice).Children(func() {
 		ui.Icon(c, icons.RemoteSSH).FontSize(theme.IconSmall).TextColor(p.AccentText).Shrink(0)
 		ui.Text(c, notice).FontSize(theme.FontCaption).TextColor(p.Text2).SingleLine().MinWidth(0).Shrink(1)
@@ -288,7 +288,7 @@ func (w *Workbench) aiPlanSection(c *ui.Context, p *theme.Palette, chat *aiChatS
 	title := locales.AiPlanProgress(done, len(plan))
 
 	ui.Column(c.Key("ai-plan")).Shrink(0).AlignItems(ui.Stretch).
-		Background(p.Chrome).BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
+		Background(p.InsetChrome()).BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
 		head := ui.ButtonBase(c.Key("ai-plan-toggle")).Height(theme.GitGroupHeight).
 			Padding(0, theme.Space10).Gap(theme.Space6).Justify(ui.Start).
 			Cursor(ui.CursorPointer).Role(ui.RoleHeading).Label(title).Expanded(chat.planExpanded)

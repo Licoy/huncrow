@@ -216,7 +216,7 @@ func (w *Workbench) formattersHeaderActions(c *ui.Context, p *theme.Palette) {
 
 func (w *Workbench) formattersControl(c *ui.Context, p *theme.Palette) {
 	names := slices.Sorted(maps.Keys(w.set.FormatFormatters))
-	ui.Column(c).AlignItems(ui.Stretch).Background(p.Base).Border(theme.Hairline, p.Line).
+	ui.Column(c).AlignItems(ui.Stretch).Background(p.InsetFill()).Border(theme.Hairline, p.Line).
 		Radius(theme.RadiusM).Clip().Children(func() {
 		if len(names) == 0 {
 			ui.Row(c.Key("formatters-empty")).Padding(theme.Space16, theme.Space12).AlignItems(ui.Center).Children(func() {
@@ -364,9 +364,9 @@ func (w *Workbench) formatDefaultControl(c *ui.Context, p *theme.Palette) {
 	lspSupport := w.lspFormattingSupportFor(specs)
 	rows := formatDefaultRows(specs, lspSupport, w.set.FormatFormatters, w.formatSettings.results, w.set.FormatDefault, w.formatSettings.addedKeys)
 
-	ui.Column(c).AlignItems(ui.Stretch).Background(p.Base).Border(theme.Hairline, p.Line).
+	ui.Column(c).AlignItems(ui.Stretch).Background(p.InsetFill()).Border(theme.Hairline, p.Line).
 		Radius(theme.RadiusM).Clip().Children(func() {
-		ui.Row(c.Key("format-default-header")).Background(p.Chrome).
+		ui.Row(c.Key("format-default-header")).Background(p.InsetChrome()).
 			BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).
 			Padding(theme.Space6, theme.Space12).Gap(theme.Space12).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, locales.FormatDefaultColKey()).Width(theme.FormatDefaultKeyWidth).Shrink(0).

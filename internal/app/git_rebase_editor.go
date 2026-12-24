@@ -135,7 +135,7 @@ func (w *Workbench) gitRebaseBody(c *ui.Context, p *theme.Palette, e *gitRebaseE
 	}
 	ui.Text(c, locales.GitLogRebaseOrder()).FontSize(theme.FontCaption).TextColor(p.Text2)
 	w.gitRebaseTools(c, p, e)
-	ui.Row(c.Key("rebase-columns")).Height(theme.GitRowHeight).Gap(theme.Space6).Background(p.Chrome).Children(func() {
+	ui.Row(c.Key("rebase-columns")).Height(theme.GitRowHeight).Gap(theme.Space6).Background(p.InsetChrome()).Children(func() {
 		gitLogCell(c, p.Text2, locales.GitLogRebaseAction(), theme.GitRebaseActionWidth).Shrink(0)
 		gitLogCell(c, p.Text2, locales.GitLogHash(), theme.GitLogHashWidth)
 		gitLogCell(c, p.Text2, locales.GitLogSubject(), 0).Basis(0)

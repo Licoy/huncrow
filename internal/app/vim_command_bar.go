@@ -112,7 +112,7 @@ func (w *Workbench) vimCommandBarFor(c *ui.Context, p *theme.Palette, gi int) {
 
 			ui.Row(c.Key("vim-command-bar-"+gs)).Height(theme.VimCommandBarHeight).Shrink(0).
 				Padding(0, theme.Space12).Gap(theme.Space2).AlignItems(ui.Center).
-				Background(p.Chrome).BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).
+				Background(p.FrameFill()).BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).
 				Children(func() {
 					ui.Text(c, prefix).Font(fontFamily).FontSize(theme.FontCaption).TextColor(p.Text2).
 						SingleLine().Shrink(0).KeepFocus()
@@ -176,7 +176,7 @@ func (w *Workbench) vimCommandBarFor(c *ui.Context, p *theme.Palette, gi int) {
 func vimCommandMessageBar(c *ui.Context, p *theme.Palette, gs, fontFamily, text string, color ui.Color) {
 	ui.Row(c.Key("vim-command-bar-"+gs)).Height(theme.VimCommandBarHeight).Shrink(0).
 		Padding(0, theme.Space12).AlignItems(ui.Center).
-		Background(p.Chrome).BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).
+		Background(p.FrameFill()).BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).
 		Role(ui.RoleStatus).Clip().Children(func() {
 		ui.Text(c, text).Font(fontFamily).FontSize(theme.FontCaption).TextColor(color).
 			SingleLine().MinWidth(0).Shrink(1)

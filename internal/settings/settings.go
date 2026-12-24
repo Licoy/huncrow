@@ -37,6 +37,21 @@ const (
 	RailIconSizeLarge  = "large"
 )
 
+// How the background image fits the window.
+const (
+	BackgroundFitCover   = "cover"
+	BackgroundFitContain = "contain"
+)
+
+// Bounds and defaults of the background's blur, in pixels of an image 1920
+// pixels wide, and of the opacities of what lies over it, in percent.
+const (
+	MaxBackgroundBlur               = 60
+	MaxBackgroundOpacity            = 100
+	DefaultBackgroundChromeOpacity  = 70
+	DefaultBackgroundContentOpacity = 80
+)
+
 // Left panel startup visibility presets.
 const (
 	LeftPanelStartupRemember = "remember"
@@ -217,6 +232,13 @@ type Settings struct {
 
 	WorkbenchLeftPanelStartup    string
 	WorkbenchRecentProjectWindow string
+
+	BackgroundImage          string // A stored image's name or an absolute path; empty for none.
+	BackgroundFit            string
+	BackgroundBlur           int
+	BackgroundTranslucent    bool // Shows the system's blurred material behind the window.
+	BackgroundChromeOpacity  int
+	BackgroundContentOpacity int
 }
 
 // Defaults returns a fresh snapshot with the application's default settings.
@@ -296,6 +318,10 @@ func Defaults() Settings {
 
 		WorkbenchLeftPanelStartup:    LeftPanelStartupRemember,
 		WorkbenchRecentProjectWindow: RecentProjectWindowAuto,
+
+		BackgroundFit:            BackgroundFitCover,
+		BackgroundChromeOpacity:  DefaultBackgroundChromeOpacity,
+		BackgroundContentOpacity: DefaultBackgroundContentOpacity,
 	}
 }
 

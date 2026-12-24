@@ -129,6 +129,75 @@ type Palette struct {
 	ANSI ANSI
 	// Graph holds the lane colors for the Git commit history graph.
 	Graph [6]ui.Color
+	// Backdrop is how much of what lies behind the regions they let through.
+	Backdrop Backdrop
+}
+
+// Backdrop is the opacity of the window's regions while something shows
+// behind them: a background image or the system's material. The zero value is
+// a window with neither, whose regions are opaque.
+type Backdrop struct {
+	On bool
+	// Frame is the opacity in percent of what surrounds the content (title
+	// bar, rail, tab bar, status bar); Canvas that of the editor and the docks.
+	Frame, Canvas uint8
+}
+
+// FrameFill fills the regions around the content.
+func (p *Palette) FrameFill() ui.Color {
+	if !p.Backdrop.On {
+		return p.Chrome
+	}
+	return p.Chrome.Alpha(float32(p.Backdrop.Frame) / 100)
+}
+
+// CanvasFill fills the editor and the docks. Each spot of the window takes
+// one CanvasFill or FrameFill only: a second would hide the backdrop twice.
+// What fills a part of a region again takes an inset fill.
+func (p *Palette) CanvasFill() ui.Color {
+	if !p.Backdrop.On {
+		return p.Base
+	}
+	return p.Base.Alpha(float32(p.Backdrop.Canvas) / 100)
+}
+
+// InsetFill is Base within a region filled with CanvasFill: clear over a
+// backdrop, where the region tints it already.
+func (p *Palette) InsetFill() ui.Color {
+	if !p.Backdrop.On {
+		return p.Base
+	}
+	// Clear, yet not the zero color, which MyGo's themes take as unset.
+	c := p.Base
+	c.R, c.A = max(c.R, 1), 0
+	return c
+}
+
+// DiffFill fills the code of a diff within a region filled with CanvasFill.
+// The lines changed are tints of it, which show no stronger than it does: over
+// a backdrop it covers the region again rather than leave them out.
+func (p *Palette) DiffFill() ui.Color {
+	if !p.Backdrop.On {
+		return p.Base
+	}
+	return p.Base.Alpha(max(float32(p.Backdrop.Canvas)/100, backdropDiffAlpha))
+}
+
+// InsetHover is InsetFill under the pointer.
+func (p *Palette) InsetHover() ui.Color {
+	if !p.Backdrop.On {
+		return p.Hover.Over(p.Base)
+	}
+	return p.Hover
+}
+
+// InsetChrome is Chrome within a region filled with CanvasFill, as toolbars,
+// banners and code blocks: a tint that lets the backdrop through.
+func (p *Palette) InsetChrome() ui.Color {
+	if !p.Backdrop.On {
+		return p.Chrome
+	}
+	return p.Chrome.Alpha(backdropInsetAlpha)
 }
 
 // GraphColor returns the commit graph color for lane index i, wrapping around
@@ -152,6 +221,14 @@ func (p *Palette) GraphColor(i int) ui.Color {
 type Syntax struct {
 	Keyword, Function, Type, String, Number, Comment, Punct, Field ui.Color
 }
+
+// backdropInsetAlpha keeps toolbars and blocks apart from the region they are
+// in without hiding the backdrop.
+const backdropInsetAlpha = 0.5
+
+// backdropDiffAlpha is the least opacity of a diff's code, for the tints of its
+// changes to show.
+const backdropDiffAlpha = 0.6
 
 // Brand is the brand color, the accent of both palettes.
 var Brand = ui.Hex("#F2A93B")
@@ -559,6 +636,10 @@ const (
 	// palettes.
 	EditorUnnecessaryAlpha  float32 = 0.55
 	DialogWidth             float32 = 420
+	BackdropThumbW          float32 = 64
+	BackdropThumbH          float32 = 36
+	BackdropSliderWidth     float32 = 160
+	BackdropValueWidth      float32 = 36
 	GitWideDialogWidth      float32 = 760
 	GitPushListHeight       float32 = 200
 	GitMultiPushListMax     float32 = 380

@@ -244,10 +244,10 @@ func (w *Workbench) svgPreviewPane(c *ui.Context, p *theme.Palette, t *docTab, f
 		w.svgPreviewNotice(c, p, t, fullscreen)
 		return
 	case s.svg == nil:
-		ui.Box(c).Grow(1).MinHeight(0).MinWidth(0).Background(p.Base)
+		ui.Box(c).Grow(1).MinHeight(0).MinWidth(0).Background(p.InsetFill())
 		return
 	}
-	ui.Column(c).Grow(1).MinHeight(0).MinWidth(0).Background(p.Base).Children(func() {
+	ui.Column(c).Grow(1).MinHeight(0).MinWidth(0).Background(p.InsetFill()).Children(func() {
 		if s.err != nil {
 			banner(c.Key("svg-stale-"+id), p, icons.Warning, p.Warning, locales.SvgPreviewStale(svgErrorText(s.err)), nil)
 		}

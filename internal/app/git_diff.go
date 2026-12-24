@@ -94,7 +94,7 @@ func (w *Workbench) diffToolbar(c *ui.Context, p *theme.Palette, t *docTab, show
 	d := t.diff
 	gitDiff := d.mode == diffWorking || d.mode == diffStaged
 	ui.Row(c.Key("diff-toolbar-"+strconv.Itoa(t.id))).Shrink(0).Height(theme.PanelHeadHeight).AlignItems(ui.Center).
-		Padding(0, theme.Space8).Gap(theme.Space4).Background(p.Chrome).Children(func() {
+		Padding(0, theme.Space8).Gap(theme.Space4).Background(p.InsetChrome()).Children(func() {
 		if showViewer {
 			snap, ready := d.currentToolbar()
 			comparing := !ready || snap.comparing

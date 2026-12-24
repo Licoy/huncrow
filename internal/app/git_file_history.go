@@ -259,11 +259,11 @@ func (w *Workbench) historyDiffView(c *ui.Context, p *theme.Palette, d *historyD
 	case d.st == nil:
 		ui.Text(c, locales.GitLoading()).TextColor(p.Text2).Padding(theme.Space8)
 	default:
-		d.st.Font, d.st.Wrap, d.st.Theme = w.codeFont(), w.wrap, w.editorTheme(p)
+		d.st.Font, d.st.Wrap, d.st.Theme = w.codeFont(), w.wrap, w.diffTheme(p, nil)
 		if d.format.Changed() && !d.formatHidden && !d.st.Comparing() && len(d.st.Hunks()) == 0 {
 			// The detail pane is narrow: the message wraps, unlike a banner's.
 			ui.Row(c.Key("history-diff-format")).Shrink(0).AlignItems(ui.Center).Gap(theme.Space8).
-				Padding(theme.Space4, theme.Space8, theme.Space4, theme.Space14).Background(p.Chrome).
+				Padding(theme.Space4, theme.Space8, theme.Space4, theme.Space14).Background(p.InsetChrome()).
 				BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Role(ui.RoleAlert).Children(func() {
 				ui.Icon(c, icons.Info).FontSize(theme.IconSize).TextColor(p.Text3)
 				ui.Text(c, diffFormatMessage(d.format)).FontSize(theme.FontUI).TextColor(p.Text).MinWidth(0).Grow(1).Shrink(1)

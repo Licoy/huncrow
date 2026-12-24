@@ -166,8 +166,9 @@ type Workbench struct {
 	autoSaveFocused *editor.Buffer
 	autoSaveBlurred bool
 
-	mode   theme.Mode
-	themes themeState
+	mode     theme.Mode
+	themes   themeState
+	backdrop backdropState
 
 	view     leftView
 	leftOpen bool
@@ -434,6 +435,7 @@ func New(o Options) *Workbench {
 // confirmation and per-window subscriptions.
 func (w *Workbench) Attach(win *mygo.Window) {
 	w.win = win
+	w.syncBackdropMaterial()
 	w.watchUpdates(win.Invalidate)
 	w.watchProxy()
 	w.stopLocale = mygo.App.OnLocaleChanged(func(string) {
@@ -608,6 +610,7 @@ func (w *Workbench) rootFocusWithin(c *ui.Context) bool {
 func (w *Workbench) View(c *ui.Context) {
 	c.SetZoom(w.zoomFactor())
 	p := w.applyTheme(c)
+	w.drawBackdrop(c, p)
 	w.minimapPreview = nil
 	w.services = c.Services()
 	w.syncWindowTitle()

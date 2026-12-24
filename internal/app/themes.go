@@ -74,6 +74,7 @@ type themeState struct {
 	// Cached widget themes keyed by palette value for pointer stability on idle frames.
 	cachedEditorPal   theme.Palette
 	cachedEditor      [3]*editor.Theme
+	cachedDiff        [3]*editor.Theme
 	cachedTerminalPal theme.Palette
 	cachedTerminal    *terminal.Theme
 	syncedTermVer     uint64
@@ -303,6 +304,8 @@ func (w *Workbench) applyTheme(c *ui.Context) *theme.Palette {
 			mygo.Theme.SetSource(src)
 		}
 	}
+	w.ensureBackdrop()
+	pal.Backdrop = w.backdropPalette(w.backdrop.material && c.Vibrancy() && !c.Preferences().ReduceTransparency)
 	applied := theme.ApplyPaletteWithFont(c, pal, w.set.WorkbenchFontFamily)
 	w.syncTerminalThemes(applied)
 	return applied
@@ -333,6 +336,25 @@ func (w *Workbench) editorThemeFor(p *theme.Palette, buf *editor.Buffer) *editor
 	return w.editorThemeForMode(p, w.bufferUnnecessaryMode(buf))
 }
 
+// diffTheme is editorThemeFor for a diff whose new side is buf, nil for none
+// with unnecessary code to dim.
+func (w *Workbench) diffTheme(p *theme.Palette, buf *editor.Buffer) *editor.Theme {
+	mode := theme.UnnecessaryTokensNone
+	if buf != nil {
+		mode = w.bufferUnnecessaryMode(buf)
+	}
+	base := w.editorThemeForMode(p, mode)
+	if !p.Backdrop.On || int(mode) >= len(w.themes.cachedDiff) {
+		return base
+	}
+	if w.themes.cachedDiff[mode] == nil {
+		t := *base
+		t.Background = p.DiffFill()
+		w.themes.cachedDiff[mode] = &t
+	}
+	return w.themes.cachedDiff[mode]
+}
+
 func (w *Workbench) editorThemeForMode(p *theme.Palette, mode theme.UnnecessaryTokenMode) *editor.Theme {
 	if p == nil {
 		p = w.currentPalette()
@@ -340,6 +362,7 @@ func (w *Workbench) editorThemeForMode(p *theme.Palette, mode theme.UnnecessaryT
 	if w.themes.cachedEditorPal != *p {
 		w.themes.cachedEditorPal = *p
 		w.themes.cachedEditor = [3]*editor.Theme{}
+		w.themes.cachedDiff = [3]*editor.Theme{}
 	}
 	if int(mode) >= len(w.themes.cachedEditor) {
 		mode = theme.UnnecessaryTokensNone
@@ -355,10 +378,13 @@ func (w *Workbench) terminalTheme(p *theme.Palette) *terminal.Theme {
 	if p == nil {
 		p = w.currentPalette()
 	}
-	if w.themes.cachedTerminal != nil && w.themes.cachedTerminalPal == *p {
+	// The view's region draws the backdrop: it leaves the terminal's colors be.
+	pal := *p
+	pal.Backdrop = theme.Backdrop{}
+	if w.themes.cachedTerminal != nil && w.themes.cachedTerminalPal == pal {
 		return w.themes.cachedTerminal
 	}
-	w.themes.cachedTerminalPal = *p
+	w.themes.cachedTerminalPal = pal
 	w.themes.cachedTerminal = theme.Terminal(p)
 	return w.themes.cachedTerminal
 }

@@ -931,7 +931,7 @@ func (w *Workbench) tabBarFor(c *ui.Context, p *theme.Palette, gi int) {
 	}
 	wrap := w.set.WorkbenchTabsWrap
 	bar := ui.Row(c).Shrink(0).Gap(theme.Space4).
-		Background(p.Chrome).BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line)
+		Background(p.FrameFill()).BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line)
 	if wrap {
 		bar.MinHeight(theme.TabBarHeight).AlignItems(ui.Start).
 			Padding(theme.TabBarPadY, theme.Space8, theme.TabBarPadY, theme.Space6)

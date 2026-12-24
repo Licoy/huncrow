@@ -82,6 +82,7 @@ Huncrow 是一款基于 Go 与 [mygo](https://github.com/egoist/mygo) 打造的�
 - **主题与定制**
   - 内置 17 套浅色与深色配色主题（Huncrow、GitHub、Catppuccin、Tokyo Night、One、Gruvbox、Solarized、Rosé Pine、Ayu、Everforest、Vitesse、Dracula、Nord、Monokai Pro、Kanagawa、Night Owl、Quiet Light），支持跟随系统外观自动切换
   - 支持导入本地 VS Code `.json` / `.vsix` 主题文件，或从 Open VSX、Visual Studio Marketplace 与直链远程导入，并支持细粒度颜色覆盖
+  - 支持为整个窗口设置背景图片，可调节适配方式、模糊和不透明度，macOS 还支持窗口半透明
   - 支持热重载的 `settings.json` 与可自定义和弦快捷键的 `keybindings.json`
 
 - **日常体验**

@@ -96,7 +96,7 @@ func (w *Workbench) aiSplitter(winW float32, reverse bool) Splitter {
 func (w *Workbench) aiPanel(c *ui.Context, p *theme.Palette, width float32) {
 	w.ensureAIAgentsDetected()
 	ui.Column(c.Key("ai-panel")).Width(width).Shrink(0).MinHeight(0).AlignItems(ui.Stretch).
-		Background(p.Base).Role(ui.RoleComplementary).Label(locales.ViewAI()).Children(func() {
+		Background(p.CanvasFill()).Role(ui.RoleComplementary).Label(locales.ViewAI()).Children(func() {
 		ui.Row(c).Height(theme.DockHeadHeight).Shrink(0).Padding(0, theme.Space8, 0, theme.Space8).Gap(theme.Space4).
 			BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
 			w.aiAgentDropdown(c, p)

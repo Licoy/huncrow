@@ -34,6 +34,12 @@ func TestLoadInvalidEditorSettings(t *testing.T) {
 		{"editor.minimap", `false`, []string{`"yes"`, `1`, `null`}},
 		{"editor.diffOverview", `false`, []string{`"no"`, `0`, `null`}},
 		{"editor.mouseWheelZoom", `false`, []string{`"off"`, `1`, `null`}},
+		{"workbench.background.image", `"/a.png"`, []string{`1`, `null`}},
+		{"workbench.background.fit", `"contain"`, []string{`"stretch"`, `1`, `null`}},
+		{"workbench.background.blur", `10`, []string{`-1`, `61`, `1.5`, `"10"`, `null`}},
+		{"workbench.background.translucent", `true`, []string{`"on"`, `1`, `null`}},
+		{"workbench.background.chromeOpacity", `0`, []string{`-1`, `101`, `null`}},
+		{"workbench.background.contentOpacity", `100`, []string{`-1`, `101`, `null`}},
 		{"editor.builtinSnippets", `false`, []string{`"off"`, `1`, `null`}},
 	} {
 		for _, invalid := range test.invalid {

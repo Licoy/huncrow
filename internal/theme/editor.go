@@ -10,7 +10,7 @@ import (
 func Editor(p *Palette) *editor.Theme {
 	s := p.Syntax
 	t := &editor.Theme{
-		Background:        p.Base,
+		Background:        p.InsetFill(),
 		Text:              p.Text,
 		LineNumber:        p.Text3,
 		ActiveLineNumber:  p.Text,
@@ -160,7 +160,7 @@ func Tree(base *ui.Theme, p *Palette) *ui.Theme {
 	t.InactiveAccent = t.Accent
 	t.AccentText = p.AccentText
 	t.SurfaceHover = p.Hover
-	t.Background = p.Base
+	t.Background = p.InsetFill()
 	t.Radius = RadiusS
 	return &t
 }

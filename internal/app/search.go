@@ -590,11 +590,11 @@ func (w *Workbench) searchFileRow(row ui.ListRow, p *theme.Palette, f *searchFil
 	c := row.Context
 	s := &w.search
 	r := ui.Row(c).Height(theme.SearchFileRow).Padding(0, theme.Space6, 0, theme.Space4).Gap(theme.Space6).
-		Radius(theme.RadiusM).Background(p.Base).FontSize(theme.FontUI).TextColor(p.Text).
+		Radius(theme.RadiusM).Background(p.InsetFill()).FontSize(theme.FontUI).TextColor(p.Text).
 		Cursor(ui.CursorPointer).Label(f.name).Focusable().Expanded(!f.closed)
 	hot := row.Hovered() || r.Focused()
 	if hot {
-		r.Background(p.Hover.Over(p.Base))
+		r.Background(p.InsetHover())
 	}
 	r.Children(func() {
 		chevron := icons.ChevronDown

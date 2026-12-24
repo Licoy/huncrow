@@ -585,7 +585,7 @@ func (w *Workbench) markdownPreviewPane(c *ui.Context, p *theme.Palette, t *docT
 	opts := w.markdownOptions(p, t)
 	src := t.st.Buffer.String()
 	scroll := ui.Scroll(c.Key("md-scroll-"+strconv.Itoa(t.id))).Bind(&t.mdScrollHandle).TrackScroll(&t.mdScroll).
-		Grow(1).MinHeight(0).MinWidth(0).Padding(0, theme.ScrollbarGutter, 0, 0).Background(p.Base)
+		Grow(1).MinHeight(0).MinWidth(0).Padding(0, theme.ScrollbarGutter, 0, 0).Background(p.InsetFill())
 	scroll.Children(func() {
 		if fullscreen {
 			paneW := t.mdScrollHandle.Bounds(c).W

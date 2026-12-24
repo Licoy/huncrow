@@ -147,7 +147,7 @@ func (w *Workbench) blameColumn(c *ui.Context, p *theme.Palette, t *docTab) {
 	w.measureBlameColumn(c, b)
 	st, services := t.st, c.Services()
 	column := ui.Box(c.Key("blame-column")).Width(b.presentation.width).Shrink(0).Clip().
-		BorderWidth(0, theme.Hairline, 0, 0).BorderColor(p.Line).Background(p.Base).ZIndex(1).
+		BorderWidth(0, theme.Hairline, 0, 0).BorderColor(p.Line).Background(p.InsetFill()).ZIndex(1).
 		HandleInput(func(ev ui.InputEvent) bool {
 			if ev.Kind != ui.InputScroll {
 				return false

@@ -589,7 +589,7 @@ func (w *Workbench) defaultAppGroupsView(c *ui.Context, p *theme.Palette) {
 		w.defaultApp.setAllSelected(allState == ui.CheckOn)
 	}
 
-	ui.Column(c.Key("groups")).AlignItems(ui.Stretch).Background(p.Base).
+	ui.Column(c.Key("groups")).AlignItems(ui.Stretch).Background(p.InsetFill()).
 		Border(theme.Hairline, p.Line).Radius(theme.RadiusM).Clip().Children(func() {
 		for i, g := range d.status.Groups {
 			if i > 0 {

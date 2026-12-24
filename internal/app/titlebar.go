@@ -37,7 +37,7 @@ func (w *Workbench) titleBar(c *ui.Context, p *theme.Palette) {
 	winW, winH := c.Size()
 	titleBarH := max(theme.TitleBarHeight, bar.Height)
 	ui.Row(c).Height(titleBarH).Shrink(0).
-		Background(p.Chrome).BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).
+		Background(p.FrameFill()).BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).
 		DragWindow().Children(func() {
 		// Both sides grow from the same basis, no less than their paddings,
 		// to the same width. Without a minimum of its own, this one is at

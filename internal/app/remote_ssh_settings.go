@@ -173,7 +173,7 @@ func (w *Workbench) remoteSSHHostsControl(c *ui.Context, p *theme.Palette) {
 	hp := &w.remote.hostPicker
 	list := w.remoteSSHSettingsHostList()
 
-	ui.Column(c).AlignItems(ui.Stretch).Background(p.Base).Border(theme.Hairline, p.Line).
+	ui.Column(c).AlignItems(ui.Stretch).Background(p.InsetFill()).Border(theme.Hairline, p.Line).
 		Radius(theme.RadiusM).Clip().Children(func() {
 		if hp.loading && len(list) == 0 {
 			ui.Row(c.Key("ssh-hosts-loading")).AlignItems(ui.Center).Gap(theme.Space8).

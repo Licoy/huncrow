@@ -672,7 +672,7 @@ func (w *Workbench) editorGroupPane(c *ui.Context, p *theme.Palette, gi int, wid
 	gs := strconv.Itoa(gi)
 	maxed := w.bottomOpen && w.bottomMax
 	pane := ui.Column(c.Key("editor-group-" + gs)).Bind(&w.paneHandles[gi]).
-		MinWidth(0).MinHeight(0).AlignItems(ui.Stretch).Background(p.Base)
+		MinWidth(0).MinHeight(0).AlignItems(ui.Stretch).Background(p.InsetFill())
 	switch {
 	case grow:
 		pane.Grow(1)
@@ -690,7 +690,7 @@ func (w *Workbench) editorGroupPane(c *ui.Context, p *theme.Palette, gi int, wid
 	})
 	pane.Children(func() {
 		if w.splitOpen {
-			barColor := p.Chrome
+			barColor := p.FrameFill()
 			if gi == w.activeGroup {
 				barColor = p.Accent
 			}
@@ -701,7 +701,7 @@ func (w *Workbench) editorGroupPane(c *ui.Context, p *theme.Palette, gi int, wid
 		w.pathBarFor(c, p, gi)
 		if !maxed {
 			area := ui.Column(c.Key("editor-pane-" + gs)).Bind(&w.editorHandles[gi]).Grow(1).MinHeight(0).AlignItems(ui.Stretch).
-				Children(func() { w.editorAreaFor(c, p, gi) })
+				Background(p.CanvasFill()).Children(func() { w.editorAreaFor(c, p, gi) })
 			w.vimCommandBarFor(c, p, gi)
 			if !w.splitOpen || gi == w.activeGroup {
 				w.defPickerView(c, p, area)

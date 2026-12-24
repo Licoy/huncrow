@@ -237,6 +237,13 @@ var settingTexts = map[string][2]func() string{
 	"update.checkInterval":          {locales.SettingUpdateCheckInterval, locales.SettingUpdateCheckIntervalHint},
 	"ai.panelSide":                  {locales.SettingAIPanelSide, locales.SettingAIPanelSideHint},
 
+	"workbench.background.image":          {locales.SettingWorkbenchBackgroundImage, locales.SettingWorkbenchBackgroundImageHint},
+	"workbench.background.fit":            {locales.SettingWorkbenchBackgroundFit, locales.SettingWorkbenchBackgroundFitHint},
+	"workbench.background.blur":           {locales.SettingWorkbenchBackgroundBlur, locales.SettingWorkbenchBackgroundBlurHint},
+	"workbench.background.translucent":    {locales.SettingWorkbenchBackgroundTranslucent, locales.SettingWorkbenchBackgroundTranslucentHint},
+	"workbench.background.chromeOpacity":  {locales.SettingWorkbenchBackgroundChromeOpacity, locales.SettingWorkbenchBackgroundChromeOpacityHint},
+	"workbench.background.contentOpacity": {locales.SettingWorkbenchBackgroundContentOpacity, locales.SettingWorkbenchBackgroundContentOpacityHint},
+
 	"ai.providers":                    {locales.SettingAIProviders, locales.SettingAIProvidersHint},
 	"ai.commitMessage":                {locales.SettingAICommitMessage, locales.SettingAICommitMessageHint},
 	"git.commitMessagePrompt":         {locales.SettingGitCommitMessagePrompt, locales.SettingGitCommitMessagePromptHint},
@@ -279,6 +286,10 @@ func enumLabel(key, value string) string {
 		return locales.FileIconCatppuccin()
 	case "workbench.fileIconTheme=" + settings.FileIconLucide:
 		return locales.FileIconLucide()
+	case "workbench.background.fit=" + settings.BackgroundFitCover:
+		return locales.SettingWorkbenchBackgroundFitCover()
+	case "workbench.background.fit=" + settings.BackgroundFitContain:
+		return locales.SettingWorkbenchBackgroundFitContain()
 	case "workbench.railIconSize=small":
 		return locales.SettingWorkbenchRailIconSizeSmall()
 	case "workbench.railIconSize=medium":
@@ -912,7 +923,7 @@ func sortAISettingKeys(keys []settings.KeyInfo) []settings.KeyInfo {
 // choice, a number, a text or a list; settings it cannot edit open
 // settings.json.
 func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.KeyInfo) {
-	if w.remoteSSHSettingControl(c, p, k) {
+	if w.remoteSSHSettingControl(c, p, k) || w.backdropSettingControl(c.Key("ctl"), p, k) {
 		return
 	}
 	s := &w.set
@@ -1468,6 +1479,8 @@ func stringSetting(s *settings.Settings, key string) *string {
 		return &s.WorkbenchKeymap
 	case "workbench.fileIconTheme":
 		return &s.FileIconTheme
+	case "workbench.background.fit":
+		return &s.BackgroundFit
 	case "workbench.railIconSize":
 		return &s.WorkbenchRailIconSize
 	case "workbench.leftPanelStartup":

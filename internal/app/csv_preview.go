@@ -187,11 +187,11 @@ func (w *Workbench) csvPreviewPane(c *ui.Context, p *theme.Palette, t *docTab) {
 	w.syncCSVPreview(t)
 	tb := s.table
 	if tb == nil {
-		ui.Box(c).Grow(1).MinHeight(0).MinWidth(0).Background(p.Base)
+		ui.Box(c).Grow(1).MinHeight(0).MinWidth(0).Background(p.InsetFill())
 		return
 	}
 	if len(tb.Rows) == 0 {
-		ui.Column(c).Grow(1).MinHeight(0).MinWidth(0).Background(p.Base).Children(func() {
+		ui.Column(c).Grow(1).MinHeight(0).MinWidth(0).Background(p.InsetFill()).Children(func() {
 			notice(c, p, icons.List, locales.CsvPreviewEmpty(), "", nil)
 		})
 		return
@@ -213,7 +213,7 @@ func (w *Workbench) csvPreviewPane(c *ui.Context, p *theme.Palette, t *docTab) {
 	}
 	s.rows.RowHeight = theme.CSVRowHeight
 	id := strconv.Itoa(t.id)
-	ui.Column(c).Grow(1).MinHeight(0).MinWidth(0).Background(p.Base).Children(func() {
+	ui.Column(c).Grow(1).MinHeight(0).MinWidth(0).Background(p.InsetFill()).Children(func() {
 		if msg := csvLimitText(tb); msg != "" {
 			banner(c.Key("csv-limit-"+id), p, icons.Info, p.Info, msg, nil)
 		}

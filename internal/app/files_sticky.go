@@ -345,10 +345,10 @@ func (w *Workbench) treeStickyOverlay(c *ui.Context, p *theme.Palette, outline u
 		outer := ui.Column(c.Key("tree-sticky-overlay")).
 			Absolute().Top(0).Left(0).Right(0).
 			Height(sticky.TotalHeight+theme.Hairline).
-			Background(p.Base).
 			BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).
 			AlignItems(ui.Stretch).
 			HandleInput(func(ui.InputEvent) bool { return false })
+		w.coverRegion(c, outer, p)
 		theme.ShadowTreeSticky.On(outer, p)
 		outer.Children(func() {
 			lastIdx := len(sticky.Entries) - 1

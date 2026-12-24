@@ -759,7 +759,7 @@ func (w *Workbench) diffEditor(c *ui.Context, p *theme.Palette, t *docTab) {
 	st.Font = w.codeFont()
 	st.TabSize, _ = w.indentOf(t)
 	st.Wrap = w.wrap
-	st.Theme = w.editorThemeFor(p, st.New)
+	st.Theme = w.diffTheme(p, st.New)
 	gitDiff := d.mode == diffWorking || d.mode == diffStaged
 	rs, repoClosed := w.diffRepo(d)
 	rel := ""

@@ -5620,6 +5620,374 @@ func (msgs Messages) SettingWorkbenchFileIconThemeHint() string {
 	return Catalog.Format(msgs.locale, "settingWorkbenchFileIconThemeHint", nil)
 }
 
+// SettingWorkbenchBackgroundImage says "Background Image"
+// in the language the app shows.
+//
+// Name of the workbench.background.image setting.
+func SettingWorkbenchBackgroundImage() string {
+	return In(i18n.Locale()).SettingWorkbenchBackgroundImage()
+}
+
+// SettingWorkbenchBackgroundImage says "Background Image"
+// in the language of msgs.
+//
+// Name of the workbench.background.image setting.
+func (msgs Messages) SettingWorkbenchBackgroundImage() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchBackgroundImage", nil)
+}
+
+// SettingWorkbenchBackgroundImageHint says "Show a picture behind the whole window. PNG, JPEG or WebP, up to 20 MB and 32 megapixels."
+// in the language the app shows.
+//
+// Description of the workbench.background.image setting.
+func SettingWorkbenchBackgroundImageHint() string {
+	return In(i18n.Locale()).SettingWorkbenchBackgroundImageHint()
+}
+
+// SettingWorkbenchBackgroundImageHint says "Show a picture behind the whole window. PNG, JPEG or WebP, up to 20 MB and 32 megapixels."
+// in the language of msgs.
+//
+// Description of the workbench.background.image setting.
+func (msgs Messages) SettingWorkbenchBackgroundImageHint() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchBackgroundImageHint", nil)
+}
+
+// SettingWorkbenchBackgroundFit says "Background Image Fit"
+// in the language the app shows.
+//
+// Name of the workbench.background.fit setting.
+func SettingWorkbenchBackgroundFit() string { return In(i18n.Locale()).SettingWorkbenchBackgroundFit() }
+
+// SettingWorkbenchBackgroundFit says "Background Image Fit"
+// in the language of msgs.
+//
+// Name of the workbench.background.fit setting.
+func (msgs Messages) SettingWorkbenchBackgroundFit() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchBackgroundFit", nil)
+}
+
+// SettingWorkbenchBackgroundFitHint says "Cover fills the window and crops what does not fit. Contain shows the whole picture."
+// in the language the app shows.
+//
+// Description of the workbench.background.fit setting.
+func SettingWorkbenchBackgroundFitHint() string {
+	return In(i18n.Locale()).SettingWorkbenchBackgroundFitHint()
+}
+
+// SettingWorkbenchBackgroundFitHint says "Cover fills the window and crops what does not fit. Contain shows the whole picture."
+// in the language of msgs.
+//
+// Description of the workbench.background.fit setting.
+func (msgs Messages) SettingWorkbenchBackgroundFitHint() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchBackgroundFitHint", nil)
+}
+
+// SettingWorkbenchBackgroundFitCover says "Cover"
+// in the language the app shows.
+//
+// Choice of the workbench.background.fit setting: fill the window, cropping
+// the picture.
+func SettingWorkbenchBackgroundFitCover() string {
+	return In(i18n.Locale()).SettingWorkbenchBackgroundFitCover()
+}
+
+// SettingWorkbenchBackgroundFitCover says "Cover"
+// in the language of msgs.
+//
+// Choice of the workbench.background.fit setting: fill the window, cropping
+// the picture.
+func (msgs Messages) SettingWorkbenchBackgroundFitCover() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchBackgroundFitCover", nil)
+}
+
+// SettingWorkbenchBackgroundFitContain says "Contain"
+// in the language the app shows.
+//
+// Choice of the workbench.background.fit setting: show the whole picture.
+func SettingWorkbenchBackgroundFitContain() string {
+	return In(i18n.Locale()).SettingWorkbenchBackgroundFitContain()
+}
+
+// SettingWorkbenchBackgroundFitContain says "Contain"
+// in the language of msgs.
+//
+// Choice of the workbench.background.fit setting: show the whole picture.
+func (msgs Messages) SettingWorkbenchBackgroundFitContain() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchBackgroundFitContain", nil)
+}
+
+// SettingWorkbenchBackgroundBlur says "Background Image Blur"
+// in the language the app shows.
+//
+// Name of the workbench.background.blur setting.
+func SettingWorkbenchBackgroundBlur() string {
+	return In(i18n.Locale()).SettingWorkbenchBackgroundBlur()
+}
+
+// SettingWorkbenchBackgroundBlur says "Background Image Blur"
+// in the language of msgs.
+//
+// Name of the workbench.background.blur setting.
+func (msgs Messages) SettingWorkbenchBackgroundBlur() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchBackgroundBlur", nil)
+}
+
+// SettingWorkbenchBackgroundBlurHint says "How much to blur the background image. 0 leaves it sharp."
+// in the language the app shows.
+//
+// Description of the workbench.background.blur setting.
+func SettingWorkbenchBackgroundBlurHint() string {
+	return In(i18n.Locale()).SettingWorkbenchBackgroundBlurHint()
+}
+
+// SettingWorkbenchBackgroundBlurHint says "How much to blur the background image. 0 leaves it sharp."
+// in the language of msgs.
+//
+// Description of the workbench.background.blur setting.
+func (msgs Messages) SettingWorkbenchBackgroundBlurHint() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchBackgroundBlurHint", nil)
+}
+
+// SettingWorkbenchBackgroundTranslucent says "Translucent Window"
+// in the language the app shows.
+//
+// Name of the workbench.background.translucent setting.
+func SettingWorkbenchBackgroundTranslucent() string {
+	return In(i18n.Locale()).SettingWorkbenchBackgroundTranslucent()
+}
+
+// SettingWorkbenchBackgroundTranslucent says "Translucent Window"
+// in the language of msgs.
+//
+// Name of the workbench.background.translucent setting.
+func (msgs Messages) SettingWorkbenchBackgroundTranslucent() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchBackgroundTranslucent", nil)
+}
+
+// SettingWorkbenchBackgroundTranslucentHint says "Let the desktop behind the window show through, blurred by the system. macOS only, and not while a background image i…"
+// in the language the app shows.
+//
+// Description of the workbench.background.translucent setting.
+func SettingWorkbenchBackgroundTranslucentHint() string {
+	return In(i18n.Locale()).SettingWorkbenchBackgroundTranslucentHint()
+}
+
+// SettingWorkbenchBackgroundTranslucentHint says "Let the desktop behind the window show through, blurred by the system. macOS only, and not while a background image i…"
+// in the language of msgs.
+//
+// Description of the workbench.background.translucent setting.
+func (msgs Messages) SettingWorkbenchBackgroundTranslucentHint() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchBackgroundTranslucentHint", nil)
+}
+
+// SettingWorkbenchBackgroundChromeOpacity says "Title Bar & Tab Bar Opacity"
+// in the language the app shows.
+//
+// Name of the workbench.background.chromeOpacity setting.
+func SettingWorkbenchBackgroundChromeOpacity() string {
+	return In(i18n.Locale()).SettingWorkbenchBackgroundChromeOpacity()
+}
+
+// SettingWorkbenchBackgroundChromeOpacity says "Title Bar & Tab Bar Opacity"
+// in the language of msgs.
+//
+// Name of the workbench.background.chromeOpacity setting.
+func (msgs Messages) SettingWorkbenchBackgroundChromeOpacity() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchBackgroundChromeOpacity", nil)
+}
+
+// SettingWorkbenchBackgroundChromeOpacityHint says "Opacity of the title bar, side rail, tab bar and status bar over the background. Lower values show more of it."
+// in the language the app shows.
+//
+// Description of the workbench.background.chromeOpacity setting.
+func SettingWorkbenchBackgroundChromeOpacityHint() string {
+	return In(i18n.Locale()).SettingWorkbenchBackgroundChromeOpacityHint()
+}
+
+// SettingWorkbenchBackgroundChromeOpacityHint says "Opacity of the title bar, side rail, tab bar and status bar over the background. Lower values show more of it."
+// in the language of msgs.
+//
+// Description of the workbench.background.chromeOpacity setting.
+func (msgs Messages) SettingWorkbenchBackgroundChromeOpacityHint() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchBackgroundChromeOpacityHint", nil)
+}
+
+// SettingWorkbenchBackgroundContentOpacity says "Editor & Panel Opacity"
+// in the language the app shows.
+//
+// Name of the workbench.background.contentOpacity setting.
+func SettingWorkbenchBackgroundContentOpacity() string {
+	return In(i18n.Locale()).SettingWorkbenchBackgroundContentOpacity()
+}
+
+// SettingWorkbenchBackgroundContentOpacity says "Editor & Panel Opacity"
+// in the language of msgs.
+//
+// Name of the workbench.background.contentOpacity setting.
+func (msgs Messages) SettingWorkbenchBackgroundContentOpacity() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchBackgroundContentOpacity", nil)
+}
+
+// SettingWorkbenchBackgroundContentOpacityHint says "Opacity of the editor, terminal and panels over the background. Lower values show more of it."
+// in the language the app shows.
+//
+// Description of the workbench.background.contentOpacity setting.
+func SettingWorkbenchBackgroundContentOpacityHint() string {
+	return In(i18n.Locale()).SettingWorkbenchBackgroundContentOpacityHint()
+}
+
+// SettingWorkbenchBackgroundContentOpacityHint says "Opacity of the editor, terminal and panels over the background. Lower values show more of it."
+// in the language of msgs.
+//
+// Description of the workbench.background.contentOpacity setting.
+func (msgs Messages) SettingWorkbenchBackgroundContentOpacityHint() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchBackgroundContentOpacityHint", nil)
+}
+
+// BackgroundChoose says "Choose Background Image"
+// in the language the app shows.
+//
+// Button and file dialog title that choose a background image.
+func BackgroundChoose() string { return In(i18n.Locale()).BackgroundChoose() }
+
+// BackgroundChoose says "Choose Background Image"
+// in the language of msgs.
+//
+// Button and file dialog title that choose a background image.
+func (msgs Messages) BackgroundChoose() string {
+	return Catalog.Format(msgs.locale, "backgroundChoose", nil)
+}
+
+// BackgroundReplace says "Replace Background Image"
+// in the language the app shows.
+//
+// Button that replaces the background image in use.
+func BackgroundReplace() string { return In(i18n.Locale()).BackgroundReplace() }
+
+// BackgroundReplace says "Replace Background Image"
+// in the language of msgs.
+//
+// Button that replaces the background image in use.
+func (msgs Messages) BackgroundReplace() string {
+	return Catalog.Format(msgs.locale, "backgroundReplace", nil)
+}
+
+// BackgroundRemove says "Remove Background Image"
+// in the language the app shows.
+//
+// Button that removes the background image.
+func BackgroundRemove() string { return In(i18n.Locale()).BackgroundRemove() }
+
+// BackgroundRemove says "Remove Background Image"
+// in the language of msgs.
+//
+// Button that removes the background image.
+func (msgs Messages) BackgroundRemove() string {
+	return Catalog.Format(msgs.locale, "backgroundRemove", nil)
+}
+
+// BackgroundPreview says "Background preview"
+// in the language the app shows.
+//
+// Accessible name of the small picture of the background image in settings.
+func BackgroundPreview() string { return In(i18n.Locale()).BackgroundPreview() }
+
+// BackgroundPreview says "Background preview"
+// in the language of msgs.
+//
+// Accessible name of the small picture of the background image in settings.
+func (msgs Messages) BackgroundPreview() string {
+	return Catalog.Format(msgs.locale, "backgroundPreview", nil)
+}
+
+// BackgroundLoading says "Loading background image…"
+// in the language the app shows.
+//
+// Accessible name of the spinner shown while the background image loads.
+func BackgroundLoading() string { return In(i18n.Locale()).BackgroundLoading() }
+
+// BackgroundLoading says "Loading background image…"
+// in the language of msgs.
+//
+// Accessible name of the spinner shown while the background image loads.
+func (msgs Messages) BackgroundLoading() string {
+	return Catalog.Format(msgs.locale, "backgroundLoading", nil)
+}
+
+// BackgroundImageFiles says "Images"
+// in the language the app shows.
+//
+// Name of the image file filter in the background image file dialog.
+func BackgroundImageFiles() string { return In(i18n.Locale()).BackgroundImageFiles() }
+
+// BackgroundImageFiles says "Images"
+// in the language of msgs.
+//
+// Name of the image file filter in the background image file dialog.
+func (msgs Messages) BackgroundImageFiles() string {
+	return Catalog.Format(msgs.locale, "backgroundImageFiles", nil)
+}
+
+// BackgroundUnsupported says "Choose a PNG, JPEG or WebP image"
+// in the language the app shows.
+//
+// Error for a background file that is not a supported image.
+func BackgroundUnsupported() string { return In(i18n.Locale()).BackgroundUnsupported() }
+
+// BackgroundUnsupported says "Choose a PNG, JPEG or WebP image"
+// in the language of msgs.
+//
+// Error for a background file that is not a supported image.
+func (msgs Messages) BackgroundUnsupported() string {
+	return Catalog.Format(msgs.locale, "backgroundUnsupported", nil)
+}
+
+// BackgroundTooLarge says "The image exceeds 20 MB or 32 megapixels"
+// in the language the app shows.
+//
+// Error for a background image over the size limits.
+func BackgroundTooLarge() string { return In(i18n.Locale()).BackgroundTooLarge() }
+
+// BackgroundTooLarge says "The image exceeds 20 MB or 32 megapixels"
+// in the language of msgs.
+//
+// Error for a background image over the size limits.
+func (msgs Messages) BackgroundTooLarge() string {
+	return Catalog.Format(msgs.locale, "backgroundTooLarge", nil)
+}
+
+// BackgroundLoadFailed says "Could not load the background image: {detail}"
+// in the language the app shows.
+//
+// Toast shown when the background image cannot be read.
+func BackgroundLoadFailed(detail string) string {
+	return In(i18n.Locale()).BackgroundLoadFailed(detail)
+}
+
+// BackgroundLoadFailed says "Could not load the background image: {detail}"
+// in the language of msgs.
+//
+// Toast shown when the background image cannot be read.
+func (msgs Messages) BackgroundLoadFailed(detail string) string {
+	return Catalog.Format(msgs.locale, "backgroundLoadFailed", map[string]any{"detail": detail})
+}
+
+// BackgroundImportFailed says "Could not import the background image: {detail}"
+// in the language the app shows.
+//
+// Toast shown when the chosen background image cannot be copied.
+func BackgroundImportFailed(detail string) string {
+	return In(i18n.Locale()).BackgroundImportFailed(detail)
+}
+
+// BackgroundImportFailed says "Could not import the background image: {detail}"
+// in the language of msgs.
+//
+// Toast shown when the chosen background image cannot be copied.
+func (msgs Messages) BackgroundImportFailed(detail string) string {
+	return Catalog.Format(msgs.locale, "backgroundImportFailed", map[string]any{"detail": detail})
+}
+
 // FileIconMaterial says "Material"
 // in the language the app shows.
 //

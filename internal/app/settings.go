@@ -494,6 +494,12 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 			w.win.Invalidate()
 		}
 	}
+	if backgroundOf(s) != backgroundOf(old) {
+		w.syncBackdropMaterial()
+		if w.win != nil {
+			w.win.Invalidate()
+		}
+	}
 	if (s.WorkbenchRailIconSize != old.WorkbenchRailIconSize || s.FileIconTheme != old.FileIconTheme) && w.win != nil {
 		w.win.Invalidate()
 	}

@@ -30,7 +30,7 @@ func (w *Workbench) gitMergeToolbar(c *ui.Context, p *theme.Palette, t *docTab) 
 	m := t.merge
 	conflicts, changes := m.model.remaining()
 	ui.Row(c.Key("merge-toolbar")).Shrink(0).Height(theme.PathBarHeight).AlignItems(ui.Center).
-		Padding(0, theme.Space8).Gap(theme.Space4).Background(p.Chrome).Children(func() {
+		Padding(0, theme.Space8).Gap(theme.Space4).Background(p.InsetChrome()).Children(func() {
 		IconButton{Icon: icons.ChevronUp, Label: locales.GitMergePrev(), Keys: w.shortcut("merge.prevDifference"), Disabled: !m.hasDifferences()}.
 			Build(c.Key("merge-prev")).OnClick(func() { m.navigate(-1) })
 		IconButton{Icon: icons.ChevronDown, Label: locales.GitMergeNext(), Keys: w.shortcut("merge.nextDifference"), Disabled: !m.hasDifferences()}.

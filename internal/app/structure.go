@@ -1017,7 +1017,7 @@ func (w *Workbench) structurePanel(c *ui.Context, p *theme.Palette, width float3
 	canCollapse := hasText && len(snap.Symbols) > 0 && ps.hasBranches
 
 	ui.Column(c.Key("structure-panel")).Width(width).Shrink(0).MinHeight(0).AlignItems(ui.Stretch).
-		Background(p.Base).Role(ui.RoleComplementary).Label(locales.ViewStructure()).Children(func() {
+		Background(p.CanvasFill()).Role(ui.RoleComplementary).Label(locales.ViewStructure()).Children(func() {
 		ui.Row(c).Height(theme.DockHeadHeight).Shrink(0).Padding(0, theme.Space8, 0, theme.Space10).Gap(theme.Space4).
 			BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
 			ui.Text(c, locales.ViewStructure()).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).

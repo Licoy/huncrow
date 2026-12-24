@@ -231,9 +231,11 @@ func (w *Workbench) gitOperationStrip(c *ui.Context, p *theme.Palette, compact b
 		if subject != "" {
 			title = locales.GitOpWithSubject(title, subject)
 		}
-		banner(c.Key("editor-operation"), p, icons.Warning, p.Warning, title, func() {
-			w.gitOperationConflictButton(c, p)
-			w.gitOperationButtons(c, p, false)
+		ui.Column(c).Shrink(0).AlignItems(ui.Stretch).Background(p.CanvasFill()).Children(func() {
+			banner(c.Key("editor-operation"), p, icons.Warning, p.Warning, title, func() {
+				w.gitOperationConflictButton(c, p)
+				w.gitOperationButtons(c, p, false)
+			})
 		})
 		return
 	}

@@ -15,7 +15,7 @@ import (
 func (w *Workbench) stashDiffView(c *ui.Context, p *theme.Palette, st *editor.DiffState, overview *minimapTrack) {
 	st.RenderSeparator = func(c *ui.Context, sep ui.Element, s *editor.DiffSeparator) {
 		if s.Lines > 0 {
-			sep.Row().AlignItems(ui.Stretch).Background(p.Chrome)
+			sep.Row().AlignItems(ui.Stretch).Background(p.InsetChrome())
 		}
 		editor.DefaultSeparator(c, sep, s)
 	}

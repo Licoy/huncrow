@@ -331,7 +331,7 @@ func (w *Workbench) renderMarkdownDetailsSegment(
 	ui.Column(c.Key("md-det-"+segKey)).
 		AlignItems(ui.Stretch).
 		Radius(theme.RadiusM).
-		Background(p.Chrome).
+		Background(p.InsetChrome()).
 		Border(theme.Hairline, p.Line).
 		Clip().
 		Children(func() {
@@ -367,7 +367,7 @@ func (w *Workbench) renderMarkdownDetailsSegment(
 					AlignItems(ui.Stretch).
 					Padding(theme.Space10, theme.Space12, theme.Space12, theme.MarkdownDetailsIndent).
 					Gap(th.FontSize*th.BlockSpacing).
-					Background(p.Base).
+					Background(p.InsetFill()).
 					BorderWidth(theme.Hairline, 0, 0, 0).
 					BorderColor(p.Line).
 					Children(func() {
@@ -986,7 +986,7 @@ func (w *Workbench) renderHTMLBlockNode(
 		card := ui.Column(c).
 			AlignItems(ui.Stretch).
 			Radius(theme.RadiusM).
-			Background(p.Chrome).
+			Background(p.InsetChrome()).
 			Border(theme.Hairline, p.Line).
 			Clip()
 		card.Children(func() {
@@ -1017,7 +1017,7 @@ func (w *Workbench) renderHTMLBlockNode(
 				ui.Column(c.Key("body")).
 					AlignItems(ui.Stretch).
 					Padding(theme.Space10, theme.Space12, theme.Space12, theme.MarkdownDetailsIndent).
-					Background(p.Base).
+					Background(p.InsetFill()).
 					BorderWidth(theme.Hairline, 0, 0, 0).
 					BorderColor(p.Line).
 					Children(func() {
@@ -1391,7 +1391,7 @@ func (w *Workbench) renderMarkdownImage(
 			Gap(theme.Space6).
 			Padding(theme.Space8, theme.Space12).
 			Radius(theme.MarkdownImageRadius).
-			Background(p.Chrome).
+			Background(p.InsetChrome()).
 			Border(theme.Hairline, p.Line).
 			MaxWidthPercent(100).
 			Role(ui.RoleImage).
@@ -1413,7 +1413,7 @@ func (w *Workbench) renderMarkdownImage(
 			Gap(theme.Space6).
 			Padding(theme.Space6, theme.Space10).
 			Radius(theme.MarkdownImageRadius).
-			Background(p.Chrome).
+			Background(p.InsetChrome()).
 			Border(theme.Hairline, p.Line).
 			MaxWidth(theme.MarkdownImageErrorMaxW).
 			Role(ui.RoleGroup).
@@ -1454,7 +1454,7 @@ func (w *Workbench) renderMarkdownImage(
 			Gap(theme.Space6).
 			Padding(theme.Space6, theme.Space10).
 			Radius(theme.MarkdownImageRadius).
-			Background(p.Chrome).
+			Background(p.InsetChrome()).
 			Border(theme.Hairline, p.Line).
 			MaxWidth(theme.MarkdownImageErrorMaxW).
 			Role(ui.RoleGroup).
