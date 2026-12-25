@@ -1229,7 +1229,9 @@ func tabCloseSavedIDs(tabs []*docTab) []int {
 	return ids
 }
 
-// tabContextMenuEntries builds the right-click context menu for tab id.
+// tabContextMenuEntries builds the right-click context menu for tab id. What
+// closes tabs is on the first level, as the most used; what is used less is
+// grouped in submenus, so that the menu needs no scrolling.
 func (w *Workbench) tabContextMenuEntries(id int) []menuEntry {
 	t := w.tab(id)
 	if t == nil {
@@ -1260,40 +1262,20 @@ func (w *Workbench) tabContextMenuEntries(id int) []menuEntry {
 		)
 	}
 	if isPreviewTab(t) {
+		mode := func(icon *ui.SVG, label string, mode markdownMode) menuEntry {
+			return menuEntry{Icon: icon, Label: label, Checked: t.mdMode == mode, Do: func() {
+				if tab := w.tab(id); tab != nil {
+					w.activate(id, true)
+					w.setMarkdownMode(tab, mode)
+				}
+			}}
+		}
 		entries = append(entries,
-			menuEntry{
-				Icon:    icons.Preview,
-				Label:   locales.ActionMarkdownPreview(),
-				Checked: t.mdMode == mdModePreview,
-				Do: func() {
-					if tab := w.tab(id); tab != nil {
-						w.activate(id, true)
-						w.setMarkdownMode(tab, mdModePreview)
-					}
-				},
-			},
-			menuEntry{
-				Icon:    icons.SplitEditor,
-				Label:   locales.ActionMarkdownSplit(),
-				Checked: t.mdMode == mdModeSplit,
-				Do: func() {
-					if tab := w.tab(id); tab != nil {
-						w.activate(id, true)
-						w.setMarkdownMode(tab, mdModeSplit)
-					}
-				},
-			},
-			menuEntry{
-				Icon:    icons.Code,
-				Label:   locales.ActionMarkdownEdit(),
-				Checked: t.mdMode == mdModeEdit,
-				Do: func() {
-					if tab := w.tab(id); tab != nil {
-						w.activate(id, true)
-						w.setMarkdownMode(tab, mdModeEdit)
-					}
-				},
-			},
+			menuEntry{Icon: icons.Preview, Label: locales.TabMenuPreviewMode(), Sub: []menuEntry{
+				mode(icons.Preview, locales.ActionMarkdownPreview(), mdModePreview),
+				mode(icons.SplitEditor, locales.ActionMarkdownSplit(), mdModeSplit),
+				mode(icons.Code, locales.ActionMarkdownEdit(), mdModeEdit),
+			}},
 			menuEntry{Sep: true},
 		)
 	}
@@ -1346,34 +1328,34 @@ func (w *Workbench) tabContextMenuEntries(id int) []menuEntry {
 	if gi == 1 {
 		moveIcon = icons.ArrowLeft
 	}
-	entries = append(entries,
-		menuEntry{Sep: true},
-		menuEntry{
+	entries = append(entries, menuEntry{Sep: true}, w.tabStickyMenuEntry(t))
+	if t.preview {
+		entries = append(entries, menuEntry{
+			Icon:    icons.Check,
+			Label:   locales.ActionKeepOpen(),
+			Tooltip: locales.ActionKeepOpenHint(),
+			Do: func() {
+				if tab := w.tab(id); tab != nil {
+					tab.preview = false
+				}
+			},
+		})
+	}
+	entries = append(entries, menuEntry{Icon: icons.SplitEditor, Label: locales.ActionSplitEditor(), Sub: []menuEntry{
+		{
 			Icon:     icons.SplitEditor,
 			Label:    splitLabelSplitRight(),
 			Shortcut: w.shortcut("editor.split").Text,
 			Disabled: !t.canSplit(),
 			Do:       func() { w.splitTab(id) },
 		},
-		menuEntry{
+		{
 			Icon:     moveIcon,
 			Label:    splitLabelMoveOtherGroup(),
 			Disabled: !w.splitOpen && len(gt) <= 1,
 			Do:       func() { w.moveTabToOtherGroup(id) },
 		},
-		menuEntry{
-			Icon:     icons.Check,
-			Label:    locales.ActionKeepOpen(),
-			Tooltip:  locales.ActionKeepOpenHint(),
-			Disabled: !t.preview,
-			Do: func() {
-				if tab := w.tab(id); tab != nil {
-					tab.preview = false
-				}
-			},
-		},
-		w.tabStickyMenuEntry(t),
-	)
+	}})
 	if w.canReloadTab(t) {
 		entries = append(entries, menuEntry{
 			Icon:     icons.Refresh,
@@ -1390,38 +1372,33 @@ func (w *Workbench) tabContextMenuEntries(id int) []menuEntry {
 		entries = append(entries, menuEntry{Sep: true}, w.aiRefsMenuEntry([]agents.Ref{ref}))
 	}
 	if file := t.file(); file != "" {
-		inWorkspace := w.ws != nil && w.ws.Contains(file)
-		remoteTab := t.isRemoteTab()
-		copyLabel := locales.ActionCopyPath()
-		if remoteTab {
+		reveal := menuEntry{
+			Icon:     icons.Focus,
+			Label:    locales.ActionRevealInFiles(),
+			Disabled: w.ws == nil || !w.ws.Contains(file),
+			Do:       func() { w.revealPath(file) },
+		}
+		copyLabel, openIn := locales.ActionCopyPath(), reveal
+		if t.isRemoteTab() {
 			copyLabel = locales.ActionCopyRemotePath()
+		} else {
+			openIn = menuEntry{Icon: icons.ExternalLink, Label: locales.MenuOpenIn(), Sub: []menuEntry{
+				reveal,
+				{
+					Icon:  icons.FolderOpen,
+					Label: w.revealLabel(),
+					Do:    func() { mygo.Shell.ShowItemInFolder(file) },
+				},
+			}}
 		}
 		entries = append(entries,
 			menuEntry{Sep: true},
-			menuEntry{
-				Icon:  icons.Copy,
-				Label: copyLabel,
-				Do:    func() { w.services.WriteClipboard(file) },
-			},
-			menuEntry{
-				Icon:  icons.Copy,
-				Label: locales.ActionCopyRelativePath(),
-				Do:    func() { w.services.WriteClipboard(w.relPath(file)) },
-			},
+			menuEntry{Icon: icons.Copy, Label: copyLabel, Sub: []menuEntry{
+				{Label: locales.MenuPathAbsolute(), Do: func() { w.services.WriteClipboard(file) }},
+				{Label: locales.MenuPathRelative(), Do: func() { w.services.WriteClipboard(w.relPath(file)) }},
+			}},
+			openIn,
 		)
-		if !remoteTab {
-			entries = append(entries, menuEntry{
-				Icon:  icons.FolderOpen,
-				Label: w.revealLabel(),
-				Do:    func() { mygo.Shell.ShowItemInFolder(file) },
-			})
-		}
-		entries = append(entries, menuEntry{
-			Icon:     icons.Focus,
-			Label:    locales.ActionRevealInFiles(),
-			Disabled: !inWorkspace,
-			Do:       func() { w.revealPath(file) },
-		})
 	}
 	if hist, ok := w.gitHistoryEntry(t); ok {
 		open := hist.Do

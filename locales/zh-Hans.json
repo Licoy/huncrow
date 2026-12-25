@@ -127,6 +127,7 @@
   "actionRevealFinder": "在访达中显示",
   "actionRevealExplorer": "在文件资源管理器中显示",
   "actionRevealFileManager": "打开所在的文件夹",
+  "tabMenuPreviewMode": "预览模式",
   "menuOpenIn": "打开于",
   "actionRevealInFiles": "在文件面板中定位",
   "actionOpenInTerminal": "在终端中打开",

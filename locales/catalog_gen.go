@@ -1864,18 +1864,34 @@ func (msgs Messages) ActionRevealFileManager() string {
 	return Catalog.Format(msgs.locale, "actionRevealFileManager", nil)
 }
 
+// TabMenuPreviewMode says "Preview Mode"
+// in the language the app shows.
+//
+// The tab menu's submenu choosing whether a file shows its preview, its
+// source, or both.
+func TabMenuPreviewMode() string { return In(i18n.Locale()).TabMenuPreviewMode() }
+
+// TabMenuPreviewMode says "Preview Mode"
+// in the language of msgs.
+//
+// The tab menu's submenu choosing whether a file shows its preview, its
+// source, or both.
+func (msgs Messages) TabMenuPreviewMode() string {
+	return Catalog.Format(msgs.locale, "tabMenuPreviewMode", nil)
+}
+
 // MenuOpenIn says "Open In"
 // in the language the app shows.
 //
-// The file tree's submenu opening an entry outside the editor: in the
-// system's file manager or a terminal.
+// The submenu of the file tree and of tabs opening an entry elsewhere: in
+// the files view, the system's file manager or a terminal.
 func MenuOpenIn() string { return In(i18n.Locale()).MenuOpenIn() }
 
 // MenuOpenIn says "Open In"
 // in the language of msgs.
 //
-// The file tree's submenu opening an entry outside the editor: in the
-// system's file manager or a terminal.
+// The submenu of the file tree and of tabs opening an entry elsewhere: in
+// the files view, the system's file manager or a terminal.
 func (msgs Messages) MenuOpenIn() string {
 	return Catalog.Format(msgs.locale, "menuOpenIn", nil)
 }

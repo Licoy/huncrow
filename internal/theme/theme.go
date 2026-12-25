@@ -800,8 +800,11 @@ const (
 	MenuIconCol      float32 = 16
 	MenuSearchHeight float32 = 30
 	MenuMaxHeight    float32 = 360
-	FontPickerWidth  float32 = 280
-	FontPickerMax    float32 = 320
+	// ContextMenuMaxHeight lets right-click menus show their first level
+	// without scrolling; the window still limits them.
+	ContextMenuMaxHeight float32 = 560
+	FontPickerWidth      float32 = 280
+	FontPickerMax        float32 = 320
 
 	// Scrollbar metrics and trailing content gutter, in DIPs.
 	// ScrollbarGutter reserves room along the trailing edge of vertically

@@ -11,6 +11,7 @@ import (
 	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/workspace"
+	"github.com/Licoy/huncrow/locales"
 )
 
 func setupSplitWorkbench(tabs ...*docTab) *Workbench {
@@ -221,6 +222,9 @@ func TestSplitContextAndMoreMenus(t *testing.T) {
 	// Unsplit context menu: Split Right + Move to Other Group (enabled because 2 tabs), no Close Group.
 	entries := w.tabContextMenuEntries(t1.id)
 	hasSplit, hasMove, moveDisabled, hasCloseGroup := false, false, true, false
+	if e, ok := findMenuEntry(entries, locales.ActionSplitEditor()); ok {
+		entries = append(entries, e.Sub...)
+	}
 	for _, e := range entries {
 		switch e.Label {
 		case splitLabelSplitRight():

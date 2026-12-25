@@ -127,6 +127,7 @@
   "actionRevealFinder": "在 Finder 中顯示",
   "actionRevealExplorer": "在檔案總管中顯示",
   "actionRevealFileManager": "開啟所在的資料夾",
+  "tabMenuPreviewMode": "預覽模式",
   "menuOpenIn": "開啟於",
   "actionRevealInFiles": "在檔案面板中定位",
   "actionOpenInTerminal": "在終端機中開啟",

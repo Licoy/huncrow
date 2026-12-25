@@ -269,10 +269,10 @@ func TestTabOverflowMenuAndWrapSetting(t *testing.T) {
 	w.tabs = []*docTab{t1, t2}
 	w.active = t1.id
 
-	// Markdown tab context menu starts with the 3 preview mode items.
+	// Markdown tab context menu starts with the submenu of the 3 preview modes.
 	ctxEntries := w.tabContextMenuEntries(t1.id)
-	if len(ctxEntries) < 4 || !ctxEntries[2].Checked || !ctxEntries[3].Sep {
-		t.Fatalf("expected 3 Markdown preview items + separator at start of context menu, got %+v", ctxEntries[:min(4, len(ctxEntries))])
+	if len(ctxEntries) < 2 || len(ctxEntries[0].Sub) != 3 || !ctxEntries[0].Sub[2].Checked || !ctxEntries[1].Sep {
+		t.Fatalf("expected the Markdown preview submenu + separator at start of context menu, got %+v", ctxEntries[:min(2, len(ctxEntries))])
 	}
 
 	// Overflow dropdown lists all tabs, marks dirty/active, and activates + reveals on click.

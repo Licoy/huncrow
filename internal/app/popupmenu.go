@@ -314,7 +314,7 @@ func (w *Workbench) contextMenuView(c *ui.Context, p *theme.Palette) {
 		ID:        "context-menu",
 		At:        ui.AnchorTopStart,
 		Self:      ui.AnchorTopStart,
-		MaxHeight: theme.MenuMaxHeight,
+		MaxHeight: theme.ContextMenuMaxHeight,
 	}
 	ui.Overlay(c, func() {
 		anchor := ui.Box(c.Key("ctx-menu-anchor")).Absolute().Left(w.menu.x).Top(w.menu.y).

@@ -248,3 +248,49 @@ func TestCloseMenuAvailabilityWithPinnedTabs(t *testing.T) {
 		}
 	}
 }
+
+// The menu groups what is used less, and shows Keep Open for previews only.
+func TestTabContextMenuGroupsEntries(t *testing.T) {
+	w := newTestWorkbench(t, "darwin")
+	root := attachTestWorkspace(t, w, map[string]string{"a.go": "package a\n"})
+	path := filepath.Join(root, "a.go")
+	tab := w.openFile(path, true)
+	entries := w.tabContextMenuEntries(tab.id)
+	has := func(entries []menuEntry, label string) bool {
+		_, ok := findMenuEntry(entries, label)
+		return ok
+	}
+	for _, label := range []string{locales.ActionCloseTab(), locales.ActionCloseOtherTabs(),
+		locales.ActionCloseTabsToRight(), locales.ActionCloseSavedTabs(), locales.ActionCloseAllTabs(), locales.ActionPinTab()} {
+		if !has(entries, label) {
+			t.Errorf("first level lacks %q", label)
+		}
+	}
+	for parent, subs := range map[string][]string{
+		locales.ActionSplitEditor(): {splitLabelSplitRight(), splitLabelMoveOtherGroup()},
+		locales.ActionCopyPath():    {locales.MenuPathAbsolute(), locales.MenuPathRelative()},
+		locales.MenuOpenIn():        {locales.ActionRevealInFiles(), locales.ActionRevealFinder()},
+	} {
+		e, ok := findMenuEntry(entries, parent)
+		if !ok || len(e.Sub) != len(subs) {
+			t.Fatalf("submenu %q = %+v, want %v", parent, e.Sub, subs)
+		}
+		for i, sub := range subs {
+			if e.Sub[i].Label != sub {
+				t.Errorf("%q[%d] = %q, want %q", parent, i, e.Sub[i].Label, sub)
+			}
+			if has(entries, sub) {
+				t.Errorf("%q is on the first level too", sub)
+			}
+		}
+	}
+
+	keep, ok := findMenuEntry(entries, locales.ActionKeepOpen())
+	if !ok {
+		t.Fatal("a preview tab lacks Keep Open")
+	}
+	keep.Do()
+	if tab.preview || has(w.tabContextMenuEntries(tab.id), locales.ActionKeepOpen()) {
+		t.Fatal("Keep Open should pin the preview and leave the menu")
+	}
+}

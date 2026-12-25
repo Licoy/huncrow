@@ -500,9 +500,13 @@
   "@actionRevealFileManager": {
     "description": "The menu item showing a file in the file manager, on Linux."
   },
+  "tabMenuPreviewMode": "Preview Mode",
+  "@tabMenuPreviewMode": {
+    "description": "The tab menu's submenu choosing whether a file shows its preview, its source, or both."
+  },
   "menuOpenIn": "Open In",
   "@menuOpenIn": {
-    "description": "The file tree's submenu opening an entry outside the editor: in the system's file manager or a terminal."
+    "description": "The submenu of the file tree and of tabs opening an entry elsewhere: in the files view, the system's file manager or a terminal."
   },
   "actionRevealInFiles": "Reveal in Files View",
   "@actionRevealInFiles": {
