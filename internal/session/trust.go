@@ -28,7 +28,8 @@ type remoteTrustRecord struct {
 	Scope     gitx.WorkspaceIdentity `json:"scope"`
 }
 
-// LoadWorkspaceTrust recognizes only explicit approvals of the current scope.
+// LoadWorkspaceTrust recognizes only explicit approvals covering the current
+// scope, which it returns.
 func LoadWorkspaceTrust(dir, root string) (gitx.WorkspaceIdentity, bool, error) {
 	id, err := gitx.InspectWorkspace(root)
 	if err != nil || dir == "" {
@@ -46,7 +47,7 @@ func LoadWorkspaceTrust(dir, root string) (gitx.WorkspaceIdentity, bool, error) 
 	if err := json.Unmarshal(data, &record); err != nil {
 		return id, false, err
 	}
-	return id, record.Version == 1 && record.Scope == id, nil
+	return id, record.Version == 1 && record.Scope.Covers(id), nil
 }
 
 // SaveWorkspaceTrust records an explicit decision for the validated scope.
@@ -90,7 +91,7 @@ func LoadRemoteWorkspaceTrust(dir, remoteRootURI string, current gitx.WorkspaceI
 	return record.Version == 1 &&
 		record.Root == target.URI() &&
 		record.Authority == target.Authority &&
-		record.Scope == current, nil
+		record.Scope.Covers(current), nil
 }
 
 // SaveRemoteWorkspaceTrust records an explicit trust decision for a remote

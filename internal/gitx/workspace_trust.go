@@ -224,6 +224,36 @@ func (id WorkspaceIdentity) Validate() error {
 	return nil
 }
 
+// Covers reports whether approving id, in this or an earlier session, approves
+// current too. The workspace must be the same directory, and each of its Git
+// directories must be either the one approved or inside the workspace, which
+// the approval includes, as for the repositories DiscoverRepositories finds.
+//
+// Directories compare by path and file number only. The device number is left
+// out, as btrfs, FUSE, network and removable volumes may get another one each
+// time they are mounted.
+func (id WorkspaceIdentity) Covers(current WorkspaceIdentity) bool {
+	if id.RemoteAuthority != current.RemoteAuthority || !id.Workspace.sameAs(current.Workspace) {
+		return false
+	}
+	style := fsutil.LocalStyle()
+	if id.IsRemote() {
+		style = fsutil.POSIXStyle()
+	}
+	for _, dir := range [][2]DirectoryIdentity{
+		{id.Worktree, current.Worktree}, {id.GitDir, current.GitDir}, {id.CommonDir, current.CommonDir},
+	} {
+		if dir[1].Path != "" && !dir[0].sameAs(dir[1]) && !style.Within(current.Workspace.Path, dir[1].Path) {
+			return false
+		}
+	}
+	return true
+}
+
+func (d DirectoryIdentity) sameAs(other DirectoryIdentity) bool {
+	return d.Path != "" && d.Path == other.Path && d.File[1] == other.File[1]
+}
+
 // OpenTrusted uses only explicitly approved Git directories.
 func (g Git) OpenTrusted(ctx context.Context, id WorkspaceIdentity) (*Repo, error) {
 	if err := g.ValidateIdentity(ctx, id); err != nil {

@@ -164,3 +164,44 @@ func testGitProxyRechecksWorkspaceAfterCredentialRead(t *testing.T) {
 		t.Fatalf("fetch started Git after the workspace changed: %v", err)
 	}
 }
+
+func TestWorkspaceIdentityCovers(t *testing.T) {
+	base := t.TempDir()
+	dir := func(file uint64, elem ...string) DirectoryIdentity {
+		return DirectoryIdentity{Path: filepath.Join(append([]string{base}, elem...)...), File: [2]uint64{1, file}}
+	}
+	plain := WorkspaceIdentity{Workspace: dir(1, "ws")}
+	repo := WorkspaceIdentity{Workspace: dir(1, "ws"), Worktree: dir(1, "ws"), GitDir: dir(2, "ws", ".git"), CommonDir: dir(2, "ws", ".git")}
+	// The workspace is a folder of a linked worktree, whose Git directories
+	// are outside it.
+	linked := WorkspaceIdentity{Workspace: dir(1, "ws"), Worktree: dir(5, "."), GitDir: dir(6, "main", "wt"), CommonDir: dir(7, "main")}
+	change := func(id WorkspaceIdentity, edit func(*WorkspaceIdentity)) WorkspaceIdentity {
+		edit(&id)
+		return id
+	}
+	for _, tt := range []struct {
+		name        string
+		id, current WorkspaceIdentity
+		want        bool
+	}{
+		{"same", linked, linked, true},
+		{"zero", WorkspaceIdentity{}, WorkspaceIdentity{}, false},
+		{"another device number", linked, change(linked, func(id *WorkspaceIdentity) {
+			id.Workspace.File[0], id.Worktree.File[0], id.GitDir.File[0], id.CommonDir.File[0] = 9, 9, 9, 9
+		}), true},
+		{"repository created inside", plain, repo, true},
+		{"repository removed", repo, plain, true},
+		{"repository created anew inside", repo, change(repo, func(id *WorkspaceIdentity) { id.GitDir.File[1], id.CommonDir.File[1] = 8, 8 }), true},
+		{"folder replaced", plain, WorkspaceIdentity{Workspace: dir(3, "ws")}, false},
+		{"other folder", plain, WorkspaceIdentity{Workspace: dir(1, "ws2")}, false},
+		{"repository around", plain, linked, false},
+		{"metadata moved outside", repo, change(repo, func(id *WorkspaceIdentity) { id.GitDir = dir(2, "elsewhere") }), false},
+		{"shared metadata moved outside", repo, change(repo, func(id *WorkspaceIdentity) { id.CommonDir = dir(2, "ws-other", ".git") }), false},
+		{"metadata outside replaced", linked, change(linked, func(id *WorkspaceIdentity) { id.CommonDir.File[1] = 70 }), false},
+		{"other host", plain, change(plain, func(id *WorkspaceIdentity) { id.RemoteAuthority = "dev-box" }), false},
+	} {
+		if got := tt.id.Covers(tt.current); got != tt.want {
+			t.Errorf("%s: Covers = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}

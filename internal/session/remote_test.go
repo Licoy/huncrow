@@ -384,9 +384,16 @@ func TestRemoteWorkspaceTrustPersistsAndRevokes(t *testing.T) {
 		t.Fatalf("different SSH authority trusted = (%v, %v), want (false, nil)", trusted, err)
 	}
 
-	// Changed remote Git identity invalidates trust.
+	// Remounting the remote volume or creating the repository anew inside the
+	// trusted folder keeps trust; Git metadata from elsewhere invalidates it.
+	keptID := remoteID
+	keptID.Workspace.File[0], keptID.Worktree.File[0] = 11, 11
+	keptID.GitDir.File, keptID.CommonDir.File = [2]uint64{11, 999}, [2]uint64{11, 999}
+	if trusted, err := LoadRemoteWorkspaceTrust(dir, uriCanon, keptID); err != nil || !trusted {
+		t.Fatalf("remounted remote folder trusted = (%v, %v), want (true, nil)", trusted, err)
+	}
 	changedID := remoteID
-	changedID.GitDir.File = [2]uint64{10, 999}
+	changedID.GitDir = gitx.DirectoryIdentity{Path: "/remote-only/alice/other/.git", File: [2]uint64{10, 999}}
 	if trusted, err := LoadRemoteWorkspaceTrust(dir, uriCanon, changedID); err != nil || trusted {
 		t.Fatalf("changed remote Git identity trusted = (%v, %v), want (false, nil)", trusted, err)
 	}

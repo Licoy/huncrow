@@ -29,8 +29,9 @@ func TestWorkspaceTrustPersistsAndRevokes(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(root, ".git"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if _, trusted, err := LoadWorkspaceTrust(state, root); err != nil || trusted {
-		t.Fatalf("new Git metadata: trusted=%v, err=%v", trusted, err)
+	// Trusting a folder includes the Git metadata inside it, now or later.
+	if current, trusted, err := LoadWorkspaceTrust(state, root); err != nil || !trusted || current.GitDir.Path == "" {
+		t.Fatalf("new Git metadata: %+v, trusted=%v, err=%v", current, trusted, err)
 	}
 	if err := os.Remove(filepath.Join(root, ".git")); err != nil {
 		t.Fatal(err)
