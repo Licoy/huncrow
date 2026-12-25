@@ -196,7 +196,7 @@ func (w *Workbench) uploadFinished(ws *workspace.Workspace, wsGen uint64, remote
 			if !fsutil.POSIXStyle().Equal(remoteDir, ws.Root()) {
 				w.tree.state.Open.Add(remoteDir)
 			}
-			w.tree.reveal = uploadedPaths[uploaded-1]
+			w.tree.revealRow(uploadedPaths[uploaded-1], nil)
 			for _, target := range uploadedPaths {
 				if t := w.tabForPath(target); t != nil {
 					w.check(t)

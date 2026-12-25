@@ -101,6 +101,11 @@ type fileTree struct {
 	reveal       string
 	revealExtra  []string
 	focusOutline bool
+	// rootClosed hides the rows below the root of a single-folder workspace.
+	// The roots of a multi-root workspace are rows, folded in state.Open.
+	rootClosed bool
+	// rootPress is how many quick clicks the press on the root row makes.
+	rootPress int
 	// spring is the folder a drag rests over, since springAt; springSeen
 	// tells that a drag was over it in this frame.
 	spring     string
@@ -124,7 +129,7 @@ func (t *fileTree) forgetAll() {
 	t.scroll.X, t.scroll.Y = 0, 0
 	t.clipboard = treeClipboard{}
 	t.reveal, t.revealExtra = "", nil
-	t.focusOutline = false
+	t.focusOutline, t.rootClosed = false, false
 	t.spring, t.springSeen, t.doubled = "", false, false
 	t.repeatPress = ""
 	t.springAt = time.Time{}
@@ -254,6 +259,19 @@ func (w *Workbench) listDir(dir string) {
 			t.setEntries(dir, entries)
 		})
 	}()
+}
+
+// revealRow has path, and extra with it, chosen and scrolled to once its row
+// shows, opening the workspace root over it.
+func (t *fileTree) revealRow(path string, extra []string) {
+	t.reveal, t.revealExtra, t.rootClosed = path, extra, false
+}
+
+// toggleRoot folds or opens the root of a single-folder workspace. A row
+// waiting to be revealed no longer is, as it would open the root again.
+func (t *fileTree) toggleRoot() {
+	t.rootClosed = !t.rootClosed
+	t.reveal, t.revealExtra = "", nil
 }
 
 // selectRoot clears any child selection so creation and paste actions target
@@ -501,9 +519,12 @@ func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
 			topItems = w.ws.Roots()
 		} else {
 			w.treeRootRow(c, p, root)
-			children := w.treeChildren(root)
+			var children []string
+			if !t.rootClosed {
+				children = w.treeChildren(root)
+			}
 			topItems = children
-			if t.loaded(root) && !t.loading[root] && len(children) == 0 {
+			if !t.rootClosed && t.loaded(root) && !t.loading[root] && len(children) == 0 {
 				ui.Column(c).Shrink(0).Gap(theme.Space6).Padding(theme.Space12).Children(func() {
 					ui.Text(c, locales.FilesFolderEmpty()).FontSize(theme.FontSmall).TextColor(p.Text3)
 					textButton(c.Key("files-empty-create"), p, locales.ActionNewFile(), buttonNormal).
@@ -692,17 +713,19 @@ func fileIconImage(c *ui.Context, icon *ui.SVG, color ui.Color) ui.Element {
 }
 
 // treeRootRow renders the clickable workspace root header above the file tree.
-// Clicking it clears child selection so new files, folders, and paste actions
-// target the workspace root.
+// Clicking it folds or opens the tree, as a click on any folder does, and
+// clears child selection so new files, folders, and paste actions target the
+// workspace root.
 func (w *Workbench) treeRootRow(c *ui.Context, p *theme.Palette, root string) {
 	t := &w.tree
 	name := w.projectName()
 	selected := t.selected < 0 && t.selection.Len() == 0
 	row := ui.ButtonBase(c.Key("tree-root")).Height(theme.TreeRowHeight).Shrink(0).
 		Margin(0, theme.Space6, theme.Space2, theme.Space6).
-		Padding(0, theme.Space8, 0, theme.Space8).Gap(theme.Space6).
+		Padding(0, theme.Space8, 0, theme.TreeInset).Gap(theme.Space6).
 		Radius(theme.RadiusS).Justify(ui.Start).Cursor(ui.CursorPointer).
-		Label(name).Tooltip(locales.TreeRootSelect()).Selected(selected).Background(ui.Transparent)
+		Label(name).Tooltip(locales.TreeRootSelect()).Selected(selected).Expanded(!t.rootClosed).
+		Background(ui.Transparent)
 	color := p.Text2
 	if row.Hovered() || row.Pressed() {
 		row.Background(p.Hover)
@@ -728,7 +751,12 @@ func (w *Workbench) treeRootRow(c *ui.Context, p *theme.Palette, root string) {
 		}
 	}
 	row.Children(func() {
-		fileIconImage(c, w.fileIcons(p).Root(name, true), color)
+		chevron := icons.ChevronDown
+		if t.rootClosed {
+			chevron = icons.ChevronRight
+		}
+		ui.Icon(c, chevron).FontSize(theme.TreeChevron).TextColor(p.Text3).Shrink(0)
+		fileIconImage(c, w.fileIcons(p).Root(name, !t.rootClosed), color)
 		ui.Text(c, name).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).TextColor(color).
 			SingleLine().MinWidth(0).Shrink(1)
 	})
@@ -736,9 +764,20 @@ func (w *Workbench) treeRootRow(c *ui.Context, p *theme.Palette, root string) {
 		t.selectRoot()
 		return w.treeRootMenuEntries(root)
 	})
+	row.ObserveInput(func(ev ui.InputEvent) {
+		if ev.Kind == ui.InputPointerDown && ev.Button == 0 {
+			t.rootPress = ev.Clicks
+		}
+	})
 	if row.Clicked() {
 		t.selectRoot()
 		t.focusOutline = true
+		// As with the folders below, the second click of a double click and
+		// clicks with a modifier leave it as it is.
+		if t.rootPress != 2 && row.ClickModifiers() == 0 {
+			t.toggleRoot()
+		}
+		t.rootPress = 0 // Enter and Space press nothing
 	}
 }
 
@@ -1477,8 +1516,27 @@ func (w *Workbench) revealPath(path string) {
 	for d := style.Dir(path); !style.Equal(d, ownerRoot) && insideWithStyle(style, d, ownerRoot); d = style.Dir(d) {
 		w.tree.state.Open.Add(d)
 	}
-	w.tree.reveal = path
-	w.tree.revealExtra = nil
+	w.tree.revealRow(path, nil)
+}
+
+// activeTreeFile is the file of the active tab if the files view can show
+// it, else empty.
+func (w *Workbench) activeTreeFile() string {
+	t := w.activeTab()
+	if t == nil || w.ws == nil {
+		return ""
+	}
+	if file := t.file(); file != "" && w.ws.Contains(file) {
+		return file
+	}
+	return ""
+}
+
+// revealActiveFile shows the file of the active tab in the files view.
+func (w *Workbench) revealActiveFile() {
+	if file := w.activeTreeFile(); file != "" {
+		w.revealPath(file)
+	}
 }
 
 // startCreate shows the input of a new file or folder below the row
@@ -1516,6 +1574,7 @@ func (w *Workbench) startCreateAt(path string, folder bool) {
 		w.tree.state.Open.Add(path)
 	}
 	w.showView(viewFiles)
+	w.tree.rootClosed = false
 	w.tree.edit = ed
 	w.tree.gen++
 }
@@ -1614,8 +1673,7 @@ func (w *Workbench) commitEdit() {
 				if !style.Equal(style.Dir(to), style.Dir(from)) {
 					w.listDir(style.Dir(to))
 				}
-				w.tree.reveal = to
-				w.tree.revealExtra = nil
+				w.tree.revealRow(to, nil)
 			})
 		}()
 	default:
@@ -1898,12 +1956,8 @@ func (w *Workbench) pasteTreeInto(dir string) {
 		}
 		w.listDir(dir)
 		if len(copied) > 0 {
-			w.tree.reveal = copied[len(copied)-1]
-			if len(copied) > 1 {
-				w.tree.revealExtra = slices.Clone(copied[:len(copied)-1])
-			} else {
-				w.tree.revealExtra = nil
-			}
+			last := len(copied) - 1
+			w.tree.revealRow(copied[last], slices.Clone(copied[:last]))
 		}
 	})
 }

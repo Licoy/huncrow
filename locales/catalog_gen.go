@@ -4046,6 +4046,36 @@ func (msgs Messages) ActionTreeCollapseAll() string {
 	return Catalog.Format(msgs.locale, "actionTreeCollapseAll", nil)
 }
 
+// ActionTreeRevealActive says "Files: Reveal Active File"
+// in the language the app shows.
+//
+// The command showing the file of the active tab in the files view.
+func ActionTreeRevealActive() string { return In(i18n.Locale()).ActionTreeRevealActive() }
+
+// ActionTreeRevealActive says "Files: Reveal Active File"
+// in the language of msgs.
+//
+// The command showing the file of the active tab in the files view.
+func (msgs Messages) ActionTreeRevealActive() string {
+	return Catalog.Format(msgs.locale, "actionTreeRevealActive", nil)
+}
+
+// TreeRevealActive says "Reveal Active File"
+// in the language the app shows.
+//
+// The button of the files view showing the file of the active tab in the
+// tree.
+func TreeRevealActive() string { return In(i18n.Locale()).TreeRevealActive() }
+
+// TreeRevealActive says "Reveal Active File"
+// in the language of msgs.
+//
+// The button of the files view showing the file of the active tab in the
+// tree.
+func (msgs Messages) TreeRevealActive() string {
+	return Catalog.Format(msgs.locale, "treeRevealActive", nil)
+}
+
 // ActionTreeCopy says "Files: Copy"
 // in the language the app shows.
 //

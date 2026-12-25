@@ -175,6 +175,7 @@ var actionDefaults = [...]struct {
 	{"file.reload", platformKeys{}, platformKeys{}, "", false},
 	{"tab.pin", platformKeys{}, platformKeys{}, "", false},
 	{"tree.refresh", platformKeys{}, platformKeys{}, "treeFocus", false},
+	{"tree.revealActive", platformKeys{}, platformKeys{}, "", false},
 	{"workspace.addFolder", platformKeys{}, platformKeys{}, "", false},
 	{"workspace.openFile", platformKeys{}, platformKeys{}, "", false},
 	{"workspace.saveAs", platformKeys{}, platformKeys{}, "", false},

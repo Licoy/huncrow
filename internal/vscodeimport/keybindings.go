@@ -79,6 +79,8 @@ var vscodeActions = map[string]string{
 	"editor.action.jumpToBracket":                    "editor.moveToBracket",
 	"editor.action.toggleWordWrap":                   "editor.toggleSoftWrap",
 	"editor.action.organizeImports":                  "editor.organizeImports",
+
+	"workbench.files.action.showActiveFileInExplorer": "tree.revealActive",
 }
 
 func mapKeybindings(raw []json.RawMessage, goos string) ([]keymap.Binding, int) {

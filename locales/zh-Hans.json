@@ -276,6 +276,8 @@
   "actionTreeNewFile": "文件：新建文件",
   "actionTreeNewFolder": "文件：新建文件夹",
   "actionTreeCollapseAll": "文件：全部折叠",
+  "actionTreeRevealActive": "文件：定位当前文件",
+  "treeRevealActive": "定位当前文件",
   "actionTreeCopy": "文件：复制",
   "actionTreePaste": "文件：粘贴",
   "actionOpenSettingsJSON": "打开 settings.json",

@@ -192,6 +192,7 @@ var actionNames = map[string]func() string{
 	"tree.newFolder":            locales.ActionTreeNewFolder,
 	"tree.collapseAll":          locales.ActionTreeCollapseAll,
 	actionTreeRefresh:           locales.ActionTreeRefresh,
+	actionTreeRevealActive:      locales.ActionTreeRevealActive,
 	actionTreeCopy:              locales.ActionTreeCopy,
 	actionTreePaste:             locales.ActionTreePaste,
 	actionPythonRunFile:         locales.ActionPythonRunFile,

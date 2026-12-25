@@ -25,6 +25,7 @@ const (
 	actionDiffEditSource        = "diff.editSource"
 	actionGitDiscardFile        = "git.discardFile"
 	actionTreeRefresh           = "tree.refresh"
+	actionTreeRevealActive      = "tree.revealActive"
 	actionTreeCopy              = "tree.copy"
 	actionTreePaste             = "tree.paste"
 	actionViewZoomIn            = "view.zoomIn"
@@ -205,6 +206,7 @@ func (w *Workbench) commands() map[string]func() {
 		"tree.newFolder":            func() { w.startCreate(true) },
 		"tree.collapseAll":          w.collapseAll,
 		actionTreeRefresh:           w.refreshFileTree,
+		actionTreeRevealActive:      w.revealActiveFile,
 		actionTreeCopy:              w.copySelectedTree,
 		actionTreePaste:             w.pasteTree,
 		actionPythonRunFile:         w.runActivePythonFile,

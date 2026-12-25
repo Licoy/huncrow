@@ -49,6 +49,7 @@ func (w *Workbench) viewActions(c *ui.Context, p *theme.Palette) {
 		label string
 		keys  Shortcut
 		do    func()
+		off   bool
 	}
 	var actions []action
 	switch w.view {
@@ -57,15 +58,16 @@ func (w *Workbench) viewActions(c *ui.Context, p *theme.Palette) {
 			return
 		}
 		actions = []action{
-			{"files-new-file", icons.NewFile, locales.ActionNewFile(), w.shortcut("tree.newFile"), func() { w.startCreate(false) }},
-			{"files-new-folder", icons.NewFolder, locales.ActionNewFolder(), Shortcut{}, func() { w.startCreate(true) }},
-			{"files-refresh", icons.Refresh, locales.ActionTreeRefresh(), w.shortcut(actionTreeRefresh), w.refreshFileTree},
-			{"files-collapse", icons.CollapseAll, locales.ActionCollapseAll(), Shortcut{}, w.collapseAll},
+			{"files-new-file", icons.NewFile, locales.ActionNewFile(), w.shortcut("tree.newFile"), func() { w.startCreate(false) }, false},
+			{"files-new-folder", icons.NewFolder, locales.ActionNewFolder(), Shortcut{}, func() { w.startCreate(true) }, false},
+			{"files-reveal-active", icons.Focus, locales.TreeRevealActive(), w.shortcut(actionTreeRevealActive), w.revealActiveFile, w.activeTreeFile() == ""},
+			{"files-refresh", icons.Refresh, locales.ActionTreeRefresh(), w.shortcut(actionTreeRefresh), w.refreshFileTree, false},
+			{"files-collapse", icons.CollapseAll, locales.ActionCollapseAll(), Shortcut{}, w.collapseAll, false},
 		}
 	case viewSearch:
 		actions = []action{
-			{"search-refresh", icons.Refresh, locales.ActionRefresh(), Shortcut{}, w.runSearch},
-			{"search-clear", icons.Clear, locales.ActionClearResults(), Shortcut{}, w.clearSearch},
+			{"search-refresh", icons.Refresh, locales.ActionRefresh(), Shortcut{}, w.runSearch, false},
+			{"search-clear", icons.Clear, locales.ActionClearResults(), Shortcut{}, w.clearSearch, false},
 		}
 	case viewGit:
 		IconButton{Icon: icons.Refresh, Label: locales.ActionRefresh(), Disabled: w.git.repo == nil}.
@@ -81,7 +83,7 @@ func (w *Workbench) viewActions(c *ui.Context, p *theme.Palette) {
 		return
 	}
 	for _, a := range actions {
-		b := IconButton{Icon: a.icon, Label: a.label, Keys: a.keys}.Build(c.Key(a.key))
+		b := IconButton{Icon: a.icon, Label: a.label, Keys: a.keys, Disabled: a.off}.Build(c.Key(a.key))
 		if a.do != nil {
 			b.OnClick(a.do)
 		}

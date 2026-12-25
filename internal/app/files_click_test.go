@@ -253,3 +253,79 @@ func TestFileTreeMenuFitsWithoutScrolling(t *testing.T) {
 		t.Fatalf("Copy Path submenu wrote %q", got)
 	}
 }
+
+func TestFileTreeRootFoldsOnClick(t *testing.T) {
+	w := newTestWorkbench(t, "")
+	root := attachTestWorkspace(t, w, map[string]string{"dir/nested.txt": "n", "z.txt": "z"})
+	tt, _ := newFileTreeTester(t, w)
+	name := w.projectName()
+	click := func(n int) []bool {
+		t.Helper()
+		tt.Advance(time.Second)
+		var closed []bool
+		for range n {
+			if err := tt.Click(name); err != nil {
+				t.Fatal(err)
+			}
+			tt.Frame()
+			closed = append(closed, w.tree.rootClosed)
+		}
+		return closed
+	}
+
+	w.tree.selectOnly(filepath.Join(root, "z.txt"))
+	if got := click(1); !got[0] || w.tree.state.Rows() != 0 {
+		t.Fatalf("click left the root open with %d rows", w.tree.state.Rows())
+	}
+	if paths := w.treeSelectedPaths(); len(paths) != 0 {
+		t.Fatalf("selected = %v, want the root alone", paths)
+	}
+	if got := click(1); got[0] || w.tree.state.Rows() != 2 {
+		t.Fatalf("second click left the root closed with %d rows", w.tree.state.Rows())
+	}
+	// A double click leaves the root as one click does.
+	if got := click(2); !slices.Equal(got, []bool{true, true}) {
+		t.Fatalf("double click closed = %v, want it to stay closed", got)
+	}
+
+	// Creating an entry opens the root for its input.
+	w.startCreateAt(root, false)
+	tt.Frame()
+	if w.tree.rootClosed || w.tree.state.Rows() != 3 {
+		t.Fatalf("creating a file: closed = %v, rows = %d", w.tree.rootClosed, w.tree.state.Rows())
+	}
+}
+
+func TestRevealActiveFileOpensRoot(t *testing.T) {
+	w := newTestWorkbench(t, "")
+	root := attachTestWorkspace(t, w, map[string]string{"dir/nested.txt": "n", "z.txt": "z"})
+	tt, updates := newFileTreeTester(t, w)
+	if w.activeTreeFile() != "" {
+		t.Fatal("no tab is open, yet there is a file to reveal")
+	}
+	outside := makeEditorTab(900, filepath.Join(t.TempDir(), "other.txt"), "o")
+	w.tabs = append(w.tabs, outside)
+	w.active = outside.id
+	if got := w.activeTreeFile(); got != "" {
+		t.Fatalf("file outside the workspace = %q, want none", got)
+	}
+
+	path := filepath.Join(root, "dir", "nested.txt")
+	w.openFile(path, false)
+	w.tree.toggleRoot()
+	w.revealActiveFile()
+	tt.Frame()
+	drainFileTreeUpdates(t, updates, tt, func() bool {
+		return slices.Equal(w.treeSelectedPaths(), []string{path})
+	}, "the active file to be selected")
+	if w.tree.rootClosed {
+		t.Fatal("revealing a file left the root closed")
+	}
+
+	// Folding the root cancels a reveal still waiting for its row.
+	w.revealPath(filepath.Join(root, "dir", "missing.txt"))
+	w.tree.toggleRoot()
+	if w.tree.reveal != "" || !w.tree.rootClosed {
+		t.Fatalf("reveal = %q, closed = %v after folding", w.tree.reveal, w.tree.rootClosed)
+	}
+}

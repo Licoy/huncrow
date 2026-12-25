@@ -450,6 +450,8 @@ func (w *Workbench) omniCommands() []omniCommand {
 			disabled = w.activeTabIn(w.activeGroup) == nil
 		case actionTreeRefresh:
 			disabled = w.ws == nil
+		case actionTreeRevealActive:
+			disabled = w.activeTreeFile() == ""
 		case actionTreeCopy:
 			disabled = !w.canCopyTree()
 		case actionTreePaste:

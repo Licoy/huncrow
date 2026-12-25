@@ -1229,6 +1229,14 @@
   "@actionTreeCollapseAll": {
     "description": "The command collapsing every folder of the tree."
   },
+  "actionTreeRevealActive": "Files: Reveal Active File",
+  "@actionTreeRevealActive": {
+    "description": "The command showing the file of the active tab in the files view."
+  },
+  "treeRevealActive": "Reveal Active File",
+  "@treeRevealActive": {
+    "description": "The button of the files view showing the file of the active tab in the tree."
+  },
   "actionTreeCopy": "Files: Copy",
   "@actionTreeCopy": {
     "description": "The command copying the files or folders selected in the tree."
