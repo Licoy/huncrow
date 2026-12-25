@@ -61,6 +61,7 @@ type windowHost interface {
 	newWindow()
 	openFolderInNewWindow(string)
 	folderOpenElsewhere(*Workbench, string) bool
+	trustHolders(string) []*Workbench
 	isOnlyWindow() bool
 	hasOtherWorkspace(*Workbench) bool
 	isActive(*Workbench) bool
@@ -272,6 +273,16 @@ func (a *App) findFolder(dir string) *appWindow {
 func (a *App) folderOpenElsewhere(w *Workbench, dir string) bool {
 	other := a.findFolder(dir)
 	return other != nil && other.wb != w
+}
+
+func (a *App) trustHolders(root string) []*Workbench {
+	var holders []*Workbench
+	for _, win := range a.windows {
+		if w, ok := win.wb.(*Workbench); ok && w.holdsTrust(root) {
+			holders = append(holders, w)
+		}
+	}
+	return holders
 }
 
 func (a *App) newWindow() { a.focus(a.addWindow(windowStartup{})) }

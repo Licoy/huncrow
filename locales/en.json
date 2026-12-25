@@ -5142,6 +5142,18 @@
   "@workspaceTrustRevokeHint": {
     "description": "Explanation of the result of revoking workspace trust."
   },
+  "settingsTrustedFolders": "Trusted Folders",
+  "@settingsTrustedFolders": {
+    "description": "Heading of the list of trusted folders on the settings page."
+  },
+  "settingsTrustedFoldersHint": "Opening these folders enables Git, language servers, and other features that can run programs, without asking. A folder whose trust you revoke opens in restricted mode.",
+  "@settingsTrustedFoldersHint": {
+    "description": "Explanation under the heading of the list of trusted folders on the settings page."
+  },
+  "settingsTrustedFoldersEmpty": "No trusted folders yet.",
+  "@settingsTrustedFoldersEmpty": {
+    "description": "Shown on the settings page in place of the list of trusted folders while there are none."
+  },
   "workspaceTrustBanner": "Restricted mode is for safe code browsing; Git and language servers are off. Trust this folder to enable all features.",
   "@workspaceTrustBanner": {
     "description": "Message of the banner under the title bar while the open folder is in restricted mode."

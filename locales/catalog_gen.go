@@ -16488,6 +16488,52 @@ func (msgs Messages) WorkspaceTrustRevokeHint() string {
 	return Catalog.Format(msgs.locale, "workspaceTrustRevokeHint", nil)
 }
 
+// SettingsTrustedFolders says "Trusted Folders"
+// in the language the app shows.
+//
+// Heading of the list of trusted folders on the settings page.
+func SettingsTrustedFolders() string { return In(i18n.Locale()).SettingsTrustedFolders() }
+
+// SettingsTrustedFolders says "Trusted Folders"
+// in the language of msgs.
+//
+// Heading of the list of trusted folders on the settings page.
+func (msgs Messages) SettingsTrustedFolders() string {
+	return Catalog.Format(msgs.locale, "settingsTrustedFolders", nil)
+}
+
+// SettingsTrustedFoldersHint says "Opening these folders enables Git, language servers, and other features that can run programs, without asking. A fold…"
+// in the language the app shows.
+//
+// Explanation under the heading of the list of trusted folders on the
+// settings page.
+func SettingsTrustedFoldersHint() string { return In(i18n.Locale()).SettingsTrustedFoldersHint() }
+
+// SettingsTrustedFoldersHint says "Opening these folders enables Git, language servers, and other features that can run programs, without asking. A fold…"
+// in the language of msgs.
+//
+// Explanation under the heading of the list of trusted folders on the
+// settings page.
+func (msgs Messages) SettingsTrustedFoldersHint() string {
+	return Catalog.Format(msgs.locale, "settingsTrustedFoldersHint", nil)
+}
+
+// SettingsTrustedFoldersEmpty says "No trusted folders yet."
+// in the language the app shows.
+//
+// Shown on the settings page in place of the list of trusted folders while
+// there are none.
+func SettingsTrustedFoldersEmpty() string { return In(i18n.Locale()).SettingsTrustedFoldersEmpty() }
+
+// SettingsTrustedFoldersEmpty says "No trusted folders yet."
+// in the language of msgs.
+//
+// Shown on the settings page in place of the list of trusted folders while
+// there are none.
+func (msgs Messages) SettingsTrustedFoldersEmpty() string {
+	return Catalog.Format(msgs.locale, "settingsTrustedFoldersEmpty", nil)
+}
+
 // WorkspaceTrustBanner says "Restricted mode is for safe code browsing; Git and language servers are off. Trust this folder to enable all features."
 // in the language the app shows.
 //

@@ -249,6 +249,7 @@ type Workbench struct {
 	wsCancel         context.CancelFunc
 	trust            workspaceTrust
 	revokedTrust     map[string]bool
+	trustedFolders   trustedFolders
 	// trustBannerClosed holds the workspace roots whose restricted mode
 	// banner the user closed in this run.
 	trustBannerClosed map[string]bool

@@ -284,6 +284,7 @@ func (w *Workbench) saveWorkspaceTrustMulti(ids []gitx.WorkspaceIdentity) {
 			}
 		}
 		w.update(func() {
+			w.forgetTrustedFolders()
 			if ws != w.ws {
 				return
 			}
@@ -320,7 +321,27 @@ func (w *Workbench) saveWorkspaceTrustMulti(ids []gitx.WorkspaceIdentity) {
 	}()
 }
 
+// revokeWorkspaceTrust revokes the trust in every folder of the workspace.
 func (w *Workbench) revokeWorkspaceTrust() {
+	if w.ws == nil {
+		return
+	}
+	if w.ws.IsRemote() {
+		w.revokeTrustIn([]string{w.ws.ID()})
+		return
+	}
+	records := w.ws.Roots()
+	for _, id := range w.trustIdentities() {
+		if !slices.Contains(records, id.Workspace.Path) {
+			records = append(records, id.Workspace.Path)
+		}
+	}
+	w.revokeTrustIn(records)
+}
+
+// revokeTrustIn revokes the trust recorded for records, which the workspace
+// relies on, and restricts the whole workspace.
+func (w *Workbench) revokeTrustIn(records []string) {
 	if w.ws == nil || w.trust.ctx == nil || w.trust.changing {
 		return
 	}
@@ -346,15 +367,8 @@ func (w *Workbench) revokeWorkspaceTrust() {
 		w.revokedTrust = make(map[string]bool)
 	}
 	w.revokedTrust[wsID] = true
-	if !isRemote {
-		for _, id := range w.trustIdentities() {
-			if id.Workspace.Path != "" {
-				w.revokedTrust[id.Workspace.Path] = true
-			}
-		}
-		for _, r := range roots {
-			w.revokedTrust[r] = true
-		}
+	for _, r := range records {
+		w.revokedTrust[r] = true
 	}
 	w.stopWorkspaceTrust()
 	w.refreshPythonEnv()
@@ -376,21 +390,14 @@ func (w *Workbench) revokeWorkspaceTrust() {
 	w.trust.changing = true
 	go func() {
 		var err error
-		if isRemote {
-			err = session.RevokeWorkspaceTrust(dir, wsID)
-			if sess != nil && wsHandleID != "" {
-				if setErr := sess.SetRestricted(ctx, wsHandleID, true); setErr != nil {
-					err = errors.Join(err, setErr)
-				}
-			}
-		} else {
-			for _, r := range roots {
-				if rerr := session.RevokeWorkspaceTrust(dir, r); rerr != nil {
-					err = errors.Join(err, rerr)
-				}
-			}
+		for _, r := range records {
+			err = errors.Join(err, session.RevokeWorkspaceTrust(dir, r))
+		}
+		if isRemote && sess != nil && wsHandleID != "" {
+			err = errors.Join(err, sess.SetRestricted(ctx, wsHandleID, true))
 		}
 		w.update(func() {
+			w.forgetTrustedFolders()
 			if ws != w.ws {
 				return
 			}

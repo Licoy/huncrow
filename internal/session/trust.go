@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
@@ -125,6 +126,45 @@ func RevokeWorkspaceTrust(dir, root string) error {
 		return err
 	}
 	return removeFile(path)
+}
+
+// ListWorkspaceTrust returns the workspaces trusted, sorted: absolute paths of
+// local ones and canonical ssh:// URIs, as RevokeWorkspaceTrust takes them. It
+// leaves out records that do not load.
+func ListWorkspaceTrust(dir string) ([]string, error) {
+	if dir == "" {
+		return nil, nil
+	}
+	files, err := os.ReadDir(filepath.Join(dir, "trust"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var roots []string
+	for _, file := range files {
+		data, found, err := readTrustRecordBytes(filepath.Join(dir, "trust", file.Name()))
+		if err != nil || !found {
+			continue
+		}
+		// It reads the records of local workspaces too, whose root is empty.
+		var record remoteTrustRecord
+		if json.Unmarshal(data, &record) != nil || record.Version != 1 {
+			continue
+		}
+		root := record.Root
+		if root == "" {
+			root = record.Scope.Workspace.Path
+		}
+		// A record under another name is not the one that would be loaded
+		// or revoked for root.
+		if path, err := trustPath(dir, root); err == nil && filepath.Base(path) == file.Name() {
+			roots = append(roots, root)
+		}
+	}
+	slices.Sort(roots)
+	return roots, nil
 }
 
 func readTrustRecordBytes(path string) ([]byte, bool, error) {

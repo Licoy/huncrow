@@ -450,6 +450,7 @@ func (w *Workbench) openSettingsPage() {
 	if w.page.cat == catKeys {
 		w.loadKeymapProfiles()
 	}
+	w.forgetTrustedFolders() // other windows may have changed them
 	if t := w.tabFor(settingsPagePath); t != nil {
 		w.activate(t.id, true)
 		return
@@ -539,6 +540,9 @@ func (w *Workbench) settingsView(c *ui.Context, p *theme.Palette) {
 					if cat == catKeys {
 						w.loadKeymapProfiles()
 					}
+					if cat == catGeneral {
+						w.forgetTrustedFolders()
+					}
 				})
 			}
 		})
@@ -624,7 +628,8 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 		manageSnippets := cat == catEditor && matches(snippetsSettingsSearchTexts(cat)...)
 		doubleShift := cat == catKeys && w.doubleShiftSettingMatches(matches)
 		pythonEnv := w.pythonSettingsMatches(cat, matches)
-		if !about && !defaultApp && !manageSnippets && !doubleShift && !pythonEnv && len(keys) == 0 && len(actions) == 0 && len(guides) == 0 {
+		trusted := cat == catGeneral && w.trustedFoldersMatch(matches)
+		if !about && !trusted && !defaultApp && !manageSnippets && !doubleShift && !pythonEnv && len(keys) == 0 && len(actions) == 0 && len(guides) == 0 {
 			continue
 		}
 		found = true
@@ -684,6 +689,9 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 				w.snippetsSettingsRow(c.Key("editor-snippets-manage"), p)
 				snippetsRowRendered = true
 			}
+		}
+		if trusted {
+			w.trustedFoldersSection(c.Key("trusted-folders"), p)
 		}
 		if manageSnippets && !snippetsRowRendered {
 			w.snippetsSettingsRow(c.Key("editor-snippets-manage"), p)
