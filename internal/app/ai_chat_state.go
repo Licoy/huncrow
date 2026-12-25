@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -919,7 +920,7 @@ func aiPermissionOptionIsSecondary(kind string) bool {
 func dedupAIRefs(existing []agents.Ref, added ...agents.Ref) []agents.Ref {
 	out := slices.Clone(existing)
 	for _, ref := range added {
-		if ref.Path == "" && ref.Kind != agents.RefProject {
+		if ref.Path == "" && ref.Kind != agents.RefProject && ref.Image == nil {
 			continue
 		}
 		if ref.Path != "" {
@@ -946,6 +947,9 @@ func dedupAIRefs(existing []agents.Ref, added ...agents.Ref) []agents.Ref {
 func sameAIRef(a, b agents.Ref) bool {
 	if a.Kind != b.Kind {
 		return false
+	}
+	if a.Kind == agents.RefImage && a.Path == "" && b.Path == "" {
+		return a.Image == b.Image || a.Image != nil && b.Image != nil && bytes.Equal(a.Image.Data, b.Image.Data)
 	}
 	samePath := (a.Path == "" && b.Path == "") || (a.Path != "" && b.Path != "" && fsutil.EqualPath(a.Path, b.Path))
 	if !samePath {
@@ -1271,10 +1275,10 @@ func aiApprovalRawInputSummary(raw json.RawMessage) (command, path, reason strin
 // aiPartitionWorkspaceRefs converts resolved directory and file paths into
 // deduplicated workspace references, counting paths outside root as rejected.
 func aiPartitionWorkspaceRefs(dirs, files []string, root string) (refs []agents.Ref, outsideCount int) {
-	return aiPartitionWorkspaceRefsWithStyle(fsutil.LocalStyle(), dirs, files, root)
+	return aiPartitionWorkspaceRefsWithStyle(fsutil.LocalStyle(), dirs, files, root, false)
 }
 
-func aiPartitionWorkspaceRefsWithStyle(style fsutil.PathStyle, dirs, files []string, root string) (refs []agents.Ref, outsideCount int) {
+func aiPartitionWorkspaceRefsWithStyle(style fsutil.PathStyle, dirs, files []string, root string, allowOutside bool) (refs []agents.Ref, outsideCount int) {
 	if root == "" {
 		return nil, len(dirs) + len(files)
 	}
@@ -1285,7 +1289,7 @@ func aiPartitionWorkspaceRefsWithStyle(style fsutil.PathStyle, dirs, files []str
 			continue
 		}
 		clean := style.Clean(d)
-		if !insideWithStyle(style, clean, cleanRoot) {
+		if !allowOutside && !insideWithStyle(style, clean, cleanRoot) {
 			outsideCount++
 			continue
 		}
@@ -1300,7 +1304,7 @@ func aiPartitionWorkspaceRefsWithStyle(style fsutil.PathStyle, dirs, files []str
 			continue
 		}
 		clean := style.Clean(f)
-		if !insideWithStyle(style, clean, cleanRoot) {
+		if !allowOutside && !insideWithStyle(style, clean, cleanRoot) {
 			outsideCount++
 			continue
 		}

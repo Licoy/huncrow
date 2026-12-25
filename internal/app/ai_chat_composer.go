@@ -76,7 +76,7 @@ func (w *Workbench) aiComposerBox(c *ui.Context, p *theme.Palette, chat *aiChatS
 		edge = p.Accent
 	}
 	if paths := box.DroppedFiles(); len(paths) > 0 {
-		w.aiDropAttachPaths(paths)
+		w.aiAttachLocalPaths(paths)
 	}
 
 	var selStart, selEnd int
@@ -130,7 +130,7 @@ func (w *Workbench) aiComposerBox(c *ui.Context, p *theme.Palette, chat *aiChatS
 			Padding(theme.Space4, theme.ScrollbarGutter, theme.Space2, theme.Space6).
 			FontSize(theme.FontBody).TextColor(p.Text).
 			Placeholder(placeholder).PlaceholderColor(p.Text3).Label(locales.AiInputLabel())
-		in.OnTextKey(w.aiInputTextKey)
+		in.OnTextKey(w.aiInputTextKey).OnPaste(w.aiPaste)
 		if edit := w.ai.comp.pendingEdit; edit != nil {
 			w.ai.comp.pendingEdit = nil
 			in.ReplaceText(edit.startRune, edit.endRune, edit.replacement)

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -306,10 +307,21 @@ func aiAttachItemForRef(ref agents.Ref, root string) aiAttachItem {
 			if ref.Kind == agents.RefSelection {
 				tip += ":" + aiLineRangeText(ref.StartLine, ref.EndLine)
 			}
+		} else {
+			tip = path // outside the workspace
 		}
 	}
 
 	switch ref.Kind {
+	case agents.RefImage:
+		it := aiImageAttachItem(ref.Image.Name, ref.Image.MimeType)
+		if ref.Image.Width > 0 {
+			it.Subtitle = fmt.Sprintf("%d×%d · %s", ref.Image.Width, ref.Image.Height, it.Subtitle)
+		}
+		if tip != "" {
+			it.Tooltip = tip
+		}
+		return it
 	case agents.RefFile:
 		sub := relDir
 		if sub == "" {
@@ -373,10 +385,33 @@ func aiAttachItemForRef(ref agents.Ref, root string) aiAttachItem {
 	}
 }
 
-// aiAttachItemForBlock converts a resource / resource_link block in a sent user
-// message into a compact attachment card.
+// aiImageAttachItem is the card of an image, named by its file if it has one.
+func aiImageAttachItem(name, mimeType string) aiAttachItem {
+	if name == "" {
+		name = locales.AiAttachImage()
+	}
+	return aiAttachItem{
+		Name:     name,
+		Subtitle: strings.ToUpper(strings.TrimPrefix(mimeType, "image/")),
+		Tooltip:  name,
+		Icon:     icons.Image,
+	}
+}
+
+// aiAttachItemForBlock converts a resource, resource_link or image block in a
+// sent user message into a compact attachment card.
 func aiAttachItemForBlock(b acp.ContentBlock, root string) (aiAttachItem, bool) {
 	switch b.Type {
+	case "image":
+		name := ""
+		if path, _ := parseAIFileURI(b.URI); path != "" {
+			name = filepath.Base(path)
+		}
+		it := aiImageAttachItem(name, b.MimeType)
+		if name != "" {
+			it.URI = b.URI
+		}
+		return it, true
 	case "resource_link":
 		path, line, endLine := parseAIFileURIRange(b.URI)
 		name := b.Name

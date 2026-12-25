@@ -33542,20 +33542,68 @@ func (msgs Messages) AiAttachFailed(error string) string {
 	return Catalog.Format(msgs.locale, "aiAttachFailed", map[string]any{"error": error})
 }
 
-// AiAttachOutsideWorkspace says "Only files inside the current workspace can be attached."
+// AiAttachOutsideWorkspace says "Files outside the current workspace cannot be attached here."
 // in the language the app shows.
 //
-// Toast shown when the user selects or drops paths outside the open
-// workspace into AI chat.
+// Toast shown when the user picks, drops or pastes paths outside the open
+// workspace into a chat that takes none: one with a custom API or on a
+// remote host.
 func AiAttachOutsideWorkspace() string { return In(i18n.Locale()).AiAttachOutsideWorkspace() }
 
-// AiAttachOutsideWorkspace says "Only files inside the current workspace can be attached."
+// AiAttachOutsideWorkspace says "Files outside the current workspace cannot be attached here."
 // in the language of msgs.
 //
-// Toast shown when the user selects or drops paths outside the open
-// workspace into AI chat.
+// Toast shown when the user picks, drops or pastes paths outside the open
+// workspace into a chat that takes none: one with a custom API or on a
+// remote host.
 func (msgs Messages) AiAttachOutsideWorkspace() string {
 	return Catalog.Format(msgs.locale, "aiAttachOutsideWorkspace", nil)
+}
+
+// AiAttachImage says "Image"
+// in the language the app shows.
+//
+// Name on the attachment card of an image pasted into AI chat, which has no
+// file name.
+func AiAttachImage() string { return In(i18n.Locale()).AiAttachImage() }
+
+// AiAttachImage says "Image"
+// in the language of msgs.
+//
+// Name on the attachment card of an image pasted into AI chat, which has no
+// file name.
+func (msgs Messages) AiAttachImage() string {
+	return Catalog.Format(msgs.locale, "aiAttachImage", nil)
+}
+
+// AiAttachImageUnsupported says "The current AI assistant does not accept images."
+// in the language the app shows.
+//
+// Toast shown when the user pastes or sends an image to an AI agent that
+// takes none.
+func AiAttachImageUnsupported() string { return In(i18n.Locale()).AiAttachImageUnsupported() }
+
+// AiAttachImageUnsupported says "The current AI assistant does not accept images."
+// in the language of msgs.
+//
+// Toast shown when the user pastes or sends an image to an AI agent that
+// takes none.
+func (msgs Messages) AiAttachImageUnsupported() string {
+	return Catalog.Format(msgs.locale, "aiAttachImageUnsupported", nil)
+}
+
+// AiAttachImageTooLarge says "Images over {size} MB cannot be attached."
+// in the language the app shows.
+//
+// Toast shown when the image pasted into AI chat is too large.
+func AiAttachImageTooLarge(size int) string { return In(i18n.Locale()).AiAttachImageTooLarge(size) }
+
+// AiAttachImageTooLarge says "Images over {size} MB cannot be attached."
+// in the language of msgs.
+//
+// Toast shown when the image pasted into AI chat is too large.
+func (msgs Messages) AiAttachImageTooLarge(size int) string {
+	return Catalog.Format(msgs.locale, "aiAttachImageTooLarge", map[string]any{"size": size})
 }
 
 // AiAttachDiff says "diff"

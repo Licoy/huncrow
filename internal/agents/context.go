@@ -19,22 +19,27 @@ const (
 	RefSelection
 	RefDiff
 	RefProject
+	RefImage
 )
 
 const maxEmbeddedFileBytes = 256 * 1024
 
-// Ref describes a file, directory, editor selection, diff, or project reference.
+// Ref describes a file, directory, editor selection, diff, project, or image reference.
 type Ref struct {
 	Kind      RefKind
-	Path      string // Absolute file or directory path, or workspace root for RefProject.
+	Path      string // Absolute file or directory path, or workspace root for RefProject. Empty for a pasted RefImage.
 	StartLine int    // Selection start or implicit file cursor line, both 1-based.
 	EndLine   int
 	Text      string // Selected text for RefSelection, unified diff for RefDiff.
 	Implicit  bool   // The reference was automatically attached by the editor.
+	Image     *Image // Picture for RefImage.
 }
 
 // Label returns a short name for the reference. An empty project path uses root.
 func (r Ref) Label(root string) string {
+	if r.Kind == RefImage && r.Image != nil {
+		return r.Image.Name
+	}
 	filePath := r.Path
 	if r.Kind == RefProject && filePath == "" {
 		filePath = root
@@ -54,8 +59,9 @@ func (r Ref) Label(root string) string {
 // embedding is enabled and there are explicit file references, read must provide file
 // text, preferring an open buffer. Known non-regular files and files larger than
 // the size limit on disk are linked without calling read. A read failure
-// produces a file link, so Blocks returns a nil error. The first nonempty
-// project reference supplies the root for relative paths in IDE context descriptions.
+// produces a file link. Blocks fails with ErrImageUnsupported only, for a pasted
+// image that the agent does not take. The first nonempty project reference
+// supplies the root for relative paths in IDE context descriptions.
 func Blocks(refs []Ref, caps acp.PromptCapabilities, read func(path string) (string, error)) ([]acp.ContentBlock, error) {
 	var root string
 	for _, ref := range refs {
@@ -87,6 +93,12 @@ func Blocks(refs []Ref, caps acp.PromptCapabilities, read func(path string) (str
 			}
 		case RefDiff:
 			blocks = append(blocks, acp.TextBlock(FormatIDEContext(ref, root)))
+		case RefImage:
+			block, err := imageBlock(ref, caps.Image)
+			if err != nil {
+				return nil, err
+			}
+			blocks = append(blocks, block)
 		case RefDir, RefProject:
 			block := acp.ResourceLinkBlock(ref.Path)
 			block.MimeType = ""

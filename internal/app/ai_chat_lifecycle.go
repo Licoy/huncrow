@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
@@ -596,7 +597,7 @@ func (w *Workbench) aiStartPrompt(chat *aiChatSession, prompt aiPendingPrompt) {
 				chat.endPrompt("", err)
 				w.aiReturnUnsent(chat, prompt)
 				chat.pauseQueue()
-				w.toast(locales.AiAttachFailed(err.Error()))
+				w.toast(aiAttachError(err))
 				return
 			}
 			chat.preparing = nil
@@ -865,52 +866,120 @@ func (w *Workbench) aiPickAttachFiles() {
 	wsGen := w.wsGen
 	go func() {
 		paths, err := mygo.Dialog.Open(opts)
-		if err != nil || len(paths) == 0 {
-			w.updateLive(func() {
-				w.ai.pickingFiles = false
-				if err != nil {
-					w.toast(locales.AiAttachFailed(err.Error()))
-				}
-			})
-			return
-		}
-		dirs, files := fsutil.SplitDirs(paths)
 		w.updateLive(func() {
 			w.ai.pickingFiles = false
-			if w.wsGen != wsGen {
-				return
+			if err != nil {
+				w.toast(locales.AiAttachFailed(err.Error()))
+			} else if w.wsGen == wsGen {
+				w.aiAttachLocalPaths(paths)
 			}
-			w.aiAttachResolvedPaths(dirs, files)
 		})
 	}()
 }
 
-// aiDropAttachPaths resolves paths dropped onto the AI composer off the UI
-// thread and attaches those inside the open workspace.
-func (w *Workbench) aiDropAttachPaths(paths []string) {
+// aiAttachLocalPaths attaches files and folders of this computer, as picked,
+// dropped or pasted by the user, resolving them off the UI thread.
+func (w *Workbench) aiAttachLocalPaths(paths []string) {
 	if len(paths) == 0 || w.ws == nil {
 		return
 	}
 	cloned := slices.Clone(paths)
-	wsGen := w.wsGen
+	wsGen, noImages := w.wsGen, w.aiUsesProvider()
 	go func() {
 		dirs, files := fsutil.SplitDirs(cloned)
+		var images []agents.Ref
+		files = slices.DeleteFunc(files, func(path string) bool {
+			if noImages {
+				return false
+			}
+			// One that cannot be read as an image is attached as any file.
+			img, err := agents.ReadImage(path)
+			if err == nil {
+				images = append(images, agents.Ref{Kind: agents.RefImage, Path: path, Image: img})
+			}
+			return err == nil
+		})
 		w.updateLive(func() {
 			if w.wsGen != wsGen {
 				return
 			}
+			if w.ws.IsRemote() {
+				// The agent runs on the host, where these paths mean nothing.
+				for i := range images {
+					images[i].Path = ""
+				}
+			}
+			w.aiAddRefs(images...)
 			w.aiAttachResolvedPaths(dirs, files)
 		})
 	}()
 }
 
+// aiAttachResolvedPaths attaches folders and files. Paths outside the
+// workspace are for agents on this computer only: custom API conversations
+// are limited to the workspace, and remote agents do not see local files.
 func (w *Workbench) aiAttachResolvedPaths(dirs, files []string) {
-	refs, outside := aiPartitionWorkspaceRefsWithStyle(w.pathStyle(), dirs, files, w.aiRootPath())
+	allowOutside := !w.ws.IsRemote() && !w.aiUsesProvider()
+	refs, outside := aiPartitionWorkspaceRefsWithStyle(w.pathStyle(), dirs, files, w.aiRootPath(), allowOutside)
 	if len(refs) > 0 {
 		w.aiAddRefs(refs...)
 	}
 	if outside > 0 {
 		w.toast(locales.AiAttachOutsideWorkspace())
+	}
+}
+
+// aiUsesProvider reports whether the composer talks to a custom API.
+func (w *Workbench) aiUsesProvider() bool {
+	if w.ai.chat != nil {
+		return w.ai.chat.isProvider()
+	}
+	return strings.HasPrefix(w.ai.selectedAgentID, "provider:")
+}
+
+// aiPaste attaches the files or the image on the clipboard as they are pasted
+// into the composer, and leaves any other paste, whose text is given, to it.
+func (w *Workbench) aiPaste(text string) bool {
+	if w.ws == nil {
+		return false
+	}
+	if paths := w.clipboardFiles(); len(paths) > 0 {
+		w.aiAttachLocalPaths(paths)
+		return true
+	}
+	// Office applications copy a picture of the text along with it.
+	if text != "" {
+		return false
+	}
+	data, err := w.services.ReadClipboardData(transfer.PNG).Read(transfer.PNG)
+	if errors.Is(err, transfer.ErrFormat) {
+		return false
+	}
+	chat := w.ai.chat
+	if w.aiUsesProvider() || chat != nil && chat.info.ID != "" && !chat.info.Agent.AgentCapabilities.PromptCapabilities.Image {
+		w.toast(locales.AiAttachImageUnsupported())
+		return true
+	}
+	var img *agents.Image
+	if err == nil {
+		img, err = agents.NewImage("", data)
+	}
+	if err != nil {
+		w.toast(aiAttachError(err))
+		return true
+	}
+	w.aiAddRefs(agents.Ref{Kind: agents.RefImage, Image: img})
+	return true
+}
+
+func aiAttachError(err error) string {
+	switch {
+	case errors.Is(err, agents.ErrImageUnsupported):
+		return locales.AiAttachImageUnsupported()
+	case errors.Is(err, agents.ErrImageTooLarge):
+		return locales.AiAttachImageTooLarge(agents.MaxImageBytes >> 20)
+	default:
+		return locales.AiAttachFailed(err.Error())
 	}
 }
 
@@ -1149,6 +1218,9 @@ func aiFirstPromptSummary(text string, refs []agents.Ref, root string) string {
 	s := strings.Join(strings.Fields(text), " ")
 	if s == "" && len(refs) > 0 {
 		s = refs[0].Label(root)
+		if s == "" && refs[0].Kind == agents.RefImage {
+			s = locales.AiAttachImage()
+		}
 	}
 	runes := []rune(s)
 	const maxRunes = 80
