@@ -1189,6 +1189,20 @@
   "@actionEditorImplementation": {
     "description": "The command going to the implementations of the symbol under the caret."
   },
+  "actionEditorPeekDefinition": "Peek Definition",
+  "@actionEditorPeekDefinition": {"description": "The command previewing definitions in the current editor."},
+  "actionEditorPeekImplementation": "Peek Implementation",
+  "@actionEditorPeekImplementation": {"description": "The command previewing implementations in the current editor."},
+  "lspPeekPrevious": "Previous target",
+  "@lspPeekPrevious": {"description": "Shows the previous definition or implementation in the preview."},
+  "lspPeekNext": "Next target",
+  "@lspPeekNext": {"description": "Shows the next definition or implementation in the preview."},
+  "lspPeekOpen": "Go to selected target",
+  "@lspPeekOpen": {"description": "Navigates to the previewed location."},
+  "lspPeekLoading": "Loading preview…",
+  "@lspPeekLoading": {"description": "Shown while loading the selected source file for preview."},
+  "lspPeekFailed": "Could not load preview: {err}",
+  "@lspPeekFailed": {"description": "Shown when reading the selected source file for preview fails.", "placeholders": {"err": {"type": "String"}}},
   "actionEditorReferences": "Find Usages",
   "@actionEditorReferences": {
     "description": "The command listing the places that use the symbol under the caret."

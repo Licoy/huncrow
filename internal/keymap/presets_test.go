@@ -23,7 +23,8 @@ func TestPresetDefaults(t *testing.T) {
 		"editor.moveToBracket", "editor.toggleSoftWrap", "editor.toggleColumnSelection",
 		"editor.format", "editor.formatSelection", "editor.formatWith",
 		"snippets.insert", "snippets.surround", "snippets.manage",
-		"editor.toggleVimMode", "editor.rename", "editor.quickFix", "editor.organizeImports",
+		"editor.toggleVimMode", "editor.peekDefinition", "editor.peekImplementation",
+		"editor.rename", "editor.quickFix", "editor.organizeImports",
 		"remote.ssh.connect", "remote.ssh.openFolder", "remote.ssh.close",
 		"remote.ssh.reconnect", "remote.ssh.newTerminal", "remote.ssh.editConfig",
 		"remote.ssh.portForward",
@@ -136,6 +137,35 @@ func checkPresetBindings(t *testing.T, goos string, defaults []Binding) {
 		}
 	}
 	checkStandardKeys(t, goos, km.Bindings())
+}
+
+func TestPeekBindings(t *testing.T) {
+	for _, goos := range []string{"darwin", "linux", "windows"} {
+		for _, preset := range Presets() {
+			defaults := PresetDefaults(preset, goos)
+			km := New(goos, defaults, nil)
+			for _, action := range []string{"editor.peekDefinition", "editor.peekImplementation"} {
+				key := "alt+f12"
+				if action == "editor.peekImplementation" {
+					key = "mod+alt+f12"
+				}
+				if preset == PresetJetBrains {
+					if !slices.Contains(defaults, Binding{Action: action, When: editorFocus}) {
+						t.Fatalf("%s: expected %s unbound in JetBrains", goos, action)
+					}
+					key = "ctrl+shift+alt+p"
+					km = New(goos, defaults, []Binding{{Action: action, Keys: key, When: editorFocus}})
+				}
+				chord := mustParse(t, key, goos)
+				if got, pending := km.Resolve(chord, Context{editorFocus: true}); got != action || pending {
+					t.Fatalf("%s/%s: %s resolves to %q, want %s", preset, goos, key, got, action)
+				}
+				if got, pending := km.Resolve(chord, nil); got != "" || pending || km.PassToApp(chord) {
+					t.Fatalf("%s/%s: %s should only be active in the editor", preset, goos, key)
+				}
+			}
+		}
+	}
 }
 
 func TestProblemNavigationBindings(t *testing.T) {

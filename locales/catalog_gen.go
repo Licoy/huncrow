@@ -3906,6 +3906,106 @@ func (msgs Messages) ActionEditorImplementation() string {
 	return Catalog.Format(msgs.locale, "actionEditorImplementation", nil)
 }
 
+// ActionEditorPeekDefinition says "Peek Definition"
+// in the language the app shows.
+//
+// The command previewing definitions in the current editor.
+func ActionEditorPeekDefinition() string { return In(i18n.Locale()).ActionEditorPeekDefinition() }
+
+// ActionEditorPeekDefinition says "Peek Definition"
+// in the language of msgs.
+//
+// The command previewing definitions in the current editor.
+func (msgs Messages) ActionEditorPeekDefinition() string {
+	return Catalog.Format(msgs.locale, "actionEditorPeekDefinition", nil)
+}
+
+// ActionEditorPeekImplementation says "Peek Implementation"
+// in the language the app shows.
+//
+// The command previewing implementations in the current editor.
+func ActionEditorPeekImplementation() string {
+	return In(i18n.Locale()).ActionEditorPeekImplementation()
+}
+
+// ActionEditorPeekImplementation says "Peek Implementation"
+// in the language of msgs.
+//
+// The command previewing implementations in the current editor.
+func (msgs Messages) ActionEditorPeekImplementation() string {
+	return Catalog.Format(msgs.locale, "actionEditorPeekImplementation", nil)
+}
+
+// LspPeekPrevious says "Previous target"
+// in the language the app shows.
+//
+// Shows the previous definition or implementation in the preview.
+func LspPeekPrevious() string { return In(i18n.Locale()).LspPeekPrevious() }
+
+// LspPeekPrevious says "Previous target"
+// in the language of msgs.
+//
+// Shows the previous definition or implementation in the preview.
+func (msgs Messages) LspPeekPrevious() string {
+	return Catalog.Format(msgs.locale, "lspPeekPrevious", nil)
+}
+
+// LspPeekNext says "Next target"
+// in the language the app shows.
+//
+// Shows the next definition or implementation in the preview.
+func LspPeekNext() string { return In(i18n.Locale()).LspPeekNext() }
+
+// LspPeekNext says "Next target"
+// in the language of msgs.
+//
+// Shows the next definition or implementation in the preview.
+func (msgs Messages) LspPeekNext() string {
+	return Catalog.Format(msgs.locale, "lspPeekNext", nil)
+}
+
+// LspPeekOpen says "Go to selected target"
+// in the language the app shows.
+//
+// Navigates to the previewed location.
+func LspPeekOpen() string { return In(i18n.Locale()).LspPeekOpen() }
+
+// LspPeekOpen says "Go to selected target"
+// in the language of msgs.
+//
+// Navigates to the previewed location.
+func (msgs Messages) LspPeekOpen() string {
+	return Catalog.Format(msgs.locale, "lspPeekOpen", nil)
+}
+
+// LspPeekLoading says "Loading preview…"
+// in the language the app shows.
+//
+// Shown while loading the selected source file for preview.
+func LspPeekLoading() string { return In(i18n.Locale()).LspPeekLoading() }
+
+// LspPeekLoading says "Loading preview…"
+// in the language of msgs.
+//
+// Shown while loading the selected source file for preview.
+func (msgs Messages) LspPeekLoading() string {
+	return Catalog.Format(msgs.locale, "lspPeekLoading", nil)
+}
+
+// LspPeekFailed says "Could not load preview: {err}"
+// in the language the app shows.
+//
+// Shown when reading the selected source file for preview fails.
+func LspPeekFailed(err string) string { return In(i18n.Locale()).LspPeekFailed(err) }
+
+// LspPeekFailed says "Could not load preview: {err}"
+// in the language of msgs.
+//
+// Shown when reading the selected source file for preview fails.
+func (msgs Messages) LspPeekFailed(err string) string {
+	return Catalog.Format(msgs.locale, "lspPeekFailed", map[string]any{"err": err})
+}
+
 // ActionEditorReferences says "Find Usages"
 // in the language the app shows.
 //

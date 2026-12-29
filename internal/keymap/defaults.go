@@ -225,6 +225,8 @@ var actionDefaults = [...]struct {
 	{"snippets.surround", platformKeys{}, platformKeys{}, editorFocus, false},
 	{"snippets.manage", platformKeys{}, platformKeys{}, "", false},
 	{"editor.toggleVimMode", platformKeys{}, platformKeys{}, "", false},
+	{"editor.peekDefinition", platformKeys{{"alt+f12"}, {"alt+f12"}}, platformKeys{}, editorFocus, false},
+	{"editor.peekImplementation", platformKeys{{"alt+mod+f12"}, {"ctrl+alt+f12"}}, platformKeys{}, editorFocus, false},
 	{"editor.rename", platformKeys{{"f2"}, {"f2"}}, platformKeys{{"shift+f6", "f2"}, {"shift+f6", "f2"}}, editorFocus, false},
 	{"editor.quickFix", platformKeys{{"mod+."}, {"ctrl+."}}, platformKeys{{"alt+enter"}, {"alt+enter"}}, editorFocus, false},
 	{"editor.organizeImports", platformKeys{{"shift+alt+o"}, {"shift+alt+o"}}, platformKeys{{"ctrl+alt+o"}, {"ctrl+alt+o"}}, editorFocus, false},

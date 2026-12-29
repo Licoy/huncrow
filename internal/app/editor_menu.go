@@ -82,7 +82,17 @@ func (w *Workbench) editorContextMenuEntries(t *docTab) []menuEntry {
 				},
 			)
 		}
-		entries = append(entries, menuEntry{Sep: true})
+		entries = append(entries, menuEntry{
+			Icon:     icons.Preview,
+			Label:    locales.ActionEditorPeekDefinition(),
+			Shortcut: w.shortcut(actionPeekDefinition).Text,
+			Do:       func() { w.peekSymbol(t, lookupPeekDefinition) },
+		}, menuEntry{
+			Icon:     icons.Preview,
+			Label:    locales.ActionEditorPeekImplementation(),
+			Shortcut: w.shortcut(actionPeekImplementation).Text,
+			Do:       func() { w.peekSymbol(t, lookupPeekImplementation) },
+		}, menuEntry{Sep: true})
 	}
 
 	entries = append(entries,

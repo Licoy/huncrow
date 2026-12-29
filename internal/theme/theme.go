@@ -833,6 +833,8 @@ const (
 	DefPickerWidth            float32 = 440
 	DefPickerListMax          float32 = 240
 	DefPickerRowHeight        float32 = 28
+	PeekWidth                 float32 = 680
+	PeekHeight                float32 = 300
 	DefFeedbackMaxWidth       float32 = 360
 	StatusLSPProgressMaxWidth float32 = 280
 	ProblemFileRow            float32 = 26

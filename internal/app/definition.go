@@ -39,6 +39,7 @@ const (
 	defEmpty
 	defTimeout
 	defError
+	defPeeking
 )
 
 // lookupKind is what a symbol lookup asks the language server for.
@@ -48,6 +49,8 @@ const (
 	lookupDefinition lookupKind = iota
 	lookupUsages
 	lookupImplementation
+	lookupPeekDefinition
+	lookupPeekImplementation
 )
 
 // lookupText holds the user-facing wording of one kind of symbol lookup.
@@ -82,7 +85,17 @@ var lookupTexts = [...]lookupText{
 	},
 }
 
-func (k lookupKind) text() *lookupText { return &lookupTexts[k] }
+func (k lookupKind) peek() bool { return k == lookupPeekDefinition || k == lookupPeekImplementation }
+
+func (k lookupKind) text() *lookupText {
+	switch k {
+	case lookupPeekDefinition:
+		return &lookupTexts[lookupDefinition]
+	case lookupPeekImplementation:
+		return &lookupTexts[lookupImplementation]
+	}
+	return &lookupTexts[k]
+}
 
 // defState is a UI-independent state machine tracking the timing, generation,
 // and result feedback of a symbol lookup.
@@ -98,6 +111,7 @@ type defState struct {
 	message    string
 	tooltip    string
 	kind       lookupKind
+	peek       *symbolPeek
 	// shown is the phase last shown in the editor's hover card.
 	shown defPhase
 }
@@ -106,6 +120,10 @@ func (s *defState) begin(now time.Time, tab *docTab, offset, cursorPos int, bufV
 	s.gen++
 	s.phase = defWaiting
 	s.kind = kind
+	s.peek = nil
+	if kind.peek() {
+		s.peek = &symbolPeek{source: tab.st, path: tab.path}
+	}
 	s.shown = defIdle
 	s.startedAt = now
 	s.expireAt = time.Time{}
@@ -247,6 +265,7 @@ func (s *defState) clear() {
 	s.startedAt = time.Time{}
 	s.expireAt = time.Time{}
 	s.tab = nil
+	s.peek = nil
 	s.message = ""
 	s.tooltip = ""
 	s.kind = lookupDefinition
@@ -346,11 +365,16 @@ func (w *Workbench) lookupSymbol(t *docTab, offset int, kind lookupKind) {
 	w.lsp.defPicker.open = false
 
 	if !w.canRequestDefinition(t) {
-		if kind != lookupDefinition {
+		if kind != lookupDefinition && kind != lookupPeekDefinition {
 			w.lsp.def.showNoServer(time.Now(), t, offset, t.st.Cursor(), t.st.Buffer.Version(), kind)
 			return
 		}
-		w.goToSameFileDefinition(t, offset)
+		w.goToSameFileDefinition(t, offset, kind)
+		return
+	}
+
+	if kind.peek() {
+		w.queryPeek(t, kind)
 		return
 	}
 
@@ -390,15 +414,18 @@ func (w *Workbench) lookupSymbol(t *docTab, offset int, kind lookupKind) {
 	}()
 }
 
-// finishLookup applies the outcome of the lookup gen started in t: it jumps to
-// a single location, lists several from targets, or says why there is none.
-// Results of a superseded lookup are dropped.
+// finishLookup shows the requested preview, jump, list or feedback for the
+// lookup started in t. Results of a superseded lookup are dropped.
 func (w *Workbench) finishLookup(t *docTab, lspGen, gen uint64, res lookupResult, targets []defTarget) {
 	if lspGen != w.lsp.gen || gen != w.lsp.def.gen || !w.hasTab(t) {
 		return
 	}
 	w.lsp.defCancel = nil
 	d := &w.lsp.def
+	if d.kind.peek() && !w.lookupCurrent() {
+		w.cancelDefinition()
+		return
+	}
 	d.kind = res.kind
 	doneAt := time.Now()
 	if res.timedOut {
@@ -411,6 +438,10 @@ func (w *Workbench) finishLookup(t *docTab, lspGen, gen uint64, res lookupResult
 			return
 		}
 		d.finishError(gen, doneAt, res.err.Error())
+		return
+	}
+	if len(res.peek) > 0 {
+		w.showPeek(res.peek)
 		return
 	}
 	if len(res.locs) == 0 {
@@ -447,6 +478,7 @@ type symbolLocator interface {
 // lookupResult is the outcome of a symbol lookup.
 type lookupResult struct {
 	locs     []lsp.Location
+	peek     []lsp.PeekLocation
 	kind     lookupKind // what locs are, usages after a definition lookup fell back
 	err      error
 	timedOut bool
@@ -454,7 +486,7 @@ type lookupResult struct {
 }
 
 // lookupLocations asks for the locations kind names.
-// A definition lookup that lands on the symbol itself, or finds nothing,
+// A go-to-definition lookup that lands on the symbol itself, or finds nothing,
 // falls back to usages; onUsages runs when it does. If the server cannot list
 // usages, or lists none where no definition was found either, the definition
 // result stands.
@@ -530,17 +562,20 @@ func (w *Workbench) canRequestDefinition(t *docTab) bool {
 	return ok && (status.State == lsp.Starting || status.State == lsp.Ready)
 }
 
-func (w *Workbench) goToSameFileDefinition(t *docTab, offset int) {
+func (w *Workbench) goToSameFileDefinition(t *docTab, offset int, kind lookupKind) {
 	st := t.st
 	snap := st.Buffer.Snapshot()
 	cursor, path := st.Cursor(), t.path
 	gen := w.lsp.def.gen
+	if kind.peek() {
+		gen = w.lsp.def.begin(time.Now(), t, offset, cursor, snap.Version(), kind)
+	}
 	lang := completionLanguageForPath(path, w.lspLanguageForPath(path))
 	ctx, cancel := context.WithCancel(context.Background())
 	w.lsp.defCancel = cancel
 	go func() {
 		defer cancel()
-		start, end, ok := sameFileDefinition(snap.String(), offset, func(word string) bool {
+		start, end, ok := kind.sameFileDefinition(snap.String(), offset, func(word string) bool {
 			return completion.IsKeyword(lang, word)
 		})
 		if ctx.Err() != nil {
@@ -552,16 +587,34 @@ func (w *Workbench) goToSameFileDefinition(t *docTab, offset int) {
 			}
 			w.lsp.defCancel = nil
 			if w.activeTab() != t || t.path != path || t.st != st || st.Buffer.Version() != snap.Version() || st.Cursor() != cursor {
+				w.cancelDefinition()
 				return
 			}
 			if !ok {
-				w.lsp.def.showNoServer(time.Now(), t, offset, cursor, snap.Version(), lookupDefinition)
+				w.lsp.def.showNoServer(time.Now(), t, offset, cursor, snap.Version(), kind)
+				return
+			}
+			if kind.peek() {
+				a, b := snap.Pos(start), snap.Pos(end)
+				w.showPeek([]lsp.PeekLocation{{
+					Path: path, Encoding: lsp.PositionUTF8,
+					Start: lsp.Position{Line: a.Line, Character: a.Col},
+					End:   lsp.Position{Line: b.Line, Character: b.Col},
+				}})
 				return
 			}
 			w.nav.Visit(w.place())
 			applyByteRange(st, lsp.Range{Start: start, End: end})
 		})
 	}()
+}
+
+func (w *Workbench) lookupCurrent() bool {
+	d := &w.lsp.def
+	t := d.tab
+	return t != nil && w.hasTab(t) && w.activeTab() == t && t.st != nil &&
+		t.st.Buffer.Version() == d.bufVersion && t.st.Cursor() == d.cursorPos &&
+		(d.peek == nil || w.peekCurrent(d.peek))
 }
 
 // syncDefinitionFeedback cancels or clears definition feedback when the active
@@ -574,14 +627,8 @@ func (w *Workbench) syncDefinitionFeedback(c *ui.Context) {
 		return
 	}
 	t := d.tab
-	stale := t == nil ||
-		!w.hasTab(t) ||
-		w.activeTab() != t ||
-		t.st == nil ||
-		t.st.Buffer.Version() != d.bufVersion ||
-		t.st.Cursor() != d.cursorPos
-	if stale {
-		if d.inFlight() {
+	if !w.lookupCurrent() {
+		if d.inFlight() || d.phase == defPeeking {
 			w.cancelDefinition()
 		} else {
 			d.clear()
@@ -638,9 +685,9 @@ func identRangeMatching(line string, col int, isIdent func(rune) bool) (start, e
 	return start, end
 }
 
-// sameFileDefinition prefers declaration-shaped occurrences and otherwise
-// uses the first whole-word match in code. Offsets are UTF-8 byte offsets.
-func sameFileDefinition(text string, offset int, keywords func(string) bool) (start, end int, ok bool) {
+// Only navigation falls back to the first whole-word occurrence. A peek
+// requires a declaration and may show the one under the caret.
+func (kind lookupKind) sameFileDefinition(text string, offset int, keywords func(string) bool) (start, end int, ok bool) {
 	if offset < 0 || offset > len(text) {
 		return 0, 0, false
 	}
@@ -656,14 +703,14 @@ func sameFileDefinition(text string, offset int, keywords func(string) bool) (st
 	if code[current:wordEnd] != word {
 		return 0, 0, false
 	}
-	found := firstDefinitionMatch(code, word, keywords)
-	if found < 0 || found == current {
+	found, declared := firstDefinitionMatch(code, word, keywords)
+	if found < 0 || kind.peek() && !declared || !kind.peek() && found == current {
 		return 0, 0, false
 	}
 	return found, found + len(word), true
 }
 
-func firstDefinitionMatch(code, word string, keywords func(string) bool) int {
+func firstDefinitionMatch(code, word string, keywords func(string) bool) (int, bool) {
 	first, lineStart := -1, 0
 	for rawLine := range strings.Lines(code) {
 		line := strings.TrimRightFunc(rawLine, unicode.IsSpace)
@@ -683,12 +730,12 @@ func firstDefinitionMatch(code, word string, keywords func(string) bool) int {
 				first = lineStart + start
 			}
 			if looksLikeDefinition(line, start, i, keywords) {
-				return lineStart + start
+				return lineStart + start, true
 			}
 		}
 		lineStart += len(rawLine)
 	}
-	return first
+	return first, false
 }
 
 // ponytail: declaration shapes only. Use LSP for scope and type resolution.
@@ -872,16 +919,7 @@ func buildDefTargets(locs []lsp.Location, openTexts map[string]string, opts docu
 		if s, ok := cache[clean]; ok {
 			return s
 		}
-		file := document.File{Path: p, Workspace: ws}
-		if ws != nil && !ws.Contains(clean) {
-			// A location outside the workspace is read from the host it
-			// is on, outside the workspace scope.
-			file.Workspace, file.ExternalRemote = nil, false
-			if ws.IsRemote() {
-				file.Workspace, file.ExternalRemote = ws, true
-			}
-		}
-		doc, err := file.Load(opts)
+		doc, err := locationFile(ws, p).Load(opts)
 		if err != nil || doc == nil || doc.Kind != document.Text {
 			cache[clean] = ""
 			return ""

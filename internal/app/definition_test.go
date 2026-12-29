@@ -49,7 +49,7 @@ func TestSameFileDefinition(t *testing.T) {
 			source := strings.NewReplacer("@", "", "^", "").Replace(tc.source)
 			cursor := strings.IndexByte(strings.ReplaceAll(tc.source, "@", ""), '^')
 			want := strings.IndexByte(strings.ReplaceAll(tc.source, "^", ""), '@')
-			start, end, ok := sameFileDefinition(source, cursor, keyword)
+			start, end, ok := lookupDefinition.sameFileDefinition(source, cursor, keyword)
 			if ok != (want >= 0) || ok && (start != want || end != want+len(tc.symbol)) {
 				t.Fatalf("sameFileDefinition(%q, %d) = (%d, %d, %t), want start %d and symbol %q", source, cursor, start, end, ok, want, tc.symbol)
 			}

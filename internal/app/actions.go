@@ -70,6 +70,8 @@ var actionNames = map[string]func() string{
 	"editor.suggest":            locales.ActionEditorSuggest,
 	"editor.definition":         locales.ActionEditorDefinition,
 	"editor.implementation":     locales.ActionEditorImplementation,
+	actionPeekDefinition:        locales.ActionEditorPeekDefinition,
+	actionPeekImplementation:    locales.ActionEditorPeekImplementation,
 	"editor.references":         locales.ActionEditorReferences,
 	actionNextProblem:           locales.ActionEditorNextProblem,
 	actionPreviousProblem:       locales.ActionEditorPreviousProblem,

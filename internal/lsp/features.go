@@ -363,15 +363,20 @@ func decodeDefinitionWith(ctx context.Context, raw json.RawMessage, enc PosEncod
 	return locations, nil
 }
 
-func (item protocolLocation) location(enc PosEncoding, parseURI func(string) (string, error), textForPath func(string) (string, error)) (Location, error) {
+func (item protocolLocation) destination(parseURI func(string) (string, error)) (string, *protocolRange, error) {
 	uri, span := item.URI, item.Range
 	if item.TargetURI != "" {
 		uri, span = item.TargetURI, item.TargetSelectionRange
 	}
 	if span == nil {
-		return Location{}, fmt.Errorf("definition location is missing a range")
+		return "", nil, fmt.Errorf("definition location is missing a range")
 	}
 	path, err := parseURI(uri)
+	return path, span, err
+}
+
+func (item protocolLocation) location(enc PosEncoding, parseURI func(string) (string, error), textForPath func(string) (string, error)) (Location, error) {
+	path, span, err := item.destination(parseURI)
 	if err != nil {
 		return Location{}, err
 	}

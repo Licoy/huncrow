@@ -22,6 +22,8 @@ const (
 	actionFileReload            = "file.reload"
 	actionToggleColumnSelection = "editor.toggleColumnSelection"
 	actionToggleVimMode         = "editor.toggleVimMode"
+	actionPeekDefinition        = "editor.peekDefinition"
+	actionPeekImplementation    = "editor.peekImplementation"
 	actionDiffEditSource        = "diff.editSource"
 	actionGitDiscardFile        = "git.discardFile"
 	actionTreeRefresh           = "tree.refresh"
@@ -103,6 +105,8 @@ func (w *Workbench) commands() map[string]func() {
 		"editor.suggest":          func() { w.runEditor(editor.ShowCompletions) },
 		"editor.definition":       func() { w.runEditor(editor.GoToDefinition) },
 		"editor.implementation":   w.goToImplementationInActiveTab,
+		actionPeekDefinition:      func() { w.peekSymbol(w.activeTab(), lookupPeekDefinition) },
+		actionPeekImplementation:  func() { w.peekSymbol(w.activeTab(), lookupPeekImplementation) },
 		"editor.references":       w.findUsagesInActiveTab,
 		actionNextProblem:         func() { w.navigateProblem(1) },
 		actionPreviousProblem:     func() { w.navigateProblem(-1) },

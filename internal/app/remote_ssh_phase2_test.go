@@ -398,8 +398,23 @@ func TestRemoteSSHPhase2LSPExternalGoToDefAndInstallHint(t *testing.T) {
 	if offset < 0 {
 		t.Fatal("RemoteDef not found in main.go")
 	}
-	w.goToDefinition(tab, offset)
 	extPOSIX := filepath.ToSlash(extFile)
+	tab.st.Select(offset, offset)
+	w.run(actionPeekDefinition)
+	waitRemoteUntil(t, drain, 10*time.Second, func() bool {
+		s := w.lsp.def.peek
+		return s != nil && s.st != nil
+	}, "peek loaded the external source over the remote workspace")
+	s := w.lsp.def.peek
+	if s.location().Path != extPOSIX || s.line != 2 || !s.st.ReadOnly || s.st.Buffer.String() != extContent ||
+		w.activeTab() != tab || len(w.tabs) != 1 {
+		t.Fatalf("external peek = %+v, active tab = %s", s, w.activeTab().path)
+	}
+	if file := locationFile(w.ws, extPOSIX); !file.ExternalRemote || file.Workspace != w.ws {
+		t.Fatalf("external peek lost its remote scope: %+v", file)
+	}
+	w.closePeek()
+	w.goToDefinition(tab, offset)
 	waitRemoteUntil(t, drain, 10*time.Second, func() bool {
 		cur := w.activeTab()
 		return cur != nil && cur.path == extPOSIX && cur.kind == kindText && cur.st != nil
