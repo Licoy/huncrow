@@ -13,6 +13,7 @@ import (
 func (w *Workbench) configureVimInput(t *docTab) {
 	if v := w.vimViewFor(t); v != nil {
 		t.st.NoInputMethod = v.hostNoIME || v.commandMode()
+		v.configureSearchHighlights()
 	}
 }
 

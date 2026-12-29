@@ -13,7 +13,7 @@ const (
 	Canceled MessageCode = "Canceled"
 )
 
-// SearchRequest describes a case-sensitive literal search on one snapshot.
+// SearchRequest describes a literal search on one snapshot.
 // Origin is a UTF-8 byte offset, and Count is the one-based occurrence to seek.
 type SearchRequest struct {
 	Query     string
@@ -26,6 +26,10 @@ type SearchRequest struct {
 // before Origin, comparing match starts. It wraps across the document ends.
 // A match may start at Origin after wrapping. Canceled errors wrap ctx.Err().
 func FindLiteral(ctx context.Context, text Text, q SearchRequest) (Match, error) {
+	return searchOptions{}.findLiteral(ctx, text, q)
+}
+
+func (options searchOptions) findLiteral(ctx context.Context, text Text, q SearchRequest) (Match, error) {
 	if err := searchContextError(ctx); err != nil {
 		return Match{}, err
 	}
@@ -42,25 +46,27 @@ func FindLiteral(ctx context.Context, text Text, q SearchRequest) (Match, error)
 		return Match{}, commandError(UnsupportedArgument, "count")
 	}
 
-	var starts []int
-	for match, err := range searchCycle(ctx, text, q) {
+	pattern := options.pattern(q.Query)
+	var matches []Match
+	for match, err := range pattern.searchCycle(ctx, text, q) {
 		if err != nil {
 			return Match{}, err
 		}
-		if len(starts) == q.Count-1 {
+		if len(matches) == q.Count-1 {
 			return match, nil
 		}
-		starts = append(starts, match.Start)
+		matches = append(matches, match)
 	}
 	if err := searchContextError(ctx); err != nil {
 		return Match{}, err
 	}
-	if len(starts) == 0 {
+	if len(matches) == 0 {
 		return Match{}, commandError(NotFound, q.Query)
 	}
 	// A complete cycle has the same hit order on every subsequent lap.
-	start := starts[(q.Count-1)%len(starts)]
-	return Match{Start: start, End: start + len(q.Query), Wrapped: true}, nil
+	match := matches[(q.Count-1)%len(matches)]
+	match.Wrapped = true
+	return match, nil
 }
 
 func searchContextError(ctx context.Context) error {
@@ -72,9 +78,21 @@ func searchContextError(ctx context.Context) error {
 	return nil
 }
 
+type literalPattern struct {
+	needle string
+	fold   bool
+}
+
+func (options searchOptions) pattern(query string) literalPattern {
+	if options.ignoreCaseFor(query) {
+		return literalPattern{needle: strings.Map(foldRune, query), fold: true}
+	}
+	return literalPattern{needle: query}
+}
+
 // searchCycle yields matches until the traversal returns to its starting point.
 // The origin line is visited in two parts, split by the match start offset.
-func searchCycle(ctx context.Context, text Text, q SearchRequest) iter.Seq2[Match, error] {
+func (p literalPattern) searchCycle(ctx context.Context, text Text, q SearchRequest) iter.Seq2[Match, error] {
 	return func(yield func(Match, error) bool) {
 		lineCount := text.LineCount()
 		if lineCount == 0 {
@@ -92,24 +110,24 @@ func searchCycle(ctx context.Context, text Text, q SearchRequest) iter.Seq2[Matc
 			}
 			start := text.LineStart(line)
 			lineText := text.Slice(start, text.LineEnd(line))
-			starts := Span{End: max(0, len(lineText)-len(q.Query)+1)}
+			starts := Span{End: len(lineText)}
 			if line == originLine {
 				cut := q.Origin - start
 				if q.Direction == Forward {
 					cut++
 				}
 				if (q.Direction == Forward) != wrapped {
-					starts.Start = min(starts.End, cut)
+					starts.Start = cut
 				} else {
 					starts.End = min(starts.End, cut)
 				}
 			}
-			for offset, err := range literalLineMatches(ctx, lineText, starts, q) {
+			for span, err := range p.lineMatches(ctx, lineText, starts, q.Direction) {
 				if err != nil {
 					yield(Match{}, err)
 					return
 				}
-				match := Match{Start: start + offset, End: start + offset + len(q.Query), Wrapped: wrapped}
+				match := Match{Start: start + span.Start, End: start + span.End, Wrapped: wrapped}
 				if !yield(match, nil) {
 					return
 				}
@@ -128,49 +146,95 @@ func searchCycle(ctx context.Context, text Text, q SearchRequest) iter.Seq2[Matc
 	}
 }
 
-func literalLineMatches(ctx context.Context, line string, starts Span, q SearchRequest) iter.Seq2[int, error] {
-	return func(yield func(int, error) bool) {
-		var boundaries []int
-		index := strings.Index
-		if q.Direction == Backward {
-			index = strings.LastIndex
-		}
+func (p literalPattern) lineMatches(ctx context.Context, line string, starts Span, dir Direction) iter.Seq2[Span, error] {
+	return func(yield func(Span, error) bool) {
 		if err := searchContextError(ctx); err != nil {
-			yield(0, err)
+			yield(Span{}, err)
 			return
 		}
-		for starts.Start < starts.End {
-			segment := line[starts.Start : starts.End+len(q.Query)-1]
-			relative := index(segment, q.Query)
+		if starts.Start >= starts.End {
+			return
+		}
+		text := line
+		var offsets foldOffsets
+		if p.fold {
+			text, offsets = foldLine(line)
+		}
+		bounds := starts
+		if len(offsets) > 0 {
+			bounds = Span{End: len(text)}
+		}
+		var boundaries []int
+		for hit := range p.candidates(text, bounds, dir) {
 			if err := searchContextError(ctx); err != nil {
-				yield(0, err)
+				yield(Span{}, err)
 				return
 			}
-			if relative < 0 {
-				return
+			span := hit
+			if len(offsets) > 0 {
+				span = Span{Start: offsets.original(hit.Start), End: offsets.original(hit.End)}
 			}
-			offset := starts.Start + relative
+			if span.Start < starts.Start || span.Start >= starts.End {
+				continue
+			}
 			if boundaries == nil {
 				var err error
-				boundaries, err = graphemeBoundaries(line)
-				if err == nil {
-					err = searchContextError(ctx)
-				}
+				boundaries, err = searchBoundaries(ctx, line)
 				if err != nil {
-					yield(0, err)
+					yield(Span{}, err)
 					return
 				}
 			}
-			// Advance by start position so overlapping occurrences stay eligible.
-			if q.Direction == Forward {
-				starts.Start = offset + 1
-			} else {
-				starts.End = offset
-			}
-			_, alignedStart := slices.BinarySearch(boundaries, offset)
-			_, alignedEnd := slices.BinarySearch(boundaries, offset+len(q.Query))
-			if alignedStart && alignedEnd && !yield(offset, nil) {
+			if searchAligned(boundaries, span) && !yield(span, nil) {
 				return
+			}
+		}
+	}
+}
+
+// Every byte in an ASCII logical line starts a grapheme. An empty index
+// avoids allocating and binary-searching one entry per byte for these lines.
+func searchBoundaries(ctx context.Context, line string) ([]int, error) {
+	if strings.IndexFunc(line, func(r rune) bool { return r >= utf8.RuneSelf }) < 0 {
+		return []int{}, searchContextError(ctx)
+	}
+	boundaries, err := graphemeBoundaries(line)
+	if err != nil {
+		return nil, err
+	}
+	return boundaries, searchContextError(ctx)
+}
+
+func searchAligned(boundaries []int, span Span) bool {
+	if len(boundaries) == 0 {
+		return true
+	}
+	_, start := slices.BinarySearch(boundaries, span.Start)
+	_, end := slices.BinarySearch(boundaries, span.End)
+	return start && end
+}
+
+// Advance by start position so overlapping occurrences stay eligible.
+func (p literalPattern) candidates(text string, starts Span, dir Direction) iter.Seq[Span] {
+	return func(yield func(Span) bool) {
+		index := strings.Index
+		if dir == Backward {
+			index = strings.LastIndex
+		}
+		end := min(len(text), starts.End+len(p.needle)-1)
+		for start := starts.Start; start < end; {
+			at := index(text[start:end], p.needle)
+			if at < 0 {
+				return
+			}
+			at += start
+			if !yield(Span{Start: at, End: at + len(p.needle)}) {
+				return
+			}
+			if dir == Forward {
+				start = at + 1
+			} else {
+				end = at + len(p.needle) - 1
 			}
 		}
 	}

@@ -97,6 +97,10 @@ func (w *Workbench) vimPrompt(id PromptID) *vimView {
 		v.session.Status().PromptKind == vim.PromptNone {
 		return nil
 	}
+	if v.preview != nil && v.preview.origin != v.selectionStamp() {
+		v.cancelPrompt()
+		return nil
+	}
 	return v
 }
 
@@ -114,13 +118,15 @@ func (w *Workbench) vimPromptHandle(id PromptID) *ui.Handle {
 }
 
 func (w *Workbench) setVimPromptText(id PromptID, text string) {
-	if v := w.vimPrompt(id); v != nil {
+	if v := w.vimPrompt(id); v != nil && v.session.Status().PromptText != text {
 		v.session.SetPromptText(text)
+		v.updateSearchPreview()
 	}
 }
 
 func (w *Workbench) submitVimPrompt(id PromptID) {
 	if v := w.vimPrompt(id); v != nil {
+		v.cancelSearchPreview()
 		req, _ := v.session.SubmitPrompt()
 		// Execute records errors in the status snapshot for the command UI.
 		_ = w.executeVim(v.tab, req)

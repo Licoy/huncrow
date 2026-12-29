@@ -14,6 +14,7 @@ type Session struct {
 	pending       pendingCommand
 	promptKind    PromptKind
 	promptText    string
+	options       searchOptions
 	lastQuery     string
 	lastDirection Direction
 	searching     bool
@@ -132,10 +133,7 @@ func (s *Session) SubmitPrompt() (Request, bool) {
 	if !utf8.ValidString(text) {
 		return s.reject(UnsupportedArgument, text)
 	}
-	direction := Forward
-	if kind == PromptBackward {
-		direction = Backward
-	}
+	direction := kind.searchDirection()
 	s.lastQuery, s.lastDirection = text, direction
 	return s.startSearch(kind, text, direction)
 }
@@ -152,6 +150,7 @@ func (s *Session) openPrompt(kind PromptKind) (Request, bool) {
 func (s *Session) startSearch(kind PromptKind, text string, direction Direction) (Request, bool) {
 	req, consumed := s.complete(Request{Kind: RequestSearch, PromptKind: kind, PromptText: text, Direction: direction})
 	if req.Kind == RequestSearch {
+		s.options.hidden = false
 		s.searching = true
 		s.match = nil
 	}

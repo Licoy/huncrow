@@ -73,6 +73,12 @@ func (w *Workbench) vimCommandBarFor(c *ui.Context, p *theme.Palette, gi int) {
 		return
 	}
 
+	// editor.View reveals a new caret after configureVimInput has run.
+	// A distant jump can therefore leave the cached highlight window here.
+	if v := t.vim; v.highlights != (vimHighlightKey{}) && v.highlightScroll != v.state.ScrollY() {
+		v.configureSearchHighlights()
+	}
+
 	fontFamily := w.codeFont().Family
 	gs := strconv.Itoa(gi)
 
@@ -103,6 +109,7 @@ func (w *Workbench) vimCommandBarFor(c *ui.Context, p *theme.Palette, gi int) {
 				return
 			}
 			if needFocus {
+				t.vim.beginSearchPreview()
 				bar.promptID = status.PromptID
 				bar.draft = status.PromptText
 			}
@@ -121,6 +128,10 @@ func (w *Workbench) vimCommandBarFor(c *ui.Context, p *theme.Palette, gi int) {
 						Font(fontFamily).FontSize(theme.FontCaption).
 						TextColor(p.Text).CaretColor(p.Accent).FocusRing(false).
 						Label(label)
+					if hint := t.vim.previewHint(); hint != "" {
+						ui.Text(c, hint).Font(fontFamily).FontSize(theme.FontCaption).TextColor(p.Text2).
+							SingleLine().Shrink(0).KeepFocus()
+					}
 					if needFocus {
 						w.focusControl(c, h)
 					}
@@ -211,6 +222,8 @@ func vimMessageText(msg vim.Message) string {
 		arg = msg.Args[0]
 	}
 	switch msg.Code {
+	case vim.OptionValues:
+		return arg
 	case vim.UnknownCommand:
 		if arg != "" {
 			return locales.VimMsgUnknownCommandArg(arg)
