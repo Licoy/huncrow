@@ -109,6 +109,7 @@ func (w *Workbench) vimCommandBarFor(c *ui.Context, p *theme.Palette, gi int) {
 				return
 			}
 			if needFocus {
+				t.vim.beginSearchPreview()
 				bar.promptID = status.PromptID
 				bar.draft = status.PromptText
 			}
@@ -127,6 +128,10 @@ func (w *Workbench) vimCommandBarFor(c *ui.Context, p *theme.Palette, gi int) {
 						Font(fontFamily).FontSize(theme.FontCaption).
 						TextColor(p.Text).CaretColor(p.Accent).FocusRing(false).
 						Label(label)
+					if hint := t.vim.previewHint(); hint != "" {
+						ui.Text(c, hint).Font(fontFamily).FontSize(theme.FontCaption).TextColor(p.Text2).
+							SingleLine().Shrink(0).KeepFocus()
+					}
 					if needFocus {
 						w.focusControl(c, h)
 					}

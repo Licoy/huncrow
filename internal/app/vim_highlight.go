@@ -13,6 +13,7 @@ import (
 )
 
 type vimSearchState struct {
+	preview         *vimSearchPreview
 	searchOutcome   VimSearchOutcome
 	matchVersion    uint64
 	highlights      vimHighlightKey
@@ -43,6 +44,14 @@ func (v *vimView) clearHighlights() {
 // Keep the scan independent of navigation. Only the final overlay moves for
 // n and N, and the underlying matches survive a change of caret or direction.
 func (v *vimView) configureSearchHighlights() {
+	if v.preview != nil {
+		if v.preview.origin != v.selectionStamp() {
+			v.cancelPrompt()
+		} else if v.session.Status().PromptText != "" {
+			v.showPreviewHighlight()
+			return
+		}
+	}
 	query := v.session.HighlightQuery()
 	if query == (vim.HighlightQuery{}) {
 		if v.highlights != (vimHighlightKey{}) {

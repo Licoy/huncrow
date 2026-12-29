@@ -12,6 +12,7 @@ type searchOptions struct {
 	ignoreCase bool
 	smartCase  bool
 	hlSearch   bool
+	incSearch  bool
 	hidden     bool
 }
 
@@ -23,7 +24,7 @@ func (o searchOptions) ignoreCaseFor(query string) bool {
 func (s *Session) setOptions(args []string) error {
 	next := s.options
 	if len(args) == 0 {
-		args = []string{"ignorecase?", "smartcase?", "hlsearch?"}
+		args = []string{"ignorecase?", "smartcase?", "hlsearch?", "incsearch?"}
 	}
 	var values []string
 	for _, arg := range args {
@@ -35,6 +36,8 @@ func (s *Session) setOptions(args []string) error {
 			value = &next.ignoreCase
 		case "smartcase":
 			value = &next.smartCase
+		case "incsearch":
+			value = &next.incSearch
 		case "hlsearch":
 			value = &next.hlSearch
 			if !query {

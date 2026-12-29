@@ -133,10 +133,7 @@ func (s *Session) SubmitPrompt() (Request, bool) {
 	if !utf8.ValidString(text) {
 		return s.reject(UnsupportedArgument, text)
 	}
-	direction := Forward
-	if kind == PromptBackward {
-		direction = Backward
-	}
+	direction := kind.searchDirection()
 	s.lastQuery, s.lastDirection = text, direction
 	return s.startSearch(kind, text, direction)
 }

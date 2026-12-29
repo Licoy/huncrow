@@ -130,6 +130,7 @@ func (v *vimView) cancelPrompt() {
 	if v == nil {
 		return
 	}
+	v.cancelSearchPreview()
 	v.prompt.CancelFocus()
 	v.session.CancelPrompt()
 	if v.w != nil && v.w.vim.bar.promptID.View == v.viewID {
