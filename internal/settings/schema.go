@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/Licoy/huncrow/internal/vim"
 )
 
 const (
@@ -75,6 +77,7 @@ var fields = [...]settingField{
 	field("editor.detectIndentation", func(s *Settings) *bool { return &s.EditorDetectIndent }, nil),
 	field("editor.wordWrap", func(s *Settings) *bool { return &s.EditorWordWrap }, nil),
 	field("editor.vimMode", func(s *Settings) *bool { return &s.EditorVimMode }, nil),
+	field("editor.vimMappings", func(s *Settings) *[]vim.Mapping { return &s.EditorVimMappings }, validateVimMappings),
 	field("editor.lineNumbers", func(s *Settings) *bool { return &s.EditorLineNumbers }, nil),
 	enumField("editor.selectionMode", func(s *Settings) *string { return &s.EditorSelectionMode }, "line", "column"),
 	field("editor.wordWrapColumn", func(s *Settings) *int { return &s.EditorWordWrapColumn }, validateWordWrapColumn),
@@ -218,6 +221,10 @@ func containsNull(raw []byte) bool {
 
 func normalizeCollections(value any) any {
 	switch value := value.(type) {
+	case []vim.Mapping:
+		if value == nil {
+			return []vim.Mapping{}
+		}
 	case []string:
 		if value == nil {
 			return []string{}

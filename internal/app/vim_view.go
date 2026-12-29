@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"sync/atomic"
+	"time"
 	"weak"
 
 	"github.com/egoist/mygo/ui"
@@ -37,6 +38,7 @@ type vimView struct {
 	nativeChord      keymap.Key
 	visual           vimSelectionStamp
 	pendingSelection vimSelectionStamp
+	mappingDeadline  time.Time
 	generation       uint64
 	job              *vimJob
 	visibleRows      int
@@ -181,6 +183,7 @@ func (w *Workbench) cancelVimPromptUnless(h *ui.Handle) {
 
 func (t *docTab) resetVim() {
 	if v := t.vim; v != nil {
+		v.flushVimInsert()
 		if v.current() && v.visualCurrent() {
 			head := v.session.Status().Cursor.Head
 			v.state.Select(head, head)
@@ -251,10 +254,12 @@ func (w *Workbench) syncVimFocus(c *ui.Context) {
 			v.bodyFocused, v.promptFocused, v.focusLost = body, prompt, false
 		}
 		v.syncHostSelection()
+		w.syncVimMapping(c, v)
 	}
 }
 
 func (w *Workbench) leaveVimFocus(v *vimView) {
+	v.flushVimInsert()
 	v.focusLost, v.bodyFocused, v.promptFocused = true, false, false
 	v.nativeChord = keymap.Key{}
 	w.pending = nil
@@ -289,6 +294,7 @@ func (w *Workbench) cancelVimInput(t *docTab, ev ui.InputEvent) {
 		v.clearTransientMessage()
 	}
 	if ev.Kind == ui.InputPointerDown {
+		v.flushVimInsert()
 		v.session.CancelPending()
 		v.cancelPrompt()
 		v.nativeChord = keymap.Key{}

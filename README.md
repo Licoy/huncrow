@@ -91,6 +91,30 @@ Huncrow is a fast, lightweight native code editor built in Go with [mygo](https:
   - Built-in English, Simplified Chinese and Traditional Chinese, plus drop-in JSON language packs
   - Signed in-app delta updates across macOS, Windows and Linux
 
+### Vim key mappings
+
+Open `settings.json` from Settings and add the following entries. In Normal mode, use `gd` and `gi` to jump, `gr` to find references, or `gD` and `gI` to peek at definitions and implementations.
+
+```json
+{
+  "editor.vimMode": true,
+  "editor.vimMappings": [
+    { "mode": "normal", "from": "gd", "command": "editor.definition" },
+    { "mode": "normal", "from": "gi", "command": "editor.implementation" },
+    { "mode": "normal", "from": "gr", "command": "editor.references" },
+    { "mode": "normal", "from": "gD", "command": "editor.peekDefinition" },
+    { "mode": "normal", "from": "gI", "command": "editor.peekImplementation" },
+    { "mode": "normal", "from": "H", "to": "gg" },
+    { "mode": "visual", "from": "H", "to": "0" },
+    { "mode": "insert", "from": "jk", "to": "<Esc>" }
+  ]
+}
+```
+
+Choose `normal`, `visual`, `visualLine` or `insert` and set one target per mapping. A registered `editor.*` command takes no count. A `to` sequence runs once with native Vim keys, so `2H` above runs `2gg`. Type `jk` within half a second in Insert mode to return to Normal. Otherwise the editor inserts the pending text.
+
+Keys in `from` are case-sensitive. Within a mode, avoid duplicates and overlapping bindings like `g` and `gd`. Outside Insert, a prefix cannot edit text, switch modes or open a prompt. Esc cancels the pending command.
+
 ## Installation
 
 Download the latest release for your platform from the [Huncrow download page](https://huncrow.com/download/) or [GitHub Releases](https://github.com/Licoy/huncrow/releases):

@@ -19,3 +19,16 @@ func TestVimControlWhitelist(t *testing.T) {
 		}
 	}
 }
+
+func TestVimEditorAction(t *testing.T) {
+	for _, name := range []string{"editor.definition", "editor.implementation", "editor.references", "editor.peekDefinition", "editor.peekImplementation", "editor.toggleComment"} {
+		if !VimEditorAction(name) {
+			t.Errorf("registered editor action %q rejected", name)
+		}
+	}
+	for _, name := range []string{"", "terminal.new", "file.save", "editor.", "editor.unknown", "Editor.definition"} {
+		if VimEditorAction(name) {
+			t.Errorf("invalid mapping target %q accepted", name)
+		}
+	}
+}

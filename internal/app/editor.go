@@ -583,6 +583,9 @@ func (w *Workbench) saveTabAfter(t *docTab, forceWrite bool, done func(bool)) {
 }
 
 func (w *Workbench) saveTabFrom(t *docTab, source saveSource, done func(bool)) {
+	if source != saveAfterDelay {
+		t.vim.flushVimInsert()
+	}
 	fail := func() {
 		if done != nil {
 			done(false)

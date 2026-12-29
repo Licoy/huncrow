@@ -15992,6 +15992,34 @@ func (msgs Messages) SettingEditorVimModeHint() string {
 	return Catalog.Format(msgs.locale, "settingEditorVimModeHint", nil)
 }
 
+// SettingEditorVimMappings says "Vim Key Mappings"
+// in the language the app shows.
+//
+// Name of the editor.vimMappings setting.
+func SettingEditorVimMappings() string { return In(i18n.Locale()).SettingEditorVimMappings() }
+
+// SettingEditorVimMappings says "Vim Key Mappings"
+// in the language of msgs.
+//
+// Name of the editor.vimMappings setting.
+func (msgs Messages) SettingEditorVimMappings() string {
+	return Catalog.Format(msgs.locale, "settingEditorVimMappings", nil)
+}
+
+// SettingEditorVimMappingsHint says "Map keys to editor commands or Vim key sequences in settings.json."
+// in the language the app shows.
+//
+// Description of the editor.vimMappings setting.
+func SettingEditorVimMappingsHint() string { return In(i18n.Locale()).SettingEditorVimMappingsHint() }
+
+// SettingEditorVimMappingsHint says "Map keys to editor commands or Vim key sequences in settings.json."
+// in the language of msgs.
+//
+// Description of the editor.vimMappings setting.
+func (msgs Messages) SettingEditorVimMappingsHint() string {
+	return Catalog.Format(msgs.locale, "settingEditorVimMappingsHint", nil)
+}
+
 // SettingEditorDiffOverview says "Diff Overview"
 // in the language the app shows.
 //

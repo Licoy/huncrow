@@ -457,6 +457,14 @@ func (w *Workbench) applySettings(s settings.Settings) {
 // as they build, Git, automatic updates, and the files the tree, the index and search hide,
 // which open the folder again.
 func (w *Workbench) settingsChanged(old, s settings.Settings) {
+	if !slices.Equal(s.EditorVimMappings, old.EditorVimMappings) {
+		for _, tab := range w.tabs {
+			if v := tab.vim; v != nil {
+				v.flushVimInsert()
+				v.session.CancelPending()
+			}
+		}
+	}
 	if s.EditorVimMode != old.EditorVimMode {
 		w.resetVimViews()
 		w.vim = vimWindow{}

@@ -148,6 +148,7 @@ func (w *Workbench) buildAppMenu() *mygo.Menu {
 func (w *Workbench) menuClick(fn func()) func(*mygo.MenuItem, *mygo.Window) {
 	run := func() {
 		if w.isActiveWindow() && !w.hasSetupDialog() && !w.isRecordingShortcut() {
+			w.vim.active.flushVimInsert()
 			fn()
 			w.rebuildAppMenu()
 		}
