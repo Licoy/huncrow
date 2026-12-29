@@ -545,6 +545,9 @@ func (w *Workbench) editorInputFor(t *docTab, ev ui.InputEvent) bool {
 	if ev.Kind == ui.InputText && t != nil && w.suppressEditorText == t {
 		return true
 	}
+	if t != nil && w.editorDragInput(t, ev) {
+		return true
+	}
 	w.cancelVimInput(t, ev)
 	v := w.vimInputView(t, ev.Kind)
 	if v != nil && w.vimInputFirst(v, ev) {

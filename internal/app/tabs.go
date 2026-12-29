@@ -240,6 +240,7 @@ type docTab struct {
 	hover      hoverTabState
 	colSel     columnSelState
 	multiBlock multiBlockDrag
+	textDrag   *editorTextDrag
 }
 
 func (t *docTab) isUntitled() bool {
