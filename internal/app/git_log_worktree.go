@@ -65,8 +65,13 @@ func (w *Workbench) gitWorktreeList(rs *repoState) *gitWorktreeRead {
 				}
 				return
 			}
+			previous := rs.worktrees
 			rs.worktrees = job.trees
-			if filtered && s.worktree.list != job && !slices.Contains(job.trees, s.worktree.tree) {
+			if !filtered || s.worktree.list == job || slices.Equal(previous, job.trees) {
+				return
+			}
+			// A deleted worktree can return with exactly the same path and HEAD.
+			if !slices.Contains(job.trees, s.worktree.tree) || !slices.Contains(previous, s.worktree.tree) {
 				w.invalidateGitLog()
 			}
 		})
@@ -197,6 +202,11 @@ func (w *Workbench) gitLogWorktreeEntries(repos []*repoState) []menuEntry {
 	for _, rs := range repos {
 		if len(rs.worktrees) < 2 {
 			continue
+		}
+		// Detached HEAD moves need not touch shared refs. Refresh once per
+		// opening, before renderMenuOverlay consumes justOpened.
+		if w.menu.justOpened {
+			w.loadGitWorktreesFor(rs)
 		}
 		if len(repos) > 1 {
 			items = append(items, menuEntry{Header: true, Label: rs.displayName()})

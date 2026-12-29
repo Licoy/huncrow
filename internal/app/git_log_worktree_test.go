@@ -224,3 +224,60 @@ func TestGitLogWorktreeRefreshWhileReading(t *testing.T) {
 		t.Fatalf("latest worktree log = %+v, %q", s.commits, s.err)
 	}
 }
+
+func (f worktreeLogTest) openMenu(t *testing.T, id string) {
+	t.Helper()
+	f.w.openAnchoredMenu(id, nil)
+	f.w.gitLogWorktreeEntries([]*repoState{f.rs})
+	f.w.menu.justOpened = false // renderMenuOverlay consumes the first pass.
+	if f.rs.worktreesRead == nil {
+		t.Fatal("opening the menu did not request a worktree list")
+	}
+	waitUpdateUntil(t, f.updates, func() bool {
+		return f.rs.worktreesRead == nil && !f.w.git.log.loading
+	}, "worktree menu refresh")
+}
+
+func TestGitLogWorktreeMenuRefreshDetached(t *testing.T) {
+	f := newWorktreeLogTest(t)
+	w, s := f.w, &f.w.git.log
+	f.git("-C", f.linked.Path, "switch", "--detach")
+	w.selectGitLogWorktree(f.rs, f.linked)
+	f.refresh(t)
+	f.git("-C", f.linked.Path, "switch", "--detach", f.main.Head)
+	s.worktreeQuery = "side directory"
+	f.openMenu(t, "title-worktree")
+	_, _, entries := extractMenuSearch(w.gitLogWorktreeEntries([]*repoState{f.rs}))
+	matches := filterMenuEntries(entries, s.worktreeQuery)
+	if len(matches) != 1 || !matches[0].Selected || matches[0].Label != gitLogShort(f.main.Head) {
+		t.Fatalf("refreshed menu = %+v", matches)
+	}
+	if s.err != "" || len(s.commits) == 0 || s.commits[0].Hash != f.main.Head || f.rs.worktreesRead != nil {
+		t.Fatalf("unexpected history or repeated read: %+v, %q, %p", s.commits, s.err, f.rs.worktreesRead)
+	}
+	w.closePopupMenu()
+	generation := s.generation
+	f.openMenu(t, "log-filter-worktree")
+	if s.generation != generation {
+		t.Fatal("an unchanged worktree triggered another log load")
+	}
+}
+
+func TestGitLogWorktreeMenuRestoreAfterRemoval(t *testing.T) {
+	f := newWorktreeLogTest(t)
+	w, s := f.w, &f.w.git.log
+	f.git("worktree", "add", "--detach", filepath.Join(filepath.Dir(f.main.Path), "another"), "HEAD")
+	w.selectGitLogWorktree(f.rs, f.linked)
+	f.refresh(t)
+	f.git("worktree", "remove", f.linked.Path)
+	f.openMenu(t, "log-filter-worktree")
+	if s.err != locales.GitLogWorktreeUnavailable() || len(s.commits) != 0 {
+		t.Fatalf("removed worktree = %+v, %q", s.commits, s.err)
+	}
+	w.closePopupMenu()
+	f.git("worktree", "add", f.linked.Path, f.linked.Branch)
+	f.openMenu(t, "title-worktree")
+	if s.err != "" || len(s.commits) == 0 || s.commits[0].Hash != f.linked.Head {
+		t.Fatalf("restored worktree = %+v, %q", s.commits, s.err)
+	}
+}
