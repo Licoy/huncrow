@@ -123,6 +123,7 @@ func (w *Workbench) hasDoubleShiftBinding() bool {
 // observeWindowInput sees events before dispatch to track shortcut text, clean
 // double-Shift taps, and go-to-definition feedback.
 func (w *Workbench) observeWindowInput(c *ui.Context, ev ui.InputEvent) {
+	w.observeVimInsert(ev)
 	switch ev.Kind {
 	case ui.InputKeyDown:
 		w.suppressEditorText = nil

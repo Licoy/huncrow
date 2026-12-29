@@ -4950,7 +4950,7 @@
   },
   "settingEditorVimMappings": "Vim Key Mappings",
   "@settingEditorVimMappings": {"description": "Name of the editor.vimMappings setting."},
-  "settingEditorVimMappingsHint": "Map keys to editor commands for each Vim mode in settings.json.",
+  "settingEditorVimMappingsHint": "Map keys to editor commands or Vim key sequences in settings.json.",
   "@settingEditorVimMappingsHint": {"description": "Description of the editor.vimMappings setting."},
   "settingEditorDiffOverview": "Diff Overview",
   "@settingEditorDiffOverview": {

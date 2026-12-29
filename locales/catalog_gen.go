@@ -16006,13 +16006,13 @@ func (msgs Messages) SettingEditorVimMappings() string {
 	return Catalog.Format(msgs.locale, "settingEditorVimMappings", nil)
 }
 
-// SettingEditorVimMappingsHint says "Map keys to editor commands for each Vim mode in settings.json."
+// SettingEditorVimMappingsHint says "Map keys to editor commands or Vim key sequences in settings.json."
 // in the language the app shows.
 //
 // Description of the editor.vimMappings setting.
 func SettingEditorVimMappingsHint() string { return In(i18n.Locale()).SettingEditorVimMappingsHint() }
 
-// SettingEditorVimMappingsHint says "Map keys to editor commands for each Vim mode in settings.json."
+// SettingEditorVimMappingsHint says "Map keys to editor commands or Vim key sequences in settings.json."
 // in the language of msgs.
 //
 // Description of the editor.vimMappings setting.

@@ -13,24 +13,33 @@ import (
 type Mapping struct {
 	Mode    string `json:"mode"`
 	From    string `json:"from"`
-	Command string `json:"command"`
+	Command string `json:"command,omitempty"`
+	To      string `json:"to,omitempty"`
 }
 
-var mappingModes = map[string]Mode{"normal": Normal, "visual": Visual, "visualLine": VisualLine}
+var mappingModes = map[string]Mode{"normal": Normal, "insert": Insert, "visual": Visual, "visualLine": VisualLine}
 
 // ValidateMappings rejects ambiguous bindings regardless of file order.
 func ValidateMappings(mappings []Mapping) error {
 	for i, m := range mappings {
-		if _, ok := mappingModes[m.Mode]; !ok {
+		mode, ok := mappingModes[m.Mode]
+		if !ok {
 			return fmt.Errorf("[%d].mode: unknown Vim mode %q", i, m.Mode)
 		}
-		if !literalKeys(m.From) || m.From[0] >= '1' && m.From[0] <= '9' {
+		if !literalKeys(m.From) || mode != Insert && m.From[0] >= '1' && m.From[0] <= '9' {
 			return fmt.Errorf("[%d].from: expected printable keys without a leading count, got %q", i, m.From)
 		}
-		if !replayablePrefix(m) {
+		if mode != Insert && !replayablePrefix(m) {
 			return fmt.Errorf("[%d].from: prefix of %q changes mode, opens a prompt or edits the buffer", i, m.From)
 		}
-		if !keymap.VimEditorAction(m.Command) {
+		if (m.Command == "") == (m.To == "") {
+			return fmt.Errorf("[%d]: expected exactly one of command or to", i)
+		}
+		if m.To != "" {
+			if err := m.validateSequence(); err != nil {
+				return fmt.Errorf("[%d].to: %w", i, err)
+			}
+		} else if !keymap.VimEditorAction(m.Command) {
 			return fmt.Errorf("[%d].command: unknown editor action %q", i, m.Command)
 		}
 		for j, other := range mappings[:i] {
@@ -58,7 +67,10 @@ func replayablePrefix(m Mapping) bool {
 		if s.promptKind != PromptNone || req.Kind != RequestNone && req.Kind != RequestMove || req.Motion == MotionMatchPair {
 			return false
 		}
-		if s.message.Severity == SeverityError {
+		if s.message.Code == NoPreviousSearch {
+			return false // A previous query would start asynchronous work.
+		}
+		if s.message.Severity == SeverityError && s.message.Code != NoPreviousCharFind {
 			break // A leader unknown to native Vim stops replay.
 		}
 	}
@@ -102,11 +114,11 @@ func (s *Session) MapText(text string, mappings []Mapping) (Mapping, bool) {
 			s.pending.mapping = keys
 			return Mapping{}, true
 		}
-		if s.pending.count != 0 {
+		if m.Command != "" && s.pending.count != 0 {
 			s.reject(UnsupportedCount, s.pending.keys+text)
 			return Mapping{}, true
 		}
-		s.CancelPending()
+		s.TakeMappingPrefix() // A Vim sequence inherits the typed count.
 		return m, true
 	}
 	return Mapping{}, false

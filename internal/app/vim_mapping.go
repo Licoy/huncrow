@@ -16,6 +16,9 @@ func (w *Workbench) vimMappingText(v *vimView, text string) bool {
 	if len(mappings) == 0 || len(v.state.Selections()) != 1 {
 		return false
 	}
+	if !v.commandMode() && (v.state.ReadOnly || !v.state.Selection().Empty()) {
+		return false
+	}
 	if v.session.MappingPrefix() != "" && !time.Now().Before(v.mappingDeadline) {
 		w.replayVimPrefix(v)
 	}
@@ -32,7 +35,13 @@ func (w *Workbench) vimMappingText(v *vimView, text string) bool {
 	switch {
 	case v.session.MappingPrefix() != "":
 		v.pendingSelection = v.selectionStamp()
-		v.mappingDeadline = time.Now().Add(chordTimeout)
+		timeout := chordTimeout
+		if !v.commandMode() {
+			timeout = vimInsertMappingTimeout
+		}
+		v.mappingDeadline = time.Now().Add(timeout)
+	case m.To != "":
+		w.playVimMapping(v, m)
 	case m.Command != "":
 		if !keymap.VimEditorAction(m.Command) || w.cmds[m.Command] == nil {
 			v.session.Finish(vim.Result{Message: vim.Message{
@@ -45,7 +54,33 @@ func (w *Workbench) vimMappingText(v *vimView, text string) bool {
 	return true
 }
 
+// Target keys bypass MapText even if the target is itself mapped.
+func (w *Workbench) playVimMapping(v *vimView, m vim.Mapping) {
+	keys, err := m.Keys()
+	if err != nil {
+		v.session.CancelPending()
+		v.session.Finish(vim.Result{Message: vim.Message{
+			Code: vim.UnsupportedArgument, Args: []string{m.To}, Severity: vim.SeverityError,
+		}})
+		return
+	}
+	for _, key := range keys {
+		if !v.commandMode() && key.Kind == vim.KeyText {
+			v.state.Insert(key.Text)
+			continue
+		}
+		w.feedVim(v, key)
+		if v.session.Status().Message.Severity == vim.SeverityError {
+			return
+		}
+	}
+}
+
 func (w *Workbench) replayVimPrefix(v *vimView) bool {
+	if !v.commandMode() {
+		v.flushVimInsert()
+		return true
+	}
 	for _, r := range v.session.TakeMappingPrefix() {
 		if !w.feedVim(v, vim.Key{Text: string(r)}) || v.session.Status().Message.Severity == vim.SeverityError {
 			return false

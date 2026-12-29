@@ -43,6 +43,7 @@ func (w *Workbench) askClose(ids []int, then func()) {
 // of the same shared *editor.Buffer remains open outside ids, closing this tab
 // does not prompt.
 func (w *Workbench) dirtyTabsForClose(ids []int, saveSession bool) []int {
+	w.vim.active.flushVimInsert()
 	closing := make(map[int]bool, len(ids))
 	for _, id := range ids {
 		closing[id] = true

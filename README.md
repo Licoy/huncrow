@@ -103,12 +103,17 @@ Open `settings.json` from Settings and add the following entries. In Normal mode
     { "mode": "normal", "from": "gi", "command": "editor.implementation" },
     { "mode": "normal", "from": "gr", "command": "editor.references" },
     { "mode": "normal", "from": "gD", "command": "editor.peekDefinition" },
-    { "mode": "normal", "from": "gI", "command": "editor.peekImplementation" }
+    { "mode": "normal", "from": "gI", "command": "editor.peekImplementation" },
+    { "mode": "normal", "from": "H", "to": "gg" },
+    { "mode": "visual", "from": "H", "to": "0" },
+    { "mode": "insert", "from": "jk", "to": "<Esc>" }
   ]
 }
 ```
 
-Use `normal`, `visual` or `visualLine` for `mode`. Bind a case-sensitive sequence of printable characters to a registered `editor.*` command. Commands take no count. Within a mode, avoid duplicates and complete prefixes such as `g` and `gd`. Press Esc to cancel a pending sequence.
+Choose `normal`, `visual`, `visualLine` or `insert` and set one target per mapping. A registered `editor.*` command takes no count. A `to` sequence runs once with native Vim keys, so `2H` above runs `2gg`. Type `jk` within half a second in Insert mode to return to Normal. Otherwise the editor inserts the pending text.
+
+Keys in `from` are case-sensitive. Within a mode, avoid duplicates and overlapping bindings like `g` and `gd`. Outside Insert, a prefix cannot edit text, switch modes or open a prompt. Esc cancels the pending command.
 
 ## Installation
 

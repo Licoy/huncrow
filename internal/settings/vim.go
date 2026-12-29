@@ -21,7 +21,7 @@ func validateVimMappings(value []vim.Mapping, raw []byte) error {
 		seen := make(map[string]bool)
 		for _, prop := range file.properties {
 			switch prop.key {
-			case "mode", "from", "command":
+			case "mode", "from", "command", "to":
 			default:
 				return fmt.Errorf("[%d]: unknown property %q", i, prop.key)
 			}
@@ -29,6 +29,9 @@ func validateVimMappings(value []vim.Mapping, raw []byte) error {
 				return fmt.Errorf("[%d]: duplicate property %q", i, prop.key)
 			}
 			seen[prop.key] = true
+		}
+		if seen["command"] == seen["to"] {
+			return fmt.Errorf("[%d]: expected exactly one of command or to", i)
 		}
 	}
 	return vim.ValidateMappings(value)

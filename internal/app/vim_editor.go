@@ -46,6 +46,7 @@ func (v *vimView) visualCurrent() bool {
 
 func (v *vimView) syncHostSelection() {
 	if v.session.Status().PendingKeys != "" && v.pendingSelection != v.selectionStamp() {
+		v.flushVimInsert()
 		v.session.CancelPending()
 	}
 	if v.isVisual() && !v.visualCurrent() {

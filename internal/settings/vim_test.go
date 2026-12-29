@@ -16,12 +16,14 @@ func TestVimMappingsRoundTrip(t *testing.T) {
     {"mode":"normal","from":"gi","command":"editor.implementation"},
     {"mode":"visual","from":"gd","command":"editor.peekDefinition"},
     {"mode":"visualLine","from":"gd","command":"editor.peekImplementation"},
+    {"mode":"insert","from":"jk","to":"<Esc>"},
+    {"mode":"normal","from":"H","to":"gg"},
   ],
 }
 `
 	path := writeSettings(t, document)
 	s, warnings, err := Load(path)
-	if err != nil || len(warnings) != 0 || len(s.EditorVimMappings) != 4 || !s.EditorVimMode {
+	if err != nil || len(warnings) != 0 || len(s.EditorVimMappings) != 6 || !s.EditorVimMode {
 		t.Fatalf("loaded %+v, warnings %+v, error %v", s.EditorVimMappings, warnings, err)
 	}
 	clone := s.Clone()
@@ -56,6 +58,11 @@ func TestInvalidVimMappings(t *testing.T) {
 		{strings.Replace(gd, "gd", `g\n`, 1), "from"},
 		{strings.Replace(gd, "{", `{"mode":"visual",`, 1), "duplicate property"},
 		{strings.Replace(gd, "{", `{"extra":true,`, 1), "unknown property"},
+		{strings.Replace(gd, "{", `{"to":"gg",`, 1), "exactly one"},
+		{strings.Replace(gd, "{", `{"to":"",`, 1), "exactly one"},
+		{`{"mode":"insert","from":"jk"}`, "exactly one"},
+		{`{"mode":"insert","from":"jk","to":"<bogus>"}`, "invalid Vim key"},
+		{gd + `,{"mode":"normal","from":"gd","to":"gg"}`, "duplicate"},
 		{"null", "null"},
 	} {
 		path := writeSettings(t, "{\n  \"editor.vimMode\": true,\n  \"editor.vimMappings\": ["+tc.entries+"]\n}")

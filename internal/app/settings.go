@@ -460,6 +460,7 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 	if !slices.Equal(s.EditorVimMappings, old.EditorVimMappings) {
 		for _, tab := range w.tabs {
 			if v := tab.vim; v != nil {
+				v.flushVimInsert()
 				v.session.CancelPending()
 			}
 		}
