@@ -22,9 +22,11 @@ func editorDragPoint(t *testing.T, tt *ui.Tester, st *editor.State, off int) ui.
 
 func TestEditorDragNative(t *testing.T) {
 	const src = "你好 world\n!"
-	for _, selectWord := range []string{"drag", "double click"} {
-		t.Run(selectWord, func(t *testing.T) {
-			w, tab := makeColumnTestWorkbench(src, "line")
+	for _, tc := range []struct{ mode, gesture string }{
+		{"line", "drag"}, {"line", "double click"}, {"column", "double click"},
+	} {
+		t.Run(tc.mode+"/"+tc.gesture, func(t *testing.T) {
+			w, tab := makeColumnTestWorkbench(src, tc.mode)
 			tab.focusEditor = true
 			tt := ui.NewTester(w.View, 900, 600)
 			st := tab.st
@@ -32,7 +34,7 @@ func TestEditorDragNative(t *testing.T) {
 			inside := editorDragPoint(t, tt, st, len("你好 wo"))
 			end := editorDragPoint(t, tt, st, len("你好 world"))
 			to := editorDragPoint(t, tt, st, len(src))
-			if selectWord == "drag" {
+			if tc.gesture == "drag" {
 				tt.Press(start.X, start.Y)
 				tt.Move(end.X, end.Y)
 				tt.Release(end.X, end.Y)
@@ -60,7 +62,7 @@ func TestEditorDragNative(t *testing.T) {
 
 func TestEditorDragCancel(t *testing.T) {
 	const src = "alpha bravo"
-	for _, how := range []string{"escape", "capture", "focus", "outside", "overlap", "readonly", "version", "buffer"} {
+	for _, how := range []string{"escape", "capture", "focus", "outside", "overlap", "readonly", "version", "buffer", "peer"} {
 		t.Run(how, func(t *testing.T) {
 			w, tab := makeColumnTestWorkbench(src, "line")
 			tab.focusEditor = true
@@ -96,12 +98,18 @@ func TestEditorDragCancel(t *testing.T) {
 			case "buffer":
 				want = "new"
 				st.Buffer = editor.NewBuffer(want)
+			case "peer":
+				tab.st = &editor.State{Buffer: st.Buffer}
+				tab.st.Select(len(src), len(src))
 			}
 			tt.Release(to.X, to.Y)
+			if how == "peer" && tab.st.Cursor() != len(src) {
+				t.Fatal("drag changed another view of the same buffer")
+			}
 			if got := st.Buffer.String(); got != want || st.Buffer.CanUndo() || tab.textDrag != nil {
 				t.Fatalf("cancel left %q, drag %+v", got, tab.textDrag)
 			}
-			if want == src && !slices.Equal(st.Selections(), []editor.Selection{{Anchor: 5, Head: 0}}) {
+			if want == src && tab.st == st && !slices.Equal(st.Selections(), []editor.Selection{{Anchor: 5, Head: 0}}) {
 				t.Fatalf("cancel lost selection: %+v", st.Selections())
 			}
 		})

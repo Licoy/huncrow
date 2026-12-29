@@ -108,6 +108,10 @@ func (s *columnSelState) validSpans(st *editor.State) []textcol.Span {
 
 func (s *columnSelState) setRect(st *editor.State, buf editor.Snapshot) {
 	s.spans = textcol.Rect(buf, s.anchorLine, s.anchorCol, s.headLine, s.headCol, st.TabSize)
+	s.applySpans(st, buf)
+}
+
+func (s *columnSelState) applySpans(st *editor.State, buf editor.Snapshot) {
 	sels := make([]editor.Selection, len(s.spans))
 	for i, span := range s.spans {
 		start := buf.LineStart(span.Line)
@@ -151,7 +155,7 @@ func (w *Workbench) columnSelectionInput(t *docTab, ev ui.InputEvent) bool {
 		if ev.Button != 0 {
 			break
 		}
-		if ev.Canceled {
+		if ev.Canceled && (cs.mousePending || cs.mouseDown) {
 			cs.reset()
 			break
 		}

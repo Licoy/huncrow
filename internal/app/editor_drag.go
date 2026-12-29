@@ -13,9 +13,11 @@ import (
 // while its native gesture maps the press and subsequent moves to byte
 // offsets, including wrapping, folds, inlays and scrolling.
 type editorTextDrag struct {
+	state            *editor.State
 	buf              *editor.Buffer
 	version          uint64
-	source           editor.Selection
+	sources          []editor.Selection
+	block            columnSelState
 	x, y             float32
 	mods             ui.Modifiers
 	definition       bool
@@ -26,8 +28,13 @@ type editorTextDrag struct {
 
 func (w *Workbench) canDragText(t *docTab) bool {
 	st := t.st
-	return t.kind == kindText && !st.ReadOnly && !editorSelectionModeIsColumn(w.set.EditorSelectionMode) &&
-		!st.Selection().Empty() && len(st.Selections()) == 1
+	if t.kind != kindText || st.ReadOnly {
+		return false
+	}
+	if editorSelectionModeIsColumn(w.set.EditorSelectionMode) && t.colSel.validSpans(st) != nil {
+		return slices.ContainsFunc(t.colSel.lastSels, func(s editor.Selection) bool { return !s.Empty() })
+	}
+	return !st.Selection().Empty() && len(st.Selections()) == 1
 }
 
 // editor.View snapshots these options. Keep the native gesture intact so
@@ -44,10 +51,14 @@ func (w *Workbench) editableEditorView(c *ui.Context, t *docTab) ui.Element {
 	base, backgrounds := st.Theme, st.TextBackgrounds
 	preview := *base
 	preview.Selection = base.Selection.Alpha(0)
+	preview.Occurrence = preview.Selection
 	st.Theme = &preview
-	st.TextBackgrounds = append(slices.Clip(backgrounds), editor.TextBackground{
-		Start: d.source.Start(), End: d.source.End(), Color: base.Selection,
-	})
+	st.TextBackgrounds = slices.Grow(slices.Clip(backgrounds), len(d.sources))
+	for _, s := range d.sources {
+		st.TextBackgrounds = append(st.TextBackgrounds, editor.TextBackground{
+			Start: s.Start(), End: s.End(), Color: base.Selection,
+		})
+	}
 	e := editor.View(c, st)
 	st.Theme, st.TextBackgrounds = base, backgrounds
 	if d.mods != 0 {
@@ -67,34 +78,65 @@ func (w *Workbench) beginEditorDrag(t *docTab, ev ui.InputEvent) *editorTextDrag
 	}
 	st := t.st
 	return &editorTextDrag{
-		buf: st.Buffer, version: st.Buffer.Version(), source: st.Selection(),
+		state: st, buf: st.Buffer, version: st.Buffer.Version(),
+		sources: st.Selections(), block: t.colSel,
 		x: ev.X, y: ev.Y, mods: ev.Mods,
 		definition: ev.Mods == ui.Ctrl && st.NoDefinitionClick,
 	}
 }
 
 func (d *editorTextDrag) current(st *editor.State) bool {
-	return st != nil && d.buf == st.Buffer && d.version == d.buf.Version()
+	return d.state == st && d.buf == st.Buffer && d.version == d.buf.Version()
 }
 
 func (d *editorTextDrag) contains(off int) bool {
-	return off >= d.source.Start() && off <= d.source.End()
+	return slices.ContainsFunc(d.sources, func(s editor.Selection) bool {
+		return !s.Empty() && off >= s.Start() && off <= s.End()
+	})
+}
+
+func (d *editorTextDrag) restore(t *docTab) {
+	if d.block.active {
+		t.colSel = d.block
+		t.colSel.applySpans(t.st, d.buf.Snapshot())
+	} else {
+		t.st.SetSelections(d.sources...)
+	}
 }
 
 // A normal press leaves one caret. Option adds one instead, which MyGo
 // merges with the selection it touches, retaining the newest direction.
 func (d *editorTextDrag) checkPress(st *editor.State) bool {
-	if !d.checked {
-		s := st.Selection()
-		d.checked, d.press = true, s.Head
-		if d.mods == ui.Alt {
-			d.hit = s.Start() == d.source.Start() && s.End() == d.source.End()
-		} else {
-			d.hit = s.Empty() && d.contains(s.Head)
-			d.definition = d.definition && s.Empty()
-		}
+	if d.checked {
+		return d.hit || d.definition
+	}
+	s := st.Selection()
+	d.checked, d.press = true, s.Head
+	if d.mods == ui.Alt {
+		d.hit = !s.Empty() && len(st.Selections()) == len(d.sources) && slices.ContainsFunc(d.sources, func(orig editor.Selection) bool {
+			return s.Start() == orig.Start() && s.End() == orig.End()
+		})
+	} else {
+		d.hit = s.Empty() && d.contains(s.Head)
+		d.definition = d.definition && s.Empty()
 	}
 	return d.hit || d.definition
+}
+
+func (d *editorTextDrag) move(t *docTab, ev ui.InputEvent) bool {
+	if d.canceled {
+		return true
+	}
+	if !d.checkPress(t.st) {
+		t.textDrag = nil
+		return false
+	}
+	// A press on selected text moves that text, so don't turn MyGo's
+	// temporary gesture into a new column selection.
+	t.colSel.reset()
+	dx, dy := ev.X-d.x, ev.Y-d.y
+	d.moving = d.hit && (d.moving || ev.Kind == ui.InputScroll || dx*dx+dy*dy >= theme.Space4*theme.Space4)
+	return !d.hit
 }
 
 func (w *Workbench) editorDragInput(t *docTab, ev ui.InputEvent) bool {
@@ -112,16 +154,7 @@ func (w *Workbench) editorDragInput(t *docTab, ev ui.InputEvent) bool {
 	}
 	switch ev.Kind {
 	case ui.InputPointerMove, ui.InputScroll:
-		if d.canceled {
-			return true
-		}
-		if !d.checkPress(t.st) {
-			t.textDrag = nil
-			return false
-		}
-		dx, dy := ev.X-d.x, ev.Y-d.y
-		d.moving = d.hit && (d.moving || ev.Kind == ui.InputScroll || dx*dx+dy*dy >= theme.Space4*theme.Space4)
-		return !d.hit
+		return d.move(t, ev)
 	case ui.InputPointerUp:
 		if ev.Button == 0 {
 			t.textDrag = nil
@@ -132,7 +165,7 @@ func (w *Workbench) editorDragInput(t *docTab, ev ui.InputEvent) bool {
 	case ui.InputKeyDown, ui.InputCommand, ui.InputText:
 		if (ev.Kind != ui.InputKeyDown || ev.Key != ui.KeyUnknown) && !d.canceled && d.checkPress(t.st) {
 			d.canceled = true
-			t.st.SetSelections(d.source)
+			d.restore(t)
 			return ev.Kind == ui.InputKeyDown && ev.Key == ui.KeyEscape
 		}
 	}
@@ -143,7 +176,7 @@ func (d *editorTextDrag) finish(t *docTab, ev ui.InputEvent) {
 	st := t.st
 	bounds := ui.Rect{W: t.editorBounds.W, H: t.editorBounds.H}
 	if ev.Canceled || d.canceled || st.ReadOnly || !bounds.Contains(ev.X, ev.Y) {
-		st.SetSelections(d.source)
+		d.restore(t)
 		return
 	}
 	if !d.moving {
@@ -155,10 +188,14 @@ func (d *editorTextDrag) finish(t *docTab, ev ui.InputEvent) {
 	}
 	drop := st.Cursor()
 	if d.contains(drop) {
-		st.SetSelections(d.source)
+		d.restore(t)
 		return
 	}
-	start, end := d.source.Start(), d.source.End()
+	if d.block.active {
+		d.dropBlock(t, drop)
+		return
+	}
+	start, end := d.sources[0].Start(), d.sources[0].End()
 	text := d.buf.Slice(start, end)
 	edits := []editor.Edit{{Start: drop, End: drop, Text: text}}
 	if d.mods == 0 {

@@ -196,15 +196,18 @@ func replaceEditorSpans(st *editor.State, spans []textcol.Span, texts []string, 
 	return true
 }
 
-func applyEditorColumnEdits(st *editor.State, edits []textcol.Edit, carets []textcol.Caret) {
-	buf := st.Buffer
-	before := buf.Snapshot()
+func absoluteColumnEdits(before editor.Snapshot, edits []textcol.Edit) []editor.Edit {
 	absolute := make([]editor.Edit, len(edits))
 	for i, edit := range edits {
 		start := before.LineStart(edit.Line)
 		absolute[i] = editor.Edit{Start: start + edit.Start, End: start + edit.End, Text: edit.Text}
 	}
-	buf.Edit(absolute...)
+	return absolute
+}
+
+func applyEditorColumnEdits(st *editor.State, edits []textcol.Edit, carets []textcol.Caret) {
+	buf := st.Buffer
+	buf.Edit(absoluteColumnEdits(buf.Snapshot(), edits)...)
 	after := buf.Snapshot()
 	sels := make([]editor.Selection, len(carets))
 	for i, caret := range carets {
