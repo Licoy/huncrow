@@ -13,9 +13,14 @@ const (
 	Redo
 )
 
-// ParseEx accepts the entire submitted text after the colon. A blank command
-// has no action, and an invalid command never yields a partial action.
+// ParseEx validates the entire text after the colon and returns the host
+// action. Session-local commands require no action from the host.
 func ParseEx(text string) (Action, error) {
+	var s Session
+	return s.applyEx(text)
+}
+
+func (s *Session) applyEx(text string) (Action, error) {
 	command := strings.TrimSpace(text)
 	switch command {
 	case "":
@@ -29,6 +34,10 @@ func ParseEx(text string) (Action, error) {
 	case "redo":
 		return Redo, nil
 	default:
+		args := strings.Fields(command)
+		if args[0] == "set" && !strings.ContainsAny(command, "\r\n") {
+			return ActionNone, s.setOptions(args[1:])
+		}
 		return ActionNone, commandError(UnknownCommand, command)
 	}
 }

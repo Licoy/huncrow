@@ -14,6 +14,7 @@ type Session struct {
 	pending       pendingCommand
 	promptKind    PromptKind
 	promptText    string
+	options       searchOptions
 	lastQuery     string
 	lastDirection Direction
 	searching     bool

@@ -211,6 +211,8 @@ func vimMessageText(msg vim.Message) string {
 		arg = msg.Args[0]
 	}
 	switch msg.Code {
+	case vim.OptionValues:
+		return arg
 	case vim.UnknownCommand:
 		if arg != "" {
 			return locales.VimMsgUnknownCommandArg(arg)

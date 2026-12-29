@@ -92,7 +92,7 @@ func (s *Session) executeHostEdit(req Request, host Host, frame Frame) error {
 }
 
 func (s *Session) executeAction(req Request, host Host, frame Frame) error {
-	action, err := ParseEx(req.PromptText)
+	action, err := s.applyEx(req.PromptText)
 	switch {
 	case err != nil:
 		return s.finishError(err, ActionFailed, false)
@@ -113,13 +113,13 @@ func (s *Session) executeAction(req Request, host Host, frame Frame) error {
 
 func (s *Session) executeSearch(req Request, host Host, frame Frame) {
 	s.searching, s.match = true, nil
-	generation, cursor := s.computation, s.cursor
+	generation, cursor, options := s.computation, s.cursor, s.options
 	query := SearchRequest{
 		Query: req.PromptText, Direction: req.Direction,
 		Origin: activityOffset(frame, req.Mode, cursor), Count: max(1, req.Count),
 	}
 	compute := func(ctx context.Context) (SearchResult, error) {
-		return resolveSearch(ctx, frame.Text, query, req.Mode, cursor)
+		return options.resolveSearch(ctx, frame.Text, query, req.Mode, cursor)
 	}
 	host.Search(frame, compute, func(result SearchResult, err error) {
 		if !s.ownsComputation(generation, host.Editor, frame) {
@@ -133,8 +133,8 @@ func (s *Session) executeSearch(req Request, host Host, frame Frame) {
 	})
 }
 
-func resolveSearch(ctx context.Context, snapshot Text, query SearchRequest, mode Mode, cursor CursorState) (SearchResult, error) {
-	match, err := FindLiteral(ctx, snapshot, query)
+func (options searchOptions) resolveSearch(ctx context.Context, snapshot Text, query SearchRequest, mode Mode, cursor CursorState) (SearchResult, error) {
+	match, err := options.findLiteral(ctx, snapshot, query)
 	if err != nil {
 		return SearchResult{}, err
 	}
