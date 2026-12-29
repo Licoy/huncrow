@@ -115,6 +115,10 @@ Choose `normal`, `visual`, `visualLine` or `insert` and set one target per mappi
 
 Keys in `from` are case-sensitive. Within a mode, avoid duplicates and overlapping bindings like `g` and `gd`. Outside Insert, a prefix cannot edit text, switch modes or open a prompt. Esc cancels the pending command.
 
+### Vim search
+
+In Normal mode, run `:set ignorecase smartcase incsearch hlsearch` to enable these options for the current view’s Vim session only. Check an option with `:set smartcase?`. Type `/` or `?` to preview forward or backward matches. `/foo` ignores case and `/Foo` respects it. Press Enter to jump or Esc to return without changing your last search. `:noh` (or `:nohlsearch`) hides highlights until the next search or `n`/`N`. Use `:set nohlsearch` to turn highlighting off.
+
 ## Installation
 
 Download the latest release for your platform from the [Huncrow download page](https://huncrow.com/download/) or [GitHub Releases](https://github.com/Licoy/huncrow/releases):

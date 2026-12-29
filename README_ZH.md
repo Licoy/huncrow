@@ -115,6 +115,10 @@ Huncrow 是一款基于 Go 与 [mygo](https://github.com/egoist/mygo) 打造的�
 
 `from` 区分大小写，同一模式下不能重复绑定，也不能同时绑定 `g` 和 `gd`，插入模式以外的前缀不能编辑文字、切换模式或打开提示栏，按 Esc 可取消未完成的命令
 
+### Vim 搜索
+
+在普通模式下输入 `:set ignorecase smartcase incsearch hlsearch`，仅对当前编辑器视图的 Vim 会话生效，用 `:set smartcase?` 查询选项状态，用 `/` 向下搜索、`?` 向上搜索，输入时实时预览匹配结果，`/foo` 忽略大小写，`/Foo` 区分大小写，按 Enter 跳转，按 Esc 返回原位置并保留上次搜索，`:noh` 或 `:nohlsearch` 临时隐藏高亮，再次搜索或按 `n`、`N` 即可恢复，用 `:set nohlsearch` 关闭高亮
+
 ## 安装
 
 从 [Huncrow 官网下载页](https://huncrow.com/zh-hans/download/) 或 [GitHub Releases](https://github.com/Licoy/huncrow/releases) 下载对应平台的最新版本：
