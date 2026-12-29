@@ -44,7 +44,7 @@ type vimView struct {
 	pendingAction    vim.Action
 	actionGen        uint64
 	notice           vim.Message
-	searchOutcome    VimSearchOutcome
+	vimSearchState
 }
 
 type vimJob struct {
@@ -190,6 +190,7 @@ func (t *docTab) resetVim() {
 		v.EndInsertGroup()
 		v.session.Reset()
 		v.notice = vim.Message{}
+		v.clearHighlights()
 		v.searchOutcome = VimSearchOutcome{}
 		if v.w != nil && v.w.vim.active == v {
 			v.w.vim.active = nil
@@ -335,6 +336,7 @@ func (w *Workbench) executeVim(t *docTab, req vim.Request) error {
 						return
 					}
 					if st := v.session.Status(); st.Match != nil && st.Message.Code == "" {
+						v.matchVersion = frame.Text.Version()
 						v.searchOutcome = VimSearchOutcome{
 							Seq:       v.searchOutcome.Seq + 1,
 							Direction: dir,
@@ -371,12 +373,16 @@ func (w *Workbench) ownsVimView(v *vimView) bool {
 	return !w.shutDown && w.set.EditorVimMode && !w.vimColumnMode() && w.hasTab(v.tab) && v.tab.vim == v && v.current()
 }
 
-func (w *Workbench) startVimJob(v *vimView, frame vim.Frame) (context.Context, func(func())) {
+func (w *Workbench) vimJobContext() (context.Context, context.CancelFunc) {
 	parent := w.ctx
 	if parent == nil {
 		parent = context.Background()
 	}
-	ctx, cancel := context.WithCancel(parent)
+	return context.WithCancel(parent)
+}
+
+func (w *Workbench) startVimJob(v *vimView, frame vim.Frame) (context.Context, func(func())) {
+	ctx, cancel := w.vimJobContext()
 	v.job = &vimJob{frame: frame, selections: v.state.Selections(), group: v.tab.group, cancel: cancel}
 	generation := v.generation
 	return ctx, func(done func()) {

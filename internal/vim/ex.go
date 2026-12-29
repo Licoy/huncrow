@@ -31,6 +31,10 @@ func (s *Session) applyEx(text string) (Action, error) {
 		return Close, nil
 	case "wq":
 		return SaveAndClose, nil
+	case "noh", "nohlsearch":
+		s.options.hidden = true
+		s.message = Message{}
+		return ActionNone, nil
 	case "redo":
 		return Redo, nil
 	default:

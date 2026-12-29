@@ -153,6 +153,7 @@ func (s *Session) openPrompt(kind PromptKind) (Request, bool) {
 func (s *Session) startSearch(kind PromptKind, text string, direction Direction) (Request, bool) {
 	req, consumed := s.complete(Request{Kind: RequestSearch, PromptKind: kind, PromptText: text, Direction: direction})
 	if req.Kind == RequestSearch {
+		s.options.hidden = false
 		s.searching = true
 		s.match = nil
 	}

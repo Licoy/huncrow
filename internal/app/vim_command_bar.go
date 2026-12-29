@@ -73,6 +73,12 @@ func (w *Workbench) vimCommandBarFor(c *ui.Context, p *theme.Palette, gi int) {
 		return
 	}
 
+	// editor.View reveals a new caret after configureVimInput has run.
+	// A distant jump can therefore leave the cached highlight window here.
+	if v := t.vim; v.highlights != (vimHighlightKey{}) && v.highlightScroll != v.state.ScrollY() {
+		v.configureSearchHighlights()
+	}
+
 	fontFamily := w.codeFont().Family
 	gs := strconv.Itoa(gi)
 

@@ -11,6 +11,8 @@ const OptionValues MessageCode = "OptionValues"
 type searchOptions struct {
 	ignoreCase bool
 	smartCase  bool
+	hlSearch   bool
+	hidden     bool
 }
 
 func (o searchOptions) ignoreCaseFor(query string) bool {
@@ -21,7 +23,7 @@ func (o searchOptions) ignoreCaseFor(query string) bool {
 func (s *Session) setOptions(args []string) error {
 	next := s.options
 	if len(args) == 0 {
-		args = []string{"ignorecase?", "smartcase?"}
+		args = []string{"ignorecase?", "smartcase?", "hlsearch?"}
 	}
 	var values []string
 	for _, arg := range args {
@@ -33,6 +35,11 @@ func (s *Session) setOptions(args []string) error {
 			value = &next.ignoreCase
 		case "smartcase":
 			value = &next.smartCase
+		case "hlsearch":
+			value = &next.hlSearch
+			if !query {
+				next.hidden = false
+			}
 		default:
 			return commandError(UnsupportedArgument, arg)
 		}
