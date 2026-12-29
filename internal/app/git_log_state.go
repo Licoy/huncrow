@@ -153,7 +153,8 @@ type gitLogState struct {
 	fileList, branchesList                           ui.ListState
 	collapsed                                        map[string]bool
 	fileCollapsed                                    map[string]bool
-	authorQuery                                      string
+	worktree                                         *gitLogWorktree
+	authorQuery, worktreeQuery                       string
 	menuKey, menuAction                              string
 	menuRepo                                         *repoState
 	menuCheck                                        *gitCommitCheck

@@ -47,6 +47,7 @@ func (w *Workbench) gitLogFilters(c *ui.Context, p *theme.Palette) {
 				w.gitLogRepoFilterMenu(c, p)
 			}
 			w.gitLogFilterMenu(c, p, "log-filter-branch", locales.GitLogBranches(), icons.Branch, w.gitLogRefEntries)
+			w.gitLogWorktreeMenu(c, p, false)
 			w.gitLogFilterMenu(c, p, "log-filter-author", locales.GitLogAuthor(), icons.Signoff, w.gitLogAuthorEntries)
 			w.gitLogFilterMenu(c, p, "log-filter-date", locales.GitLogDate(), icons.Recent, w.gitLogDateEntries)
 			branchMenuButton(c.Key("log-filter-path"), p, menuEntry{Label: locales.GitLogPath(), Icon: icons.Files}).OnClick(w.openGitLogPathForm)
@@ -145,12 +146,21 @@ func (w *Workbench) gitLogRepoEntries(p *theme.Palette) []menuEntry {
 	return entries
 }
 
+func (w *Workbench) toggleGitLogRef(ref string) {
+	s := &w.git.log
+	if s.worktree != nil {
+		w.setGitLogRefs([]string{ref}, false)
+		return
+	}
+	w.setGitLogRefs(toggleGitLogValue(s.state.Refs, ref), false)
+}
+
 func (w *Workbench) gitLogRefEntries() []menuEntry {
 	s := &w.git.log
 	items := (&branchPicker{branches: s.metadata.branches, tags: s.metadata.tags, remotes: s.metadata.remotes}).branchItems()
 	entries := []menuEntry{
-		{Label: locales.GitLogAll(), Checked: !s.state.Head && len(s.state.Refs) == 0, Do: func() { s.state.Refs, s.state.Head = nil, false; w.gitLogFilterChanged() }},
-		{Label: "HEAD", Checked: s.state.Head, Do: func() { s.state.Refs, s.state.Head = nil, true; w.gitLogFilterChanged() }},
+		{Label: locales.GitLogAll(), Checked: s.worktree == nil && !s.state.Head && len(s.state.Refs) == 0, Do: func() { w.setGitLogRefs(nil, false) }},
+		{Label: "HEAD", Checked: s.worktree == nil && s.state.Head, Do: func() { w.setGitLogRefs(nil, true) }},
 	}
 	for _, it := range items {
 		if it.header != "" {
@@ -158,9 +168,8 @@ func (w *Workbench) gitLogRefEntries() []menuEntry {
 			continue
 		}
 		ref := it.ref()
-		entries = append(entries, menuEntry{Label: it.name(), Checked: slices.Contains(s.state.Refs, ref), KeepOpen: true, Do: func() {
-			s.state.Refs, s.state.Head = toggleGitLogValue(s.state.Refs, ref), false
-			w.gitLogFilterChanged()
+		entries = append(entries, menuEntry{Label: it.name(), Checked: s.worktree == nil && slices.Contains(s.state.Refs, ref), KeepOpen: true, Do: func() {
+			w.toggleGitLogRef(ref)
 		}})
 	}
 	return entries
@@ -250,7 +259,16 @@ func gitLogWithoutFilters(f session.GitLog) session.GitLog {
 
 func (w *Workbench) gitLogFilterChips(c *ui.Context, p *theme.Palette) {
 	s := &w.git.log
-	chips := gitLogChips(s.state)
+	f := s.state
+	if s.worktree != nil {
+		f.Head, f.Refs = false, nil
+	}
+	chips := gitLogChips(f)
+	if s.worktree != nil {
+		tree := s.worktree.tree
+		label := locales.GitWorktreesTitle() + " · " + s.repo.pathStyle().Base(tree.Path) + " · " + describeWorktree(tree)
+		chips = append(chips, gitLogChip{"worktree", tree.Path, label})
+	}
 	if len(chips) == 0 {
 		return
 	}
@@ -259,12 +277,17 @@ func (w *Workbench) gitLogFilterChips(c *ui.Context, p *theme.Palette) {
 			for _, chip := range chips {
 				branchMenuButton(c.Key(chip.kind+":"+chip.value), p, menuEntry{Label: chip.label, Icon: icons.Close, Checked: true}).
 					Tooltip(locales.GitLogRemoveFilter(chip.label)).OnClick(func() {
+					if chip.kind == "worktree" {
+						w.clearGitLogWorktree()
+						return
+					}
 					chip.remove(&s.state)
 					w.gitLogFilterChanged()
 				})
 			}
 		})
 		IconButton{Icon: icons.Clear, Label: locales.GitLogClearFilters()}.Build(c.Key("git-log-clear")).OnClick(func() {
+			w.clearGitLogWorktree()
 			s.state = gitLogWithoutFilters(s.state)
 			w.gitLogFilterChanged()
 		})

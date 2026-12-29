@@ -22448,6 +22448,78 @@ func (msgs Messages) GitLogBranches() string {
 	return Catalog.Format(msgs.locale, "gitLogBranches", nil)
 }
 
+// GitLogWorktreeFilter says "Filter Git Log by worktree"
+// in the language the app shows.
+//
+// Tooltip for the worktree filter in the title bar and Git Log.
+func GitLogWorktreeFilter() string { return In(i18n.Locale()).GitLogWorktreeFilter() }
+
+// GitLogWorktreeFilter says "Filter Git Log by worktree"
+// in the language of msgs.
+//
+// Tooltip for the worktree filter in the title bar and Git Log.
+func (msgs Messages) GitLogWorktreeFilter() string {
+	return Catalog.Format(msgs.locale, "gitLogWorktreeFilter", nil)
+}
+
+// GitLogSearchWorktrees says "Search by directory or branch"
+// in the language the app shows.
+//
+// Search placeholder in the worktree filter.
+func GitLogSearchWorktrees() string { return In(i18n.Locale()).GitLogSearchWorktrees() }
+
+// GitLogSearchWorktrees says "Search by directory or branch"
+// in the language of msgs.
+//
+// Search placeholder in the worktree filter.
+func (msgs Messages) GitLogSearchWorktrees() string {
+	return Catalog.Format(msgs.locale, "gitLogSearchWorktrees", nil)
+}
+
+// GitLogCurrentWorktree says "Current"
+// in the language the app shows.
+//
+// Marks the worktree open in the editor, independently of the Git Log
+// selection.
+func GitLogCurrentWorktree() string { return In(i18n.Locale()).GitLogCurrentWorktree() }
+
+// GitLogCurrentWorktree says "Current"
+// in the language of msgs.
+//
+// Marks the worktree open in the editor, independently of the Git Log
+// selection.
+func (msgs Messages) GitLogCurrentWorktree() string {
+	return Catalog.Format(msgs.locale, "gitLogCurrentWorktree", nil)
+}
+
+// GitLogClearWorktree says "Clear worktree filter"
+// in the language the app shows.
+//
+// Restores the previous repository and branch scope of the Git Log.
+func GitLogClearWorktree() string { return In(i18n.Locale()).GitLogClearWorktree() }
+
+// GitLogClearWorktree says "Clear worktree filter"
+// in the language of msgs.
+//
+// Restores the previous repository and branch scope of the Git Log.
+func (msgs Messages) GitLogClearWorktree() string {
+	return Catalog.Format(msgs.locale, "gitLogClearWorktree", nil)
+}
+
+// GitLogWorktreeUnavailable says "The selected worktree is unavailable or has no commits"
+// in the language the app shows.
+//
+// Git Log cannot read the selected worktree HEAD.
+func GitLogWorktreeUnavailable() string { return In(i18n.Locale()).GitLogWorktreeUnavailable() }
+
+// GitLogWorktreeUnavailable says "The selected worktree is unavailable or has no commits"
+// in the language of msgs.
+//
+// Git Log cannot read the selected worktree HEAD.
+func (msgs Messages) GitLogWorktreeUnavailable() string {
+	return Catalog.Format(msgs.locale, "gitLogWorktreeUnavailable", nil)
+}
+
 // GitLogAuthor says "Author"
 // in the language the app shows.
 //

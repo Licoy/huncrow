@@ -70,6 +70,10 @@ type repoState struct {
 	headRead bool
 	head     string
 
+	worktrees     []gitx.Worktree
+	worktreesGen  uint64
+	worktreesRead *gitWorktreeRead
+
 	submodules               []gitx.Submodule
 	submodulesGen            uint64
 	submodulesCancel         context.CancelFunc
@@ -1339,6 +1343,7 @@ func (w *Workbench) closeRepoState(rs *repoState) {
 	rs.fileHosting = editorGitHosting{}
 	rs.treeTracking = gitTracking{}
 	rs.stash = gitStashViewState{}
+	rs.worktrees, rs.worktreesRead = nil, nil
 	rs.status, rs.last, rs.readErr, rs.rebaseOnto = gitx.Status{}, gitx.Commit{}, "", ""
 	rs.conflictUnavailable = nil
 	rs.marks, rs.dirs, rs.byRel = nil, nil, nil

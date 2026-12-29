@@ -824,6 +824,9 @@ func changesAffectDiscoveryWithStyle(style fsutil.PathStyle, wsRoot string, chan
 // gitFocused refreshes the status as the window gets the focus.
 func (w *Workbench) gitFocused() {
 	for _, rs := range w.git.openRepoStates() {
+		if rs.loaded {
+			w.loadGitWorktreesFor(rs)
+		}
 		if rs.sched != nil {
 			rs.refreshPending.Store(false)
 			rs.sched.Focused()
@@ -929,6 +932,9 @@ func (w *Workbench) applyStatus(rs *repoState, res statusResult) {
 		w.loadSubmodulesFor(rs)
 	}
 	dirty := rs.historyDirty.Swap(false)
+	if dirty || rs.worktreesGen == 0 || rs.head != res.st.Head {
+		w.loadGitWorktreesFor(rs)
+	}
 	if dirty {
 		w.invalidateEditorGitHostingFor(rs)
 	}

@@ -76,11 +76,11 @@ func (w *Workbench) gitLogBranchRow(c *ui.Context, p *theme.Palette, it branchIt
 	e := menuEntry{}
 	switch {
 	case it.id == "all":
-		e.Label, e.Icon, e.Checked = locales.GitLogAll(), icons.Repo, !s.state.Head && len(s.state.Refs) == 0
-		e.Do = func() { s.state.Refs, s.state.Head = nil, false; w.gitLogFilterChanged() }
+		e.Label, e.Icon, e.Checked = locales.GitLogAll(), icons.Repo, s.worktree == nil && !s.state.Head && len(s.state.Refs) == 0
+		e.Do = func() { w.setGitLogRefs(nil, false) }
 	case it.id == "head":
-		e.Label, e.Icon, e.Checked = "HEAD", icons.Commit, s.state.Head
-		e.Do = func() { s.state.Refs, s.state.Head = nil, true; w.gitLogFilterChanged() }
+		e.Label, e.Icon, e.Checked = "HEAD", icons.Commit, s.worktree == nil && s.state.Head
+		e.Do = func() { w.setGitLogRefs(nil, true) }
 	case it.header != "":
 		e.Label, e.Icon = it.header, icons.ChevronDown
 		if s.collapsed[it.id] {
@@ -88,7 +88,7 @@ func (w *Workbench) gitLogBranchRow(c *ui.Context, p *theme.Palette, it branchIt
 		}
 		e.Do = func() { s.collapsed[it.id] = !s.collapsed[it.id] }
 	default:
-		e.Label, e.Icon, e.Checked = it.name(), icons.Branch, slices.Contains(s.state.Refs, it.ref())
+		e.Label, e.Icon, e.Checked = it.name(), icons.Branch, s.worktree == nil && slices.Contains(s.state.Refs, it.ref())
 		if it.tag.Name != "" {
 			e.Icon = icons.KindField
 		}
@@ -104,13 +104,11 @@ func (w *Workbench) gitLogBranchRow(c *ui.Context, p *theme.Palette, it branchIt
 		w.chooseBranch(it)
 		services.Invalidate()
 	} else if button.Clicked() {
-		s.state.Head = false
 		if button.ClickModifiers()&w.gitLogMod() != 0 {
-			s.state.Refs = toggleGitLogValue(s.state.Refs, it.ref())
+			w.toggleGitLogRef(it.ref())
 		} else {
-			s.state.Refs = []string{it.ref()}
+			w.setGitLogRefs([]string{it.ref()}, false)
 		}
-		w.gitLogFilterChanged()
 	}
 	if !s.multi {
 		w.contextMenu(button, func() []menuEntry { return w.branchSubmenuEntries(it) })
