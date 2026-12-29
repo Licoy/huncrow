@@ -1092,6 +1092,8 @@
   "settingEditorMinimapHint": "在編輯器右側顯示程式碼縮圖，點擊或拖曳可捲動。",
   "settingEditorVimMode": "Vim 模式",
   "settingEditorVimModeHint": "使用 Vim 按鍵編輯（普通、插入、視覺模式）。普通模式下 Ctrl+R、Ctrl+D、Ctrl+U 由 Vim 使用。",
+  "settingEditorVimMappings": "Vim 按鍵對應",
+  "settingEditorVimMappingsHint": "在 settings.json 中為不同的 Vim 模式設定按鍵對應，執行編輯器命令",
   "settingEditorDiffOverview": "變更概覽",
   "settingEditorDiffOverviewHint": "在檔案比較右側顯示變更概覽，點擊或拖曳可捲動。",
   "settingEditorMouseWheelZoom": "滾輪縮放",

@@ -15,6 +15,7 @@ var specialTokens = map[KeyKind]string{
 
 type pendingCommand struct {
 	keys          string
+	mapping       string
 	count         int
 	operatorCount int
 	countOverflow bool

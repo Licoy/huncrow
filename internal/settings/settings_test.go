@@ -19,7 +19,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 		`workbench.leftPanelStartup="remember"`, `workbench.recentProjectWindow="auto"`,
 		`workbench.zoom=100`, `workbench.fontFamily=""`, `workbench.keymap="vscode"`,
 		`editor.fontSize=13`, `editor.fontFamily=""`, `editor.tabSize=4`, `editor.insertSpaces=true`,
-		`editor.detectIndentation=true`, `editor.wordWrap=false`, `editor.vimMode=false`,
+		`editor.detectIndentation=true`, `editor.wordWrap=false`, `editor.vimMode=false`, `editor.vimMappings=[]`,
 		`editor.lineNumbers=true`, `editor.selectionMode="line"`, `editor.wordWrapColumn=0`,
 		`editor.renderWhitespace="selection"`, `editor.cursorShape="bar"`, `editor.indentGuides=true`, `editor.scrollPastEnd=true`,
 		`editor.semanticHighlighting=true`, `editor.minimap=true`, `editor.diffOverview=true`, `editor.mouseWheelZoom=true`,

@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"sync/atomic"
+	"time"
 	"weak"
 
 	"github.com/egoist/mygo/ui"
@@ -37,6 +38,7 @@ type vimView struct {
 	nativeChord      keymap.Key
 	visual           vimSelectionStamp
 	pendingSelection vimSelectionStamp
+	mappingDeadline  time.Time
 	generation       uint64
 	job              *vimJob
 	visibleRows      int
@@ -249,6 +251,7 @@ func (w *Workbench) syncVimFocus(c *ui.Context) {
 			v.bodyFocused, v.promptFocused, v.focusLost = body, prompt, false
 		}
 		v.syncHostSelection()
+		w.syncVimMapping(c, v)
 	}
 }
 

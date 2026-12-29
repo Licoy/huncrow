@@ -187,6 +187,7 @@ var settingTexts = map[string][2]func() string{
 	"editor.minimap":                {locales.SettingEditorMinimap, locales.SettingEditorMinimapHint},
 	"editor.semanticHighlighting":   {locales.SettingEditorSemanticHighlighting, locales.SettingEditorSemanticHighlightingHint},
 	"editor.vimMode":                {locales.SettingEditorVimMode, locales.SettingEditorVimModeHint},
+	"editor.vimMappings":            {locales.SettingEditorVimMappings, locales.SettingEditorVimMappingsHint},
 	"editor.diffOverview":           {locales.SettingEditorDiffOverview, locales.SettingEditorDiffOverviewHint},
 	"editor.mouseWheelZoom":         {locales.SettingEditorMouseWheelZoom, locales.SettingEditorMouseWheelZoomHint},
 	"editor.formatOnSave":           {locales.SettingEditorFormatOnSave, locales.SettingEditorFormatOnSaveHint},

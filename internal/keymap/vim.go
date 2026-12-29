@@ -1,5 +1,7 @@
 package keymap
 
+import "strings"
+
 // VimControlCommand is a control key reserved by a focused Vim command mode.
 type VimControlCommand uint8
 
@@ -19,4 +21,11 @@ var vimControls = map[Key]VimControlCommand{
 func VimControl(key Key) (VimControlCommand, bool) {
 	command, ok := vimControls[key]
 	return command, ok
+}
+
+// VimEditorAction reports whether the registered editor action can be used
+// as a Vim mapping target, independently of the active shortcut preset.
+func VimEditorAction(name string) bool {
+	known, _ := actionProperties(name)
+	return known && strings.HasPrefix(name, "editor.")
 }

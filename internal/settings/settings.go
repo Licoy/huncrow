@@ -9,6 +9,8 @@ import (
 	"os"
 	"slices"
 	"time"
+
+	"github.com/Licoy/huncrow/internal/vim"
 )
 
 // Theme selects the workbench color scheme.
@@ -155,6 +157,7 @@ type Settings struct {
 	EditorDetectIndent       bool
 	EditorWordWrap           bool
 	EditorVimMode            bool
+	EditorVimMappings        []vim.Mapping
 	EditorLineNumbers        bool
 	EditorSelectionMode      string
 	EditorWordWrapColumn     int // Zero follows the viewport width.
@@ -256,6 +259,7 @@ func Defaults() Settings {
 		EditorTabSize:            4,
 		EditorInsertSpaces:       true,
 		EditorDetectIndent:       true,
+		EditorVimMappings:        []vim.Mapping{},
 		EditorLineNumbers:        true,
 		EditorSelectionMode:      "line",
 		EditorWordWrapColumn:     0,
@@ -333,6 +337,7 @@ func (s Settings) Clone() Settings {
 	for name, formatter := range s.FormatFormatters {
 		s.FormatFormatters[name] = formatter.Clone()
 	}
+	s.EditorVimMappings = slices.Clone(s.EditorVimMappings)
 	s.FilesExclude = slices.Clone(s.FilesExclude)
 	s.SearchExclude = slices.Clone(s.SearchExclude)
 	s.GitIgnoredRepositories = slices.Clone(s.GitIgnoredRepositories)

@@ -135,6 +135,9 @@ func (w *Workbench) vimEscape(v *vimView, now time.Time) bool {
 
 // vimInputFirst handles the Vim keys that take precedence over the application.
 func (w *Workbench) vimInputFirst(v *vimView, ev ui.InputEvent) bool {
+	if v.session.MappingPrefix() != "" && ev.Key != ui.KeyEscape && interruptVimMapping(ev) {
+		v.session.CancelPending()
+	}
 	switch ev.Kind {
 	case ui.InputKeyDown:
 		k, ok := editorInputKey(ev)
@@ -155,6 +158,9 @@ func (w *Workbench) vimInputFirst(v *vimView, ev ui.InputEvent) bool {
 	case ui.InputText:
 		if v.commandMode() {
 			w.modifierChord = modifierChordState{}
+			if w.vimMappingText(v, ev.Text) {
+				return true
+			}
 			w.feedVim(v, vim.Key{Text: ev.Text})
 			return true
 		}

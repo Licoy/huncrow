@@ -91,6 +91,25 @@ Huncrow 是一款基于 Go 与 [mygo](https://github.com/egoist/mygo) 打造的�
   - 内置 English、简体中文与繁體中文，支持放入外部 JSON 语言包扩展更多语言
   - 跨平台签名校验与增量应用内自动更新
 
+### Vim 按键映射
+
+从设置页打开 `settings.json` 并加入以下配置，普通模式下用 `gd`、`gi` 跳转到定义和实现，`gr` 查找引用，`gD`、`gI` 就地预览定义和实现
+
+```json
+{
+  "editor.vimMode": true,
+  "editor.vimMappings": [
+    { "mode": "normal", "from": "gd", "command": "editor.definition" },
+    { "mode": "normal", "from": "gi", "command": "editor.implementation" },
+    { "mode": "normal", "from": "gr", "command": "editor.references" },
+    { "mode": "normal", "from": "gD", "command": "editor.peekDefinition" },
+    { "mode": "normal", "from": "gI", "command": "editor.peekImplementation" }
+  ]
+}
+```
+
+`mode` 可选 `normal`、`visual` 或 `visualLine`，按键区分大小写，`command` 只接受已注册的 `editor.*` 命令，不接受计数，同一模式内不能重复绑定，也不能同时绑定 `g` 和 `gd` 这类互为前缀的序列，按 Esc 可取消未完成的按键序列
+
 ## 安装
 
 从 [Huncrow 官网下载页](https://huncrow.com/zh-hans/download/) 或 [GitHub Releases](https://github.com/Licoy/huncrow/releases) 下载对应平台的最新版本：
