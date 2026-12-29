@@ -196,6 +196,7 @@ func (w *Workbench) resetGitLogViewData() {
 	s.jumpExact = false
 	s.selected.Clear()
 	s.metadata = gitLogMetadata{}
+	s.worktree = nil
 	s.detailRepo, s.detailRepoGen = nil, 0
 	s.detailKey, s.detailHash, s.detailError, s.detail = "", "", "", gitx.CommitDetail{}
 	s.historyDiff = nil
@@ -222,7 +223,7 @@ func (w *Workbench) bindGitLogRepo(rs *repoState) {
 	if rs == nil {
 		return
 	}
-	if len(s.repoFilter) == 1 && s.repoFilter[0].rs == rs && s.repoFilter[0].gen == rs.gen && !s.multi {
+	if s.worktree == nil && len(s.repoFilter) == 1 && s.repoFilter[0].rs == rs && s.repoFilter[0].gen == rs.gen && !s.multi {
 		return
 	}
 	s.repoFilter = []gitLogRepoRef{{rs: rs, gen: rs.gen}}
@@ -402,12 +403,23 @@ func (w *Workbench) loadGitLog(reset, newFilter bool) {
 	}
 	s.loading = true
 	s.err = ""
+	if reset && s.worktree != nil {
+		s.worktree = &gitLogWorktree{tree: s.worktree.tree, previous: s.worktree.previous, list: w.gitWorktreeList(rs)}
+	}
+	worktree := s.worktree
 	go func() {
-		res, err := readGitLogPage(ctx, repo.Log, opts, selected)
+		res, filter, err := worktree.read(ctx, repo, opts, selected)
 		w.updateGitLogRepo(rs, gen, func() {
 			if !s.accepts(gen, rs.gen, seq) {
 				return
 			}
+			if err != nil && filter != nil {
+				w.resetGitLogViewData()
+				s.dirty = false
+			} else if filter != nil && worktree.tree.Head != filter.tree.Head {
+				s.pinned, s.pinnedEntry = nil, nil
+			}
+			s.worktree = filter
 			s.loading, s.loaded = false, true
 			if err != nil {
 				s.err = gitMessage(err)

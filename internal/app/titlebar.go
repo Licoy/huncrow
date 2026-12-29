@@ -118,6 +118,7 @@ func (w *Workbench) titleBarSwitchers(c *ui.Context, p *theme.Palette) {
 	}
 	branch.OnClick(func() { w.toggleBranchesFor(rs) })
 	w.branchPanel(c, p, branch)
+	w.gitLogWorktreeMenu(c, p, true)
 }
 
 // titleBarFeedbackMenuID is the popup menu of the title bar's feedback button.
