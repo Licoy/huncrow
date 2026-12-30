@@ -211,7 +211,7 @@ func (w *Workbench) gitLogEditMessageFor(rs *repoState, title, message string, o
 		d.rules = []formRule{requiredField(&message)}
 	}
 	d.body = func(c *ui.Context, p *theme.Palette, d *formDialog) {
-		ui.TextAreaBase(c.Key("git-log-commit-message"), &message).Height(theme.GitLogMetadataHeight).
+		w.textAreaBase(c.Key("git-log-commit-message"), &message).Height(theme.GitLogMetadataHeight).
 			Padding(theme.Space8).Border(theme.Hairline, p.Line).Radius(theme.RadiusM).Background(p.Base).
 			FontSize(theme.FontUI).TextColor(p.Text).Label(locales.GitCommitMessage()).AutoFocus().OnChange(func() { d.edit(&message) })
 	}

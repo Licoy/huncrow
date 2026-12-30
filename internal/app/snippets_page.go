@@ -2811,7 +2811,7 @@ func (w *Workbench) snippetsLeftPane(c *ui.Context, p *theme.Palette, view *snip
 				}
 				searchBox.Children(func() {
 					ui.Icon(c, icons.Search).FontSize(theme.SearchInputIcon).TextColor(p.Text3).Shrink(0)
-					in := ui.TextInputBase(c.Key("search-input"), &pg.query).Bind(&view.searchHandle).
+					in := w.textInputBase(c.Key("search-input"), &pg.query).Bind(&view.searchHandle).
 						Grow(1).MinWidth(0).FontSize(theme.FontUI).TextColor(p.Text).
 						Placeholder(locales.SnippetsPageSearchPlaceholder()).PlaceholderColor(p.Text3).
 						Label(locales.SnippetsPageSearchPlaceholder())
@@ -3415,7 +3415,7 @@ func (w *Workbench) snippetTextInput(c *ui.Context, p *theme.Palette, value *str
 		if readOnly {
 			textColor = p.Text2
 		}
-		in = ui.TextInputBase(c.Key("in"), value).Bind(handle).Grow(1).MinWidth(0).
+		in = w.textInputBase(c.Key("in"), value).Bind(handle).Grow(1).MinWidth(0).
 			FontSize(theme.FontUI).TextColor(textColor).CaretColor(p.Accent).
 			Placeholder(placeholder).PlaceholderColor(p.Text3).
 			Label(label).ReadOnly(readOnly).Disabled(readOnly)
@@ -3463,7 +3463,7 @@ func (w *Workbench) snippetTriggersControl(c *ui.Context, p *theme.Palette, view
 			})
 		}
 		if !readOnly {
-			in := ui.TextInputBase(c.Key("prefix-in"), &f.prefixInput).Bind(&view.prefixHandle).
+			in := w.textInputBase(c.Key("prefix-in"), &f.prefixInput).Bind(&view.prefixHandle).
 				Grow(1).MinWidth(theme.GitLogHashWidth).Font(theme.CodeFont).FontSize(theme.FontUI).
 				TextColor(p.Text).CaretColor(p.Accent).Placeholder(locales.SnippetsTriggerPlaceholder()).
 				PlaceholderColor(p.Text3).Label(locales.SnippetsFieldTriggers())

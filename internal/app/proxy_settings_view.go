@@ -59,7 +59,7 @@ func (w *Workbench) proxySettingsSection(c *ui.Context, p *theme.Palette) {
 				label:   locales.SettingsProxyHost(),
 				errText: s.fieldErrorString("host"),
 			}, func() {
-				proxyTextInput(c.Key("proxy-host"), &s.form.host, locales.SettingsProxyHost(), "127.0.0.1", false, saving).
+				w.proxyTextInput(c.Key("proxy-host"), &s.form.host, locales.SettingsProxyHost(), "127.0.0.1", false, saving).
 					OnChange(func() { w.onProxyFieldEdited("host") })
 			})
 
@@ -68,7 +68,7 @@ func (w *Workbench) proxySettingsSection(c *ui.Context, p *theme.Palette) {
 				label:   locales.SettingsProxyPort(),
 				errText: s.fieldErrorString("port"),
 			}, func() {
-				proxyTextInput(c.Key("proxy-port"), &s.form.port, locales.SettingsProxyPort(), "7894", false, saving).
+				w.proxyTextInput(c.Key("proxy-port"), &s.form.port, locales.SettingsProxyPort(), "7894", false, saving).
 					OnChange(func() { w.onProxyFieldEdited("port") })
 			})
 
@@ -88,7 +88,7 @@ func (w *Workbench) proxySettingsSection(c *ui.Context, p *theme.Palette) {
 					label:   locales.SettingsProxyUsername(),
 					errText: s.fieldErrorString("username"),
 				}, func() {
-					proxyTextInput(c.Key("proxy-username"), &s.form.username, locales.SettingsProxyUsername(), "", false, saving).
+					w.proxyTextInput(c.Key("proxy-username"), &s.form.username, locales.SettingsProxyUsername(), "", false, saving).
 						OnChange(func() { w.onProxyFieldEdited("username") })
 				})
 
@@ -102,7 +102,7 @@ func (w *Workbench) proxySettingsSection(c *ui.Context, p *theme.Palette) {
 					label:   locales.SettingsProxyPassword(),
 					errText: s.fieldErrorString("password"),
 				}, func() {
-					proxyTextInput(c.Key(passwordKey), &s.form.password, locales.SettingsProxyPassword(), passwordPlaceholder, true, saving).
+					w.proxyTextInput(c.Key(passwordKey), &s.form.password, locales.SettingsProxyPassword(), passwordPlaceholder, true, saving).
 						OnChange(func() { w.onProxyFieldEdited("password") })
 				})
 			}
@@ -116,7 +116,7 @@ func (w *Workbench) proxySettingsSection(c *ui.Context, p *theme.Palette) {
 				hintColor: p.Text2,
 				errText:   s.fieldErrorString("noProxy"),
 			}, func() {
-				proxyTextInput(c.Key("proxy-noproxy"), &s.form.noProxy, locales.SettingsProxyNoProxy(), "", false, saving).
+				w.proxyTextInput(c.Key("proxy-noproxy"), &s.form.noProxy, locales.SettingsProxyNoProxy(), "", false, saving).
 					OnChange(func() { w.onProxyFieldEdited("noProxy") })
 			})
 		}
@@ -142,7 +142,7 @@ func (w *Workbench) proxySettingsSection(c *ui.Context, p *theme.Palette) {
 			label:   locales.SettingsProxyTestURL(),
 			errText: s.fieldErrorString("testURL"),
 		}, func() {
-			proxyTextInput(c.Key("proxy-test-url"), &s.form.testURL, locales.SettingsProxyTestURL(), "https://github.com", false, saving).
+			w.proxyTextInput(c.Key("proxy-test-url"), &s.form.testURL, locales.SettingsProxyTestURL(), "https://github.com", false, saving).
 				OnChange(func() { w.onProxyFieldEdited("testURL") })
 		})
 
@@ -180,8 +180,8 @@ func proxySettingRow(c *ui.Context, p *theme.Palette, spec proxyRowSpec, control
 	})
 }
 
-func proxyTextInput(c *ui.Context, value *string, label, placeholder string, password, disabled bool) ui.Element {
-	in := ui.TextInput(c, value).Grow(1).Basis(theme.SettingControlMin).MinWidth(0).MaxWidth(theme.SettingControl).
+func (w *Workbench) proxyTextInput(c *ui.Context, value *string, label, placeholder string, password, disabled bool) ui.Element {
+	in := w.textInput(c, value).Grow(1).Basis(theme.SettingControlMin).MinWidth(0).MaxWidth(theme.SettingControl).
 		Label(label).Placeholder(placeholder)
 	if password {
 		in.Password()

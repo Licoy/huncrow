@@ -971,7 +971,7 @@ func (w *Workbench) omniInput(c *ui.Context, p *theme.Palette) {
 	placeholder := w.omniPlaceholder()
 	ui.Row(c).Height(theme.OmniInputHeight).Padding(0, theme.Space12).Gap(theme.Space8).Children(func() {
 		ui.Icon(c, icons.Search).FontSize(theme.IconSize).TextColor(p.Text3)
-		in := ui.TextInputBase(c.Key("omni-input"), &o.text).Bind(&o.input).Grow(1).MinWidth(0).
+		in := w.textInputBase(c.Key("omni-input"), &o.text).Bind(&o.input).Grow(1).MinWidth(0).
 			FontSize(theme.FontBody).TextColor(p.Text).Placeholder(placeholder).PlaceholderColor(p.Text3).
 			Label(placeholder)
 		if o.focusInput {

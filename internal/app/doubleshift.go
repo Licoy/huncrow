@@ -56,6 +56,7 @@ func (w *Workbench) hasModalOrOverlay() bool {
 		w.omni.open ||
 		w.menu.ctx ||
 		w.menu.id != "" ||
+		w.editMenu.open() ||
 		w.gitGutter != nil ||
 		w.branches.open ||
 		w.repoPicker.open ||

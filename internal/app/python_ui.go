@@ -536,7 +536,7 @@ func (w *Workbench) pythonSettingsSection(c *ui.Context, p *theme.Palette) {
 
 		// Direct custom interpreter or virtual environment directory path input.
 		ui.Row(c.Key("custom-row")).Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
-			in := ui.TextInputBase(c.Key("path-input"), &w.python.settingsInput).
+			in := w.textInputBase(c.Key("path-input"), &w.python.settingsInput).
 				Grow(1).MinWidth(0).Height(theme.ButtonHeight).Padding(0, theme.Space8).
 				Radius(theme.RadiusM).Background(p.Elev).Border(theme.Hairline, p.Line).
 				FontSize(theme.FontUI).TextColor(p.Text).CaretColor(p.Accent).

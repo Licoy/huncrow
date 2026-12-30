@@ -990,7 +990,7 @@ func (w *Workbench) repoPickerView(c *ui.Context, p *theme.Palette) {
 				ui.Row(c).Height(theme.OmniInputHeight).Padding(0, theme.Space12).Gap(theme.Space8).AlignItems(ui.Center).Children(func() {
 					ui.Icon(c, icons.Search).FontSize(theme.IconSize).TextColor(p.Text3).Shrink(0)
 					ph := locales.GitRepoFilterPlaceholder()
-					in := ui.TextInputBase(c.Key("repo-filter-input"), &rp.text).Bind(&rp.input).Grow(1).MinWidth(0).
+					in := w.textInputBase(c.Key("repo-filter-input"), &rp.text).Bind(&rp.input).Grow(1).MinWidth(0).
 						FontSize(theme.FontBody).TextColor(p.Text).Placeholder(ph).PlaceholderColor(p.Text3).
 						Label(ph).AutoFocus()
 					in.OnShortcut(0, ui.KeyDown, func() { move(1) }).

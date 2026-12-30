@@ -558,7 +558,7 @@ func (w *Workbench) commitBox(c *ui.Context, p *theme.Palette) {
 				ui.Text(c, label).FontSize(theme.FontCaption).TextColor(p.Text2).SingleLine()
 			}
 			beforeSync := g.msg
-			in := ui.TextAreaBase(c.Key("commit-msg"), msg).Bind(&g.msgInput).Grow(1).MinHeight(theme.ButtonHeight).
+			in := w.textAreaBase(c.Key("commit-msg"), msg).Bind(&g.msgInput).Grow(1).MinHeight(theme.ButtonHeight).
 				Padding(0, theme.ScrollbarGutter, 0, 0).
 				FontSize(theme.FontUI).TextColor(p.Text).Placeholder(placeholder).
 				PlaceholderColor(p.Text3).Label(label)

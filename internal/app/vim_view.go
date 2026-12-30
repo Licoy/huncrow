@@ -243,7 +243,7 @@ func (w *Workbench) syncVimFocus(c *ui.Context) {
 		w.suppressEditorText = nil
 	}
 	w.syncVimActivity()
-	if v := w.vim.active; v != nil {
+	if v := w.vim.active; v != nil && !w.vimPromptMenuOpen(v) {
 		body := v.tab.editorHandle.Focused(c)
 		prompt := v.prompt.Focused(c)
 		if w.hasModalOrOverlay() || !body && !prompt {
@@ -256,6 +256,12 @@ func (w *Workbench) syncVimFocus(c *ui.Context) {
 		v.syncHostSelection()
 		w.syncVimMapping(c, v)
 	}
+}
+
+// vimPromptMenuOpen reports whether the editing menu shows on v's command input,
+// which keeps its prompt while the menu has the focus.
+func (w *Workbench) vimPromptMenuOpen(v *vimView) bool {
+	return v.promptFocused && w.editMenu.open()
 }
 
 func (w *Workbench) leaveVimFocus(v *vimView) {

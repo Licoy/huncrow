@@ -103,7 +103,7 @@ func (w *Workbench) vimCommandBarFor(c *ui.Context, p *theme.Palette, gi int) {
 	if status.PromptKind != vim.PromptNone {
 		if h := w.vimPromptHandle(status.PromptID); h != nil {
 			needFocus := bar.promptID != status.PromptID
-			if !needFocus && !h.Focused(c) {
+			if !needFocus && !h.Focused(c) && !w.vimPromptMenuOpen(t.vim) {
 				w.cancelVimPrompt(status.PromptID)
 				bar.clearPrompt()
 				return
@@ -123,7 +123,7 @@ func (w *Workbench) vimCommandBarFor(c *ui.Context, p *theme.Palette, gi int) {
 				Children(func() {
 					ui.Text(c, prefix).Font(fontFamily).FontSize(theme.FontCaption).TextColor(p.Text2).
 						SingleLine().Shrink(0).KeepFocus()
-					in := ui.TextInputBase(c.Key(inputKey), &bar.draft).Bind(h).
+					in := w.textInputBase(c.Key(inputKey), &bar.draft).Bind(h).
 						Grow(1).MinWidth(0).
 						Font(fontFamily).FontSize(theme.FontCaption).
 						TextColor(p.Text).CaretColor(p.Accent).FocusRing(false).

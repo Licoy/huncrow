@@ -408,7 +408,7 @@ func (w *Workbench) searchBox(c *ui.Context, p *theme.Palette) {
 				}
 				IconButton{Icon: chevron, Label: locales.SearchToggleReplace(), On: false}.
 					Build(c.Key("search-toggle-replace")).Cursor(ui.CursorPointer).OnClick(func() { s.showReplace = !s.showReplace })
-				in := ui.TextInputBase(c.Key("search-query"), &s.query).Bind(&s.queryIn).Grow(1).MinWidth(0).
+				in := w.textInputBase(c.Key("search-query"), &s.query).Bind(&s.queryIn).Grow(1).MinWidth(0).
 					FontSize(theme.FontUI).TextColor(p.Text).Placeholder(locales.SearchPlaceholder()).
 					PlaceholderColor(p.Text3).Label(locales.SearchPlaceholder())
 				if s.focus {
@@ -428,7 +428,7 @@ func (w *Workbench) searchBox(c *ui.Context, p *theme.Palette) {
 		ui.Row(c).Height(theme.SearchBoxRow).Padding(0, theme.Space4, 0, theme.Space10).Gap(theme.Space3).
 			BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).Children(func() {
 			ui.Icon(c, icons.Replace).FontSize(theme.SearchInputIcon).TextColor(p.Text3).Margin(0, theme.Space4, 0, 0)
-			ui.TextInputBase(c.Key("search-replace"), &s.replace).Grow(1).MinWidth(0).
+			w.textInputBase(c.Key("search-replace"), &s.replace).Grow(1).MinWidth(0).
 				FontSize(theme.FontUI).TextColor(p.Text).Placeholder(locales.SearchReplacePlaceholder()).
 				PlaceholderColor(p.Text3).Label(locales.SearchReplacePlaceholder())
 			replaceAllDisabled := !w.canReplaceSearchResults()
@@ -481,7 +481,7 @@ func (w *Workbench) searchFilters(c *ui.Context, p *theme.Palette) {
 		ui.Row(c).Shrink(0).Height(theme.SearchFilterRowH).Margin(0, theme.Space10, theme.Space6, theme.Space10).
 			Padding(0, theme.Space8).Radius(theme.RadiusM).Background(p.Elev).Border(theme.Hairline, p.Line).
 			Children(func() {
-				ui.TextInputBase(c.Key(f.key), f.text).Grow(1).MinWidth(0).FontSize(theme.FontSmall).
+				w.textInputBase(c.Key(f.key), f.text).Grow(1).MinWidth(0).FontSize(theme.FontSmall).
 					TextColor(p.Text).Placeholder(locales.SearchGlobPlaceholder()).PlaceholderColor(p.Text3).
 					Label(f.label)
 			})

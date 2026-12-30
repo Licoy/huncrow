@@ -93,7 +93,7 @@ func (w *Workbench) vimPrompt(id PromptID) *vimView {
 		return nil
 	}
 	v := t.vim
-	if !w.ownsVimView(v) || w.hasModalOrOverlay() || v.focusLost || v.viewID != id.View || v.promptGen != id.Generation ||
+	if !w.ownsVimView(v) || w.hasModalOrOverlay() && !w.vimPromptMenuOpen(v) || v.focusLost || v.viewID != id.View || v.promptGen != id.Generation ||
 		v.session.Status().PromptKind == vim.PromptNone {
 		return nil
 	}

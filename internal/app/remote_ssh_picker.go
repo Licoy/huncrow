@@ -482,14 +482,14 @@ func (w *Workbench) remoteAddHostDialogView(c *ui.Context, p *theme.Palette) {
 			ui.Row(c).Gap(theme.Space8).AlignItems(ui.Stretch).Children(func() {
 				ui.Column(c).Grow(1).MinWidth(0).Gap(theme.Space4).AlignItems(ui.Stretch).Children(func() {
 					ui.Text(c, locales.RemoteSSHAddHostUser()).FontSize(theme.FontSmall).TextColor(p.Text2)
-					in := ui.TextInput(c.Key("add-host-user"), &dlg.user).Label(locales.RemoteSSHAddHostUser())
+					in := w.textInput(c.Key("add-host-user"), &dlg.user).Label(locales.RemoteSSHAddHostUser())
 					if in.Submitted() {
 						submit()
 					}
 				})
 				ui.Column(c).Width(theme.GitMultiPushTargetMin).Gap(theme.Space4).AlignItems(ui.Stretch).Children(func() {
 					ui.Text(c, locales.RemoteSSHAddHostPort()).FontSize(theme.FontSmall).TextColor(p.Text2)
-					in := ui.TextInput(c.Key("add-host-port"), &dlg.port).Placeholder("22").Label(locales.RemoteSSHAddHostPort())
+					in := w.textInput(c.Key("add-host-port"), &dlg.port).Placeholder("22").Label(locales.RemoteSSHAddHostPort())
 					if in.Submitted() {
 						submit()
 					}
@@ -509,7 +509,7 @@ func (w *Workbench) remoteAddHostDialogView(c *ui.Context, p *theme.Palette) {
 				ui.Column(c).Gap(theme.Space4).AlignItems(ui.Stretch).Children(func() {
 					ui.Text(c, locales.RemoteSSHAddHostIdentity()).FontSize(theme.FontSmall).TextColor(p.Text2)
 					ui.Row(c).Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
-						in := ui.TextInput(c.Key("add-host-identity"), &dlg.identity).Grow(1).MinWidth(0).
+						in := w.textInput(c.Key("add-host-identity"), &dlg.identity).Grow(1).MinWidth(0).
 							Label(locales.RemoteSSHAddHostIdentity())
 						if in.Submitted() {
 							submit()
@@ -531,7 +531,7 @@ func (w *Workbench) remoteAddHostDialogView(c *ui.Context, p *theme.Palette) {
 						placeholder = locales.RemoteSSHAddHostPasswordSavedPlaceholder()
 					}
 					ui.Row(c).Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
-						in := ui.TextInput(c.Key("add-host-password"), &dlg.password).Grow(1).MinWidth(0).
+						in := w.textInput(c.Key("add-host-password"), &dlg.password).Grow(1).MinWidth(0).
 							Password().Placeholder(placeholder).Label(locales.RemoteSSHAddHostPassword())
 						if in.Changed() && dlg.password != "" {
 							dlg.clearPassword = false
@@ -558,7 +558,7 @@ func (w *Workbench) remoteAddHostDialogView(c *ui.Context, p *theme.Palette) {
 
 			ui.Column(c).Gap(theme.Space4).AlignItems(ui.Stretch).Children(func() {
 				ui.Text(c, locales.RemoteSSHAddHostProxyJump()).FontSize(theme.FontSmall).TextColor(p.Text2)
-				in := ui.TextInput(c.Key("add-host-proxyjump"), &dlg.proxyJump).
+				in := w.textInput(c.Key("add-host-proxyjump"), &dlg.proxyJump).
 					Placeholder(locales.RemoteSSHAddHostProxyJumpPlaceholder()).
 					Label(locales.RemoteSSHAddHostProxyJump())
 				if in.Submitted() {
@@ -588,7 +588,7 @@ func (w *Workbench) remoteAddHostDialogView(c *ui.Context, p *theme.Palette) {
 func remoteLabeledInput(c *ui.Context, p *theme.Palette, key, label string, val *string, handle *ui.Handle, onSubmit func()) {
 	ui.Column(c).Gap(theme.Space4).AlignItems(ui.Stretch).Children(func() {
 		ui.Text(c, label).FontSize(theme.FontSmall).TextColor(p.Text2)
-		in := ui.TextInput(c.Key(key), val).Label(label)
+		in := withEditMenu(c, ui.TextInput(c.Key(key), val), nil).Label(label)
 		if handle != nil {
 			in.Bind(handle)
 		}
@@ -1198,7 +1198,7 @@ func (w *Workbench) remotePathPickerView(c *ui.Context, p *theme.Palette) {
 
 			// POSIX address bar + Home / Up / New Folder buttons.
 			ui.Row(c).Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
-				pathIn := ui.TextInput(c.Key("remote-picker-path"), &pk.pathInput).
+				pathIn := w.textInput(c.Key("remote-picker-path"), &pk.pathInput).
 					Bind(&pk.pathHandle).Grow(1).MinWidth(0).
 					Placeholder(locales.RemotePathPickPlaceholder()).
 					Label(locales.RemotePathPickPlaceholder())
@@ -1235,7 +1235,7 @@ func (w *Workbench) remotePathPickerView(c *ui.Context, p *theme.Palette) {
 
 			if pk.newDirOpen {
 				ui.Row(c).Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
-					in := ui.TextInput(c.Key("remote-picker-newdir-input"), &pk.newDirName).
+					in := w.textInput(c.Key("remote-picker-newdir-input"), &pk.newDirName).
 						Bind(&pk.newDirHandle).Grow(1).MinWidth(0).
 						Placeholder(locales.RemotePathPickNewFolder()).
 						Label(locales.RemotePathPickNewFolder())
@@ -1321,7 +1321,7 @@ func (w *Workbench) remotePathPickerView(c *ui.Context, p *theme.Palette) {
 			if pk.mode == remotePickSave {
 				ui.Row(c).Gap(theme.Space8).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, locales.RemotePathPickSaveNamePlaceholder()).FontSize(theme.FontSmall).TextColor(p.Text2)
-					nameIn := ui.TextInput(c.Key("remote-picker-save-name"), &pk.saveName).
+					nameIn := w.textInput(c.Key("remote-picker-save-name"), &pk.saveName).
 						Bind(&pk.nameHandle).Grow(1).MinWidth(0).
 						Placeholder(locales.RemotePathPickSaveNamePlaceholder()).
 						Label(locales.RemotePathPickSaveNamePlaceholder())

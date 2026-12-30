@@ -104,7 +104,7 @@ func (w *Workbench) gitCommitPromptControl(c *ui.Context, p *theme.Palette) {
 	}
 
 	ui.Column(c).AlignItems(ui.Stretch).Gap(theme.Space6).Children(func() {
-		ta := ui.TextAreaBase(c.Key("git-commit-prompt-input"), &st.draft).Bind(&st.inputHandle).
+		ta := w.textAreaBase(c.Key("git-commit-prompt-input"), &st.draft).Bind(&st.inputHandle).
 			Height(theme.GitCommitPromptHeight).FillWidth().MinWidth(0).
 			Padding(theme.Space8, theme.Space10).Radius(theme.RadiusM).
 			Background(p.Elev).Border(theme.Hairline, border).

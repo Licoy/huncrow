@@ -1697,7 +1697,7 @@ func (w *Workbench) termCapsule(c *ui.Context, p *theme.Palette, s *termSession,
 // termRenameInput is the input of a capsule's new name: Enter, or leaving
 // it, names the session, Escape keeps its name.
 func (w *Workbench) termRenameInput(c *ui.Context, p *theme.Palette, r *termRename) {
-	in := ui.TextInputBase(c, &r.text).Bind(&r.input).Width(theme.TermRenameWidth).Height(theme.PillHeight).
+	in := w.textInputBase(c, &r.text).Bind(&r.input).Width(theme.TermRenameWidth).Height(theme.PillHeight).
 		Padding(0, theme.Space4).Radius(theme.RadiusS).Background(p.Elev).Border(theme.Hairline, p.Accent).
 		FontSize(theme.FontSmall).TextColor(p.Text).Label(locales.ActionRename()).AutoFocus()
 	if !r.selected {
@@ -1711,7 +1711,7 @@ func (w *Workbench) termRenameInput(c *ui.Context, p *theme.Palette, r *termRena
 	case in.Submitted():
 		w.commitRename()
 		w.term.focus = true
-	case in.Focused():
+	case in.Focused() || w.editMenu.open():
 		r.focused = true
 	case r.focused:
 		w.commitRename()

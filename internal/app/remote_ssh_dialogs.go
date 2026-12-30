@@ -183,7 +183,7 @@ func (w *Workbench) remoteAskPassDialogView(c *ui.Context, p *theme.Palette) {
 				})
 				w.remote.askPass = nil
 			}
-			in := ui.TextInput(c.Key("askpass-input"), &m.input).Bind(&m.inputHandle).
+			in := w.textInput(c.Key("askpass-input"), &m.input).Bind(&m.inputHandle).
 				Placeholder(locales.RemoteSSHAskPassInputPlaceholder()).Label(title)
 			if isSecret {
 				in.Password()

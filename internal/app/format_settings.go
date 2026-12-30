@@ -562,7 +562,7 @@ func (w *Workbench) formatDefaultAddFileTypeFooter(c *ui.Context, p *theme.Palet
 	ui.Column(c.Key("format-default-add-editor")).Padding(theme.Space8, theme.Space12).Gap(theme.Space6).
 		AlignItems(ui.Stretch).Children(func() {
 		ui.Row(c).Gap(theme.Space8).AlignItems(ui.Center).Children(func() {
-			in := ui.TextInputBase(c.Key("format-default-add-input"), &st.addFileTypeText).
+			in := w.textInputBase(c.Key("format-default-add-input"), &st.addFileTypeText).
 				Grow(1).MinWidth(0).Height(theme.ButtonHeight).Padding(0, theme.Space8).
 				Radius(theme.RadiusM).Background(p.Elev).Border(theme.Hairline, p.Line).
 				Font(theme.CodeFont).FontSize(theme.FontUI).TextColor(p.Text).CaretColor(p.Accent).

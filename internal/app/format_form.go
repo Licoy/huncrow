@@ -162,7 +162,7 @@ func (f *formatFormatterForm) body(c *ui.Context, p *theme.Palette, w *Workbench
 		}
 		envErrVisible := v.envErr != "" && (d.attempted || d.edited[&draft.env])
 		lspFormField(c.Key("format-env-field"), p, locales.LspServerEnv(), envHint, func() {
-			ta := ui.TextAreaBase(c.Key("format-form-env"), &draft.env).Height(theme.LSPFormAreaHeight).
+			ta := w.textAreaBase(c.Key("format-form-env"), &draft.env).Height(theme.LSPFormAreaHeight).
 				Font(theme.CodeFont).FontSize(theme.FontUI).TextColor(p.Text).CaretColor(p.Accent).
 				Padding(theme.Space6, theme.Space8).Radius(theme.RadiusM).Background(p.Base).Border(theme.Hairline, p.Line).
 				ReadOnly(draft.legacyEnv != nil).Label(locales.LspServerEnv())

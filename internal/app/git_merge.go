@@ -117,7 +117,7 @@ func (s *mergeFormState) buildRefs(c *ui.Context, p *theme.Palette, d *formDialo
 	label := locales.GitMergeRef()
 	ui.Text(c.Key("merge-ref-label"), label).FontSize(theme.FontSmall).TextColor(p.Text2)
 	cb := ui.ComboboxBase(c, &s.text)
-	cb.Input.Height(theme.ButtonHeight).MinWidth(0).Padding(0, theme.Space8).Radius(theme.RadiusM).
+	withEditMenu(c, cb.Input, nil).Height(theme.ButtonHeight).MinWidth(0).Padding(0, theme.Space8).Radius(theme.RadiusM).
 		Background(p.Base).Border(theme.Hairline, p.Line).FontSize(theme.FontUI).TextColor(p.Text).Label(label).AutoFocus()
 	cb.Input.Disabled(d.running)
 	if cb.Input.Changed() {

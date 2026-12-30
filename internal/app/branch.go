@@ -796,7 +796,7 @@ func (w *Workbench) branchInput(c *ui.Context, p *theme.Palette, items []branchI
 	ui.Row(c).Height(theme.OmniInputHeight).Padding(0, theme.Space12).Gap(theme.Space8).Children(func() {
 		ui.Icon(c, icons.Search).FontSize(theme.IconSize).TextColor(p.Text3)
 		ph := locales.BranchPlaceholder()
-		in := ui.TextInputBase(c.Key("branch-input"), &b.text).Bind(&b.input).Grow(1).MinWidth(0).
+		in := w.textInputBase(c.Key("branch-input"), &b.text).Bind(&b.input).Grow(1).MinWidth(0).
 			FontSize(theme.FontBody).TextColor(p.Text).Placeholder(ph).PlaceholderColor(p.Text3).Label(ph).AutoFocus()
 		in.OnShortcut(0, ui.KeyDown, func() { b.move(items, 1) }).
 			OnShortcut(0, ui.KeyUp, func() { b.move(items, -1) }).

@@ -566,7 +566,7 @@ func (w *Workbench) settingsBarTools(c *ui.Context, p *theme.Palette) {
 		Padding(0, theme.Space8).Gap(theme.Space6).Radius(theme.RadiusS).Background(p.Elev).
 		Border(theme.Hairline, p.Line).Children(func() {
 		ui.Icon(c, icons.Search).FontSize(theme.SearchInputIcon).TextColor(p.Text3)
-		ui.TextInputBase(c.Key("settings-filter"), &w.page.filter).Grow(1).MinWidth(0).FontSize(theme.FontSmall).
+		w.textInputBase(c.Key("settings-filter"), &w.page.filter).Grow(1).MinWidth(0).FontSize(theme.FontSmall).
 			TextColor(p.Text).Placeholder(locales.SettingsFilter()).PlaceholderColor(p.Text3).
 			Label(locales.SettingsFilter())
 	})
@@ -1079,7 +1079,7 @@ func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.K
 			enumSelect(c.Key("ctl"), p, k, str, disabled)
 			return
 		}
-		ui.TextInput(c.Key("ctl"), str).Width(theme.SettingControl).Placeholder(defaultText(k)).
+		w.textInput(c.Key("ctl"), str).Width(theme.SettingControl).Placeholder(defaultText(k)).
 			Label(settingName(k.Key))
 		return
 	}

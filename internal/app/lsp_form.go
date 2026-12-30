@@ -359,7 +359,7 @@ type lspTextArea struct {
 
 func (f *lspServerForm) textArea(c *ui.Context, p *theme.Palette, a lspTextArea) {
 	lspFormField(c, p, a.label, a.hint, func() {
-		ui.TextAreaBase(c.Key(a.key), a.value).Height(theme.LSPFormAreaHeight).
+		withEditMenu(c, ui.TextAreaBase(c.Key(a.key), a.value), nil).Height(theme.LSPFormAreaHeight).
 			Font(theme.CodeFont).FontSize(theme.FontUI).TextColor(p.Text).CaretColor(p.Accent).
 			Padding(theme.Space6, theme.Space8).Radius(theme.RadiusM).Background(p.Base).Border(theme.Hairline, p.Line).
 			ReadOnly(a.readOnly).Label(a.label).OnChange(func() { f.dialog.edit(nil) })

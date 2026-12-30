@@ -123,7 +123,7 @@ func (w *Workbench) remoteSSHSettingControl(c *ui.Context, p *theme.Palette, k s
 		return true
 	case "remote.ssh.configFile":
 		ui.Row(c.Key("ctl")).AlignItems(ui.Center).Gap(theme.Space6).Children(func() {
-			ui.TextInput(c.Key("input"), &s.RemoteSSHConfigFile).Width(theme.SettingControl).
+			w.textInput(c.Key("input"), &s.RemoteSSHConfigFile).Width(theme.SettingControl).
 				Placeholder(defaultText(k)).Label(settingName(k.Key))
 			IconButton{
 				Icon:     icons.OpenFile,

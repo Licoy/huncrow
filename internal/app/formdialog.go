@@ -189,7 +189,7 @@ func (w *Workbench) formButtons(c *ui.Context, p *theme.Palette, d *formDialog) 
 }
 
 func (d *formDialog) input(c *ui.Context, p *theme.Palette, label string, value *string, focus bool) ui.Element {
-	in := ui.TextInputBase(c, value).Height(theme.ButtonHeight).MinWidth(0).Grow(1).
+	in := withEditMenu(c, ui.TextInputBase(c, value), nil).Height(theme.ButtonHeight).MinWidth(0).Grow(1).
 		Padding(0, theme.Space8).Radius(theme.RadiusM).Background(p.Base).Border(theme.Hairline, p.Line).
 		FontSize(theme.FontUI).TextColor(p.Text).CaretColor(p.Accent).PlaceholderColor(p.Text3).
 		Label(label).Disabled(d.running)
