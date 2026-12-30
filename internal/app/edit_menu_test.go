@@ -30,6 +30,7 @@ func newWindowTester(t *testing.T, w *Workbench) *ui.Tester {
 	w.updateFn = func(fn func()) { updates <- fn }
 	w.onboarding.open = false
 	tt := ui.NewTester(w.View, 1100, 720)
+	tt.SetLocale("en") // the menu's items are found by name
 	tt.Frame()
 	if w.ws != nil {
 		drainFileTreeUpdates(t, updates, tt, func() bool { return w.tree.loaded(w.ws.Root()) }, "files")
@@ -63,7 +64,7 @@ func TestEditMenuKeepsTreeRenameOpen(t *testing.T) {
 
 	tt.Command("selectAll")
 	openEditMenu(t, tt)
-	if err := tt.ChooseMenuItem(tt.Menu()[0]); err != nil {
+	if err := tt.ChooseMenuItem("Cut"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -122,10 +123,9 @@ func TestEditMenuKeepsOverlaysOpen(t *testing.T) {
 	tt.Frame()
 	tt.Command("selectAll")
 	openEditMenu(t, tt)
-	menu := tt.Menu()
-	item, ok := tt.AccessByRole(ui.RoleMenuItem, menu[0])
+	item, ok := tt.AccessByRole(ui.RoleMenuItem, "Cut")
 	if !ok {
-		t.Fatalf("menu item %q is not drawn in the window", menu[0])
+		t.Fatalf("Cut is not drawn in the window, menu = %q", tt.Menu())
 	}
 	// The press is over the menu, outside of the omnibar's own panel.
 	tt.ClickAt(item.Bounds.X+item.Bounds.W/2, item.Bounds.Y+item.Bounds.H/2)
