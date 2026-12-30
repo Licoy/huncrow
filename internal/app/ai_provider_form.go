@@ -751,7 +751,7 @@ func (w *Workbench) aiModelCombobox(c *ui.Context, p *theme.Palette, spec aiMode
 	}
 
 	cb := ui.ComboboxBase(c.Key(spec.keyPrefix+"-model"), spec.value)
-	in := cb.Input
+	in := withEditMenu(c, cb.Input, &w.editMenu)
 	if spec.inputHandle != nil {
 		in.Bind(spec.inputHandle)
 	}
@@ -1020,7 +1020,7 @@ func (f *aiProviderForm) advancedSection(c *ui.Context, p *theme.Palette, v aiPr
 		if panel := col.Panel(func() {
 			ui.Column(c).AlignItems(ui.Stretch).Gap(theme.Space8).Padding(theme.Space4, 0, 0, theme.Space12).Children(func() {
 				lspFormField(c.Key("ai-provider-headers-field"), p, locales.AiProviderHeaders(), locales.AiProviderHeadersHint(), func() {
-					ta := ui.TextAreaBase(c.Key("ai-provider-headers"), &draft.headers).Height(theme.LSPFormAreaHeight).
+					ta := withEditMenu(c, ui.TextAreaBase(c.Key("ai-provider-headers"), &draft.headers), nil).Height(theme.LSPFormAreaHeight).
 						Font(theme.CodeFont).FontSize(theme.FontUI).TextColor(p.Text).CaretColor(p.Accent).
 						PlaceholderColor(p.Text3).Placeholder(locales.AiProviderHeadersPlaceholder()).
 						Padding(theme.Space6, theme.Space8).Radius(theme.RadiusM).Background(p.Base).

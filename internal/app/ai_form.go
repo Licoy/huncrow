@@ -80,7 +80,7 @@ func (f *aiAgentForm) body(c *ui.Context, p *theme.Palette, w *Workbench) {
 					Font(theme.CodeFont).Placeholder(locales.AiAgentIDPlaceholder()).
 					OnChange(func() { d.edit(&draft.id) })
 			} else {
-				ui.TextInputBase(c.Key("ai-form-id"), &draft.id).Height(theme.ButtonHeight).MinWidth(0).Grow(1).
+				w.textInputBase(c.Key("ai-form-id"), &draft.id).Height(theme.ButtonHeight).MinWidth(0).Grow(1).
 					Padding(0, theme.Space8).Radius(theme.RadiusM).Background(p.Chrome).Border(theme.Hairline, p.Line).
 					Font(theme.CodeFont).FontSize(theme.FontUI).TextColor(p.Text2).ReadOnly(true).Label(locales.AiAgentID())
 			}
@@ -120,7 +120,7 @@ func (f *aiAgentForm) body(c *ui.Context, p *theme.Palette, w *Workbench) {
 			envHint = locales.LspServerEnvLegacy()
 		}
 		lspFormField(c.Key("ai-env-field"), p, locales.LspServerEnv(), envHint, func() {
-			ta := ui.TextAreaBase(c.Key("ai-form-env"), &draft.env).Height(theme.LSPFormAreaHeight).
+			ta := w.textAreaBase(c.Key("ai-form-env"), &draft.env).Height(theme.LSPFormAreaHeight).
 				Font(theme.CodeFont).FontSize(theme.FontUI).TextColor(p.Text).CaretColor(p.Accent).
 				Padding(theme.Space6, theme.Space8).Radius(theme.RadiusM).Background(p.Base).Border(theme.Hairline, p.Line).
 				ReadOnly(draft.legacyEnv != nil).Label(locales.LspServerEnv())

@@ -251,7 +251,7 @@ func (w *Workbench) themeImportCard(c *ui.Context, p *theme.Palette) {
 
 		// URL / extension ID import input + primary button.
 		ui.Row(c).Wrap().Gap(theme.Space8).AlignItems(ui.Center).Children(func() {
-			in := ui.TextInput(c.Key("theme-import-url"), &w.themes.importURL).
+			in := w.textInput(c.Key("theme-import-url"), &w.themes.importURL).
 				Grow(1).MinWidth(theme.ThemeImportInputMin).
 				Placeholder(themeStrImportPlaceholder()).
 				Label(themeStrImportURLLabel()).
@@ -297,7 +297,7 @@ func (w *Workbench) themeImportCard(c *ui.Context, p *theme.Palette) {
 				Background(p.Elev).Border(theme.Hairline, p.Line)
 			bar.OnShortcut(0, ui.KeyEscape, w.closeCustomThemeCreator)
 			bar.Children(func() {
-				in := ui.TextInput(c.Key("theme-custom-name"), &w.themes.customName).
+				in := w.textInput(c.Key("theme-custom-name"), &w.themes.customName).
 					Bind(&w.themes.customInput).
 					Grow(1).MinWidth(theme.ThemeImportInputMin).
 					Placeholder(themeStrCustomNamePlaceholder()).

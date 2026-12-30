@@ -321,7 +321,7 @@ func (w *Workbench) remotePortForwardDialogView(c *ui.Context, p *theme.Palette)
 				ui.Row(c).Gap(theme.Space8).AlignItems(ui.End).Children(func() {
 					ui.Column(c).Grow(1).MinWidth(0).Gap(theme.Space4).AlignItems(ui.Stretch).Children(func() {
 						ui.Text(c, locales.RemotePortForwardRemotePort()).FontSize(theme.FontCaption).TextColor(p.Text2)
-						in := ui.TextInput(c.Key("pf-remote-port"), &pf.remotePortInput).
+						in := w.textInput(c.Key("pf-remote-port"), &pf.remotePortInput).
 							Bind(&pf.remotePortHandle).
 							Placeholder(locales.RemotePortForwardRemotePortPlaceholder()).
 							Label(locales.RemotePortForwardRemotePort())
@@ -331,7 +331,7 @@ func (w *Workbench) remotePortForwardDialogView(c *ui.Context, p *theme.Palette)
 					})
 					ui.Column(c).Grow(1).MinWidth(0).Gap(theme.Space4).AlignItems(ui.Stretch).Children(func() {
 						ui.Text(c, locales.RemotePortForwardLocalPort()).FontSize(theme.FontCaption).TextColor(p.Text2)
-						in := ui.TextInput(c.Key("pf-local-port"), &pf.localPortInput).
+						in := w.textInput(c.Key("pf-local-port"), &pf.localPortInput).
 							Placeholder(locales.RemotePortForwardLocalPlaceholder()).
 							Label(locales.RemotePortForwardLocalPort())
 						if in.Submitted() {
@@ -340,7 +340,7 @@ func (w *Workbench) remotePortForwardDialogView(c *ui.Context, p *theme.Palette)
 					})
 					ui.Column(c).Grow(1).MinWidth(0).Gap(theme.Space4).AlignItems(ui.Stretch).Children(func() {
 						ui.Text(c, locales.RemotePortForwardRemoteHost()).FontSize(theme.FontCaption).TextColor(p.Text2)
-						in := ui.TextInput(c.Key("pf-remote-host"), &pf.remoteHostInput).
+						in := w.textInput(c.Key("pf-remote-host"), &pf.remoteHostInput).
 							Placeholder("127.0.0.1").
 							Label(locales.RemotePortForwardRemoteHost())
 						if in.Submitted() {

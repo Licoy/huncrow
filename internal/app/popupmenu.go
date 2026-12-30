@@ -669,7 +669,7 @@ func (w *Workbench) menuSearchBar(c *ui.Context, p *theme.Palette, session popup
 	}
 	box.Children(func() {
 		ui.Icon(c, icons.Search).FontSize(theme.SearchInputIcon).TextColor(p.Text3).Shrink(0)
-		in := ui.TextInputBase(c.Key("menu-search-input"), query).Bind(&m.searchHandle).
+		in := w.textInputBase(c.Key("menu-search-input"), query).Bind(&m.searchHandle).
 			Grow(1).MinWidth(0).FontSize(theme.FontUI).TextColor(p.Text).
 			Placeholder(placeholder).PlaceholderColor(p.Text3).Label(placeholder).AutoFocus()
 		if *query != "" {

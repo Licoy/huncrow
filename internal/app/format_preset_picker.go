@@ -130,7 +130,7 @@ func (w *Workbench) formatPresetPickerView(c *ui.Context, p *theme.Palette) {
 		panel.Children(func() {
 			ui.Row(c).Height(theme.OmniInputHeight).Padding(0, theme.Space12).Gap(theme.Space8).AlignItems(ui.Center).Children(func() {
 				ui.Icon(c, icons.Search).FontSize(theme.IconSize).TextColor(p.Text3).Shrink(0)
-				in := ui.TextInputBase(c.Key("format-preset-search"), &picker.query).Bind(&picker.input).Grow(1).MinWidth(0).
+				in := w.textInputBase(c.Key("format-preset-search"), &picker.query).Bind(&picker.input).Grow(1).MinWidth(0).
 					FontSize(theme.FontBody).TextColor(p.Text).
 					Placeholder(locales.FormatPresetSearchPlaceholder()).PlaceholderColor(p.Text3).
 					Label(locales.FormatPresetSearchPlaceholder()).AutoFocus()

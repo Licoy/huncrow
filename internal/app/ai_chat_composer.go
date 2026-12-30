@@ -125,7 +125,7 @@ func (w *Workbench) aiComposerBox(c *ui.Context, p *theme.Palette, chat *aiChatS
 			})
 		}
 
-		in := ui.TextAreaBase(c.Key("ai-input"), &w.ai.draft).Bind(&w.ai.inputHandle).
+		in := w.textAreaBase(c.Key("ai-input"), &w.ai.draft).Bind(&w.ai.inputHandle).
 			FillWidth().MinWidth(0).Lines(theme.AIInputMinLines, theme.AIInputMaxLines).
 			Padding(theme.Space4, theme.ScrollbarGutter, theme.Space2, theme.Space6).
 			FontSize(theme.FontBody).TextColor(p.Text).

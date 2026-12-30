@@ -588,7 +588,7 @@ func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
 					w.uploadDroppedLocalPaths(paths, root)
 				}
 			}
-			w.treeOutlineContextMenu(outline, root)
+			w.treeOutlineContextMenu(c, outline, root)
 		})
 	})
 	t.applyAnchorOverride(c)
@@ -605,10 +605,15 @@ func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
 	w.afterTree(c, root)
 }
 
-func (w *Workbench) treeOutlineContextMenu(outline ui.Element, root string) {
+func (w *Workbench) treeOutlineContextMenu(c *ui.Context, outline ui.Element, root string) {
 	bounds := outline.Bounds()
 	isDarwin := w.goos == "darwin"
 	outline.HandleInput(func(ev ui.InputEvent) bool {
+		// The field of a name being typed has an editing menu of its own.
+		if ed := w.tree.edit; ed != nil && (ev.Kind == ui.InputKeyDown ||
+			ev.Kind == ui.InputPointerDown && ed.input.Bounds(c).Contains(bounds.X+ev.X, bounds.Y+ev.Y)) {
+			return false
+		}
 		if ev.Kind == ui.InputPointerDown {
 			if ev.Button == 1 || (isDarwin && ev.Button == 0 && ev.Mods&ui.Ctrl != 0) {
 				w.tree.selectRoot()
@@ -629,7 +634,7 @@ func (w *Workbench) treeOutlineContextMenu(outline ui.Element, root string) {
 		}
 		return false
 	})
-	if outline.Shortcut(ui.Shift, ui.KeyF10) || outline.Shortcut(0, ui.KeyContextMenu) {
+	if w.tree.edit == nil && (outline.Shortcut(ui.Shift, ui.KeyF10) || outline.Shortcut(0, ui.KeyContextMenu)) {
 		w.openTreeKeyboardContextMenu(bounds, root)
 	}
 }
@@ -1028,7 +1033,7 @@ func resolveTreeRowStyle(p *theme.Palette, isDir bool, kind markKind, ignored, s
 // treeInput is the input of a name typed in a row: Enter, or leaving it,
 // commits it, Escape forgets it.
 func (w *Workbench) treeInput(c *ui.Context, p *theme.Palette, ed *treeEdit) {
-	in := ui.TextInputBase(c, &ed.text).Bind(&ed.input).Grow(1).MinWidth(0).Height(theme.TreeInputHeight).
+	in := w.textInputBase(c, &ed.text).Bind(&ed.input).Grow(1).MinWidth(0).Height(theme.TreeInputHeight).
 		Padding(0, theme.Space4).Radius(theme.RadiusS).Background(p.Elev).Border(theme.Hairline, p.Accent).
 		FontSize(theme.FontBody).TextColor(p.Text).CaretColor(p.Accent).Label(editLabel(ed.kind)).AutoFocus()
 	if !ed.selected {
@@ -1047,7 +1052,7 @@ func (w *Workbench) treeInput(c *ui.Context, p *theme.Palette, ed *treeEdit) {
 		w.tree.gen++
 	case in.Submitted():
 		w.commitEdit()
-	case in.Focused():
+	case in.Focused() || w.editMenu.open():
 		ed.focused = true
 	case ed.focused:
 		w.commitEdit()

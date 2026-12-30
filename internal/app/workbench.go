@@ -342,6 +342,7 @@ type Workbench struct {
 	search            searchState
 	omni              omniState
 	hadModalOrOverlay bool
+	editMenu          editMenuState
 	// index is the index of the folder's files, nil before Git is found;
 	// indexGen orders the indexes made. recent is the folder's files
 	// opened lately, relative to it, the latest first.
@@ -609,6 +610,7 @@ func (w *Workbench) rootFocusWithin(c *ui.Context) bool {
 
 // View builds the window's content.
 func (w *Workbench) View(c *ui.Context) {
+	w.editMenu.beginPass(c, w.rootHandle.FocusWithin(c))
 	c.SetZoom(w.zoomFactor())
 	p := w.applyTheme(c)
 	w.drawBackdrop(c, p)
