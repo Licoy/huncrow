@@ -696,7 +696,9 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, access docum
 				} else {
 					w.lspCloseTab(t)
 				}
+				structureGen := t.structure.gen
 				*t = docTab{id: t.id, group: gi, path: path, scope: scope, access: access, preview: true, mdMode: w.initialMarkdownMode(path)}
+				t.structure.gen = structureGen // late results of the last file stay stale
 				t.mdOutlineOpen = w.initialMarkdownOutline(path)
 				w.activeGroup = gi
 				w.groupActive[gi] = t.id

@@ -247,6 +247,56 @@ func TestStructureTreeAndVisibility(t *testing.T) {
 	}
 }
 
+func TestStructureFollowsReusedPreviewTab(t *testing.T) {
+	w := newTestWorkbench(t, "")
+	root := attachTestWorkspace(t, w, map[string]string{
+		"a.md": "# Alpha\n\n## Shared\n",
+		"b.md": "# Beta\n\n## Shared\n",
+		"c.go": "package c\n",
+	})
+	ps := &w.structure
+	show := func(name string) *docTab {
+		t.Helper()
+		tab := w.openFile(filepath.Join(root, name), true)
+		if snap := w.tabStructure(tab); len(snap.Symbols) > 0 {
+			w.syncStructureTree(tab, snap)
+		}
+		return tab
+	}
+	check := func(want string) {
+		t.Helper()
+		if len(ps.roots) != 1 || ps.nodes[ps.roots[0]].sym.Name != want {
+			t.Fatalf("panel roots = %v, want only %q", ps.roots, want)
+		}
+		if !ps.outline.Open.Has(ps.roots[0]) || ps.selected != -1 {
+			t.Fatalf("%s took over the previous file's folds or selection (selected = %d)", want, ps.selected)
+		}
+	}
+
+	first := show("a.md")
+	check("Alpha")
+	late := first.structure
+	w.collapseAllStructure()
+	ps.selected = 0
+
+	if second := show("b.md"); second != first {
+		t.Fatal("the preview tab was not reused")
+	}
+	check("Beta")
+	w.applyMarkdownStructureResult(first, w.wsGen, late.gen, late.version, late.symbols)
+	if got := first.structure.symbols[0].Name; got != "Beta" {
+		t.Fatalf("a late result of the replaced file was applied: %q", got)
+	}
+
+	// A file whose structure is not there yet must not leave the old tree.
+	show("c.go")
+	if len(ps.nodes) != 0 {
+		t.Fatalf("panel kept %d nodes of the replaced file", len(ps.nodes))
+	}
+	show("a.md")
+	check("Alpha")
+}
+
 func TestStructureSessionPersistence(t *testing.T) {
 	ws, err := workspace.Open(t.TempDir(), workspace.Options{})
 	if err != nil {

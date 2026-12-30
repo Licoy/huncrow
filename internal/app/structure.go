@@ -563,6 +563,11 @@ func (w *Workbench) cancelTabStructure(t *docTab) {
 	t.csv.reset()
 	t.structure.collapsed = nil
 	t.structure.previewKey = ""
+	// A replaced preview tab keeps its id and restarts treeVer, so the panel
+	// could not tell the next file's tree from this one's.
+	if w.structure.tabID == t.id {
+		w.structure.reset()
+	}
 }
 
 func (w *Workbench) resetTabStructureStatus(t *docTab, source structureSource, status structureStatus) {
@@ -616,7 +621,11 @@ func (w *Workbench) resetStructureOnWorkspaceChange() {
 	for _, t := range w.tabs {
 		w.cancelTabStructure(t)
 	}
-	ps := &w.structure
+	w.structure.reset()
+}
+
+// reset forgets the tree shown and its selection, folds and scroll position.
+func (ps *structurePanelState) reset() {
 	ps.outline.Open.Clear()
 	ps.outline.List.ScrollTo(0, ui.Start)
 	ps.selected = -1
