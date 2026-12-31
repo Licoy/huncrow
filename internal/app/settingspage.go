@@ -763,14 +763,19 @@ func (w *Workbench) settingItem(c *ui.Context, p *theme.Palette, k settings.KeyI
 		item.ScrollIntoView(ui.ScrollIntoViewOptions{Block: ui.ScrollStart})
 	}
 	item.Children(func() {
+		label := func() {
+			ui.Text(c, settingName(k.Key)).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).TextColor(p.Text)
+			ui.Text(c, k.Key).Font(theme.CodeFont).FontSize(theme.FontCaption).TextColor(p.Text3).SingleLine()
+			if hint := settingHint(k.Key); hint != "" {
+				ui.Text(c, hint).FontSize(theme.FontSmall).TextColor(p.Text2)
+			}
+		}
+		if k.Key == "python.runWorkingDirectory" {
+			pythonSettingsRow(c, label, func() { w.settingControl(c, p, k) })
+			return
+		}
 		ui.Row(c).Gap(theme.Space16).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(theme.Space3).Children(func() {
-				ui.Text(c, settingName(k.Key)).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).TextColor(p.Text)
-				ui.Text(c, k.Key).Font(theme.CodeFont).FontSize(theme.FontCaption).TextColor(p.Text3).SingleLine()
-				if hint := settingHint(k.Key); hint != "" {
-					ui.Text(c, hint).FontSize(theme.FontSmall).TextColor(p.Text2)
-				}
-			})
+			ui.Column(c).Grow(1).MinWidth(0).Gap(theme.Space3).Children(label)
 			if !wide {
 				ui.Row(c).Shrink(0).Justify(ui.End).Children(func() { w.settingControl(c, p, k) })
 			} else {
@@ -968,7 +973,10 @@ func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.K
 	case "git.commitMessagePrompt":
 		w.gitCommitPromptControl(c.Key("ctl"), p)
 		return
-	case "workbench.recentProjectWindow", "git.updateMethod", "git.submoduleUpdate", "python.runWorkingDirectory", "ai.panelSide":
+	case "python.runWorkingDirectory":
+		enumSelect(c.Key("ctl"), p, k, stringSetting(s, k.Key), false).MinWidth(0).Shrink(1)
+		return
+	case "workbench.recentProjectWindow", "git.updateMethod", "git.submoduleUpdate", "ai.panelSide":
 		enumSelect(c.Key("ctl"), p, k, stringSetting(s, k.Key), false)
 		return
 	case "workbench.theme":
@@ -1345,8 +1353,8 @@ func buildUIFontMenuEntries(search *string, current string, families []ui.FontFa
 }
 
 // enumSelect chooses a setting among many values.
-func enumSelect(c *ui.Context, p *theme.Palette, k settings.KeyInfo, value *string, disabled bool) {
-	selectControl(c, p, settingName(k.Key), value, k.Enum, func(choice string) string {
+func enumSelect(c *ui.Context, p *theme.Palette, k settings.KeyInfo, value *string, disabled bool) ui.Element {
+	return selectControl(c, p, settingName(k.Key), value, k.Enum, func(choice string) string {
 		return enumLabel(k.Key, choice)
 	}, disabled)
 }
