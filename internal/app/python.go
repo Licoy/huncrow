@@ -11,6 +11,7 @@ import (
 
 	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/pythonenv"
+	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/vscodeimport"
 	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/internal/wsl"
@@ -547,12 +548,15 @@ func (w *Workbench) launchPythonFile(filePath string, isRemote bool, tabWS *work
 	wsGen := w.wsGen
 
 	var ws *workspace.Workspace
-	wsRoot := ""
+	runRoot := ""
 	configured := ""
 	trusted := false
 	if w.ws != nil && (tabWS == w.ws || isRemote == w.ws.IsRemote()) {
 		ws = w.ws
-		wsRoot = ws.Root()
+		// Interpreter discovery always uses ws, even when the terminal runs beside the script.
+		if w.set.PythonRunWorkingDir == settings.PythonRunWorkspaceRoot {
+			runRoot = ws.Root()
+		}
 		configured = strings.TrimSpace(w.python.configured)
 		trusted = w.trust.ctx != nil
 	}
@@ -561,7 +565,7 @@ func (w *Workbench) launchPythonFile(filePath string, isRemote bool, tabWS *work
 	if isRemote {
 		style = fsutil.POSIXStyle()
 	}
-	cwd := pythonenv.WorkingDir(filePath, wsRoot, style)
+	cwd := pythonenv.WorkingDir(filePath, runRoot, style)
 	homeDir := w.pythonEnvHomeDir()
 	targetOS := w.pythonEnvTargetOS()
 	gitEnv := slices.Clone(w.gitEnv.env)

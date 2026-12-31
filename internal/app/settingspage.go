@@ -80,7 +80,7 @@ func categoryOf(key string) settingsCategory {
 		return catTerminal
 	case "remote":
 		return catRemote
-	case "lsp", "format":
+	case "lsp", "format", "python":
 		return catLSP
 	case "ai":
 		return catAI
@@ -230,6 +230,7 @@ var settingTexts = map[string][2]func() string{
 	"network.proxy":                 {locales.SettingNetworkProxy, locales.SettingNetworkProxyHint},
 	"lsp.servers":                   {locales.SettingLspServers, locales.SettingLspServersHint},
 	"lsp.enabled":                   {locales.SettingLspEnabled, locales.SettingLspEnabledHint},
+	"python.runWorkingDirectory":    {locales.SettingPythonRunWorkingDirectory, locales.SettingPythonRunWorkingDirectoryHint},
 	"ai.enabled":                    {locales.SettingAIEnabled, locales.SettingAIEnabledHint},
 	"ai.includeEditorContext":       {locales.SettingAIIncludeEditorContext, locales.SettingAIIncludeEditorContextHint},
 	"ai.defaultAgent":               {locales.SettingAIDefaultAgent, locales.SettingAIDefaultAgentHint},
@@ -371,6 +372,10 @@ func enumLabel(key, value string) string {
 		return locales.SettingGitSubmoduleUpdateAlways()
 	case "git.submoduleUpdate=never":
 		return locales.SettingGitSubmoduleUpdateNever()
+	case "python.runWorkingDirectory=" + settings.PythonRunWorkspaceRoot:
+		return locales.SettingPythonRunWorkspaceRoot()
+	case "python.runWorkingDirectory=" + settings.PythonRunFileDir:
+		return locales.SettingPythonRunFileDir()
 	case "update.checkInterval=1h":
 		return locales.SettingUpdateEveryHour()
 	case "update.checkInterval=6h":
@@ -814,6 +819,8 @@ func (w *Workbench) settingHeaderActions(c *ui.Context, p *theme.Palette, key st
 func sortLSPSettingKeys(keys []settings.KeyInfo) []settings.KeyInfo {
 	order := func(key string) int {
 		switch key {
+		case "python.runWorkingDirectory":
+			return -1 // Immediately after the Python environment section.
 		case "lsp.servers":
 			return 0
 		case "format.formatters":
@@ -961,7 +968,7 @@ func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.K
 	case "git.commitMessagePrompt":
 		w.gitCommitPromptControl(c.Key("ctl"), p)
 		return
-	case "workbench.recentProjectWindow", "git.updateMethod", "git.submoduleUpdate", "ai.panelSide":
+	case "workbench.recentProjectWindow", "git.updateMethod", "git.submoduleUpdate", "python.runWorkingDirectory", "ai.panelSide":
 		enumSelect(c.Key("ctl"), p, k, stringSetting(s, k.Key), false)
 		return
 	case "workbench.theme":
@@ -1526,6 +1533,8 @@ func stringSetting(s *settings.Settings, key string) *string {
 		return &s.GitSubmoduleUpdate
 	case "terminal.shell":
 		return &s.TerminalShell
+	case "python.runWorkingDirectory":
+		return &s.PythonRunWorkingDir
 	case "update.checkInterval":
 		return &s.UpdateCheckInterval
 	case "ai.panelSide":

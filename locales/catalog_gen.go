@@ -44486,6 +44486,68 @@ func (msgs Messages) ActionPythonSelectEnv() string {
 	return Catalog.Format(msgs.locale, "actionPythonSelectEnv", nil)
 }
 
+// SettingPythonRunWorkingDirectory says "Python Working Directory"
+// in the language the app shows.
+//
+// Name of the python.runWorkingDirectory setting.
+func SettingPythonRunWorkingDirectory() string {
+	return In(i18n.Locale()).SettingPythonRunWorkingDirectory()
+}
+
+// SettingPythonRunWorkingDirectory says "Python Working Directory"
+// in the language of msgs.
+//
+// Name of the python.runWorkingDirectory setting.
+func (msgs Messages) SettingPythonRunWorkingDirectory() string {
+	return Catalog.Format(msgs.locale, "settingPythonRunWorkingDirectory", nil)
+}
+
+// SettingPythonRunWorkingDirectoryHint says "Choose where Python resolves relative paths when running a file in any workspace. Files outside the workspace always …"
+// in the language the app shows.
+//
+// Explains the scope of the Python run directory setting and how standalone
+// files run.
+func SettingPythonRunWorkingDirectoryHint() string {
+	return In(i18n.Locale()).SettingPythonRunWorkingDirectoryHint()
+}
+
+// SettingPythonRunWorkingDirectoryHint says "Choose where Python resolves relative paths when running a file in any workspace. Files outside the workspace always …"
+// in the language of msgs.
+//
+// Explains the scope of the Python run directory setting and how standalone
+// files run.
+func (msgs Messages) SettingPythonRunWorkingDirectoryHint() string {
+	return Catalog.Format(msgs.locale, "settingPythonRunWorkingDirectoryHint", nil)
+}
+
+// SettingPythonRunWorkspaceRoot says "Workspace Root"
+// in the language the app shows.
+//
+// Run Python files from the workspace root.
+func SettingPythonRunWorkspaceRoot() string { return In(i18n.Locale()).SettingPythonRunWorkspaceRoot() }
+
+// SettingPythonRunWorkspaceRoot says "Workspace Root"
+// in the language of msgs.
+//
+// Run Python files from the workspace root.
+func (msgs Messages) SettingPythonRunWorkspaceRoot() string {
+	return Catalog.Format(msgs.locale, "settingPythonRunWorkspaceRoot", nil)
+}
+
+// SettingPythonRunFileDir says "Script Folder"
+// in the language the app shows.
+//
+// Run Python files from the directory containing the script.
+func SettingPythonRunFileDir() string { return In(i18n.Locale()).SettingPythonRunFileDir() }
+
+// SettingPythonRunFileDir says "Script Folder"
+// in the language of msgs.
+//
+// Run Python files from the directory containing the script.
+func (msgs Messages) SettingPythonRunFileDir() string {
+	return Catalog.Format(msgs.locale, "settingPythonRunFileDir", nil)
+}
+
 // PythonEnvTitle says "Python Environment"
 // in the language the app shows.
 //

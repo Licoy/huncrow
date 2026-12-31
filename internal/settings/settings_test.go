@@ -38,7 +38,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 		`git.commitMessagePrompt=""`, `git.commitMessageIncludeHistory=true`, `terminal.shell=""`,
 		`terminal.fontSize=13`, `terminal.env={}`,
 		`network.proxy={"mode":"system","host":"127.0.0.1","port":7894,"auth":false,"username":"","noProxy":["localhost","127.0.0.1","::1"],"testURL":"https://github.com","terminal":false}`,
-		`lsp.servers={}`, `lsp.enabled=true`,
+		`lsp.servers={}`, `lsp.enabled=true`, `python.runWorkingDirectory="workspaceRoot"`,
 		`ai.enabled=true`, `ai.includeEditorContext=true`, `ai.defaultAgent=""`, `ai.agents={}`,
 		`ai.providers={}`, `ai.commitMessage={"backend":"acp"}`,
 		`update.autoCheck=true`, `update.checkInterval="6h"`,
@@ -68,6 +68,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 		"files.autoSave":               {"off", "afterDelay", "onFocusChange"},
 		"git.updateMethod":             {"merge", "rebase", "ffOnly"},
 		"git.submoduleUpdate":          {"prompt", "always", "never"},
+		"python.runWorkingDirectory":   {"workspaceRoot", "fileDir"},
 		"update.checkInterval":         {"1h", "6h", "12h", "24h", "168h"},
 		"ai.panelSide":                 {"right", "left"},
 		"remote.ssh.serverInstallMode": {"localUpload", "remoteDownload"},
@@ -125,6 +126,23 @@ func TestDefaultsAndKeys(t *testing.T) {
 	if defaults := Defaults(); len(defaults.FormatFormatters) != 0 || len(defaults.FormatDefault) != 0 {
 		t.Fatalf("Defaults returned shared formatter maps: %v, %v", defaults.FormatFormatters, defaults.FormatDefault)
 	}
+}
+
+func TestPythonRunWorkingDirectory(t *testing.T) {
+	const key = "python.runWorkingDirectory"
+	assertLoadedSettings(t, writeSettings(t, `{"python.runWorkingDirectory": "workspaceRoot"}`), Defaults(), nil)
+	for _, value := range []string{`"cwd"`, `true`, `null`} {
+		source := `{"python.runWorkingDirectory": "fileDir", "python.runWorkingDirectory": ` + value + `}`
+		assertLoadedSettings(t, writeSettings(t, source), Defaults(), []string{key})
+	}
+
+	path := writeSettings(t, "{\n}\n")
+	s := Defaults()
+	s.PythonRunWorkingDir = PythonRunFileDir
+	saveAndCheck(t, path, s, "{\n  \"python.runWorkingDirectory\": \"fileDir\"\n}\n")
+	assertLoadedSettings(t, path, s, nil)
+	saveAndCheck(t, path, Defaults(), "{\n}\n")
+	assertLoadedSettings(t, path, Defaults(), nil)
 }
 
 func TestLoadJSONC(t *testing.T) {

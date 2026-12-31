@@ -139,6 +139,7 @@ var fields = [...]settingField{
 	},
 	field(lspServersKey, func(s *Settings) *map[string]LSPServer { return &s.LSPServers }, validateLSPServers),
 	field("lsp.enabled", func(s *Settings) *bool { return &s.LSPEnabled }, nil),
+	enumField("python.runWorkingDirectory", func(s *Settings) *string { return &s.PythonRunWorkingDir }, PythonRunWorkspaceRoot, PythonRunFileDir),
 	field(aiEnabledKey, func(s *Settings) *bool { return &s.AIEnabled }, nil),
 	field("ai.includeEditorContext", func(s *Settings) *bool { return &s.AIIncludeEditorContext }, nil),
 	field(aiDefaultAgentKey, func(s *Settings) *string { return &s.AIDefaultAgent }, validateAIDefaultAgent),
