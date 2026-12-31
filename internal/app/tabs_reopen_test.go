@@ -128,6 +128,10 @@ func TestReopenClosedTabDiscardAndCancel(t *testing.T) {
 	if got.st.Buffer == tab.st.Buffer || got.st.Buffer.String() != "new\ndisk" || got.dirty() || got.st.CursorPos() != pos {
 		t.Fatal("reopen did not read the current file at the saved caret")
 	}
+	got.restoreEditorScroll()
+	if !got.hasScroll || got.goScroll != 42 || got.closedView().scroll != 42 {
+		t.Fatal("loading a file consumed its saved scroll before the editor was ready")
+	}
 }
 
 func TestReopenClosedTabExclusions(t *testing.T) {
@@ -183,6 +187,10 @@ func TestReopenClosedTabSplit(t *testing.T) {
 				got.st == peer.st || got.st.Buffer != peer.st.Buffer || !got.dirty() ||
 				got.st.CursorPos() != pos || peer.st.CursorPos() != other {
 				t.Fatal("reopen should restore each view in place with its own caret and one live buffer")
+			}
+			got.restoreEditorScroll()
+			if !got.hasScroll || got.goScroll != 0 || peer.hasScroll {
+				t.Fatal("the reopened view must retain its pending scroll to the top independently")
 			}
 		})
 	}
