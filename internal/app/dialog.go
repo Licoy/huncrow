@@ -127,6 +127,8 @@ func (w *Workbench) finalizeClose(req *draftClose) {
 				s.retain(req.keep)
 			}
 		}
+	} else {
+		w.rememberClosedTabs(req.ids)
 	}
 	w.dropTabs(req.ids)
 	if req.then != nil {

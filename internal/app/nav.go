@@ -19,6 +19,7 @@ const navLimit = 50
 // what Forward would go to.
 type navHistory struct {
 	back, forward []navEntry
+	closed        []closedTab
 }
 
 // Visit notes from, the place left for another.
@@ -75,6 +76,11 @@ func (h *navHistory) Moved(old, new string) {
 // MovedWithStyle updates navigation history entries under old to point under
 // new using style's lexical path semantics.
 func (h *navHistory) MovedWithStyle(style fsutil.PathStyle, old, new string) {
+	for i, tab := range h.closed {
+		if tab.access == workspaceDocument {
+			h.closed[i].path, _ = movedPathWithStyle(style, tab.path, old, new)
+		}
+	}
 	for _, list := range [][]navEntry{h.back, h.forward} {
 		for i := range list {
 			if p, ok := movedPathWithStyle(style, list[i].Path, old, new); ok {

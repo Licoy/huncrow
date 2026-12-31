@@ -23,6 +23,7 @@ func TestDefaults(t *testing.T) {
 		{"file.saveAs", []string{"shift+mod+s"}, []string{"ctrl+shift+s"}, "", false},
 		{"file.saveAll", []string{"alt+mod+s"}, []string{"ctrl+k s"}, "", false},
 		{"tab.close", []string{"mod+w"}, []string{"ctrl+w"}, "", false},
+		{"tab.reopenClosed", []string{"mod+shift+t"}, []string{"ctrl+shift+t"}, "", false},
 		{"file.new", []string{"mod+n"}, []string{"ctrl+n"}, "", false},
 		{"window.new", []string{"mod+shift+n"}, []string{"ctrl+shift+n"}, "", false},
 		{"folder.open", []string{"mod+o"}, []string{"ctrl+k ctrl+o"}, "", false},

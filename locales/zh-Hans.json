@@ -249,6 +249,7 @@
   "actionFileSave": "保存",
   "actionFileSaveAll": "全部保存",
   "actionTabClose": "关闭标签页",
+  "actionTabReopenClosed": "重新打开已关闭的标签页",
   "actionFileNew": "新建文件",
   "actionFolderOpen": "打开文件夹",
   "actionViewFiles": "显示文件",

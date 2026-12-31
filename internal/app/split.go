@@ -259,7 +259,7 @@ func (w *Workbench) peerTabs(t *docTab) []*docTab {
 			continue
 		}
 		sameBuf := t.st != nil && t.st.Buffer != nil && o.st != nil && o.st.Buffer == t.st.Buffer
-		samePath := t.path != "" && o.path == t.path && o.access == t.access
+		samePath := t.path != "" && o.fileKey() == t.fileKey()
 		if sameBuf || samePath {
 			peers = append(peers, o)
 		}
@@ -274,7 +274,7 @@ func (w *Workbench) textPeerTab(t *docTab) *docTab {
 		return nil
 	}
 	for _, o := range w.tabs {
-		if o != t && o.path == t.path && o.access == t.access && o.kind == kindText && o.st != nil && o.st.Buffer != nil {
+		if o != t && o.fileKey() == t.fileKey() && o.kind == kindText && o.st != nil && o.st.Buffer != nil {
 			return o
 		}
 	}
@@ -291,7 +291,7 @@ func (w *Workbench) hasSurvivingPeer(t *docTab, closing map[int]bool) bool {
 		if o == t || closing[o.id] {
 			continue
 		}
-		if o.path == t.path && o.access == t.access && o.kind == kindText && o.st != nil {
+		if o.fileKey() == t.fileKey() && o.kind == kindText && o.st != nil {
 			return true
 		}
 	}
@@ -320,7 +320,7 @@ func (w *Workbench) peerTabInGroup(src *docTab, gi int) *docTab {
 		return nil
 	}
 	if src.path != "" {
-		return w.scopedTab(src.path, gi, src.access)
+		return w.fileTab(src.fileKey(), gi)
 	}
 	if src.st != nil && src.st.Buffer != nil {
 		for _, t := range w.tabs {
@@ -337,6 +337,7 @@ func (w *Workbench) peerTabInGroup(src *docTab, gi int) *docTab {
 func (w *Workbench) populatePeerTab(dst, src *docTab) {
 	releaseMedia(dst)
 	dst.path, dst.untitled, dst.scope, dst.access = src.path, src.untitled, src.scope, src.access
+	dst.externalRemote = src.externalRemote
 	dst.copyFileState(src)
 	dst.indentOverride = src.indentOverride
 	dst.langOverride = src.langOverride

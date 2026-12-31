@@ -1121,6 +1121,10 @@
   "@actionTabClose": {
     "description": "The command closing the active tab."
   },
+  "actionTabReopenClosed": "Reopen Closed Tab",
+  "@actionTabReopenClosed": {
+    "description": "The command reopening the most recently closed file tab in this window."
+  },
   "actionFileNew": "New File",
   "@actionFileNew": {
     "description": "The command creating a new file in the folder."

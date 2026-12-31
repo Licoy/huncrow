@@ -516,7 +516,8 @@ func (w *Workbench) openRemoteDocument(path string, preview bool, gi int, access
 		w.noteRecentFile(path, true)
 	}
 	preview = preview && w.previewEnabled()
-	if t := w.scopedTab(path, gi, access); t != nil && t.externalRemote {
+	key := tabFileKey{path: path, access: access, externalRemote: true}
+	if t := w.fileTab(key, gi); t != nil {
 		if !preview {
 			t.preview = false
 		}
@@ -524,8 +525,8 @@ func (w *Workbench) openRemoteDocument(path string, preview bool, gi int, access
 		return t
 	}
 	w.nav.Visit(w.place())
-	peer := w.scopedTab(path, 1-gi, access)
-	sharePeer := peer != nil && peer.externalRemote && canSharePeer(peer)
+	peer := w.fileTab(key, 1-gi)
+	sharePeer := canSharePeer(peer)
 	t := &docTab{
 		id:             w.nextID,
 		group:          gi,
@@ -561,12 +562,32 @@ func (t *docTab) documentFile() document.File {
 	}
 }
 
+// A local and a remote external file can share an absolute path in one window.
+type tabFileKey struct {
+	path           string
+	access         documentAccess
+	externalRemote bool
+}
+
+func (t *docTab) fileKey() tabFileKey {
+	return tabFileKey{t.path, t.access, t.externalRemote}
+}
+
 func (w *Workbench) scopedTab(path string, group int, access documentAccess) *docTab {
 	if path == "" {
 		return nil
 	}
 	for _, t := range w.tabs {
 		if (group < 0 || t.group == group) && t.path == path && t.access == access {
+			return t
+		}
+	}
+	return nil
+}
+
+func (w *Workbench) fileTab(key tabFileKey, group int) *docTab {
+	for _, t := range w.tabs {
+		if t.group == group && t.fileKey() == key {
 			return t
 		}
 	}
@@ -673,7 +694,8 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, access docum
 	if access != libraryDocument {
 		w.noteRecentFile(path, scope != nil && scope.IsRemote())
 	}
-	if t := w.scopedTab(path, gi, access); t != nil {
+	key := tabFileKey{path: path, access: access}
+	if t := w.fileTab(key, gi); t != nil {
 		if !preview {
 			t.preview = false
 		}
@@ -681,7 +703,7 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, access docum
 		return t
 	}
 	w.nav.Visit(w.place())
-	peer := w.scopedTab(path, 1-gi, access)
+	peer := w.fileTab(key, 1-gi)
 	sharePeer := canSharePeer(peer)
 	if preview {
 		for _, t := range w.tabs {

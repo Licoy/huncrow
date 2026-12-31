@@ -17,6 +17,7 @@ var actionNames = map[string]func() string{
 	"file.saveAll":              locales.ActionFileSaveAll,
 	actionFileReload:            locales.ActionFileReload,
 	"tab.close":                 locales.ActionTabClose,
+	actionTabReopenClosed:       locales.ActionTabReopenClosed,
 	actionTabPin:                locales.ActionTabPin,
 	"file.new":                  locales.ActionFileNew,
 	actionWindowNew:             locales.ActionWindowNew,

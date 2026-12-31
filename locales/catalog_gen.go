@@ -3668,6 +3668,20 @@ func (msgs Messages) ActionTabClose() string {
 	return Catalog.Format(msgs.locale, "actionTabClose", nil)
 }
 
+// ActionTabReopenClosed says "Reopen Closed Tab"
+// in the language the app shows.
+//
+// The command reopening the most recently closed file tab in this window.
+func ActionTabReopenClosed() string { return In(i18n.Locale()).ActionTabReopenClosed() }
+
+// ActionTabReopenClosed says "Reopen Closed Tab"
+// in the language of msgs.
+//
+// The command reopening the most recently closed file tab in this window.
+func (msgs Messages) ActionTabReopenClosed() string {
+	return Catalog.Format(msgs.locale, "actionTabReopenClosed", nil)
+}
+
 // ActionFileNew says "New File"
 // in the language the app shows.
 //
