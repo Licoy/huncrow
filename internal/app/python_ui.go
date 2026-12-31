@@ -480,6 +480,14 @@ func (w *Workbench) pythonSettingsMatches(cat settingsCategory, matches func(...
 	return matches(texts...)
 }
 
+// Wrap the controls below the label when side panels leave too little space.
+func pythonSettingsRow(c *ui.Context, label, controls func()) {
+	ui.Row(c).Wrap().GapX(theme.Space16).GapY(theme.Space8).AlignItems(ui.Start).Children(func() {
+		ui.Column(c).Grow(1).Basis(theme.SettingLabelMin).MinWidth(0).Gap(theme.Space3).Children(label)
+		controls()
+	})
+}
+
 // pythonSettingsSection renders the workspace-level Python environment
 // configuration section inside Settings > Language Services.
 func (w *Workbench) pythonSettingsSection(c *ui.Context, p *theme.Palette) {
@@ -498,17 +506,16 @@ func (w *Workbench) pythonSettingsSection(c *ui.Context, p *theme.Palette) {
 		section.ScrollIntoView(ui.ScrollIntoViewOptions{Block: ui.ScrollStart})
 	}
 	section.Children(func() {
-		ui.Row(c).Gap(theme.Space16).AlignItems(ui.Start).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(theme.Space3).Children(func() {
-				ui.Text(c, locales.PythonEnvTitle()).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).TextColor(p.Text)
-				hint := locales.PythonEnvNoWorkspaceHint()
-				if w.ws != nil {
-					hint = locales.PythonEnvWorkspaceHint(w.projectName())
-				}
-				ui.Text(c, hint).FontSize(theme.FontSmall).TextColor(p.Text2)
-			})
+		pythonSettingsRow(c, func() {
+			ui.Text(c, locales.PythonEnvTitle()).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).TextColor(p.Text)
+			hint := locales.PythonEnvNoWorkspaceHint()
 			if w.ws != nil {
-				ui.Row(c).Shrink(0).Gap(theme.Space4).AlignItems(ui.Center).Children(func() {
+				hint = locales.PythonEnvWorkspaceHint(w.projectName())
+			}
+			ui.Text(c, hint).FontSize(theme.FontSmall).TextColor(p.Text2)
+		}, func() {
+			if w.ws != nil {
+				ui.Row(c).Shrink(1).MinWidth(0).Gap(theme.Space4).AlignItems(ui.Center).Children(func() {
 					w.pythonSettingsSelectButton(c.Key("select"), p)
 					IconButton{
 						Icon:     icons.Refresh,
@@ -599,7 +606,7 @@ func (w *Workbench) pythonSettingsSelectButton(c *ui.Context, p *theme.Palette) 
 		display = formatDisplayPath(w.python.configured, home)
 	}
 
-	b := ui.ButtonBase(c).Width(theme.SettingControl).Height(theme.ButtonHeight).Padding(0, theme.Space10).
+	b := ui.ButtonBase(c).Width(theme.SettingControl).MinWidth(0).Shrink(1).Height(theme.ButtonHeight).Padding(0, theme.Space10).
 		Gap(theme.Space6).Radius(theme.RadiusM).Background(p.Elev).Border(theme.Hairline, p.Line).
 		Label(locales.PythonEnvTitle()).Cursor(ui.CursorPointer)
 	if b.Hovered() || b.Pressed() {
