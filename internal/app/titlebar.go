@@ -13,7 +13,7 @@ import (
 
 // titleBar is the window's title bar, under the window controls: the menu bar
 // on Windows/Linux, the project and branch switchers, the omnibar entry in the
-// middle, and the update, GitHub and feedback buttons at the trailing end.
+// middle, and the window controls on Windows.
 //
 // The items on either side of the entry share the rest of the bar evenly, so
 // that the entry sits in the middle of the window. Where one side needs more
@@ -27,12 +27,12 @@ func (w *Workbench) titleBar(c *ui.Context, p *theme.Palette) {
 		start = bar.Left + theme.Space6
 	}
 	ownControls := w.drawsWindowControls()
-	endButtons := float32(3)
-	if ownControls {
-		endButtons += 3
-	}
 	end := theme.Space10 + bar.Right
-	endW := end + theme.IconButtonSmall*endButtons + theme.Space2*(endButtons-1)
+	// Keep a draggable strip beside the omnibar even at minimum width.
+	endW := end + theme.TitleBarHeight
+	if ownControls {
+		endW += 3*theme.IconButtonSmall + 2*theme.Space2
+	}
 	side := max(start, end)
 	winW, winH := c.Size()
 	titleBarH := max(theme.TitleBarHeight, bar.Height)
@@ -55,12 +55,6 @@ func (w *Workbench) titleBar(c *ui.Context, p *theme.Palette) {
 		w.omniPanel(c, p, entry)
 		ui.Row(c).Grow(1).Basis(side).MinWidth(endW).Padding(0, end, 0, 0).
 			Justify(ui.End).Gap(theme.Space2).Children(func() {
-			w.updateButton().Build(c.Key("title-update")).OnClick(func() { w.run(actionCheckUpdates) })
-			IconButton{
-				Icon:  icons.GitHub,
-				Label: menuActionGitHub(),
-			}.Build(c.Key("title-github")).OnClick(w.openGitHub)
-			w.titleBarFeedback(c, p)
 			if ownControls {
 				w.titleBarWindowControls(c)
 			}
@@ -121,36 +115,13 @@ func (w *Workbench) titleBarSwitchers(c *ui.Context, p *theme.Palette) {
 	w.gitLogWorktreeMenu(c, p, true)
 }
 
-// titleBarFeedbackMenuID is the popup menu of the title bar's feedback button.
-const titleBarFeedbackMenuID = "title-feedback-menu"
-
-// titleBarFeedback is the feedback button beside GitHub: its menu opens the
-// GitHub issues or the users' QQ group.
-func (w *Workbench) titleBarFeedback(c *ui.Context, p *theme.Palette) {
-	open := !w.menu.ctx && w.menu.id == titleBarFeedbackMenuID
-	btn := IconButton{Icon: icons.Feedback, Label: locales.TitleFeedback(), On: open}.Build(c.Key("title-feedback"))
-	w.popupMenu(c, p, btn, popupMenuOptions{
-		ID:        titleBarFeedbackMenuID,
-		At:        ui.AnchorBottomEnd,
-		Self:      ui.AnchorTopEnd,
-		MarginTop: theme.Space4,
-	}, func() []menuEntry {
-		return []menuEntry{
-			{Icon: icons.GitHub, Label: locales.TitleFeedbackGitHub(), Do: func() { w.services.OpenURL(huncrowIssuesURL) }},
-			{Icon: icons.QQGroup, Label: locales.TitleFeedbackQQGroup(), Do: func() { w.services.OpenURL(huncrowQQGroupURL) }},
-		}
-	})
-}
-
 // drawsWindowControls reports whether the title bar draws the window
-// controls itself: on Windows, where windowOptions hides the system's so
-// that they match the icon buttons beside them.
+// controls itself on Windows, where windowOptions hides the system controls.
 func (w *Workbench) drawsWindowControls() bool { return w.goos == "windows" }
 
 // titleBarWindowControls draws minimize, maximize or restore, and close as
-// icon buttons, spaced and colored as the title bar's other buttons. The
-// maximize button keeps Windows 11's snap layouts, and close asks the window
-// to close as the system's button does, so unsaved tabs still prompt.
+// icon buttons. Maximize keeps Windows 11's snap layouts and closing the
+// window still prompts for unsaved tabs.
 func (w *Workbench) titleBarWindowControls(c *ui.Context) {
 	IconButton{
 		Icon:  icons.WindowMinimize,

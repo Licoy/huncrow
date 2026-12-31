@@ -39,17 +39,24 @@ func (w *Workbench) checkForUpdates() {
 	}
 }
 
-func (w *Workbench) updateButton() IconButton {
-	button := IconButton{
-		Icon:     icons.Update,
-		Label:    menuActionCheckUpdates(),
-		Disabled: w.opts.Updates == nil,
-	}
-	if !button.Disabled {
+func (w *Workbench) availableUpdateLabel() string {
+	if w.opts.Updates != nil {
 		if version := w.opts.Updates.Available(); version != "" {
-			button.Label = locales.UpdateVersionAvailable(version)
-			button.Dot = true
+			return locales.UpdateVersionAvailable(version)
 		}
 	}
-	return button
+	return ""
+}
+
+func (w *Workbench) updateMenuEntry() menuEntry {
+	label := w.availableUpdateLabel()
+	if label == "" {
+		label = menuActionCheckUpdates()
+	}
+	return menuEntry{
+		Icon:     icons.Update,
+		Label:    label,
+		Disabled: w.opts.Updates == nil,
+		Do:       func() { w.run(actionCheckUpdates) },
+	}
 }

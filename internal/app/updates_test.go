@@ -41,7 +41,7 @@ func (u *fakeUpdates) OnChange(fn func()) func() {
 	return func() { u.change = nil }
 }
 
-func TestUpdateButtonStateAndSubscription(t *testing.T) {
+func TestUpdateMenuStateAndSubscription(t *testing.T) {
 	u := &fakeUpdates{}
 	w := New(Options{Updates: u})
 	t.Cleanup(w.shutdown)
@@ -60,10 +60,11 @@ func TestUpdateButtonStateAndSubscription(t *testing.T) {
 	} {
 		u.enabled, u.version = tc.enabled, tc.version
 		u.change()
-		button := w.updateButton()
-		if button.Label != tc.label || button.Dot != tc.dot || button.Disabled {
-			t.Errorf("update button for enabled=%t version=%q: label=%q dot=%t disabled=%t",
-				tc.enabled, tc.version, button.Label, button.Dot, button.Disabled)
+		entry, ok := findMenuEntry(w.settingsMenuEntries(), tc.label)
+		button := w.settingsButton()
+		if !ok || entry.Disabled || button.Dot != tc.dot || button.Disabled {
+			t.Errorf("update for enabled=%t version=%q: found=%t disabled=%t dot=%t settingsDisabled=%t",
+				tc.enabled, tc.version, ok, entry.Disabled, button.Dot, button.Disabled)
 		}
 	}
 	if invalidations != 3 {
@@ -107,8 +108,9 @@ func TestNilUpdates(t *testing.T) {
 	t.Cleanup(w.shutdown)
 	w.watchUpdates(func() { t.Error("redraw requested without an updater") })
 	w.run(actionCheckUpdates)
-	if b := w.updateButton(); !b.Disabled || b.Dot {
-		t.Errorf("update button without updater: disabled=%t dot=%t", b.Disabled, b.Dot)
+	entry, ok := findMenuEntry(w.settingsMenuEntries(), menuActionCheckUpdates())
+	if b := w.settingsButton(); !ok || !entry.Disabled || b.Dot || b.Disabled {
+		t.Errorf("without updater: found=%t disabled=%t dot=%t settingsDisabled=%t", ok, entry.Disabled, b.Dot, b.Disabled)
 	}
 }
 
@@ -177,9 +179,9 @@ func TestAppStartupSilentCheckUpdatesWorkbenchIndicator(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("startup check did not notify the workbench to redraw")
 	}
-	button := w.updateButton()
-	if !button.Dot || button.Label != locales.UpdateVersionAvailable("0.5.0") {
-		t.Fatalf("update button after startup check: label=%q dot=%t", button.Label, button.Dot)
+	button := w.settingsButton()
+	if !button.Dot || button.Description != locales.UpdateVersionAvailable("0.5.0") {
+		t.Fatalf("settings after startup check: description=%q dot=%t", button.Description, button.Dot)
 	}
 	if svc.LastCheck().IsZero() {
 		t.Fatal("startup check did not record LastCheck")
@@ -213,7 +215,7 @@ func TestAppStartupSkipsCheckWhenAutoCheckDisabled(t *testing.T) {
 		t.Fatal("startup triggered an update check with automatic checks disabled")
 	case <-time.After(50 * time.Millisecond):
 	}
-	if button := w.updateButton(); button.Dot {
+	if button := w.settingsButton(); button.Dot {
 		t.Fatalf("unexpected update indicator dot with automatic checks disabled: %+v", button)
 	}
 	a.stopUpdates()

@@ -492,7 +492,7 @@ func TestTitleBarMenuWindowsAndLinux(t *testing.T) {
 	})
 }
 
-func TestTitleBarRightButtonsOrderAndActions(t *testing.T) {
+func TestTitleBarAndSettingsMenuActions(t *testing.T) {
 	cases := []struct {
 		name  string
 		goos  string
@@ -516,66 +516,64 @@ func TestTitleBarRightButtonsOrderAndActions(t *testing.T) {
 			tt.SetTitleBar(tc.bar)
 			tt.Frame()
 
-			rOmni, okOmni := tt.Find(locales.OmnibarPlaceholder())
-			rUpdate, okUpdate := tt.Find(menuActionCheckUpdates())
-			rGitHub, okGitHub := tt.Find(menuActionGitHub())
-			if !okOmni || !okUpdate || !okGitHub {
-				t.Fatalf("missing titlebar controls: omni=%v update=%v github=%v", okOmni, okUpdate, okGitHub)
+			omni, ok := tt.Find(locales.OmnibarPlaceholder())
+			if !ok {
+				t.Fatal("missing omnibar")
 			}
-
-			// Exact order: Omnibar -> Update button -> GitHub button -> window caption buttons (bar.Right).
-			if rOmni.X+rOmni.W > rUpdate.X {
-				t.Errorf("omnibar overlaps Update button: omniRight=%.1f updateX=%.1f", rOmni.X+rOmni.W, rUpdate.X)
+			right := float32(tc.width) - tc.bar.Right
+			if tc.goos == "windows" {
+				for _, label := range []string{locales.TitleWindowClose(), locales.TitleWindowMaximize(), locales.TitleWindowMinimize()} {
+					button, ok := tt.Find(label)
+					if !ok || button.X+button.W > right+0.5 {
+						t.Fatalf("missing or overlapping window control %q: %+v, limit %.1f", label, button, right)
+					}
+					right = button.X
+				}
 			}
-			if rUpdate.X+rUpdate.W > rGitHub.X {
-				t.Errorf("Update button must appear to the left of GitHub button: updateRight=%.1f githubX=%.1f",
-					rUpdate.X+rUpdate.W, rGitHub.X)
+			if omni.X+omni.W+theme.TitleBarHeight > right {
+				t.Fatalf("no space before window controls: omni=%+v limit=%.1f", omni, right)
 			}
-			if rightLimit := float32(tc.width) - tc.bar.Right; rGitHub.X+rGitHub.W > rightLimit+0.5 {
-				t.Errorf("GitHub button overlaps window controls: githubRight=%.1f limit=%.1f",
-					rGitHub.X+rGitHub.W, rightLimit)
+			labels := []string{menuActionCheckUpdates(), menuActionGitHubRepo(), locales.TitleFeedback()}
+			for _, label := range append(labels, menuActionGitHub()) {
+				if _, ok := tt.Find(label); ok {
+					t.Fatalf("%q still visible outside settings menu", label)
+				}
 			}
-
-			// A manual check opens the updater even in a development build.
-			if err := tt.Click(menuActionCheckUpdates()); err != nil {
-				t.Fatalf("Click(Update): %v", err)
+			entries := w.settingsMenuEntries()
+			group := len(entries) - len(labels)
+			if group < 1 || !entries[group-1].Sep {
+				t.Fatal("missing settings menu separator")
 			}
+			for i, label := range labels {
+				if got := entries[group+i].Label; got != label {
+					t.Fatalf("settings entry %d = %q, want %q", i, got, label)
+				}
+			}
+			openSettings := func() {
+				t.Helper()
+				if err := tt.Click(locales.RailSettings()); err != nil {
+					t.Fatalf("Click(Settings): %v", err)
+				}
+			}
+			openSettings()
+			clickMenuItem(t, tt, menuActionCheckUpdates())
 			if updates.checks != 1 {
 				t.Fatalf("update checks = %d; want 1", updates.checks)
 			}
 
-			// Clicking GitHub opens the repository URL.
-			if err := tt.Click(menuActionGitHub()); err != nil {
-				t.Fatalf("Click(GitHub): %v", err)
-			}
+			openSettings()
+			clickMenuItem(t, tt, menuActionGitHubRepo())
 			if got := tt.OpenedURLs(); !slices.Contains(got, huncrowRepoURL) {
 				t.Fatalf("OpenedURLs() = %v; want %q", got, huncrowRepoURL)
 			}
 
-			// Feedback sits right of GitHub, and its menu opens the issues
-			// or the QQ group.
-			rFeedback, ok := tt.Find(locales.TitleFeedback())
-			if !ok {
-				t.Fatal("missing feedback button")
-			}
-			if rGitHub.X+rGitHub.W > rFeedback.X {
-				t.Errorf("GitHub button must appear to the left of feedback: githubRight=%.1f feedbackX=%.1f",
-					rGitHub.X+rGitHub.W, rFeedback.X)
-			}
-			if rightLimit := float32(tc.width) - tc.bar.Right; rFeedback.X+rFeedback.W > rightLimit+0.5 {
-				t.Errorf("feedback button overlaps window controls: right=%.1f limit=%.1f",
-					rFeedback.X+rFeedback.W, rightLimit)
-			}
 			for _, item := range []struct{ label, url string }{
 				{locales.TitleFeedbackGitHub(), huncrowIssuesURL},
 				{locales.TitleFeedbackQQGroup(), huncrowQQGroupURL},
 			} {
-				if err := tt.Click(locales.TitleFeedback()); err != nil {
-					t.Fatalf("Click(Feedback): %v", err)
-				}
-				if err := tt.Click(item.label); err != nil {
-					t.Fatalf("Click(%s): %v", item.label, err)
-				}
+				openSettings()
+				clickMenuItem(t, tt, locales.TitleFeedback())
+				clickMenuItem(t, tt, item.label)
 				if got := tt.OpenedURLs(); !slices.Contains(got, item.url) {
 					t.Fatalf("OpenedURLs() = %v; want %q", got, item.url)
 				}

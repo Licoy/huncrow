@@ -56,10 +56,7 @@ func (w *Workbench) rail(c *ui.Context, p *theme.Palette) {
 			Icon: icons.Terminal, Label: locales.PanelTerminal(), Keys: w.shortcut("terminal.toggle"),
 			Size: Regular, RailSize: rs, On: w.bottomOpen, TooltipSide: TooltipEnd,
 		}.Build(c.Key("rail-terminal")).OnClick(w.toggleTerminalButton)
-		settingsBtn := IconButton{
-			Icon: icons.Settings, Label: locales.RailSettings(), Keys: w.shortcut("settings.open"),
-			Size: Regular, RailSize: rs, TooltipSide: TooltipEnd,
-		}.Build(c.Key("rail-settings"))
+		settingsBtn := w.settingsButton().Build(c.Key("rail-settings"))
 		w.popupMenu(c, p, settingsBtn, popupMenuOptions{
 			ID:         "rail-settings",
 			At:         ui.AnchorBottomEnd,
@@ -69,8 +66,15 @@ func (w *Workbench) rail(c *ui.Context, p *theme.Palette) {
 	})
 }
 
-// settingsMenuEntries builds the entries of the settings button's menu:
-// the settings page, settings.json, appearance and language submenus.
+func (w *Workbench) settingsButton() IconButton {
+	update := w.availableUpdateLabel()
+	return IconButton{
+		Icon: icons.Settings, Label: locales.RailSettings(), Keys: w.shortcut("settings.open"),
+		Size: Regular, RailSize: w.railSize(), TooltipSide: TooltipEnd,
+		Dot: update != "", Description: update,
+	}
+}
+
 func (w *Workbench) settingsMenuEntries() []menuEntry {
 	modes := []struct {
 		mode theme.Mode
@@ -114,6 +118,16 @@ func (w *Workbench) settingsMenuEntries() []menuEntry {
 			Icon:  icons.Translate,
 			Label: locales.MenuLanguage(),
 			Sub:   w.localeMenuEntries(),
+		},
+		{Sep: true},
+		w.updateMenuEntry(),
+		{Icon: icons.GitHub, Label: menuActionGitHubRepo(), Do: w.openGitHub},
+		{
+			Icon: icons.Feedback, Label: locales.TitleFeedback(),
+			Sub: []menuEntry{
+				{Icon: icons.GitHub, Label: locales.TitleFeedbackGitHub(), Do: func() { w.services.OpenURL(huncrowIssuesURL) }},
+				{Icon: icons.QQGroup, Label: locales.TitleFeedbackQQGroup(), Do: func() { w.services.OpenURL(huncrowQQGroupURL) }},
+			},
 		},
 	}
 }
