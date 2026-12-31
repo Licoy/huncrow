@@ -910,6 +910,17 @@ func (w *Workbench) indentOf(t *docTab) (int, editor.IndentStyle) {
 	return size, style
 }
 
+// MyGo reveals the caret during the first paint and requests a new frame
+// when the viewport gets its height. Apply the saved scroll once after that
+// reveal, including a saved position at the top of the file.
+func (t *docTab) restoreEditorScroll() {
+	if !t.hasScroll || t.mdMode == mdModePreview || t.st.ViewportHeight() <= 0 {
+		return
+	}
+	t.st.SetScrollY(float64(t.goScroll))
+	t.hasScroll, t.goScroll = false, 0
+}
+
 // editorArea renders group 0's editor area.
 func (w *Workbench) editorArea(c *ui.Context, p *theme.Palette) {
 	w.editorAreaFor(c, p, 0)
@@ -992,10 +1003,7 @@ func (w *Workbench) editorAreaFor(c *ui.Context, p *theme.Palette, gi int) {
 		}
 		w.syncTabDocument(t)
 		w.syncSemanticTokens(t)
-		if t.hasScroll && t.mdMode != mdModePreview {
-			t.st.SetScrollY(float64(t.goScroll))
-			t.hasScroll, t.goScroll = false, 0
-		}
+		t.restoreEditorScroll()
 	case kindImage:
 		w.imagePreview(c, p, t)
 	case kindVideo:
