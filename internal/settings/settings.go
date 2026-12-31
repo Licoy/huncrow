@@ -118,6 +118,12 @@ const (
 	StepMarkdownPreviewWidth    = 20
 )
 
+// Working directories for Run Python File.
+const (
+	PythonRunWorkspaceRoot = "workspaceRoot"
+	PythonRunFileDir       = "fileDir"
+)
+
 // Remote SSH server installation modes.
 const (
 	RemoteSSHServerInstallLocalUpload    = "localUpload"
@@ -204,6 +210,7 @@ type Settings struct {
 	Proxy                    ProxyConfig
 	LSPServers               map[string]LSPServer
 	LSPEnabled               bool
+	PythonRunWorkingDir      string
 	AIEnabled                bool
 	AIDefaultAgent           string
 	AIAgents                 map[string]AIAgent
@@ -296,6 +303,7 @@ func Defaults() Settings {
 		Proxy:                    defaultProxy(),
 		LSPServers:               map[string]LSPServer{},
 		LSPEnabled:               true,
+		PythonRunWorkingDir:      PythonRunWorkspaceRoot,
 		AIEnabled:                true,
 		AIAgents:                 map[string]AIAgent{},
 		UpdateAutoCheck:          true,
