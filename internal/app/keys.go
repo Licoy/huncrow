@@ -558,7 +558,7 @@ func (w *Workbench) editorInputFor(t *docTab, ev ui.InputEvent) bool {
 	}
 	if ev.Kind == ui.InputPointerDown && (ev.Button == 1 || (w.goos == "darwin" && ev.Button == 0 && ev.Mods&ui.Ctrl != 0)) {
 		if t != nil && t.st != nil {
-			w.openContextMenu(t.editorBounds.X+ev.X, t.editorBounds.Y+ev.Y, w.editorContextMenuEntries(t))
+			w.openPointerContextMenu(t.editorBounds.X+ev.X, t.editorBounds.Y+ev.Y, w.editorContextMenuEntries(t))
 			return true
 		}
 		return false

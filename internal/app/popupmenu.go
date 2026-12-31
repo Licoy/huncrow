@@ -68,6 +68,7 @@ const menuVirtualListThreshold = 32
 type popupMenuState struct {
 	id              string
 	ctx             bool
+	pointerContext  bool
 	openGen         uint64
 	passActivated   bool
 	x, y            float32
@@ -150,6 +151,13 @@ func (w *Workbench) openAnchoredMenu(id string, onClose func()) {
 	w.menu.justOpened = true
 }
 
+func (w *Workbench) openPointerContextMenu(x, y float32, entries []menuEntry) {
+	if len(entries) > 0 {
+		w.openContextMenu(x, y, entries)
+		w.menu.pointerContext = true
+	}
+}
+
 func (w *Workbench) openContextMenu(x, y float32, entries []menuEntry) {
 	if len(entries) == 0 {
 		return
@@ -163,6 +171,7 @@ func (w *Workbench) openContextMenu(x, y float32, entries []menuEntry) {
 	w.menu.passActivated = false
 	w.menu.id = ""
 	w.menu.ctx = true
+	w.menu.pointerContext = false
 	w.menu.x, w.menu.y = x, y
 	w.menu.entries = entries
 	w.menu.onClose = nil
@@ -279,7 +288,7 @@ func (w *Workbench) contextMenuWith(el ui.Element, onLeftDown func(ui.InputEvent
 	el.HandleInput(func(ev ui.InputEvent) bool {
 		if ev.Kind == ui.InputPointerDown {
 			if ev.Button == 1 || (isDarwin && ev.Button == 0 && ev.Mods&ui.Ctrl != 0) {
-				w.openContextMenu(bounds.X+ev.X, bounds.Y+ev.Y, build())
+				w.openPointerContextMenu(bounds.X+ev.X, bounds.Y+ev.Y, build())
 				return true
 			}
 			if ev.Button == 0 && onLeftDown != nil {
@@ -315,6 +324,10 @@ func (w *Workbench) contextMenuView(c *ui.Context, p *theme.Palette) {
 		At:        ui.AnchorTopStart,
 		Self:      ui.AnchorTopStart,
 		MaxHeight: theme.ContextMenuMaxHeight,
+	}
+	if w.menu.pointerContext {
+		// A second right-click can replace the panel without a closed frame.
+		opts.ID += "-" + strconv.FormatUint(w.menu.openGen, 10)
 	}
 	ui.Overlay(c, func() {
 		anchor := ui.Box(c.Key("ctx-menu-anchor")).Absolute().Left(w.menu.x).Top(w.menu.y).
@@ -561,6 +574,13 @@ func (w *Workbench) renderMenuOverlay(c *ui.Context, p *theme.Palette, anchor ui
 		Background(p.Elev).Border(theme.Hairline, p.Line).Radius(theme.RadiusL).
 		Focusable().FocusRing(false).Role(ui.RoleMenu)
 	theme.ShadowPopover.On(panel, p)
+	if session.ctx && m.pointerContext && !c.Preferences().ReduceMotion {
+		panel.Transition(ui.ElementTransition{
+			Duration: theme.ContextMenuFadeIn,
+			Enter:    &ui.Motion{},
+			Shadows:  true, // An empty property set also animates position and size.
+		})
+	}
 	ptrX, ptrY, ptrOver := panel.PointerPosition()
 	if m.kbNav && !m.kbPtrSet {
 		m.kbPtrSet = true

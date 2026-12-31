@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -803,6 +804,7 @@ const (
 	// ContextMenuMaxHeight lets right-click menus show their first level
 	// without scrolling; the window still limits them.
 	ContextMenuMaxHeight float32 = 560
+	ContextMenuFadeIn            = 90 * time.Millisecond
 	FontPickerWidth      float32 = 280
 	FontPickerMax        float32 = 320
 

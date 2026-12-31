@@ -618,9 +618,9 @@ func (w *Workbench) treeOutlineContextMenu(c *ui.Context, outline ui.Element, ro
 			if ev.Button == 1 || (isDarwin && ev.Button == 0 && ev.Mods&ui.Ctrl != 0) {
 				w.tree.selectRoot()
 				if w.isMultiRoot() {
-					w.openContextMenu(bounds.X+ev.X, bounds.Y+ev.Y, w.treeWorkspaceMenuEntries())
+					w.openPointerContextMenu(bounds.X+ev.X, bounds.Y+ev.Y, w.treeWorkspaceMenuEntries())
 				} else {
-					w.openContextMenu(bounds.X+ev.X, bounds.Y+ev.Y, w.treeRootMenuEntries(root))
+					w.openPointerContextMenu(bounds.X+ev.X, bounds.Y+ev.Y, w.treeRootMenuEntries(root))
 				}
 				return true
 			}
