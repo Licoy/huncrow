@@ -642,6 +642,7 @@ func (w *Workbench) applyMutatedWorkspace(
 
 	// Swap workspace and close old workspace backend asynchronously.
 	w.ws = newWS
+	w.nav.closed = nil
 	w.wsFileRaw = res.wsFileRaw
 	w.wsCtx, w.wsCancel = context.WithCancel(context.Background())
 	w.degraded = false

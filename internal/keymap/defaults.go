@@ -48,6 +48,7 @@ var actionDefaults = [...]struct {
 	{"file.saveAs", platformKeys{{"shift+mod+s"}, {"ctrl+shift+s"}}, platformKeys{}, "", false},
 	{"file.saveAll", platformKeys{{"alt+mod+s"}, {"ctrl+k s"}}, platformKeys{{"mod+shift+s"}, {"ctrl+shift+s"}}, "", false},
 	{"tab.close", platformKeys{{"mod+w"}, {"ctrl+w"}}, platformKeys{{"mod+w"}, {"ctrl+f4"}}, "", false},
+	{"tab.reopenClosed", platformKeys{{"mod+shift+t"}, {"ctrl+shift+t"}}, platformKeys{{"mod+shift+t"}}, "", false},
 	{"file.new", platformKeys{{"mod+n"}, {"ctrl+n"}}, platformKeys{{"mod+n"}, {"alt+insert"}}, "", false},
 	{"window.new", platformKeys{{"mod+shift+n"}, {"ctrl+shift+n"}}, platformKeys{}, "", false},
 	{"folder.open", platformKeys{{"mod+o"}, {"ctrl+k ctrl+o"}}, platformKeys{}, "", false},

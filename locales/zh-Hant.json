@@ -249,6 +249,7 @@
   "actionFileSave": "儲存",
   "actionFileSaveAll": "全部儲存",
   "actionTabClose": "關閉分頁",
+  "actionTabReopenClosed": "重新開啟已關閉的分頁",
   "actionFileNew": "新增檔案",
   "actionFolderOpen": "開啟資料夾",
   "actionViewFiles": "顯示檔案",

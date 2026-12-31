@@ -48,6 +48,7 @@ type nativeMenuSnapshot struct {
 	hasWSFile     bool
 	hasTabs       bool
 	canCloseTab   bool
+	canReopenTab  bool
 	canCloseAll   bool
 	leftOpen      bool
 	structureOpen bool
@@ -80,6 +81,7 @@ func (w *Workbench) nativeMenuState() nativeMenuSnapshot {
 		hasWSFile:     w.ws != nil && w.ws.WorkspaceFile() != "",
 		hasTabs:       len(w.tabs) > 0,
 		canCloseTab:   w.canCloseActiveTab(),
+		canReopenTab:  w.canReopenClosedTab(),
 		canCloseAll:   w.hasUnpinnedTabs(),
 		leftOpen:      w.leftOpen,
 		structureOpen: w.structureVisible(),
@@ -450,6 +452,12 @@ func (w *Workbench) nativeFileMenuItems() []*mygo.MenuItem {
 			Accelerator: w.nativeMenuAccel("tab.close"),
 			Disabled:    !w.canCloseActiveTab(),
 			Click:       w.menuClick(w.closeActive),
+		},
+		{
+			Label:       actionName(actionTabReopenClosed),
+			Accelerator: w.nativeMenuAccel(actionTabReopenClosed),
+			Disabled:    !w.canReopenClosedTab(),
+			Click:       w.menuClick(w.reopenClosedTab),
 		},
 		{
 			Label:    locales.ActionCloseAllTabs(),
@@ -1014,6 +1022,12 @@ func (w *Workbench) appFileMenuEntries(allowRecentSubmenu bool) []menuEntry {
 			Shortcut: w.shortcut("tab.close").Text,
 			Disabled: !w.canCloseActiveTab(),
 			Do:       w.closeActive,
+		},
+		{
+			Label:    actionName(actionTabReopenClosed),
+			Shortcut: w.shortcut(actionTabReopenClosed).Text,
+			Disabled: !w.canReopenClosedTab(),
+			Do:       w.reopenClosedTab,
 		},
 		{
 			Label:    locales.ActionCloseAllTabs(),
